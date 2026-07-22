@@ -1,21 +1,23 @@
 # Hướng Dẫn Chi Tiết Xác Thực Người Dùng & Các Phương Pháp Bảo Mật
 
-Tài liệu này giải thích chi tiết các bước triển khai logic Đăng ký, Đăng nhập, Đăng xuất cho dự án **Forestry Law Web App**, đề xuất phương án bảo mật tất cả tính năng khác bằng Middleware và đưa ra các khuyến nghị bảo mật nâng cao.
+Tài liệu này giải thích chi tiết các bước triển khai logic Đăng ký, Đăng nhập, Đăng xuất cho dự án **Forestry Law Web App** trên kiến trúc **NestJS**, đề xuất phương án bảo mật tất cả tính năng khác bằng NestJS Guards / Middleware và đưa ra các khuyến nghị bảo mật nâng cao.
 
 ---
 
 ## 1. Giải Thích Logic Đăng Ký, Đăng Nhập, Đăng Xuất Từng Bước
 
-Tất cả các logic nghiệp vụ đã được hoàn thiện trong hai tệp:
-- **Bộ điều khiển**: [userController.js](file:///c:/Users/hh950/Documents/Nodejs/forrestry_law_webapp/src/controllers/userController.js)
-- **Tuyến đường (Routes)**: [user.js](file:///c:/Users/hh950/Documents/Nodejs/forrestry_law_webapp/src/routes/user.js)
+Tất cả các logic nghiệp vụ đã được hoàn thiện trong module khép kín [src/user/](file:///d:/Workspace/forestry-law-webapp/src/user/):
+- **Bộ điều khiển (Controller)**: [user.controller.ts](file:///d:/Workspace/forestry-law-webapp/src/user/user.controller.ts)
+- **Dịch vụ nghiệp vụ (Service)**: [user.service.ts](file:///d:/Workspace/forestry-law-webapp/src/user/user.service.ts)
+- **Module NestJS**: [user.module.ts](file:///d:/Workspace/forestry-law-webapp/src/user/user.module.ts)
+- **Đối tượng truyền dữ liệu (DTO)**: [src/user/dto/](file:///d:/Workspace/forestry-law-webapp/src/user/dto/)
 
 ### Bước 1: Đăng Ký Tài Khoản (`POST /api/user/register`)
-1. **Thu thập dữ liệu**: Nhận `username`, `firstName`, `lastName`, `phoneNumber`, `email`, `password` và `reCheckPassword` từ `req.body`.
-2. **Kiểm tra đầu vào đầy đủ**: Đảm bảo tất cả các trường đều được gửi lên, nếu thiếu trả về mã lỗi `400`.
+1. **Thu thập dữ liệu**: Nhận `username`, `firstName`, `lastName`, `phoneNumber`, `email`, `password` và `reCheckPassword` từ `RegisterUserDto`.
+2. **Kiểm tra đầu vào đầy đủ**: Đảm bảo tất cả các trường đều được gửi lên, nếu thiếu trả về `BadRequestException` (mã HTTP 400).
 3. **Kiểm tra khớp mật khẩu**: So sánh `password` với `reCheckPassword`. Nếu không khớp, trả về lỗi.
 4. **Kiểm tra độ mạnh của mật khẩu (Password Strength)**:
-   - Sử dụng các biểu thức chính quy (Regex) để xác thực mật khẩu có độ dài tối thiểu là 8 ký tự, chứa ít nhất 1 chữ in hoa (`/[A-Z]/`), ít nhất 1 chữ thường (`/[a-z]/`), ít nhất 1 số (`/[0-9]/`) và ít nhất 1 ký tự đặc biệt (`/[^A-Za-z0-9]/`).
+   - Sử dụng biểu thức chính quy (Regex) để xác thực mật khẩu có độ dài tối thiểu là 8 ký tự, chứa ít nhất 1 chữ in hoa (`/[A-Z]/`), ít nhất 1 chữ thường (`/[a-z]/`), ít nhất 1 số (`/[0-9]/`) và ít nhất 1 ký tự đặc biệt (`/[^A-Za-z0-9]/`).
 5. **Kiểm tra độ dài số điện thoại chuẩn**:
    - Nếu bắt đầu bằng `0`: Độ dài phải chính xác là 10 ký tự số.
    - Nếu bắt đầu bằng `+84`: Độ dài phải chính xác là 12 ký tự (tính cả dấu `+`) và theo sau bởi các chữ số.
@@ -30,12 +32,12 @@ Tất cả các logic nghiệp vụ đã được hoàn thiện trong hai tệp:
 
 ### Bước 2: Đăng Nhập Tài Khoản (`POST /api/user/login`)
 1. **Truy vấn người dùng**: Tìm kiếm tài khoản trong DB theo `username` bằng truy vấn tham số hóa.
-2. **Kiểm tra sự tồn tại**: Nếu kết quả truy vấn rỗng, trả về thông báo lỗi cụ thể: `"Người dùng không tồn tại"` với mã trạng thái `400`.
+2. **Kiểm tra sự tồn tại**: Nếu kết quả truy vấn rỗng, trả về `BadRequestException`: `"Người dùng không tồn tại"`.
 3. **Kiểm tra mật khẩu**:
-   - Sử dụng hàm kiểm tra mật mã để sinh hash từ mật khẩu đăng nhập của người dùng và muối (`salt`) đã lưu trong DB. So sánh giá trị hash này với hash trong DB.
-   - Nếu không khớp, trả về thông báo lỗi cụ thể: `"Password sai"` với mã trạng thái `400`.
+   - Sử dụng phương thức kiểm tra mật mã trong `UserService` để sinh hash từ mật khẩu đăng nhập của người dùng và muối (`salt`) đã lưu trong DB. So sánh giá trị hash này với hash trong DB.
+   - Nếu không khớp, trả về `BadRequestException`: `"Password sai"`.
 4. **Tạo mã thông báo JWT**:
-   - Khi thông tin chính xác, hệ thống ký mã thông báo JWT (JSON Web Token) chứa `id`, `username`, và `role` của người dùng sử dụng chuỗi bí mật lấy từ tệp `credential.json`. Thời gian hết hạn là `1 ngày` (1d).
+   - Khi thông tin chính xác, hệ thống ký mã thông báo JWT (JSON Web Token) chứa `id`, `username`, và `role` của người dùng sử dụng chuỗi bí mật `jwtSecret`. Thời gian hết hạn là `1 ngày` (1d).
 5. **Trả về client**: Gửi về JWT cùng thông tin tài khoản của người dùng.
 
 ### Bước 3: Đăng Xuất Tài Khoản (`POST /api/user/logout`)
@@ -44,93 +46,69 @@ Tất cả các logic nghiệp vụ đã được hoàn thiện trong hai tệp:
 
 ---
 
-## 2. Đề Xuất Các Phương Án Xác Thực Cho Các Tính Năng Còn Lại
+## 2. Đề Xuất Các Phương Án Xác Thực Cho Các Tính Năng Còn Lại (NestJS AuthGuard)
 
-Để bảo vệ toàn bộ các tính năng khác trong dự án (News, Documents, Chatbot, Appointments) nhằm yêu cầu người dùng phải đăng nhập trước khi truy cập, phương án tối ưu nhất là sử dụng **Middleware Xác thực (Authentication Middleware)** trong Express.
+Để bảo vệ toàn bộ các tính năng khác trong dự án (News, Documents, Chatbot, Appointments) nhằm yêu cầu người dùng phải đăng nhập trước khi truy cập, phương án tối ưu nhất trong **NestJS** là sử dụng **AuthGuard / JwtAuthGuard**.
 
-### Phương Án: Tạo và Áp Dụng `authMiddleware`
+### Phương Án: Tạo và Áp Dụng `JwtAuthGuard` trong NestJS
 
-#### Bước 1: Tạo tệp Middleware mới `src/middlewares/auth.js`
-Tệp này sẽ chịu trách nhiệm chặn các yêu cầu, kiểm tra Header `Authorization`, giải mã JWT và kiểm tra tính hợp lệ.
+#### Bước 1: Tạo Guard mới `src/common/guards/jwt-auth.guard.ts`
+Guard này sẽ chịu trách nhiệm chặn các yêu cầu, kiểm tra Header `Authorization`, giải mã JWT và kiểm tra tính hợp lệ.
 
-```javascript
-const jwt = require('jsonwebtoken');
-const { jwtSecret } = require('../config/db');
+```typescript
+import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import * as jwt from 'jsonwebtoken';
+import { jwtSecret } from '../../database/database.provider';
 
-module.exports = (req, res, next) => {
-    // Lấy token từ header Authorization (định dạng: Bearer <token>)
-    const authHeader = req.headers['authorization'];
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest();
+    const authHeader = request.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 
     if (!token) {
-        return res.status(401).json({ error: 'Yêu cầu đăng nhập trước khi thực hiện hành động này.' });
+      throw new UnauthorizedException('Yêu cầu đăng nhập trước khi thực hiện hành động này.');
     }
 
     try {
-        // Xác thực chữ ký và giải mã JWT
-        const decoded = jwt.verify(token, jwtSecret);
-        
-        // Gắn thông tin người dùng đã xác thực vào object request
-        req.user = decoded;
-        
-        next(); // Cho phép request tiếp tục đi tới controller
+      const decoded = jwt.verify(token, jwtSecret);
+      request.user = decoded;
+      return true;
     } catch (err) {
-        return res.status(403).json({ error: 'Mã xác thực không hợp lệ hoặc đã hết hạn.' });
+      throw new UnauthorizedException('Mã xác thực không hợp lệ hoặc đã hết hạn.');
     }
-};
+  }
+}
 ```
 
-#### Bước 2: Tích hợp Middleware vào các Tuyến đường (Routes) cần bảo vệ
-Chúng ta chỉ cần thêm Middleware này vào trước các bộ xử lý controller trong tệp route tương ứng.
+#### Bước 2: Tích hợp Guard vào Controller hoặc Route handler bằng `@UseGuards()`
 
-##### Ví dụ bảo vệ toàn bộ tính năng Lịch hẹn trong `src/routes/appointments.js`:
-```javascript
-const express = require('express');
-const router = express.Router();
-const appointmentController = require('../controllers/appointmentController');
-const auth = require('../middlewares/auth'); // Import middleware xác thực
+##### Ví dụ bảo vệ toàn bộ tính năng Lịch hẹn trong `src/appointments/appointments.controller.ts`:
+```typescript
+import { Controller, Get, Post, Put, Delete, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
-// Yêu cầu đăng nhập đối với TẤT CẢ các hành động liên quan tới lịch hẹn
-router.use(auth); 
-
-router.get('/', appointmentController.getAllAppointments);
-router.get('/:id', appointmentController.getAppointmentById);
-router.post('/', appointmentController.createAppointment);
-router.put('/:id', appointmentController.updateAppointment);
-router.delete('/:id', appointmentController.deleteAppointment);
-
-module.exports = router;
+@UseGuards(JwtAuthGuard) // Bắt buộc đăng nhập cho TẤT CẢ endpoint trong AppointmentsController
+@Controller('appointments')
+export class AppointmentsController {
+  // ... các route handler
+}
 ```
 
-##### Ví dụ bảo vệ tính năng Chatbot AI trong `src/routes/chatbot.js`:
-```javascript
-const express = require('express');
-const router = express.Router();
-const chatbotController = require('../controllers/chatbotController');
-const auth = require('../middlewares/auth');
+##### Ví dụ bảo vệ tính năng Chatbot AI trong `src/chatbot/chatbot.controller.ts`:
+```typescript
+import { Controller, Post, Body, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
-// Chỉ cho phép người dùng đã đăng nhập trò chuyện với Chatbot
-router.post('/message', auth, chatbotController.sendMessage);
-
-module.exports = router;
-```
-
-##### Phân quyền truy cập nâng cao (RBAC - Role Based Access Control)
-Ta có thể mở rộng middleware để lọc quyền truy cập theo vai trò. Ví dụ chỉ cho phép Admin hoặc Staff quản lý Tin tức và Tài liệu pháp luật:
-
-```javascript
-// Middleware phân quyền
-const authorize = (roles = []) => {
-    return (req, res, next) => {
-        if (!req.user || (roles.length && !roles.includes(req.user.role))) {
-            return res.status(403).json({ error: 'Bạn không có quyền thực hiện hành động này.' });
-        }
-        next();
-    };
-};
-
-// Áp dụng trong src/routes/news.js
-router.post('/', auth, authorize(['admin', 'staff']), newsController.createNews);
+@Controller('chatbot')
+export class ChatbotController {
+  @UseGuards(JwtAuthGuard)
+  @Post('message')
+  sendMessage(@Body() dto: SendMessageDto) {
+    return this.chatbotService.sendMessage(dto);
+  }
+}
 ```
 
 ---
@@ -143,9 +121,9 @@ router.post('/', auth, authorize(['admin', 'staff']), newsController.createNews)
 * **Vấn đề**: Lưu JWT trong `localStorage` dễ bị tấn công đánh cắp token thông qua lỗ hổng XSS (Cross-Site Scripting).
 * **Giải pháp**: Gửi JWT qua Cookie với cờ `httpOnly: true`, `secure: true` (chỉ gửi qua HTTPS) và `sameSite: 'strict'`. Việc này khiến JavaScript phía client không thể đọc được cookie, triệt tiêu nguy cơ bị ăn cắp token qua XSS.
 
-### 2. Triển khai Giới hạn Tần suất Yêu cầu (Rate Limiting)
+### 2. Triển khai Giới hạn Tần suất Yêu cầu (Rate Limiting với `@nestjs/throttler`)
 * **Vấn đề**: Kẻ tấn công có thể thực hiện dò quét mật khẩu hàng loạt (Brute-Force Attack) vào các API đăng nhập hoặc đăng ký.
-* **Giải pháp**: Sử dụng thư viện như `express-rate-limit` để giới hạn số lượng request từ một địa chỉ IP (ví dụ: tối đa 5 lần đăng nhập sai trong 15 phút, nếu vượt quá sẽ tạm khóa IP).
+* **Giải pháp**: Sử dụng `@nestjs/throttler` để giới hạn số lượng request từ một địa chỉ IP (ví dụ: tối đa 5 lần đăng nhập sai trong 15 phút).
 
 ### 3. Cơ chế Khóa tài khoản tạm thời (Account Lockout)
 * **Giải pháp**: Thiết lập số lần đăng nhập sai tối đa cho tài khoản (ví dụ: 5 lần). Khi vượt quá, cột `isLocked` trong DB của tài khoản đó sẽ được đặt thành `true` trong vòng 30 phút, hoặc yêu cầu đặt lại mật khẩu qua email.

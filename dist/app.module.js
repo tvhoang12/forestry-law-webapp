@@ -11,12 +11,13 @@ const common_1 = require("@nestjs/common");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
 const database_module_1 = require("./database/database.module");
-const user_module_1 = require("./user/user.module");
-const auth_module_1 = require("./auth/auth.module");
-const appointments_module_1 = require("./appointments/appointments.module");
-const news_module_1 = require("./news/news.module");
-const documents_module_1 = require("./documents/documents.module");
-const chatbot_module_1 = require("./chatbot/chatbot.module");
+const user_module_1 = require("./Modules/user/user.module");
+const auth_module_1 = require("./Modules/auth/auth.module");
+const appointments_module_1 = require("./Modules/appointments/appointments.module");
+const news_module_1 = require("./Modules/news/news.module");
+const documents_module_1 = require("./Modules/documents/documents.module");
+const chatbot_module_1 = require("./Modules/chatbot/chatbot.module");
+const api_key_module_1 = require("./Modules/api-key/api-key.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -30,6 +31,7 @@ exports.AppModule = AppModule = __decorate([
             news_module_1.NewsModule,
             documents_module_1.DocumentsModule,
             chatbot_module_1.ChatbotModule,
+            api_key_module_1.ApiKeyModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [app_service_1.AppService],

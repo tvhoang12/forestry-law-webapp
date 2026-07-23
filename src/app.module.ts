@@ -2,12 +2,13 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
-import { UserModule } from './user/user.module';
-import { AuthModule } from './auth/auth.module';
-import { AppointmentsModule } from './appointments/appointments.module';
-import { NewsModule } from './news/news.module';
-import { DocumentsModule } from './documents/documents.module';
-import { ChatbotModule } from './chatbot/chatbot.module';
+import { UserModule } from './Modules/user/user.module';
+import { AuthModule } from './Modules/auth/auth.module';
+import { AppointmentsModule } from './Modules/appointments/appointments.module';
+import { NewsModule } from './Modules/news/news.module';
+import { DocumentsModule } from './Modules/documents/documents.module';
+import { ChatbotModule } from './Modules/chatbot/chatbot.module';
+import { ApiKeyModule } from './Modules/api-key/api-key.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ChatbotModule } from './chatbot/chatbot.module';
     NewsModule,
     DocumentsModule,
     ChatbotModule,
+    ApiKeyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,14 +1,17 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database/database.module';
-import { UserModule } from './Modules/user/user.module';
-import { AuthModule } from './Modules/auth/auth.module';
-import { AppointmentsModule } from './Modules/appointments/appointments.module';
-import { NewsModule } from './Modules/news/news.module';
-import { DocumentsModule } from './Modules/documents/documents.module';
-import { ChatbotModule } from './Modules/chatbot/chatbot.module';
-import { ApiKeyModule } from './Modules/api-key/api-key.module';
+import { UserModule } from './modules/user/user.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { NewsModule } from './modules/news/news.module';
+import { DocumentsModule } from './modules/documents/documents.module';
+import { ChatbotModule } from './modules/chatbot/chatbot.module';
+import { ApiKeyModule } from './modules/api-key/api-key.module';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
+import { AiExceptionFilter } from './common/filters/ai-exception.filter';
 
 @Module({
   imports: [
@@ -20,8 +23,15 @@ import { ApiKeyModule } from './Modules/api-key/api-key.module';
     DocumentsModule,
     ChatbotModule,
     ApiKeyModule,
+    SubscriptionModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_FILTER,
+      useClass: AiExceptionFilter,
+    },
+  ],
 })
 export class AppModule {}

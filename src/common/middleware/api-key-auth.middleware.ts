@@ -15,19 +15,24 @@ export class ApiKeyAuthMiddleware implements NestMiddleware {
     // 2. Reject if API key is missing
     if (!rawKey) {
       return res.status(HttpStatus.UNAUTHORIZED).json({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        error: 'Unauthorized',
-        message:
-          'API key is missing. Please provide a valid API key starting with "flapikey-" in Authorization (Bearer flapikey-...) or X-API-Key header.',
+        error: {
+          code: HttpStatus.UNAUTHORIZED,
+          message: 'API key is missing. Please provide a valid API key starting with "flapikey-" in Authorization (Bearer flapikey-...) or X-API-Key header.',
+          status: 'UNAUTHENTICATED',
+          details: [{ reason: 'MISSING_API_KEY', domain: 'forestry-law-ai' }],
+        },
       });
     }
 
     // 3. Reject if API key format is malformed (must start strictly with prefix 'flapikey-')
     if (!isValidApiKeyFormat(rawKey)) {
       return res.status(HttpStatus.UNAUTHORIZED).json({
-        statusCode: HttpStatus.UNAUTHORIZED,
-        error: 'Unauthorized',
-        message: 'Invalid API key format. API key must strictly start with prefix "flapikey-".',
+        error: {
+          code: HttpStatus.UNAUTHORIZED,
+          message: 'Invalid API key format. API key must strictly start with prefix "flapikey-".',
+          status: 'UNAUTHENTICATED',
+          details: [{ reason: 'INVALID_API_KEY_FORMAT', domain: 'forestry-law-ai' }],
+        },
       });
     }
 
@@ -36,10 +41,14 @@ export class ApiKeyAuthMiddleware implements NestMiddleware {
 
     if (!validation.isValid || !validation.keyRecord) {
       const statusCode = validation.statusCode || HttpStatus.UNAUTHORIZED;
+      const isExpired = validation.message?.toLowerCase().includes('expired');
       return res.status(statusCode).json({
-        statusCode,
-        error: statusCode === HttpStatus.FORBIDDEN ? 'Forbidden' : 'Unauthorized',
-        message: validation.message || 'Authentication failed.',
+        error: {
+          code: statusCode,
+          message: validation.message || 'Authentication failed.',
+          status: statusCode === HttpStatus.FORBIDDEN ? 'PERMISSION_DENIED' : 'UNAUTHENTICATED',
+          details: [{ reason: isExpired ? 'API_KEY_EXPIRED' : 'INVALID_API_KEY', domain: 'forestry-law-ai' }],
+        },
       });
     }
 

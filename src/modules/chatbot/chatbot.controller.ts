@@ -13,9 +13,15 @@ import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
 })
 @ApiHeader({
   name: 'Authorization',
-  description: 'Bearer authentication with prefix "Bearer flapikey-"',
+  description: 'Bearer authentication with prefix "Bearer flapikey-" or JWT token',
   required: false,
   example: 'Bearer flapikey-abc123def456789012345678901234567890123456789012',
+})
+@ApiHeader({
+  name: 'x-user-id',
+  description: 'Website User ID for web testing',
+  required: false,
+  example: '1',
 })
 @Controller('chatbot')
 export class ChatbotController {
@@ -23,18 +29,17 @@ export class ChatbotController {
 
   @Post('message')
   @ApiOperation({
-    summary: 'Send message to Forestry Law Chatbot AI (Requires valid API key)',
+    summary: 'Send message to Forestry Law Chatbot AI (Supports Website User & API Key)',
     description:
-      'Protected endpoint. Requests are intercepted and validated FIRST by ApiKeyAuthMiddleware. Must provide valid active API key starting with prefix "flapikey-".',
+      'Protected endpoint. Validates user daily query quota based on plan (Free: 10, Pro: 100, Premium: 1000, Business: Unlimited). Exceeding quota returns HTTP 429 RESOURCE_EXHAUSTED in Gemini API error format.',
   })
-  @ApiResponse({ status: 200, description: 'Chatbot AI response' })
+  @ApiResponse({ status: 200, description: 'Chatbot AI response with usage quota info' })
   @ApiResponse({ status: 400, description: 'Invalid payload input' })
-  @ApiResponse({
-    status: 401,
-    description: 'Unauthorized - API key missing or malformed prefix (does not start with "flapikey-")',
-  })
-  @ApiResponse({ status: 403, description: 'Forbidden - API key revoked or expired' })
-  sendMessage(@Body() dto: SendMessageDto, @Req() req: RequestWithApiKey) {
-    return this.chatbotService.sendMessage(dto, req.apiKey);
+  @ApiResponse({ status: 401, description: 'Unauthorized - Missing or invalid authentication' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Subscription or API key expired (SUBSCRIPTION_EXPIRED / API_KEY_EXPIRED)' })
+  @ApiResponse({ status: 429, description: 'Too Many Requests - Daily query quota exceeded (RESOURCE_EXHAUSTED)' })
+  sendMessage(@Body() dto: SendMessageDto, @Req() req: RequestWithApiKey & { user?: { id: number } }) {
+    const webUserId = (req.headers['x-user-id'] ? parseInt(req.headers['x-user-id'] as string, 10) : undefined) || req.user?.id;
+    return this.chatbotService.sendMessage(dto, req.apiKey, webUserId);
   }
 }

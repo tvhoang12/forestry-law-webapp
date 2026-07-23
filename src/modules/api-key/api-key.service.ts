@@ -71,7 +71,22 @@ export class ApiKeyService {
     await this.ensureTablesExist();
 
     const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
-    const expiresAtDate = dto.expiresAt ? new Date(dto.expiresAt) : null;
+    
+    // Enforce max 3 months (90 days) validity constraint
+    const maxExpiry = new Date();
+    maxExpiry.setDate(maxExpiry.getDate() + 90);
+
+    let expiresAtDate: Date;
+    if (dto.expiresAt) {
+      const requestedExpiry = new Date(dto.expiresAt);
+      if (requestedExpiry > maxExpiry) {
+        expiresAtDate = maxExpiry;
+      } else {
+        expiresAtDate = requestedExpiry;
+      }
+    } else {
+      expiresAtDate = maxExpiry; // Default to max 3 months
+    }
 
     const pool = await poolPromise;
     if (!pool) {

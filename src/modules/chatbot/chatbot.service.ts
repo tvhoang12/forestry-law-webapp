@@ -2,16 +2,32 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { apiKeys } from '../../database/database.provider';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
+import { SubscriptionService } from '../subscription/subscription.service';
 
 @Injectable()
 export class ChatbotService {
-  async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord) {
+  constructor(private readonly subscriptionService: SubscriptionService) {}
+
+  async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number) {
     const { message } = dto;
 
     if (!message) {
       throw new BadRequestException('Message is required');
     }
 
+    // 1. Determine User ID (either from Website JWT session or API Key)
+    let userId = webUserId || 1;
+    if (authenticatedKey) {
+      const parsedId = parseInt(authenticatedKey.developerId, 10);
+      if (!isNaN(parsedId)) {
+        userId = parsedId;
+      }
+    }
+
+    // 2. Validate Subscription and Daily Limit (throws AiQuotaException if quota exceeded or subscription expired)
+    const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
+
+    // 3. Process AI Chatbot response
     const geminiKey = apiKeys.gemini;
 
     if (geminiKey) {
@@ -44,8 +60,14 @@ export class ChatbotService {
     return {
       response: reply,
       apiKeyUsed: !!geminiKey,
-      authenticatedDeveloperId: authenticatedKey?.developerId || 'unknown',
+      authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
       authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
+      quota: {
+        plan: usageInfo.plan,
+        dailyLimit: usageInfo.dailyLimit === -1 ? 'unlimited' : usageInfo.dailyLimit,
+        usedToday: usageInfo.usedToday,
+        remaining: usageInfo.remaining,
+      },
     };
   }
 }

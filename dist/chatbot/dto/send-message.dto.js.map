@@ -1,1 +1,0 @@
-{"version":3,"file":"send-message.dto.js","sourceRoot":"","sources":["../../../src/chatbot/dto/send-message.dto.ts"],"names":[],"mappings":";;;;;;;;;;;;AAAA,6CAA8C;AAE9C,MAAa,cAAc;CAM1B;AAND,wCAMC;AADC;IAJC,IAAA,qBAAW,EAAC;QACX,WAAW,EAAE,mDAAmD;QAChE,OAAO,EAAE,yCAAyC;KACnD,CAAC;;+CACc"}

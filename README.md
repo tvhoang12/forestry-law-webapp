@@ -1,183 +1,293 @@
-# Forestry Law Web App Base
+﻿# ðŸŒ¿ Forestry Law Web App
 
-Dự án này cung cấp hệ thống cơ sở hoàn chỉnh bao gồm Backend (NestJS / TypeScript) kết nối SQL Server và Frontend Boilerplate (ReactJS / Vite).
+á»¨ng dá»¥ng há»— trá»£ tÆ° váº¥n Luáº­t LÃ¢m nghiá»‡p Viá»‡t Nam, tÃ­ch há»£p AI (Google Gemini), Ä‘Æ°á»£c xÃ¢y dá»±ng theo kiáº¿n trÃºc **monorepo** vá»›i 3 sub-project Ä‘á»™c láº­p:
 
----
-
-## 1. Công nghệ sử dụng
-- **Backend**: NestJS, Node.js, TypeScript, Express (thông qua `@nestjs/platform-express`)
-- **Frontend**: ReactJS, Vite, React Router DOM (dưới dạng các file shell boilerplate phục vụ phát triển tiếp)
-- **Database**: SQL Server (sử dụng thư viện `mssql` kết nối trực tiếp với NestJS qua `DatabaseModule` & `DatabaseProvider`)
-- **Tài liệu API**: Swagger UI tự động tạo tài liệu từ chú thích `@nestjs/swagger` tại endpoint `/api-docs`
-- **AI & RAG Pipeline**: Gemini AI Model, Milvus Vector Database, Neo4j Graph Database (với bộ kịch bản Python trong `src/luatlamnghiep`)
+| Sub-project | CÃ´ng nghá»‡ | Cá»•ng máº·c Ä‘á»‹nh |
+|-------------|-----------|---------------|
+| `backend/`  | NestJS + MSSQL | `:3000` |
+| `frontend/` | React + Vite | `:5173` |
+| `ai-engine/`| Python | â€” |
 
 ---
 
-## 2. Cấu trúc thư mục dự án
+## ðŸ“ Cáº¥u trÃºc Dá»± Ã¡n
 
-```text
-/forrestry_law_webapp
-│
-├── frontend/                  # Mã nguồn của ReactJS (Vite)
-│   ├── src/
-│   │   ├── components/        # Các thành phần giao diện chung
-│   │   │   ├── Navbar.jsx
-│   │   │   └── Footer.jsx
-│   │   ├── pages/             # Các trang giao diện ứng dụng
-│   │   │   ├── Home.jsx
-│   │   │   ├── Login.jsx
-│   │   │   ├── Register.jsx
-│   │   │   ├── Chatbot.jsx
-│   │   │   ├── News.jsx
-│   │   │   ├── LegalDocuments.jsx
-│   │   │   ├── Appointments.jsx
-│   │   │   └── AdminDashboard.jsx
-│   │   ├── App.jsx            # Điều hướng tuyến (React Router DOM)
-│   │   ├── main.jsx
-│   │   └── index.css
-│   ├── index.html
-│   ├── vite.config.js         # Cấu hình Vite & Proxy kết nối API
-│   └── package.json
-│
-├── src/                       # Mã nguồn NestJS Backend (TypeScript)
-│   ├── common/                # Shared utilities, Exception Filters, Guards, Middleware
-│   │   ├── exceptions/        # Custom Exception Classes (gemini.exception.ts, ai-quota.exception.ts)
-│   │   ├── filters/           # Exception Filters xử lý lỗi AI & Gemini
-│   │   ├── guards/            # Route Guards bảo vệ API (api-key.guard.ts, user-auth.guard.ts)
-│   │   ├── interfaces/        # Shared Interfaces (api-key.interface.ts)
-│   │   ├── middleware/        # Middlewares xác thực API Key
-│   │   └── utils/             # Helper utilities (tạo & mã hóa API Key)
-│   ├── database/              # Cấu hình & Provider kết nối SQL Server Connection Pool
-│   │   ├── database.module.ts
-│   │   └── database.provider.ts
-│   ├── luatlamnghiep/         # Dữ liệu & bộ kịch bản Python xử lý AI/RAG (Milvus, Neo4j, Gemini)
-│   │   ├── check_milvus.py
-│   │   ├── chunking.py
-│   │   ├── hybrid_gemini_cli.py
-│   │   ├── json_to_milvus.py
-│   │   ├── json_to_neo4j.py
-│   │   ├── luatlamnghiep_2026.json
-│   │   ├── luatlamnghiep_2026.md
-│   │   ├── pdf_to_markdown.py
-│   │   └── test_search.py
-│   ├── modules/               # Các NestJS Feature Modules
-│   │   ├── api-key/           # Quản lý, cấp phát và thu hồi API Key cho Developer
-│   │   ├── appointments/      # Quản lý đặt lịch hẹn với Luật sư
-│   │   ├── auth/              # Đăng nhập / Đăng ký hệ thống
-│   │   ├── chatbot/           # Trợ lý AI tư vấn Luật Lâm nghiệp (Gemini RAG)
-│   │   ├── documents/         # Quản lý & Tải về Văn bản pháp luật
-│   │   ├── news/              # Quản lý tin tức & bài viết pháp lý
-│   │   ├── subscription/      # Quản lý gói cước AI & giới hạn truy vấn người dùng
-│   │   └── user/              # Quản lý thông tin & phân quyền người dùng
-│   ├── app.controller.ts      # Controller chính của ứng dụng
-│   ├── app.module.ts          # Root Module tích hợp toàn bộ hệ thống NestJS
-│   ├── app.service.ts         # Service chính
-│   └── main.ts                # Entry point chính (ValidationPipe, Swagger, CORS, Port)
-│
-├── API_KEY_MODULE.md          # Tài liệu chi tiết module API Key Management
-├── credential.json            # Cấu hình tài khoản DB và API keys (không hardcode)
-├── database.sql               # File kịch bản tạo CSDL SQL Server ứng dụng (ForestryLawDB)
-├── explain_step.md            # Các bước giải thích triển khai dự án
-├── git_setup.md               # Hướng dẫn thiết lập Git
-├── nest-cli.json              # File cấu hình NestJS CLI
-├── package.json               # Các thư viện phụ thuộc của Backend (NestJS / TypeScript)
-├── tsconfig.json              # Cấu hình TypeScript compiler
-├── user.md                    # Hướng dẫn & tài liệu người dùng
-└── README.md                  # Hướng dẫn tổng quan dự án
+```
+forrestry_law_webapp/
+â”œâ”€â”€ backend/                    # NestJS API Server
+â”‚   â”œâ”€â”€ src/
+â”‚   â”‚   â”œâ”€â”€ app.module.ts
+â”‚   â”‚   â”œâ”€â”€ main.ts
+â”‚   â”‚   â”œâ”€â”€ core/
+â”‚   â”‚   â”‚   â””â”€â”€ database/       # Database module & provider (MSSQL)
+â”‚   â”‚   â”œâ”€â”€ common/             # Guards, Filters, Middleware, Utils
+â”‚   â”‚   â”‚   â”œâ”€â”€ exceptions/
+â”‚   â”‚   â”‚   â”œâ”€â”€ filters/
+â”‚   â”‚   â”‚   â”œâ”€â”€ guards/
+â”‚   â”‚   â”‚   â”œâ”€â”€ interfaces/
+â”‚   â”‚   â”‚   â”œâ”€â”€ middleware/
+â”‚   â”‚   â”‚   â””â”€â”€ utils/
+â”‚   â”‚   â””â”€â”€ modules/            # Feature modules
+â”‚   â”‚       â”œâ”€â”€ auth/
+â”‚   â”‚       â”œâ”€â”€ user/
+â”‚   â”‚       â”œâ”€â”€ chatbot/
+â”‚   â”‚       â”œâ”€â”€ appointments/
+â”‚   â”‚       â”œâ”€â”€ documents/
+â”‚   â”‚       â”œâ”€â”€ news/
+â”‚   â”‚       â”œâ”€â”€ api-key/
+â”‚   â”‚       â””â”€â”€ subscription/
+â”‚   â”œâ”€â”€ package.json
+â”‚   â”œâ”€â”€ tsconfig.json
+â”‚   â”œâ”€â”€ nest-cli.json
+â”‚   â””â”€â”€ .env.example
+â”‚
+â”œâ”€â”€ frontend/                   # React + Vite Web App
+â”‚   â”œâ”€â”€ src/
+â”‚   â”‚   â”œâ”€â”€ App.jsx
+â”‚   â”‚   â”œâ”€â”€ main.jsx
+â”‚   â”‚   â”œâ”€â”€ components/         # Shared components (Navbar, Footer)
+â”‚   â”‚   â”œâ”€â”€ pages/              # Shared pages (Home, AdminDashboard)
+â”‚   â”‚   â”œâ”€â”€ features/           # Feature-driven modules
+â”‚   â”‚   â”‚   â”œâ”€â”€ auth/pages/     # Login, Register
+â”‚   â”‚   â”‚   â”œâ”€â”€ chatbot/pages/
+â”‚   â”‚   â”‚   â”œâ”€â”€ appointments/pages/
+â”‚   â”‚   â”‚   â”œâ”€â”€ documents/pages/
+â”‚   â”‚   â”‚   â””â”€â”€ news/pages/
+â”‚   â”‚   â””â”€â”€ services/
+â”‚   â”‚       â””â”€â”€ api.js          # Axios instance (cáº¥u hÃ¬nh chung)
+â”‚   â”œâ”€â”€ package.json
+â”‚   â”œâ”€â”€ vite.config.js
+â”‚   â””â”€â”€ .env.example
+â”‚
+â”œâ”€â”€ ai-engine/                  # Python AI Scripts
+â”‚   â”œâ”€â”€ scripts/                # Xá»­ lÃ½ dá»¯ liá»‡u (chunking, import DB)
+â”‚   â”‚   â”œâ”€â”€ chunking.py
+â”‚   â”‚   â”œâ”€â”€ pdf_to_markdown.py
+â”‚   â”‚   â”œâ”€â”€ json_to_milvus.py
+â”‚   â”‚   â”œâ”€â”€ json_to_neo4j.py
+â”‚   â”‚   â””â”€â”€ hybrid_gemini_cli.py
+â”‚   â”œâ”€â”€ data/                   # Dá»¯ liá»‡u luáº­t (JSON, Markdown)
+â”‚   â”‚   â”œâ”€â”€ luatlamnghiep_2026.json
+â”‚   â”‚   â””â”€â”€ luatlamnghiep_2026.md
+â”‚   â”œâ”€â”€ tests/                  # Test scripts
+â”‚   â”‚   â”œâ”€â”€ test_search.py
+â”‚   â”‚   â””â”€â”€ check_milvus.py
+â”‚   â””â”€â”€ requirements.txt
+â”‚
+â”œâ”€â”€ docs/                       # TÃ i liá»‡u dá»± Ã¡n
+â”‚   â”œâ”€â”€ API_KEY_MODULE.md
+â”‚   â”œâ”€â”€ explain_step.md
+â”‚   â”œâ”€â”€ git_setup.md
+â”‚   â””â”€â”€ user.md
+â”‚
+â”œâ”€â”€ database/
+â”‚   â””â”€â”€ database.sql            # SQL schema & seed data
+â”‚
+â”œâ”€â”€ credential.json             # âš ï¸ KHÃ”NG commit (xem .gitignore)
+â”œâ”€â”€ .env.example                # HÆ°á»›ng dáº«n env root
+â”œâ”€â”€ .gitignore
+â””â”€â”€ README.md
 ```
 
 ---
 
-## 3. Chi tiết các tính năng
+## ðŸš€ CÃ i Ä‘áº·t vÃ  Khá»Ÿi cháº¡y
 
-### 1. Quản lý Đăng Nhập/Đăng Ký (`/auth` & `/user`)
-- **Đăng ký (`/auth/signup` hoặc `/user/register`) & Đăng nhập (`/auth/signin` hoặc `/user/login`)**: Hỗ trợ đăng ký và đăng nhập tài khoản người dùng/khách hàng.
-- **Phân quyền**: Chỉ tài khoản Admin mới có quyền tạo thêm tài khoản cho Luật sư và Nhân viên thông qua các API quản trị.
+### YÃªu cáº§u há»‡ thá»‘ng
 
-### 2. Quản lý Người dùng (`/user`)
-- Cung cấp các API CRUD đầy đủ (`GET`, `POST`, `PUT`, `DELETE`) để quản lý thông tin tài khoản người dùng trong hệ thống.
-
-### 3. Chatbot Trợ lý AI Lâm Nghiệp (`/chatbot`)
-- Endpoint `POST /chatbot/message` hỗ trợ tư vấn tự động về pháp luật lâm nghiệp.
-- Tích hợp xác thực qua **API Key** (`X-API-Key` hoặc `Authorization: Bearer flapikey-...`) dành cho Developer hoặc **User ID** dành cho ứng dụng Web.
-- Kiểm tra Quota giới hạn câu hỏi hằng ngày theo gói cước (Free: 10 câu, Pro: 100 câu, Premium: 1000 câu, Business: Không giới hạn). Khi quá Quota sẽ trả lỗi HTTP 429 `RESOURCE_EXHAUSTED`.
-
-### 4. Quản lý API Key Developer (`/api-keys`)
-- Cấp phát API Key định dạng `flapikey-...` cho lập trình viên (`POST /api-keys/generate`).
-- Tra cứu danh sách Key theo Developer (`GET /api-keys/developer/:developerId`), thu hồi Key (`POST /api-keys/:id/revoke`), xóa Key (`DELETE /api-keys/:id`) và xem nhật ký sử dụng API (`GET /api-keys/logs`).
-
-### 5. Quản lý Gói cước AI (`/subscription`)
-- Tra cứu bảng gói cước cá nhân & doanh nghiệp (`GET /subscription/plans`).
-- Kiểm tra gói cước hiện tại & số lượt hỏi còn lại trong ngày (`GET /subscription/my-plan`).
-- Cho phép người dùng thực hiện nâng cấp gói cước (`POST /subscription/upgrade`).
-
-### 6. Tin tức hãng luật (`/news`)
-- Quản lý các bài viết tin tức pháp lý lâm nghiệp và thông tin hãng luật (`GET`, `POST`, `PUT`, `DELETE`).
-
-### 7. Văn bản pháp luật (`/documents`)
-- Danh mục chứa các chỉ thị, thông tư, nghị định về lâm nghiệp.
-- Cho phép tải tài liệu PDF trực tiếp qua API `/documents/:id/download`.
-
-### 8. Đặt lịch hẹn với Luật sư (`/appointments`)
-- Quản lý đặt lịch tư vấn trực tuyến với luật sư. Kết nối và lưu trữ trực tiếp vào SQL Server database (`Appointments`).
-
-### 9. Bộ kịch bản xử lý Tri thức AI (`src/luatlamnghiep`)
-- Chứa toàn bộ dữ liệu Luật Lâm Nghiệp 2026 dạng JSON & Markdown (`luatlamnghiep_2026.json`, `luatlamnghiep_2026.md`).
-- Các kịch bản Python hỗ trợ pipeline RAG: chuyển đổi PDF sang Markdown (`pdf_to_markdown.py`), phân đoạn đoạn văn (`chunking.py`), nhập dữ liệu vector vào Milvus DB (`json_to_milvus.py`), xây dựng đồ thị tri thức Neo4j (`json_to_neo4j.py`), và CLI tìm kiếm kết hợp Hybrid Search (`hybrid_gemini_cli.py`).
+- **Node.js** â‰¥ 18.x
+- **npm** â‰¥ 9.x
+- **Python** â‰¥ 3.10 (chá»‰ cho `ai-engine/`)
+- **SQL Server** (MSSQL) â€” local hoáº·c Azure
 
 ---
 
-## 4. Hướng dẫn cài đặt và khởi chạy
+### 1. ðŸ–¥ï¸ Backend (NestJS)
 
-### Bước 1: Thiết lập Cơ sở dữ liệu SQL Server
-1. Đảm bảo SQL Server của bạn đang hoạt động.
-2. **Cơ sở dữ liệu Ứng dụng (`ForestryLawDB`)**:
-   - Tạo database mới tên là `ForestryLawDB`.
-   - Thực thi toàn bộ câu lệnh trong tệp [database.sql](file:///c:/Users/hh950/Documents/Nodejs/forrestry_law_webapp/database.sql) để khởi tạo các bảng dữ liệu (`Users`, `News`, `LegalDocuments`, `Appointments`, `ApiKeys`, `ApiKeyLogs`, `Subscriptions`, `DailyUsageLogs`, v.v.).
+```bash
+# Di chuyá»ƒn vÃ o thÆ° má»¥c backend
+cd backend
 
-### Bước 2: Cập nhật thông tin kết nối (`credential.json`)
-Sửa đổi các thông số đăng nhập SQL Server và API Key tại [credential.json](file:///c:/Users/hh950/Documents/Nodejs/forrestry_law_webapp/credential.json):
+# CÃ i Ä‘áº·t dependencies
+npm install
+
+# Táº¡o file cáº¥u hÃ¬nh tá»« máº«u
+cp .env.example .env
+# Chá»‰nh sá»­a .env vá»›i thÃ´ng tin DB, JWT, Gemini API key
+
+# Hoáº·c: táº¡o credential.json (legacy format)
+# {
+#   "database": { "server": "...", "user": "...", "password": "...", "database": "..." },
+#   "jwt": { "secret": "your_secret" },
+#   "apiKeys": { "gemini": "your_gemini_key" }
+# }
+
+# Cháº¡y development server
+npm run dev
+
+# Server sáº½ khá»Ÿi Ä‘á»™ng táº¡i:
+# ðŸš€ http://localhost:3000
+# ðŸ“š http://localhost:3000/api-docs  (Swagger UI)
+```
+
+**Scripts Backend:**
+
+| Script | MÃ´ táº£ |
+|--------|-------|
+| `npm run dev` | Cháº¡y vá»›i ts-node (development) |
+| `npm run build` | Compile TypeScript â†’ `dist/` |
+| `npm run start:prod` | Cháº¡y báº£n production Ä‘Ã£ build |
+
+---
+
+### 2. ðŸŒ Frontend (React + Vite)
+
+```bash
+# Di chuyá»ƒn vÃ o thÆ° má»¥c frontend
+cd frontend
+
+# CÃ i Ä‘áº·t dependencies
+npm install
+
+# Táº¡o file cáº¥u hÃ¬nh tá»« máº«u
+cp .env.example .env
+# Chá»‰nh sá»­a VITE_API_BASE_URL náº¿u backend cháº¡y port khÃ¡c
+
+# Cháº¡y development server
+npm run dev
+
+# Frontend sáº½ khá»Ÿi Ä‘á»™ng táº¡i:
+# ðŸŒ http://localhost:5173
+```
+
+> **LÆ°u Ã½:** Vite proxy Ä‘Ã£ Ä‘Æ°á»£c cáº¥u hÃ¬nh Ä‘á»ƒ forward `/api/*` â†’ `http://localhost:3000`. KhÃ´ng cáº§n CORS config thÃªm.
+
+**Scripts Frontend:**
+
+| Script | MÃ´ táº£ |
+|--------|-------|
+| `npm run dev` | Vite dev server vá»›i HMR |
+| `npm run build` | Build production â†’ `dist/` |
+| `npm run preview` | Preview báº£n build production |
+
+---
+
+### 3. ðŸ AI Engine (Python)
+
+```bash
+# Di chuyá»ƒn vÃ o thÆ° má»¥c ai-engine
+cd ai-engine
+
+# Táº¡o virtual environment
+python -m venv .venv
+
+# KÃ­ch hoáº¡t venv
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
+
+# CÃ i Ä‘áº·t dependencies
+pip install -r requirements.txt
+
+# Cháº¡y scripts xá»­ lÃ½ dá»¯ liá»‡u (vÃ­ dá»¥):
+python scripts/chunking.py
+python scripts/json_to_milvus.py
+python scripts/hybrid_gemini_cli.py
+
+# Cháº¡y tests:
+python tests/test_search.py
+python tests/check_milvus.py
+```
+
+---
+
+## âš™ï¸ Cáº¥u hÃ¬nh
+
+### `credential.json` (Backend)
+
+File nÃ y chá»©a thÃ´ng tin nháº¡y cáº£m, **khÃ´ng Ä‘Æ°á»£c commit lÃªn Git**. Äáº·t táº¡i `backend/credential.json`:
+
 ```json
 {
   "database": {
     "server": "localhost",
-    "port": 1433,
     "user": "sa",
-    "password": "Mật_Khẩu_Của_Bạn",
-    "database": "ForestryLawDB",
+    "password": "your_password",
+    "database": "forestry_law_db",
     "options": {
       "encrypt": true,
       "trustServerCertificate": true
     }
   },
   "jwt": {
-    "secret": "your_jwt_secret_key_here",
-    "expiresIn": "1d"
+    "secret": "your_jwt_secret_at_least_32_characters"
   },
   "apiKeys": {
-    "gemini": "mã_khóa_api_nếu_có"
+    "gemini": "your_google_gemini_api_key"
   }
 }
 ```
 
-### Bước 3: Chạy ứng dụng Backend
-Tại thư mục gốc dự án, thực hiện:
-```bash
-npm install
-npm run dev
-```
-Server NestJS Backend sẽ khởi chạy tại `http://localhost:3000`.
+### Database Setup
 
-### Bước 4: Chạy ứng dụng Frontend
-Di chuyển tới thư mục `frontend` và thực hiện:
 ```bash
-cd frontend
-npm install
-npm run dev
+# Táº¡o database tá»« schema
+sqlcmd -S localhost -U sa -P your_password -i database/database.sql
 ```
-Giao diện ReactJS/Vite sẽ chạy ở cổng `http://localhost:5173`. Các yêu cầu API từ giao diện sẽ được tự động proxy tới Backend server.
 
-### Bước 5: Xem tài liệu Swagger API
-Sau khi Backend khởi chạy thành công, truy cập giao diện tương tác Swagger API tại:
-[http://localhost:3000/api-docs](http://localhost:3000/api-docs)
+---
+
+## ðŸ”Œ API Endpoints
+
+Xem Ä‘áº§y Ä‘á»§ táº¡i Swagger UI: **http://localhost:3000/api-docs**
+
+| Module | Base Path | MÃ´ táº£ |
+|--------|-----------|-------|
+| Auth | `/api/auth` | ÄÄƒng kÃ½, Ä‘Äƒng nháº­p |
+| User | `/api/users` | Quáº£n lÃ½ ngÆ°á»i dÃ¹ng |
+| Chatbot | `/api/chatbot` | TÆ° váº¥n luáº­t AI (Gemini) |
+| Appointments | `/api/appointments` | Äáº·t lá»‹ch tÆ° váº¥n |
+| Documents | `/api/documents` | VÄƒn báº£n phÃ¡p luáº­t |
+| News | `/api/news` | Tin tá»©c lÃ¢m nghiá»‡p |
+| API Keys | `/api/api-keys` | Quáº£n lÃ½ Developer API Keys |
+| Subscription | `/api/subscriptions` | GÃ³i Ä‘Äƒng kÃ½ dá»‹ch vá»¥ |
+
+---
+
+## ðŸ“– TÃ i liá»‡u Bá»• sung
+
+- [API Key Module](docs/API_KEY_MODULE.md) â€” HÆ°á»›ng dáº«n táº¡o vÃ  sá»­ dá»¥ng API Key
+- [User Guide](docs/user.md) â€” HÆ°á»›ng dáº«n sá»­ dá»¥ng cho end-user
+- [Git Setup](docs/git_setup.md) â€” Cáº¥u hÃ¬nh Git repository
+- [Explain Steps](docs/explain_step.md) â€” Giáº£i thÃ­ch cÃ¡c bÆ°á»›c triá»ƒn khai
+
+---
+
+## ðŸ›¡ï¸ Báº£o máº­t
+
+- `credential.json` vÃ  `.env` Ä‘Ã£ Ä‘Æ°á»£c thÃªm vÃ o `.gitignore`
+- KhÃ´ng bao giá» commit API keys hay máº­t kháº©u lÃªn repository
+- Sá»­ dá»¥ng `.env.example` lÃ m template vÃ  Ä‘iá»n giÃ¡ trá»‹ thá»±c vÃ o `.env` (khÃ´ng commit)
+- API Key cá»§a developer pháº£i báº¯t Ä‘áº§u báº±ng prefix `flapikey-`
+
+---
+
+## ðŸ—ï¸ Kiáº¿n trÃºc
+
+```
+Browser (5173)
+    â”‚ /api/* proxy
+    â–¼
+NestJS Backend (3000)
+    â”‚ reads JSON data
+    â–¼
+ai-engine/data/luatlamnghiep_2026.json
+    â”‚ queries
+    â–¼
+SQL Server (MSSQL)
+    â”‚ AI calls
+    â–¼
+Google Gemini API
+```
 

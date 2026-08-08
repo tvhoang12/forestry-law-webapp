@@ -1,0 +1,99 @@
+import json
+import re
+from neo4j import GraphDatabase
+
+# 1. Cấu hình kết nối tới Neo4j (Đảm bảo Docker Neo4j đang chạy)
+URI = "bolt://localhost:7687"
+AUTH = ("neo4j", "password123")
+
+# Hàm phụ trợ để sinh ID tự động từ tên Chương/Điều
+def extract_id(prefix, text):
+    if not text: return f"{prefix}_unknown"
+    if prefix == "C":
+        match = re.search(r'Chương\s+([IVXLCDM]+)', text, re.IGNORECASE)
+    else:
+        match = re.search(r'Điều\s+(\d+[a-z]?)', text, re.IGNORECASE)
+        
+    if match:
+        return f"{prefix}_{match.group(1)}"
+    return f"{prefix}_unknown"
+
+def build_knowledge_graph(json_path):
+    print(f"⏳ Bước 1: Đọc file dữ liệu phẳng từ: {json_path}")
+    with open(json_path, 'r', encoding='utf-8') as f:
+        chunks = json.load(f)  # Đây là mảng phẳng (List) từ file chunking của bạn
+
+    print("⏳ Bước 2: Kết nối tới Neo4j...")
+    driver = GraphDatabase.driver(URI, auth=AUTH)
+
+    def execute_query(query, parameters=None):
+        with driver.session() as session:
+            session.run(query, parameters)
+
+    print("⏳ Bước 3: Dọn dẹp dữ liệu cũ...")
+    execute_query("MATCH (n) DETACH DELETE n")
+
+    print("⏳ Bước 4: Tạo Node gốc (LUẬT)...")
+    execute_query("""
+    MERGE (l:Luat {id: 'L_01'})
+    SET l.ten_luat = 'Luật Lâm nghiệp VBHN 2026', l.so_hieu = '68/VBHN-VPQH'
+    """)
+
+    print("⏳ Bước 5: Bóc tách List phẳng và xây dựng Đồ thị (Neo4j MERGE)...")
+    for chunk in chunks:
+        chapter = chunk.get("chapter", "")
+        article = chunk.get("article", "")
+        clause_id = chunk.get("clause_id", "")
+        search_text = chunk.get("search_text", "")
+        parent_context = chunk.get("parent_context", "")
+
+        # Tự động sinh ID để liên kết
+        chuong_id = extract_id("C", chapter)
+        dieu_id = extract_id("D", article)
+        khoan_id = f"{dieu_id}_K_{clause_id}" if clause_id != "Phần dẫn" else f"{dieu_id}_K_PhanDan"
+
+        # TẠO/TÌM CHƯƠNG VÀ LINK TỚI LUẬT
+        # Lệnh MERGE giúp Neo4j tự hiểu: Nếu Chương này đã tạo rồi thì bỏ qua, chưa có thì tạo mới
+        query_chuong = """
+        MATCH (l:Luat {id: 'L_01'})
+        MERGE (c:Chuong {id: $chuong_id})
+        ON CREATE SET c.ten_chuong = $ten_chuong
+        MERGE (c)-[:THUOC_LUAT]->(l)
+        """
+        if chapter: # Chỉ tạo nếu có tên Chương
+            execute_query(query_chuong, {"chuong_id": chuong_id, "ten_chuong": chapter})
+
+        # TẠO/TÌM ĐIỀU VÀ LINK TỚI CHƯƠNG
+        query_dieu = """
+        MATCH (c:Chuong {id: $chuong_id})
+        MERGE (d:Dieu {id: $dieu_id})
+        ON CREATE SET d.ten_dieu = $ten_dieu, d.parent_context = $parent_context
+        MERGE (d)-[:THUOC_CHUONG]->(c)
+        """
+        execute_query(query_dieu, {
+            "chuong_id": chuong_id if chapter else "C_unknown", 
+            "dieu_id": dieu_id, 
+            "ten_dieu": article, 
+            "parent_context": parent_context
+        })
+
+        # TẠO KHOẢN VÀ LINK TỚI ĐIỀU
+        query_khoan = """
+        MATCH (d:Dieu {id: $dieu_id})
+        MERGE (k:Khoan {id: $khoan_id})
+        ON CREATE SET k.so_khoan = $so_khoan, k.search_text = $search_text
+        MERGE (k)-[:THUOC_DIEU]->(d)
+        """
+        execute_query(query_khoan, {
+            "dieu_id": dieu_id, 
+            "khoan_id": khoan_id, 
+            "so_khoan": clause_id, 
+            "search_text": search_text
+        })
+
+    driver.close()
+    print("✅ HOÀN TẤT! Đã bóc tách List JSON thành Mạng lưới Đồ thị trên Neo4j.")
+
+if __name__ == "__main__":
+    # Đọc chính xác file json sinh ra từ đoạn code của bạn
+    build_knowledge_graph("luatlamnghiep_2026.json")

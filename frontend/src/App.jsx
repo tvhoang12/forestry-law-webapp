@@ -2,14 +2,16 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+// Shared pages
 import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Chatbot from './pages/Chatbot';
-import News from './pages/News';
-import LegalDocuments from './pages/LegalDocuments';
-import Appointments from './pages/Appointments';
 import AdminDashboard from './pages/AdminDashboard';
+// Feature-driven pages
+import Login from './features/auth/pages/Login';
+import Register from './features/auth/pages/Register';
+import Chatbot from './features/chatbot/pages/Chatbot';
+import News from './features/news/pages/News';
+import LegalDocuments from './features/documents/pages/LegalDocuments';
+import Appointments from './features/appointments/pages/Appointments';
 
 function App() {
   return (

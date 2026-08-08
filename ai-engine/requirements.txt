@@ -1,0 +1,18 @@
+﻿# AI Engine Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Vector Database
+pymilvus>=2.3.0
+
+# Graph Database
+neo4j>=5.0.0
+
+# PDF Processing
+pymupdf>=1.23.0
+# or: pdfplumber>=0.10.0
+
+# Google Gemini AI (CLI mode)
+google-generativeai>=0.8.0
+
+# Utilities
+python-dotenv>=1.0.0

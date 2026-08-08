@@ -1,6 +1,6 @@
 import { Injectable, NestMiddleware, HttpStatus } from '@nestjs/common';
 import { Response, NextFunction } from 'express';
-import { ApiKeyService } from '../../Modules/api-key/api-key.service';
+import { ApiKeyService } from '../../modules/api-key/api-key.service';
 import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.util';
 import { RequestWithApiKey } from '../interfaces/api-key.interface';
 

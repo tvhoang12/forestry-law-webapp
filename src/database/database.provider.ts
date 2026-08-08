@@ -4,7 +4,10 @@ import * as path from 'path';
 
 export const loadCredentials = () => {
   try {
-    const filePath = path.join(__dirname, '../../credential.json');
+    let filePath = path.join(__dirname, '../../credential.json');
+    if (!fs.existsSync(filePath)) {
+      filePath = path.join(process.cwd(), 'credential.json');
+    }
     const fileContent = fs.readFileSync(filePath, 'utf-8');
     return JSON.parse(fileContent);
   } catch (error: any) {

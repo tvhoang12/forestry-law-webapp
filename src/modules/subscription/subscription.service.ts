@@ -73,12 +73,12 @@ export class SubscriptionService {
       if (!pool) return;
 
       await pool.request().query(`
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='UserSubscriptions' AND xtype='U')
+        IF OBJECT_ID(N'[dbo].[UserSubscriptions]', N'U') IS NULL
         BEGIN
           CREATE TABLE UserSubscriptions (
             id INT IDENTITY(1,1) PRIMARY KEY,
             userId INT NOT NULL UNIQUE,
-            plan NVARCHAR(20) NOT NULL DEFAULT 'free',
+            [plan] NVARCHAR(20) NOT NULL DEFAULT 'free',
             planType NVARCHAR(20) NOT NULL DEFAULT 'personal',
             monthlyPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             dailyQueryLimit INT NOT NULL DEFAULT 10,
@@ -91,7 +91,7 @@ export class SubscriptionService {
           CREATE INDEX IX_UserSubscriptions_userId ON UserSubscriptions(userId);
         END;
 
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='UserDailyUsage' AND xtype='U')
+        IF OBJECT_ID(N'[dbo].[UserDailyUsage]', N'U') IS NULL
         BEGIN
           CREATE TABLE UserDailyUsage (
             id INT IDENTITY(1,1) PRIMARY KEY,
@@ -116,21 +116,22 @@ export class SubscriptionService {
   async getUserSubscription(userId: number): Promise<UserSubscriptionRecord> {
     await this.ensureTablesExist();
 
+    const freeConfig = SubscriptionService.PLANS.free;
+    const defaultRecord: UserSubscriptionRecord = {
+      id: Date.now(),
+      userId,
+      plan: freeConfig.plan,
+      planType: freeConfig.planType,
+      monthlyPrice: freeConfig.price,
+      dailyQueryLimit: freeConfig.dailyLimit,
+      status: 'active',
+      startDate: new Date(),
+      expiresAt: null,
+    };
+
     const pool = await poolPromise;
     if (!pool) {
       if (!this.inMemorySubscriptions.has(userId)) {
-        const freeConfig = SubscriptionService.PLANS.free;
-        const defaultRecord: UserSubscriptionRecord = {
-          id: Date.now(),
-          userId,
-          plan: freeConfig.plan,
-          planType: freeConfig.planType,
-          monthlyPrice: freeConfig.price,
-          dailyQueryLimit: freeConfig.dailyLimit,
-          status: 'active',
-          startDate: new Date(),
-          expiresAt: null,
-        };
         this.inMemorySubscriptions.set(userId, defaultRecord);
       }
       return this.inMemorySubscriptions.get(userId)!;
@@ -144,7 +145,6 @@ export class SubscriptionService {
 
       if (result.recordset.length === 0) {
         // Create default free subscription
-        const freeConfig = SubscriptionService.PLANS.free;
         const insertRes = await pool
           .request()
           .input('userId', sql.Int, userId)
@@ -154,7 +154,7 @@ export class SubscriptionService {
           .input('dailyQueryLimit', sql.Int, freeConfig.dailyLimit)
           .input('status', sql.NVarChar, 'active')
           .query(`
-            INSERT INTO UserSubscriptions (userId, plan, planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
+            INSERT INTO UserSubscriptions (userId, [plan], planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
             OUTPUT INSERTED.*
             VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, @status, GETDATE(), NULL)
           `);
@@ -164,8 +164,12 @@ export class SubscriptionService {
 
       return result.recordset[0];
     } catch (error: any) {
-      console.error('Error getting user subscription:', error.message);
-      throw new InternalServerErrorException('Không thể kết nối hoặc truy vấn dữ liệu gói cước.');
+      console.warn('DB query error in getUserSubscription (falling back to default free plan):', error.message);
+      // Fallback in-memory record so user requests succeed seamlessly
+      if (!this.inMemorySubscriptions.has(userId)) {
+        this.inMemorySubscriptions.set(userId, defaultRecord);
+      }
+      return this.inMemorySubscriptions.get(userId)!;
     }
   }
 
@@ -208,7 +212,7 @@ export class SubscriptionService {
         IF EXISTS (SELECT 1 FROM UserSubscriptions WHERE userId = @userId)
         BEGIN
           UPDATE UserSubscriptions
-          SET plan = @plan,
+          SET [plan] = @plan,
               planType = @planType,
               monthlyPrice = @monthlyPrice,
               dailyQueryLimit = @dailyQueryLimit,
@@ -221,7 +225,7 @@ export class SubscriptionService {
         END
         ELSE
         BEGIN
-          INSERT INTO UserSubscriptions (userId, plan, planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
+          INSERT INTO UserSubscriptions (userId, [plan], planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
           OUTPUT INSERTED.*
           VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, 'active', @startDate, @expiresAt);
         END

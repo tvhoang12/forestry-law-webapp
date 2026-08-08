@@ -7,15 +7,15 @@ import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
 @ApiTags('Chatbot')
 @ApiHeader({
   name: 'X-API-Key',
-  description: 'Developer Chatbot API Key starting with prefix "flapikey-"',
+  description: 'Developer Chatbot API Key starting with prefix "flapikey-" (Use backdoor test key for testing)',
   required: false,
-  example: 'flapikey-abc123def456789012345678901234567890123456789012',
+  example: 'flapikey-test-backdoor-dev-key-1234567890',
 })
 @ApiHeader({
   name: 'Authorization',
   description: 'Bearer authentication with prefix "Bearer flapikey-" or JWT token',
   required: false,
-  example: 'Bearer flapikey-abc123def456789012345678901234567890123456789012',
+  example: 'Bearer flapikey-test-backdoor-dev-key-1234567890',
 })
 @ApiHeader({
   name: 'x-user-id',

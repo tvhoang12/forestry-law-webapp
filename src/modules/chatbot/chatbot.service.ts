@@ -1,12 +1,174 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { apiKeys } from '../../database/database.provider';
+import * as fs from 'fs';
+import * as path from 'path';
+import { apiKeys, loadCredentials } from '../../database/database.provider';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
 
+interface LawChunk {
+  chapter: string;
+  article: string;
+  clause_id: string;
+  search_text: string;
+  parent_context: string;
+}
+
 @Injectable()
 export class ChatbotService {
-  constructor(private readonly subscriptionService: SubscriptionService) {}
+  private lawData: LawChunk[] = [];
+  private lawDataLoaded = false;
+
+  constructor(private readonly subscriptionService: SubscriptionService) {
+    this.loadLawData();
+  }
+
+  /**
+   * Loads legal data JSON from src/luatlamnghiep/luatlamnghiep_2026.json
+   */
+  private loadLawData() {
+    if (this.lawDataLoaded) return;
+    try {
+      const pathsToTry = [
+        path.join(__dirname, '../../luatlamnghiep/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'src/luatlamnghiep/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'dist/luatlamnghiep/luatlamnghiep_2026.json'),
+      ];
+
+      for (const p of pathsToTry) {
+        if (fs.existsSync(p)) {
+          const raw = fs.readFileSync(p, 'utf-8');
+          this.lawData = JSON.parse(raw);
+          this.lawDataLoaded = true;
+          console.log(`Loaded ${this.lawData.length} law entries from ${p}`);
+          break;
+        }
+      }
+    } catch (err: any) {
+      console.error('Failed to load luatlamnghiep_2026.json:', err.message);
+    }
+  }
+
+  /**
+   * Simple keyword/score matching to retrieve top relevant law articles for prompt context
+   */
+  private retrieveRelevantContext(userQuestion: string, topK = 4): string {
+    if (!this.lawData || this.lawData.length === 0) {
+      return '';
+    }
+
+    const keywords = userQuestion
+      .toLowerCase()
+      .replace(/[^\w\s\u00C0-\u024F\u1EA0-\u1EF9]/g, ' ')
+      .split(/\s+/)
+      .filter((k) => k.length > 1);
+
+    if (keywords.length === 0) {
+      return '';
+    }
+
+    const scoredMap = new Map<string, { article: string; chapter: string; context: string; score: number }>();
+
+    for (const item of this.lawData) {
+      const searchTextLower = item.search_text ? item.search_text.toLowerCase() : '';
+      const parentContextLower = item.parent_context ? item.parent_context.toLowerCase() : '';
+
+      let score = 0;
+      for (const kw of keywords) {
+        if (searchTextLower.includes(kw)) score += 2;
+        if (parentContextLower.includes(kw)) score += 1;
+      }
+
+      if (score > 0) {
+        const key = item.article;
+        const existing = scoredMap.get(key);
+        if (!existing || existing.score < score) {
+          scoredMap.set(key, {
+            article: item.article,
+            chapter: item.chapter,
+            context: item.parent_context,
+            score,
+          });
+        }
+      }
+    }
+
+    const sorted = Array.from(scoredMap.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK);
+
+    if (sorted.length === 0) {
+      // Fallback: Return first 2 articles if no keyword match
+      const fallbackArticles = this.lawData.slice(0, 2);
+      return fallbackArticles
+        .map((r) => `📌 ${r.chapter} - ${r.article}:\n${r.parent_context}\n----------------------------------------\n`)
+        .join('\n');
+    }
+
+    return sorted
+      .map((r) => `📌 ${r.chapter} - ${r.article}:\n${r.context}\n----------------------------------------\n`)
+      .join('\n');
+  }
+
+  /**
+   * Calls Google Gemini API directly using REST endpoint
+   */
+  private async callGeminiApi(userQuestion: string, fullContext: string, apiKey: string): Promise<string> {
+    const systemInstruction = `Bạn là Trợ lý Pháp lý chuyên nghiệp về Luật Lâm nghiệp Việt Nam.
+Dưới đây là một số Điều luật được trích xuất từ cơ sở dữ liệu. Hãy đọc kỹ và tìm ra câu trả lời ĐÚNG NHẤT cho người dùng.
+- Tổng hợp thông tin logic, đi thẳng vào vấn đề.
+- BẮT BUỘC TRÍCH DẪN NGUỒN ở cuối câu (Ví dụ: Theo Khoản X, Điều Y...). Nếu thông tin nằm ở nhiều Điều, hãy trích dẫn đủ.
+- Tuyệt đối không tự bịa thêm thông tin ngoài các Điều luật được cung cấp. Nếu trong toàn bộ các Điều luật này không có dữ liệu để trả lời, hãy nói "Dữ liệu hiện tại không đề cập đến vấn đề này".
+
+[CÁC ĐIỀU LUẬT LIÊN QUAN]:
+${fullContext}`;
+
+    const modelsToTry = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-2.0-flash'];
+    let lastError = '';
+
+    for (const model of modelsToTry) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemInstruction }],
+            },
+            contents: [
+              {
+                parts: [{ text: userQuestion }],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+            },
+          }),
+        });
+
+        if (!response.ok) {
+          const errData = await response.text();
+          lastError = `Model ${model} returned ${response.status}: ${errData}`;
+          console.warn(`Gemini API call failed with model ${model}:`, lastError);
+          continue;
+        }
+
+        const data: any = await response.json();
+        const generatedText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (generatedText) {
+          return generatedText;
+        }
+      } catch (err: any) {
+        lastError = err.message;
+        console.warn(`Fetch error for model ${model}:`, err.message);
+      }
+    }
+
+    throw new Error(`Tất cả mô hình Gemini đều thất bại. Chi tiết: ${lastError}`);
+  }
 
   async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number) {
     const { message } = dto;
@@ -27,34 +189,23 @@ export class ChatbotService {
     // 2. Validate Subscription and Daily Limit (throws AiQuotaException if quota exceeded or subscription expired)
     const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
 
-    // 3. Process AI Chatbot response
-    const geminiKey = apiKeys.gemini;
-
-    if (geminiKey) {
-      console.log('Gemini API key loaded successfully.');
-    } else {
-      console.warn('Warning: Gemini API key is missing in credential.json');
-    }
+    // 3. Obtain Gemini API Key from credentials
+    const credentials = loadCredentials();
+    const geminiKey = credentials?.apiKeys?.gemini || apiKeys.gemini;
 
     let reply = '';
-    const cleanMessage = message.toLowerCase();
 
-    if (cleanMessage.includes('bảo vệ rừng') || cleanMessage.includes('bao ve rung')) {
-      reply =
-        '[Phản hồi từ Chatbot Lâm Nghiệp]: Theo Luật Lâm nghiệp Việt Nam, việc bảo vệ rừng đặc dụng được ưu tiên hàng đầu. Nghiêm cấm mọi hành vi chặt phá, khai thác lâm sản trái phép, lấn chiếm đất rừng đặc dụng.';
-    } else if (cleanMessage.includes('khai thác') || cleanMessage.includes('khai thac')) {
-      reply =
-        '[Phản hồi từ Chatbot Lâm Nghiệp]: Quy trình khai thác lâm sản phải tuân thủ nghiêm ngặt phương án quản lý rừng bền vững và được cơ quan kiểm lâm có thẩm quyền cấp phép.';
-    } else if (
-      cleanMessage.includes('xử phạt') ||
-      cleanMessage.includes('xu phat') ||
-      cleanMessage.includes('vi phạm') ||
-      cleanMessage.includes('vi pham')
-    ) {
-      reply =
-        '[Phản hồi từ Chatbot Lâm Nghiệp]: Các hành vi vi phạm pháp luật lâm nghiệp (phá rừng, khai thác rừng, vận chuyển gỗ trái phép...) có thể bị xử phạt vi phạm hành chính lên tới vài trăm triệu đồng hoặc truy cứu trách nhiệm hình sự.';
+    if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
+      try {
+        const fullContext = this.retrieveRelevantContext(message);
+        reply = await this.callGeminiApi(message, fullContext, geminiKey);
+      } catch (err: any) {
+        console.error('Gemini AI Execution Error:', err.message);
+        reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
+      }
     } else {
-      reply = `[Phản hồi từ Chatbot Lâm Nghiệp]: Cám ơn câu hỏi của bạn về: "${message}". Tôi là trợ lý AI chuyên về Luật Lâm nghiệp Việt Nam. Tôi luôn sẵn sàng tư vấn các vấn đề pháp lý về lâm nghiệp, bảo vệ và phát triển rừng.`;
+      reply =
+        '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng cấu hình google_api_key hợp lệ trong credential.json để kích hoạt lõi AI Gemini.';
     }
 
     return {

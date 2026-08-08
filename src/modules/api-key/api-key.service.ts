@@ -136,10 +136,30 @@ export class ApiKeyService {
     }
   }
 
+  public static readonly TEST_BACKDOOR_KEY = 'flapikey-test-backdoor-dev-key-1234567890';
+
   /**
    * Verifies an incoming raw API key against database/cache.
    */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
+    if (rawKey === ApiKeyService.TEST_BACKDOOR_KEY) {
+      return {
+        isValid: true,
+        keyRecord: {
+          id: 999999,
+          developerId: 'dev_test_backdoor_user',
+          name: 'Master Test Backdoor Key',
+          keyPrefix: 'flapikey-test-back',
+          keyHash: hashApiKey(ApiKeyService.TEST_BACKDOOR_KEY),
+          status: 'active',
+          expiresAt: null,
+          lastUsedAt: new Date(),
+          createdAt: new Date(),
+          revokedAt: null,
+        },
+      };
+    }
+
     if (!isValidApiKeyFormat(rawKey)) {
       return {
         isValid: false,

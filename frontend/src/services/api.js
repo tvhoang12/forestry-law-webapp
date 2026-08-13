@@ -1,39 +1,64 @@
-﻿/**
- * services/api.js
- * Centralized Axios instance for all API calls.
- * Configure base URL, interceptors, and auth headers here.
- */
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
+  /\/$/,
+  "",
+);
 
-// TODO: Install axios first: npm install axios (in frontend/ directory)
-// import axios from 'axios';
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
 
-// const api = axios.create({
-//   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000',
-//   timeout: 30000,
-//   headers: {
-//     'Content-Type': 'application/json',
-//   },
-// });
+async function request(path, options = {}) {
+  const token = localStorage.getItem("token");
+  const user = getStoredUser();
+  const headers = new Headers(options.headers || {});
+  if (options.body && !(options.body instanceof FormData))
+    headers.set("Content-Type", "application/json");
+  if (token && token !== "mock_jwt_token_123")
+    headers.set("Authorization", `Bearer ${token}`);
+  if (user?.id) headers.set("x-user-id", String(user.id));
 
-// // Request interceptor — attach JWT token
-// api.interceptors.request.use((config) => {
-//   const token = localStorage.getItem('token');
-//   if (token) {
-//     config.headers.Authorization = `Bearer ${token}`;
-//   }
-//   return config;
-// });
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
 
-// // Response interceptor — handle 401 globally
-// api.interceptors.response.use(
-//   (response) => response,
-//   (error) => {
-//     if (error.response?.status === 401) {
-//       localStorage.removeItem('token');
-//       window.location.href = '/login';
-//     }
-//     return Promise.reject(error);
-//   }
-// );
+  if (!response.ok) {
+    if (
+      response.status === 401 &&
+      path !== "/user/login" &&
+      path !== "/auth/signin"
+    ) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+    const nested =
+      data?.error?.message ||
+      data?.message ||
+      data?.error ||
+      "Có lỗi xảy ra khi gọi API.";
+    const message = Array.isArray(nested) ? nested.join(", ") : nested;
+    throw new Error(message);
+  }
+  return data;
+}
 
-// export default api;
+const api = {
+  get: (path, options = {}) => request(path, { ...options, method: "GET" }),
+  post: (path, body, options = {}) =>
+    request(path, { ...options, method: "POST", body: JSON.stringify(body) }),
+  put: (path, body, options = {}) =>
+    request(path, { ...options, method: "PUT", body: JSON.stringify(body) }),
+  delete: (path, options = {}) =>
+    request(path, { ...options, method: "DELETE" }),
+};
+
+export default api;
+export { API_BASE };

@@ -1,16 +1,16 @@
-# 🌿 Forestry Law Web App
+# Forestry Law Web App
 
-Ứng dụng hỗ trợ tư vấn Luật Lâm nghiệp Việt Nam, tích hợp AI (Google Gemini), được xây dựng theo kiến trúc **monorepo** với 3 sub-project độc lập:
+Ung dung ho tro tu van Luat Lam nghiep Viet Nam, tich hop AI (Google Gemini), duoc xay dung theo kien truc **monorepo** voi 3 sub-project doc lap:
 
-| Sub-project | Công nghệ | Cổng mặc định |
+| Sub-project | Cong nghe | Cong mac dinh |
 |-------------|-----------|---------------|
-| `backend/`  | NestJS + MSSQL | `:3000` |
-| `frontend/` | React + Vite | `:5173` |
-| `ai-engine/`| Python | — |
+| `backend/`  | NestJS + MySQL | `:3000` |
+| `frontend/` | React + Vite | `:5173` (dev) / `:80` (Docker) |
+| `ai-engine/`| Python | - |
 
 ---
 
-## 📁 Cấu trúc Dự án
+## Cau truc Du an
 
 ```
 forrestry_law_webapp/
@@ -19,9 +19,11 @@ forrestry_law_webapp/
 │   │   ├── app.module.ts
 │   │   ├── main.ts
 │   │   ├── core/
-│   │   │   └── database/       # Database module & provider (MSSQL)
+│   │   │   ├── database/       # Database module & provider (MySQL)
+│   │   │   └── redis/          # Redis cache module & service
 │   │   ├── common/             # Guards, Filters, Middleware, Utils
 │   │   └── modules/            # Feature modules
+│   ├── Dockerfile              # Multi-stage Docker build
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── nest-cli.json
@@ -35,150 +37,195 @@ forrestry_law_webapp/
 │   │   ├── pages/              # Shared pages (Home, AdminDashboard)
 │   │   ├── features/           # Feature-driven modules (auth, chatbot, etc.)
 │   │   └── services/
-│   │       └── api.js          # Axios instance (cấu hình chung)
+│   │       └── api.js          # Axios instance
+│   ├── Dockerfile              # Multi-stage Docker build (Nginx)
+│   ├── nginx.conf              # Nginx reverse proxy config
 │   ├── package.json
 │   ├── vite.config.js
 │   └── .env.example
 │
 ├── ai-engine/                  # Python AI Scripts
-│   ├── scripts/                # Xử lý dữ liệu (chunking, import DB)
-│   ├── data/                   # Dữ liệu luật (JSON, Markdown)
+│   ├── scripts/                # Xu ly du lieu (chunking, import DB)
+│   ├── data/                   # Du lieu luat (JSON, Markdown)
 │   ├── tests/                  # Test scripts
 │   └── requirements.txt
 │
-├── docs/                       # Tài liệu dự án
-│   ├── API_KEY_MODULE.md
-│   ├── explain_step.md
-│   ├── git_setup.md
-│   └── user.md
-│
 ├── database/
-│   └── database.sql            # SQL schema & seed data
+│   ├── database.sql            # SQL schema (MSSQL syntax - legacy)
+│   └── init.sql                # SQL schema (MySQL syntax - Docker)
 │
-├── credential.json             # ⚠️ KHÔNG commit (xem .gitignore)
-├── .env.example                # Hướng dẫn env root
+├── docker-compose.yml          # Docker Compose orchestration
+├── .agents/
+│   └── AGENTS.md               # Quy tac thay doi & phat trien cho AI Agent
+├── PROJECT_RULES.md            # Quy tac phat trien du an chuan
+├── credential.json             # KHONG commit (xem .gitignore)
+├── .env.example                # Huong dan env root
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## 🚀 Cài đặt và Khởi chạy
+## Cai dat va Khoi chay
 
-### Yêu cầu hệ thống
+### Yeu cau he thong
 
-- **Node.js** ≥ 18.x
-- **npm** ≥ 9.x
-- **Python** ≥ 3.10 (chỉ cho `ai-engine/`)
-- **SQL Server** (MSSQL) — local hoặc Azure
+- **Node.js** >= 18.x
+- **npm** >= 9.x
+- **Python** >= 3.10 (chi cho `ai-engine/`)
+- **MySQL** 8.0+ (local hoac Docker)
+- **Docker** & **Docker Compose** (cho deployment)
 
 ---
 
-### 1. 🖥️ Backend (NestJS)
+### Docker Deployment (Khuyen nghi cho Production)
+
+Cach nhanh nhat de chay toan bo he thong:
 
 ```bash
-# Di chuyển vào thư mục backend
+# 1. Clone repository
+git clone <repo-url>
+cd forrestry_law_webapp
+
+# 2. Tao file .env cho backend
+cp backend/.env.example backend/.env
+# Chinh sua backend/.env voi thong tin thuc te
+
+# 3. Build & khoi chay tat ca services
+docker-compose up -d --build
+
+# 4. Kiem tra trang thai services
+docker-compose ps
+```
+
+**Bang Service & Port Mapping:**
+
+| Service | Image | Port | Mo ta |
+|---------|-------|------|-------|
+| `mysql` | `mysql:8.0` | `3306` | MySQL Database (utf8mb4) |
+| `redis` | `redis:7-alpine` | `6379` | Redis Cache & Rate Limiter |
+| `backend` | Build tu `./backend` | `3000` | NestJS API Server |
+| `frontend` | Build tu `./frontend` | `80` | React App (Nginx) |
+
+**Cac lenh Docker huu ich:**
+
+```bash
+# Xem logs cua mot service
+docker-compose logs -f backend
+
+# Restart mot service
+docker-compose restart backend
+
+# Dung tat ca services
+docker-compose down
+
+# Dung & xoa volumes (XOA DU LIEU)
+docker-compose down -v
+
+# Rebuild mot service cu the
+docker-compose up -d --build backend
+```
+
+---
+
+### 1. Backend (NestJS) - Development
+
+```bash
+# Di chuyen vao thu muc backend
 cd backend
 
-# Cài đặt dependencies
+# Cai dat dependencies
 npm install
 
-# Tạo file cấu hình từ mẫu
+# Tao file cau hinh tu mau
 cp .env.example .env
-# Chỉnh sửa .env với thông tin DB, JWT, Gemini API key
+# Chinh sua .env voi thong tin DB, JWT, Gemini API key, Redis
 
-# Hoặc: tạo credential.json (legacy format)
-# {
-#   "database": { "server": "...", "user": "...", "password": "...", "database": "..." },
-#   "jwt": { "secret": "your_secret" },
-#   "apiKeys": { "gemini": "your_gemini_key" }
-# }
-
-# Chạy development server
+# Chay development server
 npm run dev
 
-# Server sẽ khởi động tại:
-# 🚀 http://localhost:3000
-# 📚 http://localhost:3000/api-docs  (Swagger UI)
+# Server se khoi dong tai:
+# http://localhost:3000
+# http://localhost:3000/api-docs  (Swagger UI)
 ```
 
 **Scripts Backend:**
 
-| Script | Mô tả |
+| Script | Mo ta |
 |--------|-------|
-| `npm run dev` | Chạy với ts-node (development) |
-| `npm run build` | Compile TypeScript → `dist/` |
-| `npm run start:prod` | Chạy bản production đã build |
+| `npm run dev` | Chay voi ts-node (development) |
+| `npm run build` | Compile TypeScript -> `dist/` |
+| `npm run start:prod` | Chay ban production da build |
 
 ---
 
-### 2. 🌐 Frontend (React + Vite)
+### 2. Frontend (React + Vite) - Development
 
 ```bash
-# Di chuyển vào thư mục frontend
+# Di chuyen vao thu muc frontend
 cd frontend
 
-# Cài đặt dependencies
+# Cai dat dependencies
 npm install
 
-# Tạo file cấu hình từ mẫu
+# Tao file cau hinh tu mau
 cp .env.example .env
-# Chỉnh sửa VITE_API_BASE_URL nếu backend chạy port khác
+# Chinh sua VITE_API_BASE_URL neu backend chay port khac
 
-# Chạy development server
+# Chay development server
 npm run dev
 
-# Frontend sẽ khởi động tại:
-# 🌐 http://localhost:5173
+# Frontend se khoi dong tai:
+# http://localhost:5173
 ```
 
-> **Lưu ý:** Vite proxy đã được cấu hình để forward `/api/*` → `http://localhost:3000`. Không cần CORS config thêm.
+> **Luu y:** Vite proxy da duoc cau hinh de forward `/api/*` -> `http://localhost:3000`. Khong can CORS config them.
 
 **Scripts Frontend:**
 
-| Script | Mô tả |
+| Script | Mo ta |
 |--------|-------|
-| `npm run dev` | Vite dev server với HMR |
-| `npm run build` | Build production → `dist/` |
-| `npm run preview` | Preview bản build production |
+| `npm run dev` | Vite dev server voi HMR |
+| `npm run build` | Build production -> `dist/` |
+| `npm run preview` | Preview ban build production |
 
 ---
 
-### 3. 🐍 AI Engine (Python)
+### 3. AI Engine (Python)
 
 ```bash
-# Di chuyển vào thư mục ai-engine
+# Di chuyen vao thu muc ai-engine
 cd ai-engine
 
-# Tạo virtual environment
+# Tao virtual environment
 python -m venv .venv
 
-# Kích hoạt venv
+# Kich hoat venv
 # Windows:
 .venv\Scripts\activate
 # macOS/Linux:
 source .venv/bin/activate
 
-# Cài đặt dependencies
+# Cai dat dependencies
 pip install -r requirements.txt
 
-# Chạy scripts xử lý dữ liệu (ví dụ):
+# Chay scripts xu ly du lieu (vi du):
 python scripts/chunking.py
 python scripts/json_to_milvus.py
 python scripts/hybrid_gemini_cli.py
 
-# Chạy tests:
+# Chay tests:
 python tests/test_search.py
 python tests/check_milvus.py
 ```
 
 ---
 
-## ⚙️ Cấu hình
+## Cau hinh
 
 ### `credential.json` (Backend)
 
-File này chứa thông tin nhạy cảm, **không được commit lên Git**. Đặt tại `backend/credential.json`:
+File nay chua thong tin nhay cam, **khong duoc commit len Git**. Dat tai `backend/credential.json`:
 
 ```json
 {
@@ -204,61 +251,79 @@ File này chứa thông tin nhạy cảm, **không được commit lên Git**. �
 ### Database Setup
 
 ```bash
-# Tạo database từ schema
-sqlcmd -S localhost -U sa -P your_password -i database/database.sql
+# Voi Docker Compose - tu dong init tu database/init.sql
+docker-compose up -d mysql
+
+# Voi MySQL local
+mysql -u root -p ForestryLawDB < database/init.sql
 ```
 
 ---
 
-## 🔌 API Endpoints
+## API Endpoints
 
-Xem đầy đủ tại Swagger UI: **http://localhost:3000/api-docs**
+Xem day du tai Swagger UI: **http://localhost:3000/api-docs**
 
-| Module | Base Path | Mô tả |
+| Module | Base Path | Mo ta |
 |--------|-----------|-------|
-| Auth | `/api/auth` | Đăng ký, đăng nhập |
-| User | `/api/users` | Quản lý người dùng |
-| Chatbot | `/api/chatbot` | Tư vấn luật AI (Gemini) |
-| Appointments | `/api/appointments` | Đặt lịch tư vấn |
-| Documents | `/api/documents` | Văn bản pháp luật |
-| News | `/api/news` | Tin tức lâm nghiệp |
-| API Keys | `/api/api-keys` | Quản lý Developer API Keys |
-| Subscription | `/api/subscriptions` | Gói đăng ký dịch vụ |
+| Auth | `/api/auth` | Dang ky, dang nhap |
+| User | `/api/users` | Quan ly nguoi dung |
+| Chatbot | `/api/chatbot` | Tu van luat AI (Gemini) |
+| Appointments | `/api/appointments` | Dat lich tu van |
+| Documents | `/api/documents` | Van ban phap luat |
+| News | `/api/news` | Tin tuc lam nghiep |
+| API Keys | `/api/api-keys` | Quan ly Developer API Keys |
+| Subscription | `/api/subscriptions` | Goi dang ky dich vu |
 
 ---
 
-## 📖 Tài liệu Bổ sung
+## Tai lieu Bo sung
 
-- [API Key Module](docs/API_KEY_MODULE.md) — Hướng dẫn tạo và sử dụng API Key
-- [User Guide](docs/user.md) — Hướng dẫn sử dụng cho end-user
-- [Git Setup](docs/git_setup.md) — Cấu hình Git repository
-- [Explain Steps](docs/explain_step.md) — Giải thích các bước triển khai
-
----
-
-## 🛡️ Bảo mật
-
-- `credential.json` và `.env` đã được thêm vào `.gitignore`
-- Không bao giờ commit API keys hay mật khẩu lên repository
-- Sử dụng `.env.example` làm template và điền giá trị thực vào `.env` (không commit)
-- API Key của developer phải bắt đầu bằng prefix `flapikey-`
+- [API Key Module](docs/API_KEY_MODULE.md) - Huong dan tao va su dung API Key
+- [User Guide](docs/user.md) - Huong dan su dung cho end-user
+- [Git Setup](docs/git_setup.md) - Cau hinh Git repository
+- [Explain Steps](docs/explain_step.md) - Giai thich cac buoc trien khai
 
 ---
 
-## 🏗️ Kiến trúc
+## Bao mat
+
+- `credential.json` va `.env` da duoc them vao `.gitignore`
+- Khong bao gio commit API keys hay mat khau len repository
+- Su dung `.env.example` lam template va dien gia tri thuc vao `.env` (khong commit)
+- API Key cua developer phai bat dau bang prefix `flapikey-`
+- Redis password duoc quan ly qua bien moi truong, khong hardcode
+
+---
+
+## Kien truc
 
 ```
-Browser (5173)
-    │ /api/* proxy
-    ▼
-NestJS Backend (3000)
-    │ reads JSON data
-    ▼
-ai-engine/data/luatlamnghiep_2026.json
-    │ queries
-    ▼
-SQL Server (MSSQL)
-    │ AI calls
-    ▼
-Google Gemini API
++--------------------------------------------------+
+|                Docker Network                     |
+|                                                   |
+|  Browser (:80)                                    |
+|      |                                            |
+|      v                                            |
+|  +--------------+                                 |
+|  |   Nginx      |  /api/* proxy                   |
+|  |  (Frontend)  |----------+                      |
+|  +--------------+          |                      |
+|                            v                      |
+|                    +--------------+                |
+|                    |   NestJS     |                |
+|                    |  (Backend)   | :3000          |
+|                    +------+---+--+                |
+|                           |   |                   |
+|                    +------+   +------+            |
+|                    v                 v            |
+|            +----------+      +----------+        |
+|            |  MySQL   |      |  Redis   |        |
+|            |  :3306   |      |  :6379   |        |
+|            +----------+      +----------+        |
+|                                                   |
+|                    | AI calls                     |
+|                    v                              |
+|            Google Gemini API                      |
++--------------------------------------------------+
 ```

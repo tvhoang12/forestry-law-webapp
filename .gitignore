@@ -61,3 +61,16 @@ Thumbs.db
 # Legacy paths (kept for backward compat during transition)
 # ============================================================
 /src/luatlamnghiep/*
+
+# ============================================================
+# Agent Customizations & Project Rules
+# ============================================================
+.agents/
+.agent/
+AGENTS.md
+PROJECT_RULES.md
+
+# ============================================================
+# Docker
+# ============================================================
+docker-compose.override.yml

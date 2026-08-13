@@ -24,39 +24,73 @@ export class ApiKeyService {
       const pool = await poolPromise;
       if (!pool) return;
 
-      await pool.request().query(`
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeys' AND xtype='U')
-        BEGIN
-          CREATE TABLE ApiKeys (
-            id INT IDENTITY(1,1) PRIMARY KEY,
-            developerId NVARCHAR(100) NOT NULL,
-            name NVARCHAR(200) NOT NULL,
-            keyPrefix NVARCHAR(50) NOT NULL,
-            keyHash NVARCHAR(64) NOT NULL UNIQUE,
-            status NVARCHAR(20) NOT NULL DEFAULT 'active',
+      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+
+      if (isMySQL) {
+        await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS ApiKeys (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            developerId VARCHAR(100) NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            keyPrefix VARCHAR(50) NOT NULL,
+            keyHash VARCHAR(64) NOT NULL UNIQUE,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
             expiresAt DATETIME NULL,
             lastUsedAt DATETIME NULL,
-            createdAt DATETIME DEFAULT GETDATE(),
-            revokedAt DATETIME NULL
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            revokedAt DATETIME NULL,
+            INDEX IX_ApiKeys_keyHash (keyHash),
+            INDEX IX_ApiKeys_developerId (developerId)
           );
-          CREATE INDEX IX_ApiKeys_keyHash ON ApiKeys(keyHash);
-          CREATE INDEX IX_ApiKeys_developerId ON ApiKeys(developerId);
-        END;
+        `);
 
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeyLogs' AND xtype='U')
-        BEGIN
-          CREATE TABLE ApiKeyLogs (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+        await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS ApiKeyLogs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             keyId INT NOT NULL,
-            endpoint NVARCHAR(255) NOT NULL,
-            ipAddress NVARCHAR(50) NULL,
-            userAgent NVARCHAR(255) NULL,
+            endpoint VARCHAR(255) NOT NULL,
+            ipAddress VARCHAR(50) NULL,
+            userAgent VARCHAR(255) NULL,
             statusCode INT NOT NULL,
-            timestamp DATETIME DEFAULT GETDATE()
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX IX_ApiKeyLogs_keyId (keyId)
           );
-          CREATE INDEX IX_ApiKeyLogs_keyId ON ApiKeyLogs(keyId);
-        END;
-      `);
+        `);
+      } else {
+        await pool.request().query(`
+          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeys' AND xtype='U')
+          BEGIN
+            CREATE TABLE ApiKeys (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              developerId NVARCHAR(100) NOT NULL,
+              name NVARCHAR(200) NOT NULL,
+              keyPrefix NVARCHAR(50) NOT NULL,
+              keyHash NVARCHAR(64) NOT NULL UNIQUE,
+              status NVARCHAR(20) NOT NULL DEFAULT 'active',
+              expiresAt DATETIME NULL,
+              lastUsedAt DATETIME NULL,
+              createdAt DATETIME DEFAULT GETDATE(),
+              revokedAt DATETIME NULL
+            );
+            CREATE INDEX IX_ApiKeys_keyHash ON ApiKeys(keyHash);
+            CREATE INDEX IX_ApiKeys_developerId ON ApiKeys(developerId);
+          END;
+
+          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeyLogs' AND xtype='U')
+          BEGIN
+            CREATE TABLE ApiKeyLogs (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              keyId INT NOT NULL,
+              endpoint NVARCHAR(255) NOT NULL,
+              ipAddress NVARCHAR(50) NULL,
+              userAgent NVARCHAR(255) NULL,
+              statusCode INT NOT NULL,
+              timestamp DATETIME DEFAULT GETDATE()
+            );
+            CREATE INDEX IX_ApiKeyLogs_keyId ON ApiKeyLogs(keyId);
+          END;
+        `);
+      }
       this.tablesInitialized = true;
     } catch (error: any) {
       console.error('Failed to create ApiKeys tables:', error.message);

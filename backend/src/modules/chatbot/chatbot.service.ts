@@ -190,16 +190,16 @@ ${fullContext}`;
     // 2. Validate Subscription and Daily Limit (throws AiQuotaException if quota exceeded or subscription expired)
     const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
 
-    // 3. Obtain Gemini API Key from credential.json
+    // 3. Obtain Gemini API Key from .env or credential.json
     const credentials = loadCredentials();
     const geminiKey =
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      apiKeys?.gemini ||
       credentials?.apiKeys?.gemini ||
       credentials?.apiKeys?.google ||
       credentials?.gemini ||
-      credentials?.google_api_key ||
-      apiKeys?.gemini ||
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY;
+      credentials?.google_api_key;
 
     let reply = '';
 
@@ -213,7 +213,7 @@ ${fullContext}`;
       }
     } else {
       reply =
-        '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng cấu hình apiKeys.gemini hợp lệ trong credential.json để kích hoạt lõi AI Gemini.';
+        '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng cấu hình GEMINI_API_KEY trong file .env hoặc apiKeys.gemini trong credential.json để kích hoạt lõi AI Gemini.';
     }
 
     return {

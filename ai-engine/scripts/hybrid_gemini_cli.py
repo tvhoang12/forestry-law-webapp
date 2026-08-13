@@ -1,16 +1,35 @@
 import os
 import re
+import json
 from sentence_transformers import SentenceTransformer
 from pymilvus import MilvusClient
 from neo4j import GraphDatabase
 from google import genai
 from google.genai import types
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv("backend/.env")
+    load_dotenv(".env")
+    load_dotenv("../backend/.env")
+except ImportError:
+    pass
+
 # ==========================================
 # CẤU HÌNH CÁC KẾT NỐI (MILVUS, NEO4J, GEMINI)
 # ==========================================
-# 1. Điền API Key của Google Gemini vào đây
-GOOGLE_API_KEY = "AIzaSyAaVZW0Y9fjeqDp_kCCjf6n0JNiua5lx64"
+# 1. Điền API Key của Google Gemini từ .env hoặc credential.json
+GOOGLE_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+
+if not GOOGLE_API_KEY:
+    CREDENTIAL_PATH = "backend/credential.json"
+    if not os.path.exists(CREDENTIAL_PATH):
+        CREDENTIAL_PATH = "../backend/credential.json"
+    if os.path.exists(CREDENTIAL_PATH):
+        with open(CREDENTIAL_PATH, 'r') as f:
+            credential = json.load(f)
+            GOOGLE_API_KEY = credential.get("apiKeys", {}).get("gemini")
+
 gemini_client = genai.Client(api_key=GOOGLE_API_KEY)
 
 print("⏳ Đang tải mô hình Vector (Local)...")

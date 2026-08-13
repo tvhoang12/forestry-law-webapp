@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './core/database/database.module';
+import { RedisModule } from './core/redis/redis.module';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
@@ -16,6 +17,7 @@ import { AiExceptionFilter } from './common/filters/ai-exception.filter';
 @Module({
   imports: [
     DatabaseModule,
+    RedisModule,
     UserModule,
     AuthModule,
     AppointmentsModule,

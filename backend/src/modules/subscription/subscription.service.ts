@@ -72,38 +72,71 @@ export class SubscriptionService {
       const pool = await poolPromise;
       if (!pool) return;
 
-      await pool.request().query(`
-        IF OBJECT_ID(N'[dbo].[UserSubscriptions]', N'U') IS NULL
-        BEGIN
-          CREATE TABLE UserSubscriptions (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+
+      if (isMySQL) {
+        await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS UserSubscriptions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             userId INT NOT NULL UNIQUE,
-            [plan] NVARCHAR(20) NOT NULL DEFAULT 'free',
-            planType NVARCHAR(20) NOT NULL DEFAULT 'personal',
+            plan VARCHAR(20) NOT NULL DEFAULT 'free',
+            planType VARCHAR(20) NOT NULL DEFAULT 'personal',
             monthlyPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             dailyQueryLimit INT NOT NULL DEFAULT 10,
-            status NVARCHAR(20) NOT NULL DEFAULT 'active',
-            startDate DATETIME DEFAULT GETDATE(),
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            startDate DATETIME DEFAULT CURRENT_TIMESTAMP,
             expiresAt DATETIME NULL,
-            createdAt DATETIME DEFAULT GETDATE(),
-            updatedAt DATETIME DEFAULT GETDATE()
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX IX_UserSubscriptions_userId (userId)
           );
-          CREATE INDEX IX_UserSubscriptions_userId ON UserSubscriptions(userId);
-        END;
+        `);
 
-        IF OBJECT_ID(N'[dbo].[UserDailyUsage]', N'U') IS NULL
-        BEGIN
-          CREATE TABLE UserDailyUsage (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+        await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS UserDailyUsage (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             userId INT NOT NULL,
             usageDate DATE NOT NULL,
             queryCount INT NOT NULL DEFAULT 0,
-            updatedAt DATETIME DEFAULT GETDATE(),
-            CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate)
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate),
+            INDEX IX_UserDailyUsage_user_date (userId, usageDate)
           );
-          CREATE INDEX IX_UserDailyUsage_user_date ON UserDailyUsage(userId, usageDate);
-        END;
-      `);
+        `);
+      } else {
+        await pool.request().query(`
+          IF OBJECT_ID(N'[dbo].[UserSubscriptions]', N'U') IS NULL
+          BEGIN
+            CREATE TABLE UserSubscriptions (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              userId INT NOT NULL UNIQUE,
+              [plan] NVARCHAR(20) NOT NULL DEFAULT 'free',
+              planType NVARCHAR(20) NOT NULL DEFAULT 'personal',
+              monthlyPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+              dailyQueryLimit INT NOT NULL DEFAULT 10,
+              status NVARCHAR(20) NOT NULL DEFAULT 'active',
+              startDate DATETIME DEFAULT GETDATE(),
+              expiresAt DATETIME NULL,
+              createdAt DATETIME DEFAULT GETDATE(),
+              updatedAt DATETIME DEFAULT GETDATE()
+            );
+            CREATE INDEX IX_UserSubscriptions_userId ON UserSubscriptions(userId);
+          END;
+
+          IF OBJECT_ID(N'[dbo].[UserDailyUsage]', N'U') IS NULL
+          BEGIN
+            CREATE TABLE UserDailyUsage (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              userId INT NOT NULL,
+              usageDate DATE NOT NULL,
+              queryCount INT NOT NULL DEFAULT 0,
+              updatedAt DATETIME DEFAULT GETDATE(),
+              CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate)
+            );
+            CREATE INDEX IX_UserDailyUsage_user_date ON UserDailyUsage(userId, usageDate);
+          END;
+        `);
+      }
       this.tablesInitialized = true;
     } catch (error: any) {
       console.error('Failed to create UserSubscriptions tables:', error.message);

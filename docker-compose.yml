@@ -1,0 +1,107 @@
+# ============================================================
+# Docker Compose — Forestry Law Web App
+# Services: MySQL, Redis, Backend (NestJS), Frontend (React/Nginx)
+# ============================================================
+# Usage:
+#   docker-compose up -d --build       # Build & start all services
+#   docker-compose logs -f backend     # Follow backend logs
+#   docker-compose down                # Stop all services
+#   docker-compose down -v             # Stop & remove volumes (WARNING: deletes data)
+# ============================================================
+
+services:
+  # ---- MySQL Database ----
+  mysql:
+    image: mysql:8.0
+    container_name: forestry-mysql
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-forestry_db_pass}
+      MYSQL_DATABASE: ${DB_NAME:-ForestryLawDB}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-forestry_db_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - forestry-network
+
+  # ---- Redis Cache ----
+  redis:
+    image: redis:7-alpine
+    container_name: forestry-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --requirepass ${REDIS_PASSWORD:-forestry_redis_pass_2026} --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-forestry_redis_pass_2026}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - forestry-network
+
+  # ---- Backend (NestJS API) ----
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: forestry-backend
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      # Override host values for Docker internal networking
+      DB_HOST: mysql
+      DB_PORT: 3306
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - forestry-network
+
+  # ---- Frontend (React + Nginx) ----
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: forestry-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - forestry-network
+
+# ---- Named Volumes ----
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ---- Network ----
+networks:
+  forestry-network:
+    driver: bridge

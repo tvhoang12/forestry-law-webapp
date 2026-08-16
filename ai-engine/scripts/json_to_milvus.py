@@ -70,4 +70,21 @@ def build_vector_db(json_path):
     print("✅ HOÀN TẤT! Dữ liệu đã được nạp thành công vào Milvus.")
 
 if __name__ == "__main__":
-    build_vector_db("luatlamnghiep_2026.json")
+    import os
+    possible_paths = [
+        "luatlamnghiep_2026.json",
+        "data/luatlamnghiep_2026.json",
+        "../data/luatlamnghiep_2026.json",
+        "scripts/luatlamnghiep_2026.json",
+        os.path.join(os.path.dirname(__file__), "luatlamnghiep_2026.json"),
+        os.path.join(os.path.dirname(__file__), "../data/luatlamnghiep_2026.json")
+    ]
+    target_path = None
+    for p in possible_paths:
+        if os.path.exists(p):
+            target_path = p
+            break
+    if target_path:
+        build_vector_db(target_path)
+    else:
+        print("❌ Không tìm thấy file luatlamnghiep_2026.json!")

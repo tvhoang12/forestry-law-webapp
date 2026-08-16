@@ -95,14 +95,19 @@ export class ChatbotService implements OnModuleDestroy {
   }
 
   /**
-   * Loads legal data JSON from src/luatlamnghiep/luatlamnghiep_2026.json
+   * Loads legal data JSON from luatlamnghiep_2026.json with multi-path resolution
    */
   private loadLawData() {
-    if (this.lawDataLoaded) return;
+    if (this.lawDataLoaded && this.lawData.length > 0) return;
     try {
       const pathsToTry = [
-        path.join(__dirname, '../../../../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'ai-engine/data/luatlamnghiep_2026.json'),
         path.join(process.cwd(), '../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'ai-engine/scripts/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), '../ai-engine/scripts/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../../../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../ai-engine/data/luatlamnghiep_2026.json'),
         path.join(process.cwd(), 'src/luatlamnghiep/luatlamnghiep_2026.json'),
         path.join(process.cwd(), 'dist/luatlamnghiep/luatlamnghiep_2026.json'),
       ];
@@ -112,9 +117,13 @@ export class ChatbotService implements OnModuleDestroy {
           const raw = fs.readFileSync(p, 'utf-8');
           this.lawData = JSON.parse(raw);
           this.lawDataLoaded = true;
-          console.log(`Loaded ${this.lawData.length} law entries from ${p}`);
+          console.log(`[ChatbotService] Successfully loaded ${this.lawData.length} law entries from ${p}`);
           break;
         }
+      }
+
+      if (!this.lawDataLoaded || this.lawData.length === 0) {
+        console.warn('[ChatbotService] Warning: luatlamnghiep_2026.json could not be loaded from configured paths.');
       }
     } catch (err: any) {
       console.error('Failed to load luatlamnghiep_2026.json:', err.message);
@@ -122,37 +131,64 @@ export class ChatbotService implements OnModuleDestroy {
   }
 
   /**
-   * Simple keyword/score matching to retrieve top relevant law articles for prompt context (Fallback)
+   * High-accuracy keyword & semantic phrase matching to retrieve relevant law articles from JSON (Fallback)
    */
   private retrieveRelevantContext(userQuestion: string, topK = 4): string {
-    if (!this.lawData || this.lawData.length === 0) {
-      return '';
+    if (!this.lawDataLoaded || this.lawData.length === 0) {
+      this.loadLawData();
+      if (!this.lawData || this.lawData.length === 0) {
+        return '';
+      }
     }
 
-    const keywords = userQuestion
-      .toLowerCase()
+    const cleanQuestion = userQuestion.toLowerCase().trim();
+    
+    // Check if user specifically queries an Article number (e.g., "Điều 2", "Điều 15", "Điều 102")
+    const articleMatch = cleanQuestion.match(/điều\s+(\d+[a-z]?)/i);
+    const targetArticleNum = articleMatch ? articleMatch[1] : null;
+
+    const keywords = cleanQuestion
       .replace(/[^\w\s\u00C0-\u024F\u1EA0-\u1EF9]/g, ' ')
       .split(/\s+/)
       .filter((k) => k.length > 1);
 
-    if (keywords.length === 0) {
+    if (keywords.length === 0 && !targetArticleNum) {
       return '';
     }
 
     const scoredMap = new Map<string, { article: string; chapter: string; context: string; score: number }>();
 
     for (const item of this.lawData) {
-      const searchTextLower = item.search_text ? item.search_text.toLowerCase() : '';
-      const parentContextLower = item.parent_context ? item.parent_context.toLowerCase() : '';
+      const searchTextLower = (item.search_text || '').toLowerCase();
+      const parentContextLower = (item.parent_context || '').toLowerCase();
+      const articleLower = (item.article || '').toLowerCase();
+      const chapterLower = (item.chapter || '').toLowerCase();
 
       let score = 0;
+
+      // 1. Direct Article Number match bonus (+25 points)
+      if (targetArticleNum) {
+        const itemArtMatch = articleLower.match(/điều\s+(\d+[a-z]?)/i);
+        if (itemArtMatch && itemArtMatch[1] === targetArticleNum) {
+          score += 25;
+        }
+      }
+
+      // 2. Exact multi-word phrase matching (+10 points)
+      if (cleanQuestion.length > 5 && (searchTextLower.includes(cleanQuestion) || parentContextLower.includes(cleanQuestion))) {
+        score += 10;
+      }
+
+      // 3. Keyword matching across components
       for (const kw of keywords) {
-        if (searchTextLower.includes(kw)) score += 2;
+        if (articleLower.includes(kw)) score += 5;
+        if (searchTextLower.includes(kw)) score += 3;
         if (parentContextLower.includes(kw)) score += 1;
+        if (chapterLower.includes(kw)) score += 1;
       }
 
       if (score > 0) {
-        const key = item.article;
+        const key = item.article || `Article_${Math.random()}`;
         const existing = scoredMap.get(key);
         if (!existing || existing.score < score) {
           scoredMap.set(key, {
@@ -170,7 +206,7 @@ export class ChatbotService implements OnModuleDestroy {
       .slice(0, topK);
 
     if (sorted.length === 0) {
-      // Fallback: Return first 2 articles if no keyword match
+      // Safe fallback: Return foundational introductory articles (e.g. Điều 1 & 2)
       const fallbackArticles = this.lawData.slice(0, 2);
       return fallbackArticles
         .map((r) => `📌 ${r.chapter} - ${r.article}:\n${r.parent_context}\n----------------------------------------\n`)
@@ -203,8 +239,8 @@ export class ChatbotService implements OnModuleDestroy {
       output_fields: ['search_text'],
       params: {
         metric_type: 'COSINE',
-        params: { ef: 64 }
-      }
+        params: { ef: 64 },
+      },
     });
 
     if (!searchRes || !searchRes.results || searchRes.results.length === 0) {
@@ -234,7 +270,7 @@ export class ChatbotService implements OnModuleDestroy {
           `MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
            WHERE d.ten_dieu CONTAINS $tenDieu
            RETURN d.parent_context AS context, c.ten_chuong AS chuong`,
-          { tenDieu }
+          { tenDieu },
         );
         for (const record of neo4jResult.records) {
           const context = record.get('context');
@@ -309,6 +345,71 @@ ${fullContext}`;
     throw new Error(`Tất cả mô hình Gemini đều thất bại. Chi tiết: ${lastError}`);
   }
 
+  /**
+   * Health check for Chatbot AI Core, Milvus, Neo4j, and Local JSON Fallback
+   */
+  async getHealth() {
+    const credentials = loadCredentials();
+    const geminiKey =
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      apiKeys?.gemini ||
+      credentials?.apiKeys?.gemini ||
+      credentials?.apiKeys?.google ||
+      credentials?.gemini ||
+      credentials?.google_api_key;
+
+    const hasGemini = !!(geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json');
+
+    if (!this.lawDataLoaded || this.lawData.length === 0) {
+      this.loadLawData();
+    }
+
+    let milvusOk = false;
+    let neo4jOk = false;
+
+    try {
+      this.initConnections();
+      if (this.milvusClient) {
+        const collCheck = await Promise.race([
+          this.milvusClient.hasCollection({ collection_name: process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026' }),
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Milvus ping timeout')), 1000)),
+        ]);
+        milvusOk = collCheck?.value === true;
+      }
+    } catch {
+      milvusOk = false;
+    }
+
+    try {
+      if (this.neo4jDriver) {
+        const session = this.neo4jDriver.session();
+        try {
+          await Promise.race([
+            session.run('RETURN 1 AS ping'),
+            new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Neo4j ping timeout')), 1000)),
+          ]);
+          neo4jOk = true;
+        } finally {
+          await session.close();
+        }
+      }
+    } catch {
+      neo4jOk = false;
+    }
+
+    return {
+      ok: hasGemini,
+      geminiConfigured: hasGemini,
+      milvusConnected: milvusOk,
+      neo4jConnected: neo4jOk,
+      hybridRagActive: milvusOk && neo4jOk,
+      fallbackJsonReady: this.lawData.length > 0,
+      jsonLawEntriesLoaded: this.lawData.length,
+      mode: milvusOk && neo4jOk ? 'HYBRID_GRAPHRAG' : 'JSON_KEYWORD_FALLBACK',
+    };
+  }
+
   async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number) {
     const { message } = dto;
 
@@ -340,20 +441,36 @@ ${fullContext}`;
       credentials?.google_api_key;
 
     let reply = '';
+    let retrievalMethod: 'HYBRID_GRAPHRAG' | 'JSON_FALLBACK' = 'JSON_FALLBACK';
 
     if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
       try {
         let fullContext = '';
         try {
-          console.log('Attempting Hybrid Search (Milvus Vector + Neo4j Graph)...');
-          fullContext = await this.retrieveRelevantContextHybrid(message);
-          if (!fullContext) {
-            console.log('Hybrid Search returned empty. Falling back to local Keyword search.');
+          console.log('[ChatbotService] Attempting Hybrid Search (Milvus Vector + Neo4j Graph)...');
+          // Bound hybrid search with a 3.5s timeout to prevent hanging on network/server failure
+          const hybridPromise = this.retrieveRelevantContextHybrid(message);
+          const timeoutPromise = new Promise<string>((_, reject) =>
+            setTimeout(() => reject(new Error('Hybrid search timed out (Milvus/Neo4j unreachable or slow)')), 3500),
+          );
+
+          fullContext = await Promise.race([hybridPromise, timeoutPromise]);
+
+          if (fullContext && fullContext.trim().length > 0) {
+            retrievalMethod = 'HYBRID_GRAPHRAG';
+            console.log('[ChatbotService] Hybrid GraphRAG context successfully retrieved.');
+          } else {
+            console.log('[ChatbotService] Hybrid Search returned empty context. Falling back to JSON search.');
             fullContext = this.retrieveRelevantContext(message);
+            retrievalMethod = 'JSON_FALLBACK';
           }
         } catch (hybridErr: any) {
-          console.warn('[LỖI HYBRID RAG - TỰ ĐỘNG CHUYỂN FALLBACK TỪ KHÓA]:', hybridErr.message);
+          console.warn(
+            '[ChatbotService] [LỖI/KHÔNG KẾT NỐI ĐƯỢC HYBRID RAG - TỰ ĐỘNG FALLBACK VỀ TÌM KIẾM DỰA TRÊN JSON]:',
+            hybridErr.message,
+          );
           fullContext = this.retrieveRelevantContext(message);
+          retrievalMethod = 'JSON_FALLBACK';
         }
 
         reply = await this.callGeminiApi(message, fullContext, geminiKey);
@@ -369,6 +486,7 @@ ${fullContext}`;
     return {
       response: reply,
       apiKeyUsed: !!geminiKey,
+      retrievalMethod,
       authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
       authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
       quota: {
@@ -380,3 +498,4 @@ ${fullContext}`;
     };
   }
 }
+

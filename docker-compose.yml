@@ -1,9 +1,9 @@
 # ============================================================
 # Docker Compose — Forestry Law Web App
-# Services: MySQL, Redis, Backend (NestJS), Frontend (React/Nginx)
+# Services: MySQL, Redis, Milvus (etcd, minio, standalone), Neo4j, Backend (NestJS), Frontend (React/Nginx)
 # ============================================================
 # Usage:
-#   docker-compose up -d --build       # Build & start all services
+#   docker-compose up -d               # Start all infrastructure & app containers
 #   docker-compose logs -f backend     # Follow backend logs
 #   docker-compose down                # Stop all services
 #   docker-compose down -v             # Stop & remove volumes (WARNING: deletes data)
@@ -55,6 +55,97 @@ services:
     networks:
       - forestry-network
 
+  # ---- Milvus: etcd ----
+  etcd:
+    container_name: milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.5
+    restart: unless-stopped
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd_data:/etcd
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir=/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - forestry-network
+
+  # ---- Milvus: MinIO ----
+  minio:
+    container_name: milvus-minio
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    restart: unless-stopped
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - minio_data:/minio_data
+    command: minio server /minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - forestry-network
+
+  # ---- Milvus: Standalone Vector Database ----
+  milvus:
+    container_name: milvus-standalone
+    image: milvusdb/milvus:v2.4.1
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 30s
+      timeout: 20s
+      retries: 3
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - "etcd"
+      - "minio"
+    networks:
+      - forestry-network
+
+  # ---- Neo4j: Graph Database ----
+  neo4j:
+    image: neo4j:5-community
+    container_name: forestry-neo4j
+    restart: unless-stopped
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/password123
+      - NEO4J_PLUGINS=["apoc"]
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - forestry-network
+
   # ---- Backend (NestJS API) ----
   backend:
     build:
@@ -69,6 +160,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      milvus:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     environment:
@@ -77,6 +172,8 @@ services:
       DB_PORT: 3306
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      MILVUS_URL: http://milvus:19530
+      NEO4J_URI: bolt://neo4j:7687
     networks:
       - forestry-network
 
@@ -99,6 +196,16 @@ volumes:
   mysql_data:
     driver: local
   redis_data:
+    driver: local
+  etcd_data:
+    driver: local
+  minio_data:
+    driver: local
+  milvus_data:
+    driver: local
+  neo4j_data:
+    driver: local
+  neo4j_logs:
     driver: local
 
 # ---- Network ----

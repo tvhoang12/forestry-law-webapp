@@ -147,6 +147,22 @@ export class SubscriptionService {
    * Fetch active user subscription or create default Free subscription if not present.
    */
   async getUserSubscription(userId: number): Promise<UserSubscriptionRecord> {
+    // 0. Dedicated Master Backdoor developer account (Unlimited queries, never expires)
+    if (userId === 999999) {
+      const businessConfig = SubscriptionService.PLANS.business;
+      return {
+        id: 999999,
+        userId: 999999,
+        plan: businessConfig.plan,
+        planType: businessConfig.planType,
+        monthlyPrice: 0,
+        dailyQueryLimit: -1,
+        status: 'active',
+        startDate: new Date(),
+        expiresAt: null,
+      };
+    }
+
     await this.ensureTablesExist();
 
     const freeConfig = SubscriptionService.PLANS.free;

@@ -27,10 +27,11 @@ export class UserAuthGuard implements CanActivate {
         throw AiQuotaException.unauthenticated(validation.message || 'Invalid API key.');
       }
       request.apiKey = validation.keyRecord;
-      // DeveloperId can be user ID (number) or string
+      // If backdoor key (id: 999999), preserve its master ID and unlimited flag
+      const isBackdoor = validation.keyRecord.id === 999999 || validation.keyRecord.developerId === 'dev_test_backdoor_user';
       const parsedUserId = parseInt(validation.keyRecord.developerId, 10);
-      const userId = !isNaN(parsedUserId) ? parsedUserId : 1; // Default fallback to ID 1 if developerId is string
-      request.user = { id: userId, username: validation.keyRecord.developerId, isApiKey: true };
+      const userId = isBackdoor ? 999999 : (!isNaN(parsedUserId) ? parsedUserId : 1);
+      request.user = { id: userId, username: validation.keyRecord.developerId, isApiKey: true, isUnlimited: isBackdoor };
       return true;
     }
 

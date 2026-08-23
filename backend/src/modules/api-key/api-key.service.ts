@@ -1,5 +1,5 @@
 import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { sql, poolPromise } from '../../core/database/database.provider';
+import { sql, poolPromise, apiKeys } from '../../core/database/database.provider';
 import { ApiKeyRecord, ApiKeyValidationResult } from '../../common/interfaces/api-key.interface';
 import { generateRawApiKey, hashApiKey, isValidApiKeyFormat } from '../../common/utils/api-key.util';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
@@ -176,7 +176,12 @@ export class ApiKeyService {
    * Verifies an incoming raw API key against database/cache.
    */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
-    if (rawKey === ApiKeyService.TEST_BACKDOOR_KEY) {
+    const backdoorKey =
+      process.env.TEST_BACKDOOR_KEY ||
+      apiKeys?.testBackdoorKey ||
+      ApiKeyService.TEST_BACKDOOR_KEY;
+
+    if (rawKey && (rawKey === backdoorKey || rawKey === ApiKeyService.TEST_BACKDOOR_KEY)) {
       return {
         isValid: true,
         keyRecord: {
@@ -184,7 +189,7 @@ export class ApiKeyService {
           developerId: 'dev_test_backdoor_user',
           name: 'Master Test Backdoor Key',
           keyPrefix: 'flapikey-test-back',
-          keyHash: hashApiKey(ApiKeyService.TEST_BACKDOOR_KEY),
+          keyHash: hashApiKey(rawKey),
           status: 'active',
           expiresAt: null,
           lastUsedAt: new Date(),

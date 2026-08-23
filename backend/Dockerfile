@@ -4,7 +4,7 @@
 # ============================================================
 
 # ---------- Stage 1: Build ----------
-FROM node:20-alpine AS build
+FROM node:20-slim AS build
 
 WORKDIR /app
 
@@ -22,7 +22,7 @@ COPY src/ ./src/
 RUN npm run build
 
 # ---------- Stage 2: Production ----------
-FROM node:20-alpine AS production
+FROM node:20-slim AS production
 
 WORKDIR /app
 
@@ -41,9 +41,9 @@ COPY --from=build /app/dist ./dist
 # Expose backend port
 EXPOSE 3000
 
-# Health check
+# Health check using node http request
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/ || exit 1
+  CMD node -e "require('http').get('http://localhost:3000/', (res) => process.exit(res.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
 
 # Start the application
 CMD ["node", "dist/main.js"]

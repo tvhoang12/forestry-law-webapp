@@ -9,6 +9,11 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Set global API prefix 'api', excluding root and healthcheck endpoints
+  app.setGlobalPrefix('api', {
+    exclude: ['/', 'health'],
+  });
+
   // Enable global validation pipe to filter & validate inputs
   app.useGlobalPipes(
     new ValidationPipe({

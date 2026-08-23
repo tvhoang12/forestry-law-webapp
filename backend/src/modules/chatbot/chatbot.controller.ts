@@ -1,8 +1,9 @@
-import { Controller, Post, Get, Body, Req } from '@nestjs/common';
+import { Controller, Post, Get, Body, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
+import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 
 @ApiTags('Chatbot')
 @ApiHeader({
@@ -38,6 +39,7 @@ export class ChatbotController {
   }
 
   @Post('message')
+  @UseGuards(UserAuthGuard)
   @ApiOperation({
     summary: 'Send message to Forestry Law Chatbot AI (Supports Website User & API Key)',
     description:

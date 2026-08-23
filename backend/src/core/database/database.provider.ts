@@ -72,6 +72,15 @@ class MySQLRequest implements IDbRequest {
     // Convert MSSQL GETDATE() to MySQL NOW()
     convertedSql = convertedSql.replace(/GETDATE\(\)/gi, 'NOW()');
 
+    // Convert [column_name] or [table_name] to `column_name` / `table_name`
+    convertedSql = convertedSql.replace(/\[([a-zA-Z0-9_]+)\]/g, '`$1`');
+
+    // Handle SELECT TOP (\d+) -> convert to LIMIT at the end if not already having LIMIT
+    const topMatch = convertedSql.match(/^(\s*SELECT\s+)TOP\s+(\d+)\s+(.+)$/is);
+    if (topMatch && !/LIMIT\s+\d+/i.test(convertedSql)) {
+      convertedSql = `${topMatch[1]}${topMatch[3]} LIMIT ${topMatch[2]}`;
+    }
+
     // Handle OUTPUT INSERTED syntax if present:
     // e.g. OUTPUT INSERTED.id, INSERTED.username ...
     let outputFields: string[] = [];
@@ -79,7 +88,7 @@ class MySQLRequest implements IDbRequest {
     if (outputMatch) {
       outputFields = outputMatch[1]
         .split(',')
-        .map((f) => f.trim().replace(/^INSERTED\./i, '').replace(/[\[\]]/g, ''));
+        .map((f) => f.trim().replace(/^INSERTED\./i, '').replace(/[`\[\]]/g, ''));
       convertedSql = convertedSql.replace(/OUTPUT\s+[^\n\r]+?(?=\s+VALUES|\s+SELECT|\s*$)/i, '');
     }
 

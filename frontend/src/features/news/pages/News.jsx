@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { getNews } from "../api/newsApi";
 import { Link } from "react-router-dom";
-import React, { useEffect, useMemo, useState } from "react";
-import { getNews } from "../api/newsApi";
-import { Link } from "react-router-dom";
 
 const unwrap = (r) =>
   Array.isArray(r) ? r : r?.data || r?.items || r?.results || [];

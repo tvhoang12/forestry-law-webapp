@@ -35,8 +35,16 @@ async function run() {
 
   // 1. Load JSON file
   const pathsToTry = [
-    path.join(__dirname, '../../../ai-engine/data/luatlamnghiep_2026.json'),
+    path.join(process.cwd(), 'data/luatlamnghiep_2026.json'),
+    path.join(process.cwd(), 'src/data/luatlamnghiep_2026.json'),
+    path.join(process.cwd(), 'dist/data/luatlamnghiep_2026.json'),
+    path.join(__dirname, '../data/luatlamnghiep_2026.json'),
+    path.join(__dirname, '../../data/luatlamnghiep_2026.json'),
+    path.join(__dirname, '../../../data/luatlamnghiep_2026.json'),
+    path.join(process.cwd(), '../ai-engine/scripts/luatlamnghiep_2026.json'),
+    path.join(process.cwd(), 'ai-engine/scripts/luatlamnghiep_2026.json'),
     path.join(__dirname, '../../../ai-engine/scripts/luatlamnghiep_2026.json'),
+    path.join(__dirname, '../../../ai-engine/data/luatlamnghiep_2026.json'),
     path.join(process.cwd(), '../ai-engine/data/luatlamnghiep_2026.json'),
     path.join(process.cwd(), 'src/luatlamnghiep/luatlamnghiep_2026.json'),
   ];

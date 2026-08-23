@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, BadRequestException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { apiKeys, loadCredentials } from '../../core/database/database.provider';
@@ -7,6 +7,8 @@ import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
+
+import { sql, poolPromise } from '../../core/database/database.provider';
 
 interface LawChunk {
   chapter: string;
@@ -17,19 +19,54 @@ interface LawChunk {
 }
 
 @Injectable()
-export class ChatbotService implements OnModuleDestroy {
+export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   private lawData: LawChunk[] = [];
   private lawDataLoaded = false;
+  private isMySQLLawDataSeeded = false;
 
   // Hybrid Search Client Connections
   private milvusClient: MilvusClient | null = null;
   private neo4jDriver: neo4j.Driver | null = null;
   private extractorPipeline: any = null;
   private isEmbeddingModelLoaded = false;
+  private isMilvusCollectionLoaded = false;
   private hasInitializedConnections = false;
 
   constructor(private readonly subscriptionService: SubscriptionService) {
     this.loadLawData();
+    this.ensureLawDataInMySQL().catch((err) => {
+      console.warn('[ChatbotService] Auto-seed MySQL legal data deferred:', err.message);
+    });
+  }
+
+  async onModuleInit() {
+    // 1. Preload Xenova Embedding model in background
+    this.initEmbeddingModel().catch((err) => {
+      console.warn('[ChatbotService] Preload Xenova model deferred:', err.message);
+    });
+
+    // 2. Check Milvus & Neo4j readiness
+    try {
+      this.initConnections();
+      if (this.milvusClient) {
+        const collName = process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026';
+        const exists = await Promise.race([
+          this.milvusClient.hasCollection({ collection_name: collName }),
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Milvus check timeout')), 2500)),
+        ]);
+        if (exists?.value) {
+          await this.milvusClient.loadCollectionSync({ collection_name: collName });
+          this.isMilvusCollectionLoaded = true;
+          console.log(`[ChatbotService] Milvus collection "${collName}" is loaded and ready for Hybrid RAG.`);
+        } else {
+          this.isMilvusCollectionLoaded = false;
+          console.log(`[ChatbotService] Milvus collection "${collName}" not found. (Use 'npm run seed:rag' to populate Milvus + Neo4j).`);
+        }
+      }
+    } catch (err: any) {
+      this.isMilvusCollectionLoaded = false;
+      console.warn('[ChatbotService] Milvus connection initialization notice:', err.message);
+    }
   }
 
   async onModuleDestroy() {
@@ -101,13 +138,19 @@ export class ChatbotService implements OnModuleDestroy {
     if (this.lawDataLoaded && this.lawData.length > 0) return;
     try {
       const pathsToTry = [
-        path.join(process.cwd(), 'ai-engine/data/luatlamnghiep_2026.json'),
-        path.join(process.cwd(), '../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'src/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'dist/data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../../data/luatlamnghiep_2026.json'),
         path.join(process.cwd(), 'ai-engine/scripts/luatlamnghiep_2026.json'),
         path.join(process.cwd(), '../ai-engine/scripts/luatlamnghiep_2026.json'),
-        path.join(__dirname, '../../../../ai-engine/data/luatlamnghiep_2026.json'),
-        path.join(__dirname, '../../../ai-engine/data/luatlamnghiep_2026.json'),
-        path.join(__dirname, '../../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), 'ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(process.cwd(), '../ai-engine/data/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../../../ai-engine/scripts/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../../ai-engine/scripts/luatlamnghiep_2026.json'),
+        path.join(__dirname, '../../ai-engine/scripts/luatlamnghiep_2026.json'),
         path.join(process.cwd(), 'src/luatlamnghiep/luatlamnghiep_2026.json'),
         path.join(process.cwd(), 'dist/luatlamnghiep/luatlamnghiep_2026.json'),
       ];
@@ -127,6 +170,150 @@ export class ChatbotService implements OnModuleDestroy {
       }
     } catch (err: any) {
       console.error('Failed to load luatlamnghiep_2026.json:', err.message);
+    }
+  }
+
+  /**
+   * Ensures legal law data from JSON is automatically seeded into MySQL LegalChunks table
+   */
+  private async ensureLawDataInMySQL() {
+    if (this.isMySQLLawDataSeeded) return;
+    const pool = await poolPromise;
+    if (!pool) return;
+
+    try {
+      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+      if (!isMySQL) return;
+
+      // Ensure table exists
+      await pool.request().query(`
+        CREATE TABLE IF NOT EXISTS \`LegalChunks\` (
+          \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          \`docId\` VARCHAR(50) NOT NULL DEFAULT 'luatlamnghiep_2026',
+          \`chapter\` VARCHAR(255) NOT NULL,
+          \`article\` VARCHAR(500) NOT NULL,
+          \`clauseId\` VARCHAR(100) NOT NULL,
+          \`searchText\` MEDIUMTEXT NOT NULL,
+          \`parentContext\` MEDIUMTEXT NOT NULL,
+          \`createdAt\` DATETIME NOT NULL DEFAULT NOW(),
+          INDEX \`IX_LegalChunks_docId\` (\`docId\`),
+          INDEX \`IX_LegalChunks_chapter\` (\`chapter\`),
+          INDEX \`IX_LegalChunks_article\` (\`article\`(255)),
+          FULLTEXT \`FT_LegalChunks_content\` (\`searchText\`, \`parentContext\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+
+      const countRes = await pool.request().query('SELECT COUNT(*) AS total FROM `LegalChunks` WHERE docId = "luatlamnghiep_2026"');
+      const count = countRes.recordset[0]?.total || 0;
+
+      if (count > 0) {
+        this.isMySQLLawDataSeeded = true;
+        console.log(`[ChatbotService] MySQL LegalChunks table has ${count} records ready.`);
+        return;
+      }
+
+      if (!this.lawDataLoaded || this.lawData.length === 0) {
+        this.loadLawData();
+      }
+
+      if (this.lawData.length > 0) {
+        console.log(`[ChatbotService] Seeding ${this.lawData.length} legal records into MySQL LegalChunks...`);
+        for (const item of this.lawData) {
+          await pool
+            .request()
+            .input('docId', sql.NVarChar, 'luatlamnghiep_2026')
+            .input('chapter', sql.NVarChar, item.chapter || '')
+            .input('article', sql.NVarChar, item.article || '')
+            .input('clauseId', sql.NVarChar, item.clause_id || '')
+            .input('searchText', sql.NVarChar, item.search_text || '')
+            .input('parentContext', sql.NVarChar, item.parent_context || '')
+            .query(`
+              INSERT INTO \`LegalChunks\` (docId, chapter, article, clauseId, searchText, parentContext, createdAt)
+              VALUES (@docId, @chapter, @article, @clauseId, @searchText, @parentContext, NOW())
+            `);
+        }
+        this.isMySQLLawDataSeeded = true;
+        console.log(`[ChatbotService] Successfully seeded all ${this.lawData.length} legal chunks into MySQL!`);
+      }
+    } catch (err: any) {
+      console.warn('[ChatbotService] Failed to auto-seed LegalChunks in MySQL:', err.message);
+    }
+  }
+
+  /**
+   * Retrieves relevant context directly from MySQL LegalChunks table using Article number and Keyword search
+   */
+  private async retrieveRelevantContextFromDb(userQuestion: string, topK = 4): Promise<string> {
+    const pool = await poolPromise;
+    if (!pool) return '';
+
+    try {
+      const cleanQuestion = userQuestion.toLowerCase().trim();
+      const articleMatch = cleanQuestion.match(/điều\s+(\d+[a-z]?)/i);
+      const targetArticleNum = articleMatch ? articleMatch[1] : null;
+
+      let records: any[] = [];
+
+      // 1. Direct Article Number query
+      if (targetArticleNum) {
+        const artQuery = `
+          SELECT chapter, article, parentContext
+          FROM \`LegalChunks\`
+          WHERE article LIKE @artExact OR article LIKE @artDot
+          LIMIT ${topK}
+        `;
+        const res = await pool
+          .request()
+          .input('artExact', sql.NVarChar, `%Điều ${targetArticleNum} %`)
+          .input('artDot', sql.NVarChar, `%Điều ${targetArticleNum}.%`)
+          .query(artQuery);
+
+        if (res.recordset && res.recordset.length > 0) {
+          records = res.recordset;
+        }
+      }
+
+      // 2. Keyword & Text Search if no exact article or not enough results
+      if (records.length === 0) {
+        const keywords = cleanQuestion
+          .replace(/[^\w\s\u00C0-\u024F\u1EA0-\u1EF9]/g, ' ')
+          .split(/\s+/)
+          .filter((k) => k.length > 2)
+          .slice(0, 5);
+
+        if (keywords.length > 0) {
+          const conditions = keywords.map((_, i) => `(searchText LIKE @kw${i} OR article LIKE @kw${i})`).join(' OR ');
+          const request = pool.request();
+          keywords.forEach((kw, i) => request.input(`kw${i}`, sql.NVarChar, `%${kw}%`));
+
+          const query = `
+            SELECT chapter, article, parentContext
+            FROM \`LegalChunks\`
+            WHERE ${conditions}
+            LIMIT ${topK}
+          `;
+          const res = await request.query(query);
+          if (res.recordset && res.recordset.length > 0) {
+            records = res.recordset;
+          }
+        }
+      }
+
+      if (records.length === 0) return '';
+
+      // Deduplicate by article
+      const seen = new Set<string>();
+      let context = '';
+      for (const row of records) {
+        if (!seen.has(row.article)) {
+          seen.add(row.article);
+          context += `📌 ${row.chapter} - ${row.article}:\n${row.parentContext}\n----------------------------------------\n`;
+        }
+      }
+      return context;
+    } catch (err: any) {
+      console.warn('[ChatbotService] retrieveRelevantContextFromDb error:', err.message);
+      return '';
     }
   }
 
@@ -224,19 +411,38 @@ export class ChatbotService implements OnModuleDestroy {
   private async retrieveRelevantContextHybrid(userQuestion: string, topK = 4): Promise<string> {
     this.initConnections();
     if (!this.milvusClient || !this.neo4jDriver) {
-      throw new Error('Connections to Milvus/Neo4j are not initialized');
+      return '';
+    }
+
+    const collectionName = process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026';
+
+    // Auto-check and load collection if not loaded yet
+    if (!this.isMilvusCollectionLoaded) {
+      try {
+        const hasColl = await Promise.race([
+          this.milvusClient.hasCollection({ collection_name: collectionName }),
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Milvus check timeout')), 2000)),
+        ]);
+        if (hasColl?.value) {
+          await this.milvusClient.loadCollectionSync({ collection_name: collectionName });
+          this.isMilvusCollectionLoaded = true;
+        } else {
+          return '';
+        }
+      } catch {
+        return '';
+      }
     }
 
     // 1. Generate local vector embedding
     const queryVector = await this.getEmbedding(userQuestion);
-    const collectionName = process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026';
 
     // 2. Perform Vector Search via Milvus
     const searchRes = await this.milvusClient.search({
       collection_name: collectionName,
       vector: queryVector,
       limit: topK,
-      output_fields: ['search_text'],
+      output_fields: ['search_text', 'chapter', 'article', 'parent_context'],
       params: {
         metric_type: 'COSINE',
         params: { ef: 64 },
@@ -248,34 +454,53 @@ export class ChatbotService implements OnModuleDestroy {
     }
 
     // 3. Extract matching Articles
-    const dieuSet = new Set<string>();
+    const dieuMap = new Map<string, { article: string; chapter?: string; context?: string }>();
     for (const match of searchRes.results) {
       const matchedText = match.search_text || '';
       const matchDieu = matchedText.match(/\[(.*?)\]/);
-      if (matchDieu && matchDieu[1]) {
-        dieuSet.add(matchDieu[1].trim());
+      const articleName = matchDieu && matchDieu[1] ? matchDieu[1].trim() : (match.article || '').trim();
+      if (articleName) {
+        dieuMap.set(articleName, {
+          article: articleName,
+          chapter: match.chapter || '',
+          context: match.parent_context || '',
+        });
       }
     }
 
-    if (dieuSet.size === 0) {
+    if (dieuMap.size === 0) {
       return '';
     }
 
-    // 4. Retrieve complete Context via Neo4j
+    // 4. Retrieve complete Context via Neo4j Graph Traversal (with fallback to Milvus payload if graph node missing)
     let fullContext = '';
     const session = this.neo4jDriver.session();
     try {
-      for (const tenDieu of dieuSet) {
-        const neo4jResult = await session.run(
-          `MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
-           WHERE d.ten_dieu CONTAINS $tenDieu
-           RETURN d.parent_context AS context, c.ten_chuong AS chuong`,
-          { tenDieu },
-        );
-        for (const record of neo4jResult.records) {
-          const context = record.get('context');
-          const chuong = record.get('chuong');
-          fullContext += `📌 ${chuong} - ${tenDieu}:\n${context}\n----------------------------------------\n`;
+      for (const [tenDieu, item] of dieuMap) {
+        let foundInGraph = false;
+        try {
+          const neo4jResult = await session.run(
+            `MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
+             WHERE toLower(d.ten_dieu) CONTAINS toLower($tenDieu) OR toLower($tenDieu) CONTAINS toLower(d.ten_dieu)
+             RETURN d.parent_context AS context, c.ten_chuong AS chuong
+             LIMIT 1`,
+            { tenDieu },
+          );
+          for (const record of neo4jResult.records) {
+            const context = record.get('context');
+            const chuong = record.get('chuong');
+            if (context) {
+              fullContext += `📌 ${chuong} - ${tenDieu}:\n${context}\n----------------------------------------\n`;
+              foundInGraph = true;
+            }
+          }
+        } catch (neoErr: any) {
+          console.warn(`[ChatbotService] Neo4j traversal error for ${tenDieu}:`, neoErr.message);
+        }
+
+        // Fallback to vector payload context if not returned by graph
+        if (!foundInGraph && item.context) {
+          fullContext += `📌 ${item.chapter || 'Luật Lâm nghiệp 2026'} - ${item.article}:\n${item.context}\n----------------------------------------\n`;
         }
       }
     } finally {
@@ -308,6 +533,7 @@ ${fullContext}`;
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
           },
           body: JSON.stringify({
             system_instruction: {
@@ -441,7 +667,7 @@ ${fullContext}`;
       credentials?.google_api_key;
 
     let reply = '';
-    let retrievalMethod: 'HYBRID_GRAPHRAG' | 'JSON_FALLBACK' = 'JSON_FALLBACK';
+    let retrievalMethod: 'HYBRID_GRAPHRAG' | 'MYSQL_DATABASE' | 'JSON_FALLBACK' = 'JSON_FALLBACK';
 
     if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
       try {
@@ -459,16 +685,29 @@ ${fullContext}`;
           if (fullContext && fullContext.trim().length > 0) {
             retrievalMethod = 'HYBRID_GRAPHRAG';
             console.log('[ChatbotService] Hybrid GraphRAG context successfully retrieved.');
-          } else {
-            console.log('[ChatbotService] Hybrid Search returned empty context. Falling back to JSON search.');
-            fullContext = this.retrieveRelevantContext(message);
-            retrievalMethod = 'JSON_FALLBACK';
           }
         } catch (hybridErr: any) {
           console.warn(
-            '[ChatbotService] [LỖI/KHÔNG KẾT NỐI ĐƯỢC HYBRID RAG - TỰ ĐỘNG FALLBACK VỀ TÌM KIẾM DỰA TRÊN JSON]:',
+            '[ChatbotService] [HYBRID RAG không khả dụng - Tự động chuyển sang MySQL / JSON Fallback]:',
             hybridErr.message,
           );
+        }
+
+        // Fallback 1: Try MySQL Database LegalChunks Search
+        if (!fullContext || fullContext.trim().length === 0) {
+          try {
+            fullContext = await this.retrieveRelevantContextFromDb(message);
+            if (fullContext && fullContext.trim().length > 0) {
+              retrievalMethod = 'MYSQL_DATABASE';
+              console.log('[ChatbotService] MySQL Database LegalChunks context successfully retrieved.');
+            }
+          } catch (dbErr: any) {
+            console.warn('[ChatbotService] DB search error, falling back to local JSON:', dbErr.message);
+          }
+        }
+
+        // Fallback 2: Local JSON Search
+        if (!fullContext || fullContext.trim().length === 0) {
           fullContext = this.retrieveRelevantContext(message);
           retrievalMethod = 'JSON_FALLBACK';
         }

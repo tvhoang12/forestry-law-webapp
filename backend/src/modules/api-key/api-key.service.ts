@@ -214,10 +214,15 @@ export class ApiKeyService {
         const pool = await poolPromise;
         if (pool) {
           await this.ensureTablesExist();
+          const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+          const queryStr = isMySQL
+            ? 'SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1'
+            : 'SELECT TOP 1 * FROM ApiKeys WHERE keyHash = @keyHash';
+
           const result = await pool
             .request()
             .input('keyHash', sql.NVarChar, keyHash)
-            .query('SELECT TOP 1 * FROM ApiKeys WHERE keyHash = @keyHash');
+            .query(queryStr);
 
           if (result.recordset.length > 0) {
             record = result.recordset[0] as ApiKeyRecord;
@@ -444,12 +449,16 @@ export class ApiKeyService {
 
     try {
       const request = pool.request();
-      let query = 'SELECT TOP 100 * FROM ApiKeyLogs';
+      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+      let query = isMySQL ? 'SELECT * FROM ApiKeyLogs' : 'SELECT TOP 100 * FROM ApiKeyLogs';
       if (keyId) {
         request.input('keyId', sql.Int, keyId);
         query += ' WHERE keyId = @keyId';
       }
       query += ' ORDER BY timestamp DESC';
+      if (isMySQL) {
+        query += ' LIMIT 100';
+      }
 
       const result = await request.query(query);
       return result.recordset;

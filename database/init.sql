@@ -196,3 +196,75 @@ CREATE TABLE `LegalUnits` (
 -- Status Index for Documents
 -- ============================================================
 CREATE INDEX `IX_Documents_Status` ON `Documents` (`Status`);
+
+-- ============================================================
+-- 12. LegalChunks Table (Full-Text & Relational Search for AI Chatbot)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `LegalChunks` (
+    `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    `docId` VARCHAR(50) NOT NULL DEFAULT 'luatlamnghiep_2026',
+    `chapter` VARCHAR(255) NOT NULL,
+    `article` VARCHAR(500) NOT NULL,
+    `clauseId` VARCHAR(100) NOT NULL,
+    `searchText` MEDIUMTEXT NOT NULL,
+    `parentContext` MEDIUMTEXT NOT NULL,
+    `createdAt` DATETIME NOT NULL DEFAULT NOW(),
+    INDEX `IX_LegalChunks_docId` (`docId`),
+    INDEX `IX_LegalChunks_chapter` (`chapter`),
+    INDEX `IX_LegalChunks_article` (`article`(255)),
+    FULLTEXT `FT_LegalChunks_content` (`searchText`, `parentContext`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 13. Subscriptions & ApiKeys Tables
+-- ============================================================
+CREATE TABLE IF NOT EXISTS `UserSubscriptions` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `userId` INT NOT NULL UNIQUE,
+    `plan` VARCHAR(20) NOT NULL DEFAULT 'free',
+    `planType` VARCHAR(20) NOT NULL DEFAULT 'personal',
+    `monthlyPrice` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    `dailyQueryLimit` INT NOT NULL DEFAULT 10,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'active',
+    `startDate` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `expiresAt` DATETIME NULL,
+    `createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `updatedAt` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `IX_UserSubscriptions_userId` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `UserDailyUsage` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `userId` INT NOT NULL,
+    `usageDate` DATE NOT NULL,
+    `queryCount` INT NOT NULL DEFAULT 0,
+    `updatedAt` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT `UQ_User_UsageDate` UNIQUE(`userId`, `usageDate`),
+    INDEX `IX_UserDailyUsage_user_date` (`userId`, `usageDate`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ApiKeys` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `developerId` VARCHAR(100) NOT NULL,
+    `name` VARCHAR(200) NOT NULL,
+    `keyPrefix` VARCHAR(50) NOT NULL,
+    `keyHash` VARCHAR(64) NOT NULL UNIQUE,
+    `status` VARCHAR(20) NOT NULL DEFAULT 'active',
+    `expiresAt` DATETIME NULL,
+    `lastUsedAt` DATETIME NULL,
+    `createdAt` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `revokedAt` DATETIME NULL,
+    INDEX `IX_ApiKeys_keyHash` (`keyHash`),
+    INDEX `IX_ApiKeys_developerId` (`developerId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ApiKeyLogs` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `keyId` INT NOT NULL,
+    `endpoint` VARCHAR(255) NOT NULL,
+    `ipAddress` VARCHAR(50) NULL,
+    `userAgent` VARCHAR(255) NULL,
+    `statusCode` INT NOT NULL,
+    `timestamp` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX `IX_ApiKeyLogs_keyId` (`keyId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

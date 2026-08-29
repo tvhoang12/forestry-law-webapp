@@ -13,6 +13,7 @@
     "start:dev": "node node_modules/ts-node/dist/bin.js src/main.ts",
     "start:prod": "node dist/main.js",
     "seed:mysql": "node node_modules/ts-node/dist/bin.js src/scripts/seed-mysql-law.ts",
+    "seed:news": "node node_modules/ts-node/dist/bin.js src/scripts/seed-mysql-news.ts",
     "seed:rag": "node node_modules/ts-node/dist/bin.js src/scripts/seed-hybrid-rag.ts"
   },
   "dependencies": {

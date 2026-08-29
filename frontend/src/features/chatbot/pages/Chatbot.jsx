@@ -47,7 +47,7 @@ export default function Chatbot() {
         r?.data?.response ||
         r?.data?.answer ||
         r?.data?.message ||
-        JSON.stringify(r);
+        (typeof r === "string" ? r : JSON.stringify(r));
       setMessages((m) => [...m, { role: "assistant", text: answer }]);
     } catch (e) {
       setMessages((m) => [

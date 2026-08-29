@@ -41,18 +41,33 @@ export class ChatbotController {
   @Post('message')
   @UseGuards(UserAuthGuard)
   @ApiOperation({
-    summary: 'Send message to Forestry Law Chatbot AI (Supports Website User & API Key)',
+    summary: 'Send message to Forestry Law Chatbot AI',
     description:
-      'Protected endpoint. Validates user daily query quota based on plan (Free: 10, Pro: 100, Premium: 1000, Business: Unlimited). Exceeding quota returns HTTP 429 RESOURCE_EXHAUSTED in Gemini API error format.',
+      'Protected endpoint supporting website users and the backdoor developer API key for testing.',
   })
   @ApiResponse({ status: 200, description: 'Chatbot AI response with usage quota info' })
   @ApiResponse({ status: 400, description: 'Invalid payload input' })
   @ApiResponse({ status: 401, description: 'Unauthorized - Missing or invalid authentication' })
   @ApiResponse({ status: 403, description: 'Forbidden - Subscription or API key expired (SUBSCRIPTION_EXPIRED / API_KEY_EXPIRED)' })
   @ApiResponse({ status: 429, description: 'Too Many Requests - Daily query quota exceeded (RESOURCE_EXHAUSTED)' })
-  sendMessage(@Body() dto: SendMessageDto, @Req() req: RequestWithApiKey & { user?: { id: number } }) {
-    const webUserId = (req.headers['x-user-id'] ? parseInt(req.headers['x-user-id'] as string, 10) : undefined) || req.user?.id;
-    return this.chatbotService.sendMessage(dto, req.apiKey, webUserId);
+  sendMessage(
+    @Body() dto: SendMessageDto,
+    @Req() req: RequestWithApiKey & { user?: { id: number } },
+  ) {
+    const headerUserId = req.headers['x-user-id'];
+    const parsedUserId =
+      typeof headerUserId === 'string' ? Number(headerUserId) : undefined;
+
+    const webUserId =
+      parsedUserId !== undefined && Number.isInteger(parsedUserId)
+        ? parsedUserId
+        : req.user?.id;
+
+    return this.chatbotService.sendMessage(
+      dto,
+      req.apiKey, // Keeps the backdoor API-key flow
+      webUserId,
+    );
   }
 }
 

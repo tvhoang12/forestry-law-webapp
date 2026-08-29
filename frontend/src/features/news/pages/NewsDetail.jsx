@@ -54,10 +54,10 @@ export default function NewsDetail() {
               ? new Date(item.createdAt).toLocaleDateString("vi-VN")
               : "Mới cập nhật"}
           </div>
-          {(item.imageUrl || item.image) && (
+          {(item.mediaUrl || item.imageUrl || item.image) && (
             <img
               className="article-cover"
-              src={item.imageUrl || item.image}
+              src={item.mediaUrl || item.imageUrl || item.image}
               alt={title(item)}
             />
           )}

@@ -74,3 +74,13 @@ PROJECT_RULES.md
 # Docker
 # ============================================================
 docker-compose.override.yml
+
+# ============================================================
+# Anthropic MCP + Copilot agent local setup
+# ============================================================
+.vscode/mcp.json
+.github/agents/anthropic.agent.md
+tools/anthropic-mcp/index.js
+tools/anthropic-mcp/package.json
+tools/anthropic-mcp/package-lock.json
+tools/anthropic-mcp/node_modules/

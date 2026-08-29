@@ -1,0 +1,86 @@
+import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from src.config import settings
+from src.services.embedding_service import embedding_service
+from src.services.rag_service import rag_service
+from src.routers.api_v1 import router as api_v1_router
+
+# Configure structured logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("ai_service.main")
+
+# Filter out repetitive successful GET /health access logs from Docker healthcheck
+class HealthCheckFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Suppress 200 OK access logs for /health, but let errors (4xx/5xx) through
+        msg = record.getMessage()
+        if "GET /health" in msg and "200 OK" in msg:
+            return False
+        return True
+
+logging.getLogger("uvicorn.access").addFilter(HealthCheckFilter())
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Application Lifespan Event: Preloads AI models asynchronously and initializes DB clients.
+    """
+    logger.info("==================================================")
+    logger.info("STARTING FORESTRY LAW AI MICROSERVICE (FastAPI)")
+    logger.info("==================================================")
+    
+    # 1. Preload Embedding Model in background thread (non-blocking)
+    try:
+        embedding_service.initialize_async()
+    except Exception as e:
+        logger.error(f"Failed to start embedding model loader: {e}")
+
+    # 2. Initialize RAG Connections
+    try:
+        rag_service.initialize()
+    except Exception as e:
+        logger.warning(f"RAG connections init deferred: {e}")
+
+    logger.info("AI Microservice is ready to accept requests on port %d!", settings.PORT)
+    yield
+    logger.info("Shutting down AI Microservice...")
+
+# Initialize FastAPI App
+app = FastAPI(
+    title="Forestry Law AI Microservice",
+    description="Dedicated AI Inference & Hybrid RAG Microservice for Forestry Law Web App",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# CORS Middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Healthcheck Endpoint (Immediately returns 200 OK for Docker)
+@app.get("/health", tags=["Health"])
+async def health_check():
+    return {
+        "status": "healthy",
+        "service": "forestry-ai-service",
+        "model_loaded": embedding_service.is_ready,
+        "model_loading": embedding_service.is_loading,
+        "model_name": settings.MODEL_NAME
+    }
+
+# Register Routers
+app.include_router(api_v1_router)
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("src.main:app", host=settings.HOST, port=settings.PORT, reload=False)

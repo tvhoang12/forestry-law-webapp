@@ -1,10 +1,12 @@
-import { Injectable, BadRequestException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, BadRequestException, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 import { apiKeys, loadCredentials } from '../../core/database/database.provider';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { RedisService } from '../../core/redis/redis.service';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
@@ -32,7 +34,10 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   private isMilvusCollectionLoaded = false;
   private hasInitializedConnections = false;
 
-  constructor(private readonly subscriptionService: SubscriptionService) {
+  constructor(
+    private readonly subscriptionService: SubscriptionService,
+    @Optional() private readonly redisService?: RedisService,
+  ) {
     this.loadLawData();
     this.ensureLawDataInMySQL().catch((err) => {
       console.warn('[ChatbotService] Auto-seed MySQL legal data deferred:', err.message);
@@ -40,9 +45,13 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    // 1. Preload Xenova Embedding model in background
-    this.initEmbeddingModel().catch((err) => {
-      console.warn('[ChatbotService] Preload Xenova model deferred:', err.message);
+    // 1. Check AI Microservice readiness or defer fallback local Xenova model
+    this.checkAiMicroservice().then((isAvailable) => {
+      if (isAvailable) {
+        console.log(`[ChatbotService] Dedicated Python AI Microservice is ONLINE at ${this.getAiServiceUrl()}`);
+      } else {
+        console.log('[ChatbotService] AI Microservice not reachable yet; local in-process fallback will be on-demand.');
+      }
     });
 
     // 2. Check Milvus & Neo4j readiness
@@ -80,6 +89,92 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private getAiServiceUrl(): string {
+    return process.env.AI_SERVICE_URL || 'http://localhost:8000';
+  }
+
+  /**
+   * Pings the dedicated Python FastAPI AI Microservice healthcheck
+   */
+  private async checkAiMicroservice(): Promise<boolean> {
+    try {
+      const resp = await fetch(`${this.getAiServiceUrl()}/health`, { signal: AbortSignal.timeout(1500) });
+      if (resp.ok) {
+        const data: any = await resp.json();
+        return data.status === 'healthy';
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
+  /**
+   * Calls dedicated Python FastAPI AI Microservice for Hybrid GraphRAG (Milvus + Neo4j + Gemini)
+   */
+  private async callAiServiceRag(
+    question: string,
+    topK = 4,
+  ): Promise<{ answer: string; context: string; references: string[]; model: string } | null> {
+    try {
+      const url = `${this.getAiServiceUrl()}/api/v1/rag/ask`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, top_k: topK }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data: any = await response.json();
+        if (data && data.success && data.answer) {
+          return {
+            answer: data.answer,
+            context: data.context || '',
+            references: data.references || [],
+            model: data.model || 'gemini-2.5-flash',
+          };
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[ChatbotService] AI Microservice (/api/v1/rag/ask) notice: ${err.message}`);
+    }
+    return null;
+  }
+
+  /**
+   * Calls dedicated Python FastAPI AI Microservice for Vector Embedding (paraphrase-multilingual-MiniLM-L12-v2)
+   */
+  private async callAiServiceEmbedding(text: string): Promise<number[] | null> {
+    try {
+      const url = `${this.getAiServiceUrl()}/api/v1/embeddings`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data: any = await response.json();
+        if (data && data.success && Array.isArray(data.embedding) && data.embedding.length > 0) {
+          return data.embedding;
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[ChatbotService] AI Microservice (/api/v1/embeddings) notice: ${err.message}`);
+    }
+    return null;
+  }
+
   /**
    * Initializes connections to Milvus and Neo4j
    */
@@ -104,7 +199,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Loads Xenova Embedding Model (paraphrase-multilingual-MiniLM-L12-v2) for Node.js
+   * Loads Xenova Embedding Model (paraphrase-multilingual-MiniLM-L12-v2) for Node.js (Fallback)
    */
   private async initEmbeddingModel() {
     if (this.isEmbeddingModelLoaded) return;
@@ -112,7 +207,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       const transformers = await import('@xenova/transformers');
       this.extractorPipeline = await transformers.pipeline('feature-extraction', 'Xenova/paraphrase-multilingual-MiniLM-L12-v2');
       this.isEmbeddingModelLoaded = true;
-      console.log('Successfully loaded Xenova paraphrase-multilingual-MiniLM-L12-v2 model');
+      console.log('Successfully loaded Xenova paraphrase-multilingual-MiniLM-L12-v2 fallback model');
     } catch (err: any) {
       console.error('Failed to load Xenova embedding model:', err.message);
       throw err;
@@ -120,15 +215,50 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Generates localized sentence embeddings from input text
+   * Generates localized sentence embeddings with multi-tier resolution:
+   * Tier 1: Redis In-Memory Cache (<1ms)
+   * Tier 2: Dedicated Python FastAPI AI Microservice (port 8000)
+   * Tier 3: In-Process Node.js @xenova/transformers Fallback
    */
   private async getEmbedding(text: string): Promise<number[]> {
+    const textHash = crypto.createHash('md5').update(text.trim()).digest('hex');
+    const cacheKey = `cache:embedding:${textHash}`;
+
+    // 1. Check Redis Cache (<1ms)
+    if (this.redisService) {
+      try {
+        const cachedVector = await this.redisService.get<number[]>(cacheKey);
+        if (cachedVector && Array.isArray(cachedVector) && cachedVector.length > 0) {
+          return cachedVector;
+        }
+      } catch (err: any) {
+        console.warn(`[ChatbotService] Redis get embedding cache notice: ${err.message}`);
+      }
+    }
+
+    // 2. Call Python FastAPI AI Microservice
+    const remoteVector = await this.callAiServiceEmbedding(text);
+    if (remoteVector) {
+      if (this.redisService) {
+        // Cache vector in Redis for 7 days
+        this.redisService.set(cacheKey, remoteVector, 604800).catch(() => {});
+      }
+      return remoteVector;
+    }
+
+    // 3. Fallback to local in-process Xenova Embedding model
     await this.initEmbeddingModel();
     if (!this.extractorPipeline) {
       throw new Error('Embedding model not initialized');
     }
     const output = await this.extractorPipeline(text, { pooling: 'mean', normalize: true });
-    return Array.from(output.data);
+    const localVector = Array.from(output.data) as number[];
+
+    if (this.redisService && localVector.length > 0) {
+      this.redisService.set(cacheKey, localVector, 604800).catch(() => {});
+    }
+
+    return localVector;
   }
 
   /**
@@ -572,7 +702,7 @@ ${fullContext}`;
   }
 
   /**
-   * Health check for Chatbot AI Core, Milvus, Neo4j, and Local JSON Fallback
+   * Health check for Chatbot AI Core, Python AI Microservice, Milvus, Neo4j, Redis, and Local JSON Fallback
    */
   async getHealth() {
     const credentials = loadCredentials();
@@ -591,9 +721,22 @@ ${fullContext}`;
       this.loadLawData();
     }
 
+    let aiServiceOk = false;
     let milvusOk = false;
     let neo4jOk = false;
 
+    // 1. Check Python FastAPI AI Microservice
+    try {
+      const resp = await fetch(`${this.getAiServiceUrl()}/health`, { signal: AbortSignal.timeout(1500) });
+      if (resp.ok) {
+        const data: any = await resp.json();
+        aiServiceOk = data.status === 'healthy';
+      }
+    } catch {
+      aiServiceOk = false;
+    }
+
+    // 2. Check Milvus
     try {
       this.initConnections();
       if (this.milvusClient) {
@@ -607,6 +750,7 @@ ${fullContext}`;
       milvusOk = false;
     }
 
+    // 3. Check Neo4j
     try {
       if (this.neo4jDriver) {
         const session = this.neo4jDriver.session();
@@ -624,15 +768,20 @@ ${fullContext}`;
       neo4jOk = false;
     }
 
+    const isHybridActive = aiServiceOk || (milvusOk && neo4jOk);
+
     return {
-      ok: hasGemini,
+      ok: hasGemini || aiServiceOk,
       geminiConfigured: hasGemini,
+      aiServiceConnected: aiServiceOk,
+      aiServiceUrl: this.getAiServiceUrl(),
       milvusConnected: milvusOk,
       neo4jConnected: neo4jOk,
-      hybridRagActive: milvusOk && neo4jOk,
+      redisConnected: this.redisService?.isAvailable() ?? false,
+      hybridRagActive: isHybridActive,
       fallbackJsonReady: this.lawData.length > 0,
       jsonLawEntriesLoaded: this.lawData.length,
-      mode: milvusOk && neo4jOk ? 'HYBRID_GRAPHRAG' : 'JSON_KEYWORD_FALLBACK',
+      mode: isHybridActive ? 'HYBRID_GRAPHRAG' : 'JSON_KEYWORD_FALLBACK',
     };
   }
 
@@ -659,76 +808,124 @@ ${fullContext}`;
     // 2. Validate Subscription and Daily Limit
     const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
 
-    // 3. Obtain Gemini API Key from .env or credential.json
-    const credentials = loadCredentials();
-    const geminiKey =
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      apiKeys?.gemini ||
-      credentials?.apiKeys?.gemini ||
-      credentials?.apiKeys?.google ||
-      credentials?.gemini ||
-      credentials?.google_api_key;
+    // 3. Check Redis Cache for identical queries (<1ms response)
+    const msgHash = crypto.createHash('md5').update(message.trim().toLowerCase()).digest('hex');
+    const answerCacheKey = `cache:ai_answer:${msgHash}`;
+
+    if (this.redisService) {
+      try {
+        const cachedAnswer = await this.redisService.get<{ response: string; retrievalMethod: string }>(answerCacheKey);
+        if (cachedAnswer && cachedAnswer.response) {
+          console.log(`[ChatbotService] Returning cached AI response from Redis for query: "${message.substring(0, 40)}..."`);
+          return {
+            response: cachedAnswer.response,
+            apiKeyUsed: true,
+            retrievalMethod: (cachedAnswer.retrievalMethod as any) || 'HYBRID_GRAPHRAG',
+            authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
+            authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
+            quota: {
+              plan: usageInfo.plan,
+              dailyLimit: usageInfo.dailyLimit === -1 ? 'unlimited' : usageInfo.dailyLimit,
+              usedToday: usageInfo.usedToday,
+              remaining: usageInfo.remaining,
+            },
+          };
+        }
+      } catch (redisErr: any) {
+        console.warn(`[ChatbotService] Redis answer cache notice: ${redisErr.message}`);
+      }
+    }
 
     let reply = '';
     let retrievalMethod: 'HYBRID_GRAPHRAG' | 'MYSQL_DATABASE' | 'JSON_FALLBACK' = 'JSON_FALLBACK';
 
-    if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
-      try {
-        let fullContext = '';
-        try {
-          console.log('[ChatbotService] Attempting Hybrid Search (Milvus Vector + Neo4j Graph)...');
-          // Bound hybrid search with a 3.5s timeout to prevent hanging on network/server failure
-          const hybridPromise = this.retrieveRelevantContextHybrid(message);
-          const timeoutPromise = new Promise<string>((_, reject) =>
-            setTimeout(() => reject(new Error('Hybrid search timed out (Milvus/Neo4j unreachable or slow)')), 3500),
-          );
+    // 4. Primary Execution: Dedicated Python FastAPI AI Microservice (Option A - End-to-End Hybrid RAG)
+    try {
+      const aiServiceResult = await this.callAiServiceRag(message);
+      if (aiServiceResult && aiServiceResult.answer && !aiServiceResult.answer.startsWith('[Lỗi')) {
+        reply = aiServiceResult.answer;
+        retrievalMethod = 'HYBRID_GRAPHRAG';
+        console.log('[ChatbotService] Handled query via Python FastAPI AI Microservice.');
 
-          fullContext = await Promise.race([hybridPromise, timeoutPromise]);
-
-          if (fullContext && fullContext.trim().length > 0) {
-            retrievalMethod = 'HYBRID_GRAPHRAG';
-            console.log('[ChatbotService] Hybrid GraphRAG context successfully retrieved.');
-          }
-        } catch (hybridErr: any) {
-          console.warn(
-            '[ChatbotService] [HYBRID RAG không khả dụng - Tự động chuyển sang MySQL / JSON Fallback]:',
-            hybridErr.message,
-          );
+        // Cache successful response in Redis (TTL: 1 day = 86400s)
+        if (this.redisService) {
+          this.redisService.set(answerCacheKey, { response: reply, retrievalMethod }, 86400).catch(() => {});
         }
-
-        // Fallback 1: Try MySQL Database LegalChunks Search
-        if (!fullContext || fullContext.trim().length === 0) {
-          try {
-            fullContext = await this.retrieveRelevantContextFromDb(message);
-            if (fullContext && fullContext.trim().length > 0) {
-              retrievalMethod = 'MYSQL_DATABASE';
-              console.log('[ChatbotService] MySQL Database LegalChunks context successfully retrieved.');
-            }
-          } catch (dbErr: any) {
-            console.warn('[ChatbotService] DB search error, falling back to local JSON:', dbErr.message);
-          }
-        }
-
-        // Fallback 2: Local JSON Search
-        if (!fullContext || fullContext.trim().length === 0) {
-          fullContext = this.retrieveRelevantContext(message);
-          retrievalMethod = 'JSON_FALLBACK';
-        }
-
-        reply = await this.callGeminiApi(message, fullContext, geminiKey);
-      } catch (err: any) {
-        console.error('Gemini AI Execution Error:', err.message);
-        reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
       }
-    } else {
-      reply =
-        '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng cấu hình GEMINI_API_KEY trong file .env hoặc apiKeys.gemini trong credential.json để kích hoạt lõi AI Gemini.';
+    } catch (aiErr: any) {
+      console.warn('[ChatbotService] AI Microservice failed, switching to local NestJS fallback:', aiErr.message);
+    }
+
+    // 5. Fallback Execution (if Python AI Microservice is offline or returned empty)
+    if (!reply) {
+      const credentials = loadCredentials();
+      const geminiKey =
+        process.env.GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        apiKeys?.gemini ||
+        credentials?.apiKeys?.gemini ||
+        credentials?.apiKeys?.google ||
+        credentials?.gemini ||
+        credentials?.google_api_key;
+
+      if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
+        try {
+          let fullContext = '';
+          try {
+            console.log('[ChatbotService] Attempting Local Hybrid Search (Milvus + Neo4j)...');
+            const hybridPromise = this.retrieveRelevantContextHybrid(message);
+            const timeoutPromise = new Promise<string>((_, reject) =>
+              setTimeout(() => reject(new Error('Hybrid search timed out')), 3500),
+            );
+
+            fullContext = await Promise.race([hybridPromise, timeoutPromise]);
+
+            if (fullContext && fullContext.trim().length > 0) {
+              retrievalMethod = 'HYBRID_GRAPHRAG';
+              console.log('[ChatbotService] Local Hybrid GraphRAG context retrieved.');
+            }
+          } catch (hybridErr: any) {
+            console.warn('[ChatbotService] Local Hybrid RAG unavailable, switching to DB/JSON fallback:', hybridErr.message);
+          }
+
+          // Fallback A: MySQL Database LegalChunks Search
+          if (!fullContext || fullContext.trim().length === 0) {
+            try {
+              fullContext = await this.retrieveRelevantContextFromDb(message);
+              if (fullContext && fullContext.trim().length > 0) {
+                retrievalMethod = 'MYSQL_DATABASE';
+                console.log('[ChatbotService] MySQL Database LegalChunks context retrieved.');
+              }
+            } catch (dbErr: any) {
+              console.warn('[ChatbotService] DB search error, falling back to local JSON:', dbErr.message);
+            }
+          }
+
+          // Fallback B: Local JSON Search
+          if (!fullContext || fullContext.trim().length === 0) {
+            fullContext = this.retrieveRelevantContext(message);
+            retrievalMethod = 'JSON_FALLBACK';
+          }
+
+          reply = await this.callGeminiApi(message, fullContext, geminiKey);
+
+          // Cache fallback response in Redis
+          if (this.redisService && reply) {
+            this.redisService.set(answerCacheKey, { response: reply, retrievalMethod }, 86400).catch(() => {});
+          }
+        } catch (err: any) {
+          console.error('Gemini AI Execution Error:', err.message);
+          reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
+        }
+      } else {
+        reply =
+          '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng khởi động AI Microservice (port 8000) hoặc cấu hình GEMINI_API_KEY trong file .env để kích hoạt AI.';
+      }
     }
 
     return {
       response: reply,
-      apiKeyUsed: !!geminiKey,
+      apiKeyUsed: true,
       retrievalMethod,
       authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
       authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,

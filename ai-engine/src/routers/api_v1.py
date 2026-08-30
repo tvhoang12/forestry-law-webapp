@@ -41,6 +41,27 @@ class AskResponse(BaseModel):
     references: List[str]
     model: str
 
+class ChatMessageItem(BaseModel):
+    role: str = Field("user", description="Role: 'user', 'assistant', 'system'")
+    content: str = Field(..., description="Message text content")
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, description="User legal question or chat turn")
+    session_id: Optional[str] = Field("default_session", description="Conversation Session / Thread ID")
+    user_tier: Optional[str] = Field("free", description="User subscription tier: 'free' | 'paid'")
+    history: Optional[List[ChatMessageItem]] = Field(default_factory=list, description="Recent conversation history")
+
+class ChatResponse(BaseModel):
+    success: bool = True
+    answer: str
+    session_id: str
+    user_tier: str
+    context: str
+    references: List[str]
+    rewritten_query: Optional[str] = None
+    model: str
+    agent_orchestrator: str
+
 # ============================================================
 # API Endpoints
 # ============================================================
@@ -82,7 +103,7 @@ async def search_legal_context(payload: SearchRequest):
 @router.post("/rag/ask", response_model=AskResponse)
 async def ask_legal_question(payload: AskRequest):
     """
-    End-to-End RAG: Vector Search + Graph Traversal + Gemini LLM Answer Generation.
+    End-to-End RAG: Vector Search + Graph Traversal + Gemini LLM Answer Generation (Single Query).
     """
     try:
         res = rag_service.ask(payload.question, top_k=payload.top_k)
@@ -94,3 +115,35 @@ async def ask_legal_question(payload: AskRequest):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"RAG processing error: {str(e)}")
+
+@router.post("/rag/chat", response_model=ChatResponse)
+async def chat_multi_agent_session(payload: ChatRequest):
+    """
+    Conversational Context-Aware Multi-Agent RAG with LangGraph:
+    - Supervisor / Intent Router Agent
+    - Contextual Query Rewriter Agent (resolves pronouns & context)
+    - Hybrid Knowledge Graph & Vector Search Agent
+    - Legal Reasoning & Synthesis Agent
+    - Compliance & Citation Auditor (Critic Agent)
+    """
+    try:
+        from src.services.multi_agent_graph import multi_agent_service
+        raw_history = [{"role": h.role, "content": h.content} for h in (payload.history or [])]
+        res = await multi_agent_service.chat(
+            question=payload.message,
+            session_id=payload.session_id or "default_session",
+            user_tier=payload.user_tier or "free",
+            history=raw_history,
+        )
+        return ChatResponse(
+            answer=res.get("answer", ""),
+            session_id=res.get("session_id", payload.session_id or "default_session"),
+            user_tier=res.get("user_tier", payload.user_tier or "free"),
+            context=res.get("context", ""),
+            references=res.get("references", []),
+            rewritten_query=res.get("rewritten_query", payload.message),
+            model=res.get("model", "gemini-2.5-flash"),
+            agent_orchestrator=res.get("agent_orchestrator", "LANGGRAPH_MULTI_AGENT")
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Multi-Agent chat error: {str(e)}")

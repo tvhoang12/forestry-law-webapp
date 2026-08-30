@@ -110,6 +110,59 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Calls dedicated Python FastAPI AI Microservice for Conversational Multi-Agent LangGraph RAG
+   */
+  private async callAiServiceChat(
+    message: string,
+    sessionId = 'default_session',
+    userTier: 'free' | 'paid' = 'free',
+    history: Array<{ role: string; content: string }> = [],
+  ): Promise<{
+    answer: string;
+    context: string;
+    references: string[];
+    rewrittenQuery?: string;
+    model: string;
+    agentOrchestrator: string;
+  } | null> {
+    try {
+      const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          session_id: sessionId,
+          user_tier: userTier,
+          history,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data: any = await response.json();
+        if (data && data.success && data.answer) {
+          return {
+            answer: data.answer,
+            context: data.context || '',
+            references: data.references || [],
+            rewrittenQuery: data.rewritten_query || message,
+            model: data.model || 'gemini-2.5-flash',
+            agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
+          };
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[ChatbotService] AI Microservice (/api/v1/rag/chat) notice: ${err.message}`);
+    }
+    return null;
+  }
+
+  /**
    * Calls dedicated Python FastAPI AI Microservice for Hybrid GraphRAG (Milvus + Neo4j + Gemini)
    */
   private async callAiServiceRag(
@@ -241,7 +294,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     if (remoteVector) {
       if (this.redisService) {
         // Cache vector in Redis for 7 days
-        this.redisService.set(cacheKey, remoteVector, 604800).catch(() => {});
+        this.redisService.set(cacheKey, remoteVector, 604800).catch(() => { });
       }
       return remoteVector;
     }
@@ -255,7 +308,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     const localVector = Array.from(output.data) as number[];
 
     if (this.redisService && localVector.length > 0) {
-      this.redisService.set(cacheKey, localVector, 604800).catch(() => {});
+      this.redisService.set(cacheKey, localVector, 604800).catch(() => { });
     }
 
     return localVector;
@@ -371,6 +424,203 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Ensures ChatSessions and ChatMessages tables exist in MySQL
+   */
+  private async ensureChatTablesInMySQL() {
+    const pool = await poolPromise;
+    if (!pool) return;
+    try {
+      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+      if (!isMySQL) return;
+
+      await pool.request().query(`
+        CREATE TABLE IF NOT EXISTS \`ChatSessions\` (
+          \`id\` VARCHAR(36) NOT NULL PRIMARY KEY,
+          \`userId\` INT NOT NULL,
+          \`title\` VARCHAR(255) NOT NULL DEFAULT 'Cuộc trò chuyện mới',
+          \`createdAt\` DATETIME NOT NULL DEFAULT NOW(),
+          \`updatedAt\` DATETIME NOT NULL DEFAULT NOW() ON UPDATE NOW(),
+          INDEX \`IX_ChatSessions_userId\` (\`userId\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+
+      await pool.request().query(`
+        CREATE TABLE IF NOT EXISTS \`ChatMessages\` (
+          \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          \`sessionId\` VARCHAR(36) NOT NULL,
+          \`role\` VARCHAR(20) NOT NULL,
+          \`content\` MEDIUMTEXT NOT NULL,
+          \`contextReferences\` MEDIUMTEXT NULL,
+          \`retrievalMethod\` VARCHAR(50) NULL,
+          \`rewrittenQuery\` MEDIUMTEXT NULL,
+          \`createdAt\` DATETIME NOT NULL DEFAULT NOW(),
+          INDEX \`IX_ChatMessages_sessionId\` (\`sessionId\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    } catch (err: any) {
+      console.warn('[ChatbotService] ensureChatTablesInMySQL notice:', err.message);
+    }
+  }
+
+  /**
+   * Retrieves all chat sessions for a specific user (Paid/Pro users)
+   */
+  async getUserSessions(userId: number) {
+    await this.ensureChatTablesInMySQL();
+    const pool = await poolPromise;
+    if (!pool) return [];
+
+    try {
+      const res = await pool
+        .request()
+        .input('userId', sql.Int, userId)
+        .query(`
+          SELECT s.id, s.userId, s.title, s.createdAt, s.updatedAt,
+                 COUNT(m.id) AS messageCount
+          FROM \`ChatSessions\` s
+          LEFT JOIN \`ChatMessages\` m ON s.id = m.sessionId
+          WHERE s.userId = @userId
+          GROUP BY s.id, s.userId, s.title, s.createdAt, s.updatedAt
+          ORDER BY s.updatedAt DESC
+        `);
+
+      return res.recordset || [];
+    } catch (err: any) {
+      console.error('[ChatbotService] getUserSessions error:', err.message);
+      return [];
+    }
+  }
+
+  /**
+   * Creates a new chat session for a user
+   */
+  async createSession(userId: number, title = 'Cuộc trò chuyện mới') {
+    await this.ensureChatTablesInMySQL();
+    const pool = await poolPromise;
+    if (!pool) throw new BadRequestException('Database pool not available');
+
+    const sessionId = crypto.randomUUID();
+    await pool
+      .request()
+      .input('id', sql.VarChar, sessionId)
+      .input('userId', sql.Int, userId)
+      .input('title', sql.NVarChar, title)
+      .query(`
+        INSERT INTO \`ChatSessions\` (\`id\`, \`userId\`, \`title\`, \`createdAt\`, \`updatedAt\`)
+        VALUES (@id, @userId, @title, NOW(), NOW())
+      `);
+
+    return { id: sessionId, userId, title, createdAt: new Date(), updatedAt: new Date(), messageCount: 0 };
+  }
+
+  /**
+   * Gets details and full message history of a specific session
+   */
+  async getSessionDetails(userId: number, sessionId: string) {
+    await this.ensureChatTablesInMySQL();
+    const pool = await poolPromise;
+    if (!pool) return null;
+
+    try {
+      const sessionRes = await pool
+        .request()
+        .input('id', sql.VarChar, sessionId)
+        .input('userId', sql.Int, userId)
+        .query('SELECT * FROM `ChatSessions` WHERE id = @id AND userId = @userId LIMIT 1');
+
+      if (!sessionRes.recordset || sessionRes.recordset.length === 0) {
+        return null;
+      }
+
+      const session = sessionRes.recordset[0];
+
+      const messagesRes = await pool
+        .request()
+        .input('sessionId', sql.VarChar, sessionId)
+        .query('SELECT * FROM `ChatMessages` WHERE sessionId = @sessionId ORDER BY createdAt ASC');
+
+      const messages = (messagesRes.recordset || []).map((m: any) => {
+        let refs: any[] = [];
+        try {
+          refs = m.contextReferences ? JSON.parse(m.contextReferences) : [];
+        } catch {
+          refs = [];
+        }
+        return {
+          id: m.id,
+          sessionId: m.sessionId,
+          role: m.role,
+          content: m.content,
+          references: refs,
+          retrievalMethod: m.retrievalMethod,
+          rewrittenQuery: m.rewrittenQuery,
+          createdAt: m.createdAt,
+        };
+      });
+
+      return {
+        ...session,
+        messages,
+      };
+    } catch (err: any) {
+      console.error('[ChatbotService] getSessionDetails error:', err.message);
+      return null;
+    }
+  }
+
+  /**
+   * Deletes a chat session and its cascade messages
+   */
+  async deleteSession(userId: number, sessionId: string) {
+    await this.ensureChatTablesInMySQL();
+    const pool = await poolPromise;
+    if (!pool) return false;
+
+    try {
+      // First delete messages
+      await pool
+        .request()
+        .input('sessionId', sql.VarChar, sessionId)
+        .query('DELETE FROM `ChatMessages` WHERE sessionId = @sessionId');
+
+      // Then delete session
+      await pool
+        .request()
+        .input('id', sql.VarChar, sessionId)
+        .input('userId', sql.Int, userId)
+        .query('DELETE FROM `ChatSessions` WHERE id = @id AND userId = @userId');
+
+      return true;
+    } catch (err: any) {
+      console.error('[ChatbotService] deleteSession error:', err.message);
+      return false;
+    }
+  }
+
+  /**
+   * Updates session title
+   */
+  async updateSessionTitle(userId: number, sessionId: string, title: string) {
+    await this.ensureChatTablesInMySQL();
+    const pool = await poolPromise;
+    if (!pool) return false;
+
+    try {
+      await pool
+        .request()
+        .input('id', sql.VarChar, sessionId)
+        .input('userId', sql.Int, userId)
+        .input('title', sql.NVarChar, title)
+        .query('UPDATE `ChatSessions` SET title = @title, updatedAt = NOW() WHERE id = @id AND userId = @userId');
+
+      return true;
+    } catch (err: any) {
+      console.error('[ChatbotService] updateSessionTitle error:', err.message);
+      return false;
+    }
+  }
+
+  /**
    * Retrieves relevant context directly from MySQL LegalChunks table using Article number and Keyword search
    */
   private async retrieveRelevantContextFromDb(userQuestion: string, topK = 4): Promise<string> {
@@ -459,7 +709,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const cleanQuestion = userQuestion.toLowerCase().trim();
-    
+
     // Check if user specifically queries an Article number (e.g., "Điều 2", "Điều 15", "Điều 102")
     const articleMatch = cleanQuestion.match(/điều\s+(\d+[a-z]?)/i);
     const targetArticleNum = articleMatch ? articleMatch[1] : null;
@@ -807,20 +1057,89 @@ ${fullContext}`;
 
     // 2. Validate Subscription and Daily Limit
     const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
+    const planName = (usageInfo.plan || 'Free').toLowerCase();
+    const isPaidUser =
+      planName.includes('pro') ||
+      planName.includes('enterprise') ||
+      planName.includes('unlimited') ||
+      planName.includes('paid') ||
+      planName.includes('premium');
+    const userTier: 'free' | 'paid' = isPaidUser ? 'paid' : 'free';
 
-    // 3. Check Redis Cache for identical queries (<1ms response)
-    const msgHash = crypto.createHash('md5').update(message.trim().toLowerCase()).digest('hex');
+    // 3. Determine or create Session ID
+    const sessionId = dto.sessionId || crypto.randomUUID();
+
+    // 4. For Paid Users: Ensure Session in MySQL & save User message
+    let conversationHistory: Array<{ role: string; content: string }> = [];
+    const pool = await poolPromise;
+
+    if (isPaidUser && pool) {
+      try {
+        await this.ensureChatTablesInMySQL();
+
+        // Check if session exists; if not, create it
+        const checkSession = await pool
+          .request()
+          .input('id', sql.VarChar, sessionId)
+          .input('userId', sql.Int, userId)
+          .query('SELECT id FROM `ChatSessions` WHERE id = @id AND userId = @userId LIMIT 1');
+
+        if (!checkSession.recordset || checkSession.recordset.length === 0) {
+          const autoTitle = message.length > 40 ? message.substring(0, 38) + '...' : message;
+          await pool
+            .request()
+            .input('id', sql.VarChar, sessionId)
+            .input('userId', sql.Int, userId)
+            .input('title', sql.NVarChar, autoTitle)
+            .query('INSERT INTO `ChatSessions` (id, userId, title, createdAt, updatedAt) VALUES (@id, @userId, @title, NOW(), NOW())');
+        }
+
+        // Save incoming user message
+        await pool
+          .request()
+          .input('sessionId', sql.VarChar, sessionId)
+          .input('role', sql.VarChar, 'user')
+          .input('content', sql.NVarChar, message)
+          .query('INSERT INTO `ChatMessages` (sessionId, role, content, createdAt) VALUES (@sessionId, @role, @content, NOW())');
+
+        // Fetch recent conversation history from MySQL
+        const historyRes = await pool
+          .request()
+          .input('sessionId', sql.VarChar, sessionId)
+          .query('SELECT role, content FROM `ChatMessages` WHERE sessionId = @sessionId ORDER BY createdAt ASC LIMIT 10');
+
+        if (historyRes.recordset && historyRes.recordset.length > 0) {
+          conversationHistory = historyRes.recordset.map((r: any) => ({
+            role: r.role,
+            content: r.content,
+          }));
+        }
+      } catch (err: any) {
+        console.warn('[ChatbotService] MySQL chat session persistence notice:', err.message);
+      }
+    } else if (dto.history && Array.isArray(dto.history)) {
+      conversationHistory = dto.history.map((h) => ({
+        role: h.role,
+        content: h.content,
+      }));
+    }
+
+    // 5. Check Redis Cache for identical queries on Free accounts
+    const msgHash = crypto.createHash('md5').update(`${sessionId}:${message.trim().toLowerCase()}`).digest('hex');
     const answerCacheKey = `cache:ai_answer:${msgHash}`;
 
-    if (this.redisService) {
+    if (this.redisService && !isPaidUser) {
       try {
-        const cachedAnswer = await this.redisService.get<{ response: string; retrievalMethod: string }>(answerCacheKey);
+        const cachedAnswer = await this.redisService.get<{ response: string; retrievalMethod: string; references: string[] }>(answerCacheKey);
         if (cachedAnswer && cachedAnswer.response) {
           console.log(`[ChatbotService] Returning cached AI response from Redis for query: "${message.substring(0, 40)}..."`);
           return {
             response: cachedAnswer.response,
+            sessionId,
+            userTier,
+            references: cachedAnswer.references || [],
             apiKeyUsed: true,
-            retrievalMethod: (cachedAnswer.retrievalMethod as any) || 'HYBRID_GRAPHRAG',
+            retrievalMethod: (cachedAnswer.retrievalMethod as any) || 'LANGGRAPH_MULTI_AGENT',
             authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
             authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
             quota: {
@@ -837,26 +1156,67 @@ ${fullContext}`;
     }
 
     let reply = '';
-    let retrievalMethod: 'HYBRID_GRAPHRAG' | 'MYSQL_DATABASE' | 'JSON_FALLBACK' = 'JSON_FALLBACK';
+    let references: string[] = [];
+    let rewrittenQuery = message;
+    let retrievalMethod: string = 'LANGGRAPH_MULTI_AGENT';
 
-    // 4. Primary Execution: Dedicated Python FastAPI AI Microservice (Option A - End-to-End Hybrid RAG)
+    // 6. Primary Execution: Conversational Multi-Agent LangGraph via Python AI Microservice
     try {
-      const aiServiceResult = await this.callAiServiceRag(message);
-      if (aiServiceResult && aiServiceResult.answer && !aiServiceResult.answer.startsWith('[Lỗi')) {
-        reply = aiServiceResult.answer;
-        retrievalMethod = 'HYBRID_GRAPHRAG';
-        console.log('[ChatbotService] Handled query via Python FastAPI AI Microservice.');
+      const chatAgentResult = await this.callAiServiceChat(message, sessionId, userTier, conversationHistory);
+      if (chatAgentResult && chatAgentResult.answer && !chatAgentResult.answer.startsWith('[Lỗi')) {
+        reply = chatAgentResult.answer;
+        references = chatAgentResult.references || [];
+        rewrittenQuery = chatAgentResult.rewrittenQuery || message;
+        retrievalMethod = chatAgentResult.agentOrchestrator || 'LANGGRAPH_MULTI_AGENT';
+        console.log(`[ChatbotService] Handled query via Multi-Agent AI Microservice (Tier: ${userTier}).`);
 
-        // Cache successful response in Redis (TTL: 1 day = 86400s)
-        if (this.redisService) {
-          this.redisService.set(answerCacheKey, { response: reply, retrievalMethod }, 86400).catch(() => {});
+        // If Paid User: Save assistant response to MySQL
+        if (isPaidUser && pool) {
+          try {
+            await pool
+              .request()
+              .input('sessionId', sql.VarChar, sessionId)
+              .input('role', sql.VarChar, 'assistant')
+              .input('content', sql.NVarChar, reply)
+              .input('contextReferences', sql.NVarChar, JSON.stringify(references))
+              .input('retrievalMethod', sql.VarChar, retrievalMethod)
+              .input('rewrittenQuery', sql.NVarChar, rewrittenQuery)
+              .query(`
+                INSERT INTO \`ChatMessages\` (sessionId, role, content, contextReferences, retrievalMethod, rewrittenQuery, createdAt)
+                VALUES (@sessionId, @role, @content, @contextReferences, @retrievalMethod, @rewrittenQuery, NOW())
+              `);
+
+            await pool
+              .request()
+              .input('id', sql.VarChar, sessionId)
+              .query('UPDATE `ChatSessions` SET updatedAt = NOW() WHERE id = @id');
+          } catch (dbErr: any) {
+            console.warn('[ChatbotService] Failed to save assistant message to MySQL:', dbErr.message);
+          }
+        } else if (this.redisService) {
+          // Cache in Redis for free users
+          this.redisService.set(answerCacheKey, { response: reply, retrievalMethod, references }, 86400).catch(() => { });
         }
       }
     } catch (aiErr: any) {
-      console.warn('[ChatbotService] AI Microservice failed, switching to local NestJS fallback:', aiErr.message);
+      console.warn('[ChatbotService] Multi-Agent chat service notice:', aiErr.message);
     }
 
-    // 5. Fallback Execution (if Python AI Microservice is offline or returned empty)
+    // 7. Fallback to standard RAG if chat endpoint did not return
+    if (!reply) {
+      try {
+        const ragResult = await this.callAiServiceRag(message);
+        if (ragResult && ragResult.answer) {
+          reply = ragResult.answer;
+          references = ragResult.references || [];
+          retrievalMethod = 'HYBRID_GRAPHRAG';
+        }
+      } catch (err: any) {
+        console.warn('[ChatbotService] Standard RAG fallback notice:', err.message);
+      }
+    }
+
+    // 8. In-Process Node.js Fallback if Python AI Microservice is offline
     if (!reply) {
       const credentials = loadCredentials();
       const geminiKey =
@@ -872,49 +1232,37 @@ ${fullContext}`;
         try {
           let fullContext = '';
           try {
-            console.log('[ChatbotService] Attempting Local Hybrid Search (Milvus + Neo4j)...');
             const hybridPromise = this.retrieveRelevantContextHybrid(message);
             const timeoutPromise = new Promise<string>((_, reject) =>
               setTimeout(() => reject(new Error('Hybrid search timed out')), 3500),
             );
 
             fullContext = await Promise.race([hybridPromise, timeoutPromise]);
-
             if (fullContext && fullContext.trim().length > 0) {
               retrievalMethod = 'HYBRID_GRAPHRAG';
-              console.log('[ChatbotService] Local Hybrid GraphRAG context retrieved.');
             }
-          } catch (hybridErr: any) {
-            console.warn('[ChatbotService] Local Hybrid RAG unavailable, switching to DB/JSON fallback:', hybridErr.message);
+          } catch {
+            // Fallback to MySQL DB
           }
 
-          // Fallback A: MySQL Database LegalChunks Search
           if (!fullContext || fullContext.trim().length === 0) {
             try {
               fullContext = await this.retrieveRelevantContextFromDb(message);
               if (fullContext && fullContext.trim().length > 0) {
                 retrievalMethod = 'MYSQL_DATABASE';
-                console.log('[ChatbotService] MySQL Database LegalChunks context retrieved.');
               }
-            } catch (dbErr: any) {
-              console.warn('[ChatbotService] DB search error, falling back to local JSON:', dbErr.message);
+            } catch {
+              // Fallback to JSON
             }
           }
 
-          // Fallback B: Local JSON Search
           if (!fullContext || fullContext.trim().length === 0) {
             fullContext = this.retrieveRelevantContext(message);
             retrievalMethod = 'JSON_FALLBACK';
           }
 
           reply = await this.callGeminiApi(message, fullContext, geminiKey);
-
-          // Cache fallback response in Redis
-          if (this.redisService && reply) {
-            this.redisService.set(answerCacheKey, { response: reply, retrievalMethod }, 86400).catch(() => {});
-          }
         } catch (err: any) {
-          console.error('Gemini AI Execution Error:', err.message);
           reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
         }
       } else {
@@ -925,6 +1273,10 @@ ${fullContext}`;
 
     return {
       response: reply,
+      sessionId,
+      userTier,
+      references,
+      rewrittenQuery: rewrittenQuery !== message ? rewrittenQuery : undefined,
       apiKeyUsed: true,
       retrievalMethod,
       authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,

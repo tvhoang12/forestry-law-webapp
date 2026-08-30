@@ -40,11 +40,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to start embedding model loader: {e}")
 
-    # 2. Initialize RAG Connections
+    # 2. Initialize RAG Connections & Multi-Agent LangGraph
     try:
         rag_service.initialize()
+        from src.services.multi_agent_graph import multi_agent_service
+        multi_agent_service.initialize()
     except Exception as e:
-        logger.warning(f"RAG connections init deferred: {e}")
+        logger.warning(f"RAG connections / Multi-Agent init deferred: {e}")
 
     logger.info("AI Microservice is ready to accept requests on port %d!", settings.PORT)
     yield

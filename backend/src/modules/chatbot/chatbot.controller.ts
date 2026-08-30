@@ -1,7 +1,8 @@
-import { Controller, Post, Get, Body, Req, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
+import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBearerAuth } from '@nestjs/swagger';
 import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
+import { CreateSessionDto, UpdateSessionDto } from './dto/session.dto';
 import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 
@@ -38,10 +39,68 @@ export class ChatbotController {
     return this.chatbotService.getHealth();
   }
 
+  @Get('sessions')
+  @UseGuards(UserAuthGuard)
+  @ApiOperation({ summary: 'Get all chat sessions for the logged-in user' })
+  @ApiResponse({ status: 200, description: 'List of chat sessions' })
+  getUserSessions(@Req() req: RequestWithApiKey & { user?: { id: number } }) {
+    const userId = req.user?.id || 1;
+    return this.chatbotService.getUserSessions(userId);
+  }
+
+  @Post('sessions')
+  @UseGuards(UserAuthGuard)
+  @ApiOperation({ summary: 'Create a new chat session' })
+  @ApiResponse({ status: 201, description: 'Created chat session' })
+  createSession(
+    @Body() dto: CreateSessionDto,
+    @Req() req: RequestWithApiKey & { user?: { id: number } },
+  ) {
+    const userId = req.user?.id || 1;
+    return this.chatbotService.createSession(userId, dto.title || 'Cuộc trò chuyện mới');
+  }
+
+  @Get('sessions/:id')
+  @UseGuards(UserAuthGuard)
+  @ApiOperation({ summary: 'Get details and full message history of a chat session' })
+  @ApiResponse({ status: 200, description: 'Chat session details and messages' })
+  getSessionDetails(
+    @Param('id') sessionId: string,
+    @Req() req: RequestWithApiKey & { user?: { id: number } },
+  ) {
+    const userId = req.user?.id || 1;
+    return this.chatbotService.getSessionDetails(userId, sessionId);
+  }
+
+  @Delete('sessions/:id')
+  @UseGuards(UserAuthGuard)
+  @ApiOperation({ summary: 'Delete a chat session' })
+  @ApiResponse({ status: 200, description: 'Chat session deleted successfully' })
+  deleteSession(
+    @Param('id') sessionId: string,
+    @Req() req: RequestWithApiKey & { user?: { id: number } },
+  ) {
+    const userId = req.user?.id || 1;
+    return this.chatbotService.deleteSession(userId, sessionId);
+  }
+
+  @Patch('sessions/:id')
+  @UseGuards(UserAuthGuard)
+  @ApiOperation({ summary: 'Update title of a chat session' })
+  @ApiResponse({ status: 200, description: 'Chat session title updated' })
+  updateSessionTitle(
+    @Param('id') sessionId: string,
+    @Body() dto: UpdateSessionDto,
+    @Req() req: RequestWithApiKey & { user?: { id: number } },
+  ) {
+    const userId = req.user?.id || 1;
+    return this.chatbotService.updateSessionTitle(userId, sessionId, dto.title || 'Cuộc trò chuyện mới');
+  }
+
   @Post('message')
   @UseGuards(UserAuthGuard)
   @ApiOperation({
-    summary: 'Send message to Forestry Law Chatbot AI',
+    summary: 'Send message to Forestry Law Chatbot AI (Multi-Agent & Tiered Memory)',
     description:
       'Protected endpoint supporting website users and the backdoor developer API key for testing.',
   })

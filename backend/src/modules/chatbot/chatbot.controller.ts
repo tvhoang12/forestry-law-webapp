@@ -1,5 +1,5 @@
 import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBody } from '@nestjs/swagger';
 import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { CreateSessionDto, UpdateSessionDto } from './dto/session.dto';
@@ -103,6 +103,49 @@ export class ChatbotController {
     summary: 'Send message to Forestry Law Chatbot AI (Multi-Agent & Tiered Memory)',
     description:
       'Protected endpoint supporting website users and the backdoor developer API key for testing.',
+  })
+  @ApiBody({
+    type: SendMessageDto,
+    examples: {
+      standalone: {
+        summary: '1. Câu hỏi độc lập',
+        value: {
+          message: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
+        },
+      },
+      followUpWithHistory: {
+        summary: '2. Câu hỏi nối tiếp để kiểm tra ngữ cảnh',
+        description: 'Gửi request này sau câu hỏi về trường hợp người dân được khai thác rừng.',
+        value: {
+          message: 'Làm sao để được Nhà nước giao rừng hoặc cho thuê rừng?',
+          sessionId: '14ed9f59-a6f3-4f6f-9868-c4cda649b456',
+          history: [
+            {
+              role: 'user',
+              content: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
+            },
+            {
+              role: 'assistant',
+              content: 'Người dân có thể khai thác rừng theo điều kiện và hình thức được pháp luật lâm nghiệp quy định.',
+            },
+          ],
+        },
+      },
+      followUpWithoutAssistantTurn: {
+        summary: '3. Câu hỏi nối tiếp chỉ có lượt user trước đó',
+        description: 'Dùng để so sánh với trường hợp history chỉ chứa câu hỏi trước.',
+        value: {
+          message: 'Vậy thủ tục hoặc điều kiện cụ thể là gì?',
+          sessionId: '14ed9f59-a6f3-4f6f-9868-c4cda649b456',
+          history: [
+            {
+              role: 'user',
+              content: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
+            },
+          ],
+        },
+      },
+    },
   })
   @ApiResponse({ status: 200, description: 'Chatbot AI response with usage quota info' })
   @ApiResponse({ status: 400, description: 'Invalid payload input' })

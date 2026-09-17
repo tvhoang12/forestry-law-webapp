@@ -19,5 +19,5 @@ export declare class ApiKeyService {
         message: string;
     }>;
     logApiKeyUsage(keyId: number, endpoint: string, ipAddress: string, userAgent: string, statusCode: number): Promise<void>;
-    getUsageLogs(keyId?: number): Promise<any>;
+    getUsageLogs(keyId?: number): Promise<any[]>;
 }

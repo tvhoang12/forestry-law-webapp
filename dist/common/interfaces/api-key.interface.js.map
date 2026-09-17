@@ -1,1 +1,1 @@
-{"version":3,"file":"api-key.interface.js","sourceRoot":"","sources":["../../../src/common/interfaces/api-key.interface.ts"],"names":[],"mappings":""}
+{"version":3,"file":"api-key.interface.js","sourceRoot":"","sources":["../../../backend/src/common/interfaces/api-key.interface.ts"],"names":[],"mappings":""}

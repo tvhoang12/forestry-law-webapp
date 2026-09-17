@@ -5,5 +5,5 @@ import { RequestWithApiKey } from '../interfaces/api-key.interface';
 export declare class ApiKeyAuthMiddleware implements NestMiddleware {
     private readonly apiKeyService;
     constructor(apiKeyService: ApiKeyService);
-    use(req: RequestWithApiKey, res: Response, next: NextFunction): Promise<Response<any, Record<string, any>>>;
+    use(req: RequestWithApiKey, res: Response, next: NextFunction): Promise<void | Response<any, Record<string, any>>>;
 }

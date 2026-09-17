@@ -11,23 +11,32 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UpdateDocumentDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
+const class_validator_1 = require("class-validator");
 class UpdateDocumentDto {
 }
 exports.UpdateDocumentDto = UpdateDocumentDto;
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'Nghị định 156/2018/NĐ-CP (Sửa đổi)' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'title phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateDocumentDto.prototype, "title", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'Cập nhật nội dung mô tả' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'description phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateDocumentDto.prototype, "description", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'https://example.com/document.pdf' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'fileUrl phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateDocumentDto.prototype, "fileUrl", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'pdf' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'fileType phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateDocumentDto.prototype, "fileType", void 0);
 //# sourceMappingURL=update-document.dto.js.map

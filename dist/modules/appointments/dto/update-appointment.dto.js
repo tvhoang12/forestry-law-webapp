@@ -11,35 +11,50 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UpdateAppointmentDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
+const class_validator_1 = require("class-validator");
 class UpdateAppointmentDto {
 }
 exports.UpdateAppointmentDto = UpdateAppointmentDto;
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'Nguyễn Văn A' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'clientName phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateAppointmentDto.prototype, "clientName", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'client@example.com' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsEmail)({}, { message: 'clientEmail không đúng định dạng' }),
     __metadata("design:type", String)
 ], UpdateAppointmentDto.prototype, "clientEmail", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: '0987654321' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'clientPhone phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateAppointmentDto.prototype, "clientPhone", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 2 }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsNumber)({}, { message: 'lawyerId phải là số' }),
     __metadata("design:type", Number)
 ], UpdateAppointmentDto.prototype, "lawyerId", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: '2026-08-01T10:00:00.000Z' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)({}, { message: 'appointmentDate phải là định dạng ISO date string' }),
     __metadata("design:type", Date)
 ], UpdateAppointmentDto.prototype, "appointmentDate", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'Nhu cầu tư vấn luật' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'description phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateAppointmentDto.prototype, "description", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ example: 'Confirmed' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)({ message: 'status phải là chuỗi' }),
     __metadata("design:type", String)
 ], UpdateAppointmentDto.prototype, "status", void 0);
 //# sourceMappingURL=update-appointment.dto.js.map

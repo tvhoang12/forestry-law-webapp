@@ -11,15 +11,20 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SigninDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
+const class_validator_1 = require("class-validator");
 class SigninDto {
 }
 exports.SigninDto = SigninDto;
 __decorate([
     (0, swagger_1.ApiProperty)({ example: 'testuser' }),
+    (0, class_validator_1.IsNotEmpty)({ message: 'username không được để trống' }),
+    (0, class_validator_1.IsString)({ message: 'username phải là chuỗi' }),
     __metadata("design:type", String)
 ], SigninDto.prototype, "username", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ example: 'Password123!' }),
+    (0, class_validator_1.IsNotEmpty)({ message: 'password không được để trống' }),
+    (0, class_validator_1.IsString)({ message: 'password phải là chuỗi' }),
     __metadata("design:type", String)
 ], SigninDto.prototype, "password", void 0);
 //# sourceMappingURL=signin.dto.js.map

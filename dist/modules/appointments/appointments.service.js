@@ -8,7 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppointmentsService = void 0;
 const common_1 = require("@nestjs/common");
-const database_provider_1 = require("../../database/database.provider");
+const database_provider_1 = require("../../core/database/database.provider");
 let AppointmentsService = class AppointmentsService {
     async findAll() {
         const pool = await database_provider_1.poolPromise;

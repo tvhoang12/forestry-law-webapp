@@ -3,7 +3,7 @@ import { UpdateAppointmentDto } from './dto/update-appointment.dto';
 export declare class AppointmentsService {
     findAll(): Promise<{
         message: string;
-        data: any;
+        data: any[];
     }>;
     findOne(id: number): Promise<{
         message: string;

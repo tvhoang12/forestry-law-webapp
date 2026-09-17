@@ -1,6 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
 from src.services.embedding_service import embedding_service
@@ -34,11 +35,14 @@ async def lifespan(app: FastAPI):
     logger.info("STARTING FORESTRY LAW AI MICROSERVICE (FastAPI)")
     logger.info("==================================================")
     
-    # 1. Preload Embedding Model in background thread (non-blocking)
+    # 1. Load the embedding model before advertising the service as ready.
     try:
-        embedding_service.initialize_async()
+        embedding_service.initialize()
+        if not embedding_service.is_ready:
+            raise RuntimeError("Embedding model did not become ready within the startup timeout")
     except Exception as e:
-        logger.error(f"Failed to start embedding model loader: {e}")
+        logger.error(f"Failed to load embedding model: {e}")
+        raise
 
     # 2. Initialize RAG Connections & Multi-Agent LangGraph
     try:
@@ -72,13 +76,17 @@ app.add_middleware(
 # Healthcheck Endpoint (Immediately returns 200 OK for Docker)
 @app.get("/health", tags=["Health"])
 async def health_check():
-    return {
+    health = {
         "status": "healthy",
         "service": "forestry-ai-service",
         "model_loaded": embedding_service.is_ready,
         "model_loading": embedding_service.is_loading,
         "model_name": settings.MODEL_NAME
     }
+    if not embedding_service.is_ready:
+        health["status"] = "starting"
+        return JSONResponse(status_code=503, content=health)
+    return health
 
 # Register Routers
 app.include_router(api_v1_router)

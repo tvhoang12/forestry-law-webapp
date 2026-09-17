@@ -77,16 +77,45 @@ export default function Chatbot() {
     loadUserSessions();
   }, []);
 
+  const loadSessionMessages = async (sId) => {
+    const res = await getSessionDetails(sId);
+    const sessionData = res?.data || res;
+    if (sessionData && sessionData.messages) {
+      const loadedMessages = sessionData.messages.map((m) => ({
+        role: m.role,
+        text: m.content,
+        references: m.references || [],
+        rewrittenQuery: m.rewrittenQuery,
+        retrievalMethod: m.retrievalMethod,
+      }));
+      setMessages(
+        loadedMessages.length > 0
+          ? loadedMessages
+          : [
+              {
+                role: "assistant",
+                text: "Phiên trò chuyện này chưa có tin nhắn nào.",
+                references: [],
+              },
+            ],
+      );
+    }
+  };
+
   const loadUserSessions = async () => {
     try {
       const res = await getUserSessions();
       const sessionList = res?.data || res || [];
       if (Array.isArray(sessionList) && sessionList.length > 0) {
         setSessions(sessionList);
-        setIsPaidUser(true);
+
+        const savedSessionId = sessionStorage.getItem("current_chat_session_id");
+        const sessionToLoad = sessionList.find((s) => s.id === savedSessionId) || sessionList[0];
+        setSessionId(sessionToLoad.id);
+        await loadSessionMessages(sessionToLoad.id);
       }
     } catch {
-      // Guest or free user without persistent session history
+      // User is not authenticated or the chat database is unavailable.
     }
   };
 
@@ -110,28 +139,7 @@ export default function Chatbot() {
     setLoading(true);
     setSessionId(sId);
     try {
-      const res = await getSessionDetails(sId);
-      const sessionData = res?.data || res;
-      if (sessionData && sessionData.messages) {
-        const loadedMessages = sessionData.messages.map((m) => ({
-          role: m.role,
-          text: m.content,
-          references: m.references || [],
-          rewrittenQuery: m.rewrittenQuery,
-          retrievalMethod: m.retrievalMethod,
-        }));
-        setMessages(
-          loadedMessages.length > 0
-            ? loadedMessages
-            : [
-                {
-                  role: "assistant",
-                  text: "Phiên trò chuyện này chưa có tin nhắn nào.",
-                  references: [],
-                },
-              ],
-        );
-      }
+      await loadSessionMessages(sId);
     } catch (e) {
       console.warn("Could not load session details:", e.message);
     } finally {
@@ -187,10 +195,8 @@ export default function Chatbot() {
       const returnedTier = responseData?.userTier || "free";
 
       setUserTier(returnedTier);
-      if (returnedTier === "paid") {
-        setIsPaidUser(true);
-        loadUserSessions();
-      }
+      if (returnedTier === "paid") setIsPaidUser(true);
+      loadUserSessions();
 
       setMessages((m) => [
         ...m,
@@ -234,7 +240,7 @@ export default function Chatbot() {
               <span>+</span> Cuộc trò chuyện mới
             </button>
 
-            {/* Persistent Sessions for Logged-in / Paid Users */}
+            {/* Persistent sessions for authenticated users */}
             {sessions.length > 0 && (
               <div className="session-section">
                 <div className="session-section-title">Lịch sử trò chuyện</div>

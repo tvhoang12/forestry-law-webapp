@@ -11,7 +11,8 @@ const common_1 = require("@nestjs/common");
 const core_1 = require("@nestjs/core");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
-const database_module_1 = require("./database/database.module");
+const database_module_1 = require("./core/database/database.module");
+const redis_module_1 = require("./core/redis/redis.module");
 const user_module_1 = require("./modules/user/user.module");
 const auth_module_1 = require("./modules/auth/auth.module");
 const appointments_module_1 = require("./modules/appointments/appointments.module");
@@ -28,6 +29,7 @@ exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
             database_module_1.DatabaseModule,
+            redis_module_1.RedisModule,
             user_module_1.UserModule,
             auth_module_1.AuthModule,
             appointments_module_1.AppointmentsModule,

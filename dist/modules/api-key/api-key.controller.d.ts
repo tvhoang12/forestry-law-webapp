@@ -13,5 +13,5 @@ export declare class ApiKeyController {
         success: boolean;
         message: string;
     }>;
-    getUsageLogs(keyId?: number): Promise<any>;
+    getUsageLogs(keyId?: number): Promise<any[]>;
 }

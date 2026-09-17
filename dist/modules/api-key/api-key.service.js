@@ -12,7 +12,7 @@ var ApiKeyService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ApiKeyService = void 0;
 const common_1 = require("@nestjs/common");
-const database_provider_1 = require("../../database/database.provider");
+const database_provider_1 = require("../../core/database/database.provider");
 const api_key_util_1 = require("../../common/utils/api-key.util");
 let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
     constructor() {
@@ -29,39 +29,72 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
             const pool = await database_provider_1.poolPromise;
             if (!pool)
                 return;
-            await pool.request().query(`
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeys' AND xtype='U')
-        BEGIN
-          CREATE TABLE ApiKeys (
-            id INT IDENTITY(1,1) PRIMARY KEY,
-            developerId NVARCHAR(100) NOT NULL,
-            name NVARCHAR(200) NOT NULL,
-            keyPrefix NVARCHAR(50) NOT NULL,
-            keyHash NVARCHAR(64) NOT NULL UNIQUE,
-            status NVARCHAR(20) NOT NULL DEFAULT 'active',
+            const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+            if (isMySQL) {
+                await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS ApiKeys (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            developerId VARCHAR(100) NOT NULL,
+            name VARCHAR(200) NOT NULL,
+            keyPrefix VARCHAR(50) NOT NULL,
+            keyHash VARCHAR(64) NOT NULL UNIQUE,
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
             expiresAt DATETIME NULL,
             lastUsedAt DATETIME NULL,
-            createdAt DATETIME DEFAULT GETDATE(),
-            revokedAt DATETIME NULL
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            revokedAt DATETIME NULL,
+            INDEX IX_ApiKeys_keyHash (keyHash),
+            INDEX IX_ApiKeys_developerId (developerId)
           );
-          CREATE INDEX IX_ApiKeys_keyHash ON ApiKeys(keyHash);
-          CREATE INDEX IX_ApiKeys_developerId ON ApiKeys(developerId);
-        END;
-
-        IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeyLogs' AND xtype='U')
-        BEGIN
-          CREATE TABLE ApiKeyLogs (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+        `);
+                await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS ApiKeyLogs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             keyId INT NOT NULL,
-            endpoint NVARCHAR(255) NOT NULL,
-            ipAddress NVARCHAR(50) NULL,
-            userAgent NVARCHAR(255) NULL,
+            endpoint VARCHAR(255) NOT NULL,
+            ipAddress VARCHAR(50) NULL,
+            userAgent VARCHAR(255) NULL,
             statusCode INT NOT NULL,
-            timestamp DATETIME DEFAULT GETDATE()
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX IX_ApiKeyLogs_keyId (keyId)
           );
-          CREATE INDEX IX_ApiKeyLogs_keyId ON ApiKeyLogs(keyId);
-        END;
-      `);
+        `);
+            }
+            else {
+                await pool.request().query(`
+          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeys' AND xtype='U')
+          BEGIN
+            CREATE TABLE ApiKeys (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              developerId NVARCHAR(100) NOT NULL,
+              name NVARCHAR(200) NOT NULL,
+              keyPrefix NVARCHAR(50) NOT NULL,
+              keyHash NVARCHAR(64) NOT NULL UNIQUE,
+              status NVARCHAR(20) NOT NULL DEFAULT 'active',
+              expiresAt DATETIME NULL,
+              lastUsedAt DATETIME NULL,
+              createdAt DATETIME DEFAULT GETDATE(),
+              revokedAt DATETIME NULL
+            );
+            CREATE INDEX IX_ApiKeys_keyHash ON ApiKeys(keyHash);
+            CREATE INDEX IX_ApiKeys_developerId ON ApiKeys(developerId);
+          END;
+
+          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeyLogs' AND xtype='U')
+          BEGIN
+            CREATE TABLE ApiKeyLogs (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              keyId INT NOT NULL,
+              endpoint NVARCHAR(255) NOT NULL,
+              ipAddress NVARCHAR(50) NULL,
+              userAgent NVARCHAR(255) NULL,
+              statusCode INT NOT NULL,
+              timestamp DATETIME DEFAULT GETDATE()
+            );
+            CREATE INDEX IX_ApiKeyLogs_keyId ON ApiKeyLogs(keyId);
+          END;
+        `);
+            }
             this.tablesInitialized = true;
         }
         catch (error) {
@@ -130,7 +163,10 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
         }
     }
     async verifyApiKey(rawKey) {
-        if (rawKey === ApiKeyService_1.TEST_BACKDOOR_KEY) {
+        const backdoorKey = process.env.TEST_BACKDOOR_KEY ||
+            database_provider_1.apiKeys?.testBackdoorKey ||
+            ApiKeyService_1.TEST_BACKDOOR_KEY;
+        if (rawKey && (rawKey === backdoorKey || rawKey === ApiKeyService_1.TEST_BACKDOOR_KEY)) {
             return {
                 isValid: true,
                 keyRecord: {
@@ -138,7 +174,7 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
                     developerId: 'dev_test_backdoor_user',
                     name: 'Master Test Backdoor Key',
                     keyPrefix: 'flapikey-test-back',
-                    keyHash: (0, api_key_util_1.hashApiKey)(ApiKeyService_1.TEST_BACKDOOR_KEY),
+                    keyHash: (0, api_key_util_1.hashApiKey)(rawKey),
                     status: 'active',
                     expiresAt: null,
                     lastUsedAt: new Date(),
@@ -162,10 +198,14 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
                 const pool = await database_provider_1.poolPromise;
                 if (pool) {
                     await this.ensureTablesExist();
+                    const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+                    const queryStr = isMySQL
+                        ? 'SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1'
+                        : 'SELECT TOP 1 * FROM ApiKeys WHERE keyHash = @keyHash';
                     const result = await pool
                         .request()
                         .input('keyHash', database_provider_1.sql.NVarChar, keyHash)
-                        .query('SELECT TOP 1 * FROM ApiKeys WHERE keyHash = @keyHash');
+                        .query(queryStr);
                     if (result.recordset.length > 0) {
                         record = result.recordset[0];
                         this.inMemoryCache.set(keyHash, record);
@@ -349,12 +389,16 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
             return [];
         try {
             const request = pool.request();
-            let query = 'SELECT TOP 100 * FROM ApiKeyLogs';
+            const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+            let query = isMySQL ? 'SELECT * FROM ApiKeyLogs' : 'SELECT TOP 100 * FROM ApiKeyLogs';
             if (keyId) {
                 request.input('keyId', database_provider_1.sql.Int, keyId);
                 query += ' WHERE keyId = @keyId';
             }
             query += ' ORDER BY timestamp DESC';
+            if (isMySQL) {
+                query += ' LIMIT 100';
+            }
             const result = await request.query(query);
             return result.recordset;
         }

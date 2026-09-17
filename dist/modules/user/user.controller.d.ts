@@ -28,7 +28,7 @@ export declare class UserController {
     }>;
     findAll(): Promise<{
         message: string;
-        data: any;
+        data: any[];
     }>;
     findOne(id: number): Promise<{
         message: string;

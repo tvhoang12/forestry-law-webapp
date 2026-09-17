@@ -1,17 +1,87 @@
+import { OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
-export declare class ChatbotService {
+import { RedisService } from '../../core/redis/redis.service';
+export declare class ChatbotService implements OnModuleInit, OnModuleDestroy {
     private readonly subscriptionService;
+    private readonly redisService?;
     private lawData;
     private lawDataLoaded;
-    constructor(subscriptionService: SubscriptionService);
+    private isMySQLLawDataSeeded;
+    private milvusClient;
+    private neo4jDriver;
+    private extractorPipeline;
+    private isEmbeddingModelLoaded;
+    private isMilvusCollectionLoaded;
+    private hasInitializedConnections;
+    constructor(subscriptionService: SubscriptionService, redisService?: RedisService);
+    onModuleInit(): Promise<void>;
+    onModuleDestroy(): Promise<void>;
+    private getAiServiceUrl;
+    private checkAiMicroservice;
+    private callAiServiceChat;
+    private callAiServiceRag;
+    private callAiServiceEmbedding;
+    private initConnections;
+    private initEmbeddingModel;
+    private getEmbedding;
     private loadLawData;
+    private ensureLawDataInMySQL;
+    private ensureChatTablesInMySQL;
+    getUserSessions(userId: number): Promise<any[]>;
+    createSession(userId: number, title?: string): Promise<{
+        id: `${string}-${string}-${string}-${string}-${string}`;
+        userId: number;
+        title: string;
+        createdAt: Date;
+        updatedAt: Date;
+        messageCount: number;
+    }>;
+    getSessionDetails(userId: number, sessionId: string): Promise<any>;
+    deleteSession(userId: number, sessionId: string): Promise<boolean>;
+    updateSessionTitle(userId: number, sessionId: string, title: string): Promise<boolean>;
+    private retrieveRelevantContextFromDb;
     private retrieveRelevantContext;
+    private retrieveRelevantContextHybrid;
     private callGeminiApi;
+    getHealth(): Promise<{
+        ok: boolean;
+        geminiConfigured: boolean;
+        aiServiceConnected: boolean;
+        aiServiceUrl: string;
+        milvusConnected: boolean;
+        neo4jConnected: boolean;
+        redisConnected: boolean;
+        hybridRagActive: boolean;
+        fallbackJsonReady: boolean;
+        jsonLawEntriesLoaded: number;
+        mode: string;
+    }>;
     sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number): Promise<{
         response: string;
+        sessionId: string;
+        userTier: "free" | "paid";
+        references: string[];
         apiKeyUsed: boolean;
+        retrievalMethod: any;
+        authenticatedDeveloperId: string;
+        authenticatedKeyPrefix: string;
+        quota: {
+            plan: string;
+            dailyLimit: string | number;
+            usedToday: number;
+            remaining: string | number;
+        };
+        rewrittenQuery?: undefined;
+    } | {
+        response: string;
+        sessionId: string;
+        userTier: "free" | "paid";
+        references: string[];
+        rewrittenQuery: string;
+        apiKeyUsed: boolean;
+        retrievalMethod: string;
         authenticatedDeveloperId: string;
         authenticatedKeyPrefix: string;
         quota: {

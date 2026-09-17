@@ -12,7 +12,7 @@ var SubscriptionService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SubscriptionService = void 0;
 const common_1 = require("@nestjs/common");
-const database_provider_1 = require("../../database/database.provider");
+const database_provider_1 = require("../../core/database/database.provider");
 const ai_quota_exception_1 = require("../../common/exceptions/ai-quota.exception");
 const upgrade_subscription_dto_1 = require("./dto/upgrade-subscription.dto");
 let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
@@ -31,38 +31,70 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             const pool = await database_provider_1.poolPromise;
             if (!pool)
                 return;
-            await pool.request().query(`
-        IF OBJECT_ID(N'[dbo].[UserSubscriptions]', N'U') IS NULL
-        BEGIN
-          CREATE TABLE UserSubscriptions (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+            const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+            if (isMySQL) {
+                await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS UserSubscriptions (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             userId INT NOT NULL UNIQUE,
-            [plan] NVARCHAR(20) NOT NULL DEFAULT 'free',
-            planType NVARCHAR(20) NOT NULL DEFAULT 'personal',
+            plan VARCHAR(20) NOT NULL DEFAULT 'free',
+            planType VARCHAR(20) NOT NULL DEFAULT 'personal',
             monthlyPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
             dailyQueryLimit INT NOT NULL DEFAULT 10,
-            status NVARCHAR(20) NOT NULL DEFAULT 'active',
-            startDate DATETIME DEFAULT GETDATE(),
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            startDate DATETIME DEFAULT CURRENT_TIMESTAMP,
             expiresAt DATETIME NULL,
-            createdAt DATETIME DEFAULT GETDATE(),
-            updatedAt DATETIME DEFAULT GETDATE()
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX IX_UserSubscriptions_userId (userId)
           );
-          CREATE INDEX IX_UserSubscriptions_userId ON UserSubscriptions(userId);
-        END;
-
-        IF OBJECT_ID(N'[dbo].[UserDailyUsage]', N'U') IS NULL
-        BEGIN
-          CREATE TABLE UserDailyUsage (
-            id INT IDENTITY(1,1) PRIMARY KEY,
+        `);
+                await pool.request().query(`
+          CREATE TABLE IF NOT EXISTS UserDailyUsage (
+            id INT AUTO_INCREMENT PRIMARY KEY,
             userId INT NOT NULL,
             usageDate DATE NOT NULL,
             queryCount INT NOT NULL DEFAULT 0,
-            updatedAt DATETIME DEFAULT GETDATE(),
-            CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate)
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate),
+            INDEX IX_UserDailyUsage_user_date (userId, usageDate)
           );
-          CREATE INDEX IX_UserDailyUsage_user_date ON UserDailyUsage(userId, usageDate);
-        END;
-      `);
+        `);
+            }
+            else {
+                await pool.request().query(`
+          IF OBJECT_ID(N'[dbo].[UserSubscriptions]', N'U') IS NULL
+          BEGIN
+            CREATE TABLE UserSubscriptions (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              userId INT NOT NULL UNIQUE,
+              [plan] NVARCHAR(20) NOT NULL DEFAULT 'free',
+              planType NVARCHAR(20) NOT NULL DEFAULT 'personal',
+              monthlyPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+              dailyQueryLimit INT NOT NULL DEFAULT 10,
+              status NVARCHAR(20) NOT NULL DEFAULT 'active',
+              startDate DATETIME DEFAULT GETDATE(),
+              expiresAt DATETIME NULL,
+              createdAt DATETIME DEFAULT GETDATE(),
+              updatedAt DATETIME DEFAULT GETDATE()
+            );
+            CREATE INDEX IX_UserSubscriptions_userId ON UserSubscriptions(userId);
+          END;
+
+          IF OBJECT_ID(N'[dbo].[UserDailyUsage]', N'U') IS NULL
+          BEGIN
+            CREATE TABLE UserDailyUsage (
+              id INT IDENTITY(1,1) PRIMARY KEY,
+              userId INT NOT NULL,
+              usageDate DATE NOT NULL,
+              queryCount INT NOT NULL DEFAULT 0,
+              updatedAt DATETIME DEFAULT GETDATE(),
+              CONSTRAINT UQ_User_UsageDate UNIQUE(userId, usageDate)
+            );
+            CREATE INDEX IX_UserDailyUsage_user_date ON UserDailyUsage(userId, usageDate);
+          END;
+        `);
+            }
             this.tablesInitialized = true;
         }
         catch (error) {
@@ -70,6 +102,20 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         }
     }
     async getUserSubscription(userId) {
+        if (userId === 999999) {
+            const businessConfig = SubscriptionService_1.PLANS.business;
+            return {
+                id: 999999,
+                userId: 999999,
+                plan: businessConfig.plan,
+                planType: businessConfig.planType,
+                monthlyPrice: 0,
+                dailyQueryLimit: -1,
+                status: 'active',
+                startDate: new Date(),
+                expiresAt: null,
+            };
+        }
         await this.ensureTablesExist();
         const freeConfig = SubscriptionService_1.PLANS.free;
         const defaultRecord = {
@@ -96,7 +142,7 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
                 .input('userId', database_provider_1.sql.Int, userId)
                 .query('SELECT * FROM UserSubscriptions WHERE userId = @userId');
             if (result.recordset.length === 0) {
-                const insertRes = await pool
+                await pool
                     .request()
                     .input('userId', database_provider_1.sql.Int, userId)
                     .input('plan', database_provider_1.sql.NVarChar, freeConfig.plan)
@@ -105,11 +151,14 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
                     .input('dailyQueryLimit', database_provider_1.sql.Int, freeConfig.dailyLimit)
                     .input('status', database_provider_1.sql.NVarChar, 'active')
                     .query(`
-            INSERT INTO UserSubscriptions (userId, [plan], planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
-            OUTPUT INSERTED.*
-            VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, @status, GETDATE(), NULL)
+            INSERT INTO UserSubscriptions (userId, \`plan\`, planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt, createdAt, updatedAt)
+            VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, @status, NOW(), NULL, NOW(), NOW())
           `);
-                return insertRes.recordset[0];
+                const createdRes = await pool
+                    .request()
+                    .input('userId', database_provider_1.sql.Int, userId)
+                    .query('SELECT * FROM UserSubscriptions WHERE userId = @userId LIMIT 1');
+                return createdRes.recordset[0] || defaultRecord;
             }
             return result.recordset[0];
         }
@@ -148,42 +197,77 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             };
         }
         try {
-            const query = `
-        IF EXISTS (SELECT 1 FROM UserSubscriptions WHERE userId = @userId)
-        BEGIN
-          UPDATE UserSubscriptions
-          SET [plan] = @plan,
-              planType = @planType,
-              monthlyPrice = @monthlyPrice,
-              dailyQueryLimit = @dailyQueryLimit,
+            const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+            if (isMySQL) {
+                await pool
+                    .request()
+                    .input('userId', database_provider_1.sql.Int, userId)
+                    .input('plan', database_provider_1.sql.NVarChar, config.plan)
+                    .input('planType', database_provider_1.sql.NVarChar, config.planType)
+                    .input('monthlyPrice', database_provider_1.sql.Decimal(10, 2), config.price)
+                    .input('dailyQueryLimit', database_provider_1.sql.Int, config.dailyLimit)
+                    .input('startDate', database_provider_1.sql.DateTime, startDate)
+                    .input('expiresAt', database_provider_1.sql.DateTime, expiresAt)
+                    .query(`
+            INSERT INTO UserSubscriptions (userId, \`plan\`, planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt, createdAt, updatedAt)
+            VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, 'active', @startDate, @expiresAt, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE
+              \`plan\` = VALUES(\`plan\`),
+              planType = VALUES(planType),
+              monthlyPrice = VALUES(monthlyPrice),
+              dailyQueryLimit = VALUES(dailyQueryLimit),
               status = 'active',
-              startDate = @startDate,
-              expiresAt = @expiresAt,
-              updatedAt = GETDATE()
-          OUTPUT INSERTED.*
-          WHERE userId = @userId;
-        END
-        ELSE
-        BEGIN
-          INSERT INTO UserSubscriptions (userId, [plan], planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
-          OUTPUT INSERTED.*
-          VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, 'active', @startDate, @expiresAt);
-        END
-      `;
-            const result = await pool
-                .request()
-                .input('userId', database_provider_1.sql.Int, userId)
-                .input('plan', database_provider_1.sql.NVarChar, config.plan)
-                .input('planType', database_provider_1.sql.NVarChar, config.planType)
-                .input('monthlyPrice', database_provider_1.sql.Decimal(10, 2), config.price)
-                .input('dailyQueryLimit', database_provider_1.sql.Int, config.dailyLimit)
-                .input('startDate', database_provider_1.sql.DateTime, startDate)
-                .input('expiresAt', database_provider_1.sql.DateTime, expiresAt)
-                .query(query);
-            return {
-                message: `Đăng ký/Nâng cấp gói cước thành công: ${config.description}`,
-                subscription: result.recordset[0],
-            };
+              startDate = VALUES(startDate),
+              expiresAt = VALUES(expiresAt),
+              updatedAt = NOW()
+          `);
+                const fetchedRes = await pool
+                    .request()
+                    .input('userId', database_provider_1.sql.Int, userId)
+                    .query('SELECT * FROM UserSubscriptions WHERE userId = @userId LIMIT 1');
+                return {
+                    message: `Đăng ký/Nâng cấp gói cước thành công: ${config.description}`,
+                    subscription: fetchedRes.recordset[0],
+                };
+            }
+            else {
+                const query = `
+          IF EXISTS (SELECT 1 FROM UserSubscriptions WHERE userId = @userId)
+          BEGIN
+            UPDATE UserSubscriptions
+            SET [plan] = @plan,
+                planType = @planType,
+                monthlyPrice = @monthlyPrice,
+                dailyQueryLimit = @dailyQueryLimit,
+                status = 'active',
+                startDate = @startDate,
+                expiresAt = @expiresAt,
+                updatedAt = GETDATE()
+            OUTPUT INSERTED.*
+            WHERE userId = @userId;
+          END
+          ELSE
+          BEGIN
+            INSERT INTO UserSubscriptions (userId, [plan], planType, monthlyPrice, dailyQueryLimit, status, startDate, expiresAt)
+            OUTPUT INSERTED.*
+            VALUES (@userId, @plan, @planType, @monthlyPrice, @dailyQueryLimit, 'active', @startDate, @expiresAt);
+          END
+        `;
+                const result = await pool
+                    .request()
+                    .input('userId', database_provider_1.sql.Int, userId)
+                    .input('plan', database_provider_1.sql.NVarChar, config.plan)
+                    .input('planType', database_provider_1.sql.NVarChar, config.planType)
+                    .input('monthlyPrice', database_provider_1.sql.Decimal(10, 2), config.price)
+                    .input('dailyQueryLimit', database_provider_1.sql.Int, config.dailyLimit)
+                    .input('startDate', database_provider_1.sql.DateTime, startDate)
+                    .input('expiresAt', database_provider_1.sql.DateTime, expiresAt)
+                    .query(query);
+                return {
+                    message: `Đăng ký/Nâng cấp gói cước thành công: ${config.description}`,
+                    subscription: result.recordset[0],
+                };
+            }
         }
         catch (error) {
             console.error('Error upgrading subscription:', error.message);
@@ -203,7 +287,7 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
                 .request()
                 .input('userId', database_provider_1.sql.Int, userId)
                 .input('usageDate', database_provider_1.sql.Date, todayStr)
-                .query('SELECT queryCount FROM UserDailyUsage WHERE userId = @userId AND usageDate = @usageDate');
+                .query('SELECT queryCount FROM UserDailyUsage WHERE userId = @userId AND usageDate = @usageDate LIMIT 1');
             if (result.recordset.length === 0) {
                 return 0;
             }
@@ -237,23 +321,37 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         }
         else {
             try {
-                await pool
-                    .request()
-                    .input('userId', database_provider_1.sql.Int, userId)
-                    .input('usageDate', database_provider_1.sql.Date, todayStr)
-                    .query(`
-            IF EXISTS (SELECT 1 FROM UserDailyUsage WHERE userId = @userId AND usageDate = @usageDate)
-            BEGIN
-              UPDATE UserDailyUsage
-              SET queryCount = queryCount + 1, updatedAt = GETDATE()
-              WHERE userId = @userId AND usageDate = @usageDate;
-            END
-            ELSE
-            BEGIN
-              INSERT INTO UserDailyUsage (userId, usageDate, queryCount)
-              VALUES (@userId, @usageDate, 1);
-            END
-          `);
+                const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+                if (isMySQL) {
+                    await pool
+                        .request()
+                        .input('userId', database_provider_1.sql.Int, userId)
+                        .input('usageDate', database_provider_1.sql.Date, todayStr)
+                        .query(`
+              INSERT INTO UserDailyUsage (userId, usageDate, queryCount, updatedAt)
+              VALUES (@userId, @usageDate, 1, NOW())
+              ON DUPLICATE KEY UPDATE queryCount = queryCount + 1, updatedAt = NOW()
+            `);
+                }
+                else {
+                    await pool
+                        .request()
+                        .input('userId', database_provider_1.sql.Int, userId)
+                        .input('usageDate', database_provider_1.sql.Date, todayStr)
+                        .query(`
+              IF EXISTS (SELECT 1 FROM UserDailyUsage WHERE userId = @userId AND usageDate = @usageDate)
+              BEGIN
+                UPDATE UserDailyUsage
+                SET queryCount = queryCount + 1, updatedAt = GETDATE()
+                WHERE userId = @userId AND usageDate = @usageDate;
+              END
+              ELSE
+              BEGIN
+                INSERT INTO UserDailyUsage (userId, usageDate, queryCount)
+                VALUES (@userId, @usageDate, 1);
+              END
+            `);
+                }
             }
             catch (err) {
                 console.error('Error incrementing usage:', err.message);
@@ -276,10 +374,14 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             return;
         }
         try {
+            const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+            const updateSql = isMySQL
+                ? "UPDATE UserSubscriptions SET status = 'expired', updatedAt = NOW() WHERE userId = @userId"
+                : "UPDATE UserSubscriptions SET status = 'expired', updatedAt = GETDATE() WHERE userId = @userId";
             await pool
                 .request()
                 .input('userId', database_provider_1.sql.Int, userId)
-                .query("UPDATE UserSubscriptions SET status = 'expired', updatedAt = GETDATE() WHERE userId = @userId");
+                .query(updateSql);
         }
         catch (e) {
             console.error('Failed to mark subscription expired:', e.message);

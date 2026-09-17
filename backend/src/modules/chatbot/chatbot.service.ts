@@ -463,7 +463,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Retrieves all chat sessions for a specific user (Paid/Pro users)
+   * Retrieves all chat sessions for a specific authenticated user.
    */
   async getUserSessions(userId: number) {
     await this.ensureChatTablesInMySQL();
@@ -1069,11 +1069,11 @@ ${fullContext}`;
     // 3. Determine or create Session ID
     const sessionId = dto.sessionId || crypto.randomUUID();
 
-    // 4. For Paid Users: Ensure Session in MySQL & save User message
+    // 4. Persist the conversation for every authenticated user.
     let conversationHistory: Array<{ role: string; content: string }> = [];
     const pool = await poolPromise;
 
-    if (isPaidUser && pool) {
+    if (pool) {
       try {
         await this.ensureChatTablesInMySQL();
 
@@ -1124,11 +1124,12 @@ ${fullContext}`;
       }));
     }
 
-    // 5. Check Redis Cache for identical queries on Free accounts
+    // 5. Check Redis Cache for identical queries on free accounts only when
+    // persistence is unavailable, so a cached response cannot skip history storage.
     const msgHash = crypto.createHash('md5').update(`${sessionId}:${message.trim().toLowerCase()}`).digest('hex');
     const answerCacheKey = `cache:ai_answer:${msgHash}`;
 
-    if (this.redisService && !isPaidUser) {
+    if (this.redisService && !isPaidUser && !pool) {
       try {
         const cachedAnswer = await this.redisService.get<{ response: string; retrievalMethod: string; references: string[] }>(answerCacheKey);
         if (cachedAnswer && cachedAnswer.response) {
@@ -1170,8 +1171,8 @@ ${fullContext}`;
         retrievalMethod = chatAgentResult.agentOrchestrator || 'LANGGRAPH_MULTI_AGENT';
         console.log(`[ChatbotService] Handled query via Multi-Agent AI Microservice (Tier: ${userTier}).`);
 
-        // If Paid User: Save assistant response to MySQL
-        if (isPaidUser && pool) {
+        // Save the assistant response for every authenticated user.
+        if (pool) {
           try {
             await pool
               .request()
@@ -1193,7 +1194,9 @@ ${fullContext}`;
           } catch (dbErr: any) {
             console.warn('[ChatbotService] Failed to save assistant message to MySQL:', dbErr.message);
           }
-        } else if (this.redisService) {
+        }
+
+        if (this.redisService && !isPaidUser) {
           // Cache in Redis for free users
           this.redisService.set(answerCacheKey, { response: reply, retrievalMethod, references }, 86400).catch(() => { });
         }

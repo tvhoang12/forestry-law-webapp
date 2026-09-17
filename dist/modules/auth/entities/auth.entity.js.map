@@ -1,1 +1,1 @@
-{"version":3,"file":"auth.entity.js","sourceRoot":"","sources":["../../../../src/modules/auth/entities/auth.entity.ts"],"names":[],"mappings":";;;AAAA,MAAa,UAAU;CAGtB;AAHD,gCAGC"}
+{"version":3,"file":"auth.entity.js","sourceRoot":"","sources":["../../../../backend/src/modules/auth/entities/auth.entity.ts"],"names":[],"mappings":";;;AAAA,MAAa,UAAU;CAGtB;AAHD,gCAGC"}

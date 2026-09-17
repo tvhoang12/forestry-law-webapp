@@ -27,7 +27,7 @@ export declare class UserService {
     }>;
     findAll(): Promise<{
         message: string;
-        data: any;
+        data: any[];
     }>;
     findOne(id: number): Promise<{
         message: string;

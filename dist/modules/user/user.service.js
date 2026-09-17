@@ -10,7 +10,7 @@ exports.UserService = void 0;
 const common_1 = require("@nestjs/common");
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
-const database_provider_1 = require("../../database/database.provider");
+const database_provider_1 = require("../../core/database/database.provider");
 let UserService = class UserService {
     hashPassword(password) {
         const salt = crypto.randomBytes(16).toString('hex');

@@ -1,48 +1,36 @@
 import os
 import re
-import json
+from pathlib import Path
 from sentence_transformers import SentenceTransformer
 from pymilvus import MilvusClient
 from neo4j import GraphDatabase
 from google import genai
 from google.genai import types
 
-try:
-    from dotenv import load_dotenv
-    load_dotenv("backend/.env")
-    load_dotenv(".env")
-    load_dotenv("../backend/.env")
-except ImportError:
-    pass
+from dotenv import load_dotenv
 
-# ==========================================
+for env_path in [
+    Path(__file__).resolve().parents[2] / ".env",
+    Path(__file__).resolve().parents[2] / "backend" / ".env",
+]:
+    load_dotenv(env_path)
+
 # CẤU HÌNH CÁC KẾT NỐI (MILVUS, NEO4J, GEMINI)
-# ==========================================
-# 1. Điền API Key của Google Gemini từ .env hoặc credential.json
 GOOGLE_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 
 if not GOOGLE_API_KEY:
-    CREDENTIAL_PATH = "backend/credential.json"
-    if not os.path.exists(CREDENTIAL_PATH):
-        CREDENTIAL_PATH = "../backend/credential.json"
-    if os.path.exists(CREDENTIAL_PATH):
-        with open(CREDENTIAL_PATH, 'r') as f:
-            credential = json.load(f)
-            GOOGLE_API_KEY = credential.get("apiKeys", {}).get("gemini")
+    raise RuntimeError("GEMINI_API_KEY or GOOGLE_API_KEY must be configured")
 
 gemini_client = genai.Client(api_key=GOOGLE_API_KEY)
 
 print("⏳ Đang tải mô hình Vector (Local)...")
-model = SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')
+model = SentenceTransformer(os.environ["EMBEDDING_MODEL_NAME"])
 
-print("🔌 Đang kết nối tới Milvus & Neo4j...")
-# Kết nối Milvus theo chuẩn mới (MilvusClient)
-milvus_client = MilvusClient(uri="http://localhost:19530")
-milvus_client.load_collection(collection_name="luat_lam_nghiep_2026")
-
-# Kết nối Neo4j
-URI = "bolt://localhost:7687"
-AUTH = ("neo4j", "password123")
+# Kết nối Milvus và Neo4j
+milvus_client = MilvusClient(uri=os.environ["MILVUS_URL"])
+milvus_client.load_collection(collection_name=os.environ["MILVUS_COLLECTION"])
+URI = os.environ["NEO4J_URI"]
+AUTH = (os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
 neo4j_driver = GraphDatabase.driver(URI, auth=AUTH)
 
 print("✅ Backend Hybrid GraphRAG (Gemini SDK Mới) đã sẵn sàng!\n" + "="*50)
@@ -57,7 +45,7 @@ def ask_forestry_law(user_question):
     query_vector = model.encode(user_question).tolist()
     
     milvus_results = milvus_client.search(
-        collection_name="luat_lam_nghiep_2026",
+        collection_name=os.environ["MILVUS_COLLECTION"],
         data=[query_vector], 
         limit=4,  # Lấy 4 Khoản có liên quan nhất
         output_fields=["search_text"],
@@ -112,7 +100,7 @@ Dưới đây là một số Điều luật được trích xuất từ cơ sở
 
     try:
         response = gemini_client.models.generate_content(
-            model='gemini-2.5-flash',
+            model=os.environ["GEMINI_MODEL"],
             contents=user_question,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,

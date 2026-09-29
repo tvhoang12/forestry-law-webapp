@@ -11,7 +11,11 @@ dotenv.config({ path: path.join(process.cwd(), '../.env') });
 const dbHost = process.env.DB_HOST || 'localhost';
 const dbPort = parseInt(process.env.DB_PORT || '3306', 10);
 const dbUser = process.env.DB_USER || 'root';
-const dbPassword = process.env.DB_PASSWORD || 'forestry_db_pass';
+const dbPassword = process.env.DB_PASSWORD;
+
+if (!dbPassword) {
+  throw new Error('DB_PASSWORD must be configured');
+}
 const dbName = process.env.DB_NAME || 'ForestryLawDB';
 
 interface NewsItem {

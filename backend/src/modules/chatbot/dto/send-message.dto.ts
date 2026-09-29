@@ -1,13 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsArray } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class ChatHistoryItemDto {
   @ApiProperty({ example: 'user', enum: ['user', 'assistant', 'system'] })
   @IsString()
+  @IsIn(['user', 'assistant', 'system'])
+  @MaxLength(20)
   role: string;
 
   @ApiProperty({ example: 'Quy định về bảo vệ rừng đặc dụng là gì?' })
   @IsString()
+  @MaxLength(8000)
   content: string;
 }
 
@@ -26,6 +29,7 @@ export class SendMessageDto {
   })
   @IsOptional()
   @IsString()
+  @IsUUID()
   sessionId?: string;
 
   @ApiPropertyOptional({
@@ -34,5 +38,6 @@ export class SendMessageDto {
   })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(20)
   history?: ChatHistoryItemDto[];
 }

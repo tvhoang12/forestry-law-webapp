@@ -170,18 +170,14 @@ export class ApiKeyService {
     }
   }
 
-  public static readonly TEST_BACKDOOR_KEY = 'flapikey-test-backdoor-dev-key-1234567890';
-
   /**
    * Verifies an incoming raw API key against database/cache.
    */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
-    const backdoorKey =
-      process.env.TEST_BACKDOOR_KEY ||
-      apiKeys?.testBackdoorKey ||
-      ApiKeyService.TEST_BACKDOOR_KEY;
+    const backdoorKey = process.env.TEST_BACKDOOR_KEY || apiKeys?.testBackdoorKey;
+    const isDevelopmentBackdoorEnabled = process.env.NODE_ENV !== 'production' && Boolean(backdoorKey);
 
-    if (rawKey && (rawKey === backdoorKey || rawKey === ApiKeyService.TEST_BACKDOOR_KEY)) {
+    if (isDevelopmentBackdoorEnabled && rawKey === backdoorKey) {
       return {
         isValid: true,
         keyRecord: {

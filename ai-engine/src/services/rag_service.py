@@ -13,6 +13,9 @@ class RAGService:
     _milvus_client: Optional[MilvusClient] = None
     _neo4j_driver = None
     _gemini_client = None
+    _milvus_ready = False
+    _neo4j_ready = False
+    _gemini_ready = False
 
     def __new__(cls):
         if cls._instance is None:
@@ -27,10 +30,13 @@ class RAGService:
             self._milvus_client = MilvusClient(uri=settings.MILVUS_URI)
             try:
                 self._milvus_client.load_collection(collection_name=settings.MILVUS_COLLECTION)
+                self._milvus_ready = True
                 logger.info(f"✅ Loaded Milvus collection: {settings.MILVUS_COLLECTION}")
             except Exception as e:
+                self._milvus_ready = False
                 logger.warning(f"Milvus collection load notice: {e}")
         except Exception as e:
+            self._milvus_ready = False
             logger.error(f"❌ Failed to connect to Milvus: {e}")
 
         # 2. Connect to Neo4j
@@ -41,8 +47,10 @@ class RAGService:
                 auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD)
             )
             self._neo4j_driver.verify_connectivity()
+            self._neo4j_ready = True
             logger.info("✅ Neo4j connection established!")
         except Exception as e:
+            self._neo4j_ready = False
             logger.error(f"❌ Failed to connect to Neo4j: {e}")
 
         # 3. Initialize Gemini Client
@@ -50,9 +58,19 @@ class RAGService:
             try:
                 from google import genai
                 self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+                self._gemini_ready = True
                 logger.info("✅ Google Gemini client initialized!")
             except Exception as e:
+                self._gemini_ready = False
                 logger.warning(f"Gemini client initialization notice: {e}")
+
+    @property
+    def health(self) -> Dict[str, bool]:
+        return {
+            "milvus": self._milvus_ready,
+            "neo4j": self._neo4j_ready,
+            "gemini": self._gemini_ready,
+        }
 
     def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
         """
@@ -109,14 +127,21 @@ class RAGService:
         if self._neo4j_driver:
             try:
                 with self._neo4j_driver.session() as session:
+                    cypher = """
+                    MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
+                    WHERE any(article_name IN $article_names WHERE d.ten_dieu CONTAINS article_name)
+                    RETURN d.parent_context AS context, c.ten_chuong AS chuong, d.ten_dieu AS full_dieu
+                    """
+                    records = list(session.run(cypher, article_names=list(articles_map)))
                     for ten_dieu, item in articles_map.items():
-                        cypher = """
-                        MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
-                        WHERE d.ten_dieu CONTAINS $ten_dieu
-                        RETURN d.parent_context AS context, c.ten_chuong AS chuong, d.ten_dieu AS full_dieu
-                        LIMIT 1
-                        """
-                        record = session.run(cypher, ten_dieu=ten_dieu).single()
+                        record = next(
+                            (
+                                candidate
+                                for candidate in records
+                                if ten_dieu in (candidate["full_dieu"] or "")
+                            ),
+                            None,
+                        )
                         if record and record["context"]:
                             chuong_text = record["chuong"] or item.get("chapter", "")
                             full_dieu = record["full_dieu"] or ten_dieu

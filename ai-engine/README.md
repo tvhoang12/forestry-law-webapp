@@ -71,3 +71,12 @@ python tests/check_milvus.py
 - Dữ liệu trong `data/` đã được thêm vào `.gitignore` (file JSON lớn)
 - Backend NestJS đọc trực tiếp file `data/luatlamnghiep_2026.json` cho chatbot module
 - Cần có Milvus và Neo4j instance đang chạy cho các scripts import
+
+### Biến môi trường runtime
+
+- `MILVUS_URL`, `MILVUS_COLLECTION`
+- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`
+- `GEMINI_API_KEY`, `GEMINI_MODEL`
+- `CORS_ORIGINS`: danh sách origin phân tách bằng dấu phẩy, ví dụ `http://localhost:3000,http://localhost:5173`
+
+Endpoint `/health` chỉ trả HTTP 200 khi embedding model và Milvus collection đã sẵn sàng. Neo4j và Gemini được báo cáo riêng trong trường `dependencies` để hỗ trợ fallback có kiểm soát.

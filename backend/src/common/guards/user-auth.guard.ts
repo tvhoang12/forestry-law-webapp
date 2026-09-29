@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
 import { jwtSecret } from '../../core/database/database.provider';
 import { ApiKeyService } from '../../modules/api-key/api-key.service';
@@ -47,16 +47,6 @@ export class UserAuthGuard implements CanActivate {
       }
     }
 
-    // Default demo fallback for unauthenticated query or development convenience (UserId = 1)
-    // If no header provided, allow guest user ID 1 or throw unauthenticated exception if strictly enforced.
-    // For strict mode, if neither API Key nor JWT token is provided:
-    if (request.headers['x-user-id']) {
-      request.user = { id: parseInt(request.headers['x-user-id'], 10), username: 'demo_user' };
-      return true;
-    }
-
-    // Fallback default user for web interactive sandbox if no auth provided
-    request.user = { id: 1, username: 'default_user' };
-    return true;
+    throw AiQuotaException.unauthenticated('Authentication is required. Provide a valid JWT or API key.');
   }
 }

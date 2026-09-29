@@ -156,19 +156,10 @@ export class ChatbotController {
     @Body() dto: SendMessageDto,
     @Req() req: RequestWithApiKey & { user?: { id: number } },
   ) {
-    const headerUserId = req.headers['x-user-id'];
-    const parsedUserId =
-      typeof headerUserId === 'string' ? Number(headerUserId) : undefined;
-
-    const webUserId =
-      parsedUserId !== undefined && Number.isInteger(parsedUserId)
-        ? parsedUserId
-        : req.user?.id;
-
     return this.chatbotService.sendMessage(
       dto,
       req.apiKey, // Keeps the backdoor API-key flow
-      webUserId,
+      req.user?.id,
     );
   }
 }

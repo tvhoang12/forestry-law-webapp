@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
 
 export class CreateNewsDto {
   @ApiProperty({
@@ -8,6 +8,7 @@ export class CreateNewsDto {
   })
   @IsNotEmpty({ message: 'Tiêu đề bài viết không được để trống' })
   @IsString({ message: 'Tiêu đề bài viết phải là chuỗi ký tự' })
+  @MaxLength(300, { message: 'Tiêu đề bài viết tối đa 300 ký tự' })
   title: string;
 
   @ApiProperty({
@@ -16,6 +17,7 @@ export class CreateNewsDto {
   })
   @IsNotEmpty({ message: 'Nội dung bài viết không được để trống' })
   @IsString({ message: 'Nội dung bài viết phải là chuỗi ký tự' })
+  @MaxLength(200000, { message: 'Nội dung bài viết tối đa 200000 ký tự' })
   content: string;
 
   @ApiPropertyOptional({
@@ -24,6 +26,8 @@ export class CreateNewsDto {
   })
   @IsOptional()
   @IsString({ message: 'mediaUrl phải là chuỗi ký tự' })
+  @IsUrl({ require_protocol: true }, { message: 'mediaUrl phải là URL hợp lệ' })
+  @MaxLength(2048, { message: 'mediaUrl tối đa 2048 ký tự' })
   mediaUrl?: string;
 
   @ApiPropertyOptional({
@@ -33,5 +37,6 @@ export class CreateNewsDto {
   })
   @IsOptional()
   @IsString({ message: 'mediaType phải là chuỗi ký tự' })
+  @MaxLength(20, { message: 'mediaType tối đa 20 ký tự' })
   mediaType?: string;
 }

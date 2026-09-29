@@ -58,7 +58,6 @@ forrestry_law_webapp/
 ├── .agents/
 │   └── AGENTS.md               # Quy tac thay doi & phat trien cho AI Agent
 ├── PROJECT_RULES.md            # Quy tac phat trien du an chuan
-├── credential.json             # KHONG commit (xem .gitignore)
 ├── .env.example                # Huong dan env root
 ├── .gitignore
 └── README.md
@@ -223,30 +222,12 @@ python tests/check_milvus.py
 
 ## Cau hinh
 
-### `credential.json` (Backend)
+### Cấu hình bí mật
 
-File nay chua thong tin nhay cam, **khong duoc commit len Git**. Dat tai `backend/credential.json`:
-
-```json
-{
-  "database": {
-    "server": "localhost",
-    "user": "sa",
-    "password": "your_password",
-    "database": "forestry_law_db",
-    "options": {
-      "encrypt": true,
-      "trustServerCertificate": true
-    }
-  },
-  "jwt": {
-    "secret": "your_jwt_secret_at_least_32_characters"
-  },
-  "apiKeys": {
-    "gemini": "your_google_gemini_api_key"
-  }
-}
-```
+Không lưu password, JWT secret hoặc API key trong source code hay `credential.json`.
+Sao chép `.env.example` thành `.env` ở root và `backend/.env.example` thành
+`backend/.env`, sau đó điền giá trị thật. Các file `.env` đã được thêm vào
+`.gitignore` và không được commit lên Git.
 
 ### Database Setup
 
@@ -288,7 +269,7 @@ Xem day du tai Swagger UI: **http://localhost:3000/api-docs**
 
 ## Bao mat
 
-- `credential.json` va `.env` da duoc them vao `.gitignore`
+- Cac file `.env` da duoc them vao `.gitignore`
 - Khong bao gio commit API keys hay mat khau len repository
 - Su dung `.env.example` lam template va dien gia tri thuc vao `.env` (khong commit)
 - API Key cua developer phai bat dau bang prefix `flapikey-`

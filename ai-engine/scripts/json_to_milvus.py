@@ -1,18 +1,30 @@
 import json
+import os
+from pathlib import Path
+from dotenv import load_dotenv
 from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Collection, utility
 from sentence_transformers import SentenceTransformer
 
+for env_path in [
+    Path(__file__).resolve().parents[2] / ".env",
+    Path(__file__).resolve().parents[2] / "backend" / ".env",
+]:
+    load_dotenv(env_path)
+
 def build_vector_db(json_path):
-    print("⏳ Bước 1: Kết nối tới Milvus (localhost:19530)...")
-    connections.connect("default", host="localhost", port="19530")
+    milvus_url = os.environ["MILVUS_URL"]
+    milvus_address = milvus_url.replace("http://", "").replace("https://", "")
+    milvus_host, milvus_port = milvus_address.rsplit(":", 1)
+    print(f"⏳ Bước 1: Kết nối tới Milvus ({milvus_url})...")
+    connections.connect("default", host=milvus_host, port=milvus_port)
 
     print("⏳ Bước 2: Khởi tạo Mô hình AI (Embedding Model)...")
     # Sử dụng mô hình đa ngôn ngữ mã nguồn mở siêu nhẹ, hỗ trợ Tiếng Việt cực tốt
-    model = SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')
+    model = SentenceTransformer(os.environ["EMBEDDING_MODEL_NAME"])
     DIMENSION = 384 # Chiều dài vector của mô hình này
 
     print("⏳ Bước 3: Định nghĩa cấu trúc Database (Schema)...")
-    collection_name = "luat_lam_nghiep_2026"
+    collection_name = os.environ["MILVUS_COLLECTION"]
     
     # Nếu collection đã tồn tại thì xóa đi làm lại (dành cho việc test)
     if utility.has_collection(collection_name):

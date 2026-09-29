@@ -50,9 +50,9 @@ Dịch vụ Redis được định nghĩa trong [docker-compose.yml](file:///c:/
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
-    command: redis-server --requirepass ${REDIS_PASSWORD:-forestry_redis_pass_2026} --appendonly yes
+    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env} --appendonly yes
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-forestry_redis_pass_2026}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -69,7 +69,7 @@ Các thông số kết nối Redis trong file `.env` của backend:
 ```env
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
-REDIS_PASSWORD=forestry_redis_pass_2026
+REDIS_PASSWORD=replace_with_a_strong_redis_password
 ```
 
 ---
@@ -91,7 +91,7 @@ docker-compose logs -f redis
 ### 3.3. Truy Cập Giao Diện Dòng Lệnh (Redis CLI)
 Kết nối trực tiếp vào cli trong container để truy vấn:
 ```powershell
-docker exec -it forestry-redis redis-cli -a forestry_redis_pass_2026
+docker exec -it forestry-redis redis-cli -a "$REDIS_PASSWORD"
 ```
 
 Một số lệnh tương tác hữu ích trong CLI:

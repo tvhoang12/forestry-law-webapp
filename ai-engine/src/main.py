@@ -67,24 +67,30 @@ app = FastAPI(
 # CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Healthcheck Endpoint (Immediately returns 200 OK for Docker)
+# Healthcheck Endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
+    dependencies = {
+        "embedding": embedding_service.is_ready,
+        **rag_service.health,
+    }
+    required_ready = dependencies["embedding"] and dependencies["milvus"]
     health = {
-        "status": "healthy",
+        "status": "healthy" if required_ready else "starting",
         "service": "forestry-ai-service",
-        "model_loaded": embedding_service.is_ready,
+        "ready": required_ready,
+        "dependencies": dependencies,
+        "model_loaded": dependencies["embedding"],
         "model_loading": embedding_service.is_loading,
         "model_name": settings.MODEL_NAME
     }
-    if not embedding_service.is_ready:
-        health["status"] = "starting"
+    if not required_ready:
         return JSONResponse(status_code=503, content=health)
     return health
 

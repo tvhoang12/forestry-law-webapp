@@ -1,10 +1,19 @@
 import json
 import re
+import os
+from pathlib import Path
+from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
 # 1. Cấu hình kết nối tới Neo4j (Đảm bảo Docker Neo4j đang chạy)
-URI = "bolt://localhost:7687"
-AUTH = ("neo4j", "password123")
+for env_path in [
+    Path(__file__).resolve().parents[2] / ".env",
+    Path(__file__).resolve().parents[2] / "backend" / ".env",
+]:
+    load_dotenv(env_path)
+
+URI = os.environ["NEO4J_URI"]
+AUTH = (os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
 
 # Hàm phụ trợ để sinh ID tự động từ tên Chương/Điều
 def extract_id(prefix, text):

@@ -105,10 +105,21 @@ export class RedisService {
   async delPattern(pattern: string): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
-      const keys = await this.redisClient.keys(pattern);
-      if (keys.length > 0) {
-        await this.redisClient.del(...keys);
-      }
+      let cursor = '0';
+      do {
+        const [nextCursor, keys] = await this.redisClient.scan(
+          cursor,
+          'MATCH',
+          pattern,
+          'COUNT',
+          100,
+        );
+        cursor = nextCursor;
+        if (keys.length > 0) {
+          await this.redisClient.del(...keys);
+        }
+      } while (cursor !== '0');
+
       return true;
     } catch (error: any) {
       console.warn(`[RedisService] DEL_PATTERN error for pattern "${pattern}": ${error.message}`);

@@ -12,7 +12,11 @@ dotenv.config({ path: path.join(process.cwd(), '../.env') });
 const MILVUS_URL = process.env.MILVUS_URL || 'http://localhost:19530';
 const NEO4J_URI = process.env.NEO4J_URI || 'bolt://localhost:7687';
 const NEO4J_USER = process.env.NEO4J_USER || 'neo4j';
-const NEO4J_PASSWORD = process.env.NEO4J_PASSWORD || 'password123';
+const NEO4J_PASSWORD = process.env.NEO4J_PASSWORD;
+
+if (!NEO4J_PASSWORD) {
+  throw new Error('NEO4J_PASSWORD must be configured');
+}
 const COLLECTION_NAME = process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026';
 const VECTOR_DIM = 384;
 

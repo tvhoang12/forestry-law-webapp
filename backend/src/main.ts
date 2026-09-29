@@ -23,8 +23,20 @@ async function bootstrap() {
     }),
   );
 
-  // Enable CORS
-  app.enableCors();
+  const configuredOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.enableCors({
+    origin:
+      configuredOrigins.length > 0
+        ? configuredOrigins
+        : process.env.NODE_ENV === 'production'
+          ? []
+          : true,
+    credentials: true,
+  });
 
   // Swagger Documentation configuration
   const config = new DocumentBuilder()
@@ -34,8 +46,10 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api-docs', app, document);
+  if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'true') {
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api-docs', app, document);
+  }
 
   const PORT = process.env.PORT || 3000;
   await app.listen(PORT);

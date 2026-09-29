@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, OnModuleInit, OnModuleDestroy, Optiona
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { apiKeys, loadCredentials } from '../../core/database/database.provider';
+import { apiKeys } from '../../core/database/database.provider';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
@@ -240,7 +240,10 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
 
       const neo4jUri = process.env.NEO4J_URI || 'bolt://localhost:7687';
       const neo4jUser = process.env.NEO4J_USER || 'neo4j';
-      const neo4jPassword = process.env.NEO4J_PASSWORD || 'password123';
+      const neo4jPassword = process.env.NEO4J_PASSWORD;
+      if (!neo4jPassword) {
+        throw new Error('NEO4J_PASSWORD must be configured');
+      }
       this.neo4jDriver = neo4j.driver(neo4jUri, neo4j.auth.basic(neo4jUser, neo4jPassword));
 
       this.hasInitializedConnections = true;
@@ -955,15 +958,10 @@ ${fullContext}`;
    * Health check for Chatbot AI Core, Python AI Microservice, Milvus, Neo4j, Redis, and Local JSON Fallback
    */
   async getHealth() {
-    const credentials = loadCredentials();
     const geminiKey =
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||
-      apiKeys?.gemini ||
-      credentials?.apiKeys?.gemini ||
-      credentials?.apiKeys?.google ||
-      credentials?.gemini ||
-      credentials?.google_api_key;
+      apiKeys?.gemini;
 
     const hasGemini = !!(geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json');
 
@@ -1221,15 +1219,10 @@ ${fullContext}`;
 
     // 8. In-Process Node.js Fallback if Python AI Microservice is offline
     if (!reply) {
-      const credentials = loadCredentials();
       const geminiKey =
         process.env.GEMINI_API_KEY ||
         process.env.GOOGLE_API_KEY ||
-        apiKeys?.gemini ||
-        credentials?.apiKeys?.gemini ||
-        credentials?.apiKeys?.google ||
-        credentials?.gemini ||
-        credentials?.google_api_key;
+        apiKeys?.gemini;
 
       if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
         try {

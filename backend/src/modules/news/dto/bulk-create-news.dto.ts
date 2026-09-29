@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayNotEmpty, IsArray, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateNewsDto } from './create-news.dto';
 
@@ -10,6 +10,7 @@ export class BulkCreateNewsDto {
   })
   @IsArray({ message: 'Danh sách news phải là một mảng' })
   @ArrayNotEmpty({ message: 'Danh sách tin tức không được để rỗng' })
+  @ArrayMaxSize(100, { message: 'Mỗi lần chỉ được import tối đa 100 bài viết' })
   @ValidateNested({ each: true })
   @Type(() => CreateNewsDto)
   items: CreateNewsDto[];

@@ -1,6 +1,8 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from starlette.concurrency import run_in_threadpool
+from src.config import settings
 from src.services.embedding_service import embedding_service
 from src.services.rag_service import rag_service
 
@@ -11,8 +13,18 @@ router = APIRouter(prefix="/api/v1", tags=["AI Engine"])
 # ============================================================
 
 class EmbeddingRequest(BaseModel):
-    text: Optional[str] = Field(None, description="Single text string to encode")
-    texts: Optional[List[str]] = Field(None, description="List of text strings to encode in batch")
+    text: Optional[str] = Field(None, min_length=1, description="Single text string to encode")
+    texts: Optional[List[str]] = Field(None, min_length=1, max_length=64, description="List of text strings to encode in batch")
+
+    @model_validator(mode="after")
+    def validate_input(self) -> "EmbeddingRequest":
+        if (self.text is None) == (self.texts is None):
+            raise ValueError("Provide exactly one of 'text' or 'texts'.")
+        if self.text is not None and not self.text.strip():
+            raise ValueError("'text' must not be blank.")
+        if self.texts is not None and any(not text.strip() for text in self.texts):
+            raise ValueError("'texts' must not contain blank values.")
+        return self
 
 class EmbeddingResponse(BaseModel):
     success: bool = True
@@ -21,7 +33,7 @@ class EmbeddingResponse(BaseModel):
     dimension: int = 384
 
 class SearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, description="Legal question or search query")
+    query: str = Field(..., min_length=1, max_length=4000, description="Legal question or search query")
     top_k: int = Field(4, ge=1, le=20, description="Number of results to retrieve")
 
 class SearchResponse(BaseModel):
@@ -31,7 +43,7 @@ class SearchResponse(BaseModel):
     matches: List[Dict[str, Any]]
 
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=1, description="User legal query")
+    question: str = Field(..., min_length=1, max_length=4000, description="User legal query")
     top_k: int = Field(4, ge=1, le=20, description="Top context documents to retrieve")
 
 class AskResponse(BaseModel):
@@ -42,14 +54,14 @@ class AskResponse(BaseModel):
     model: str
 
 class ChatMessageItem(BaseModel):
-    role: str = Field("user", description="Role: 'user', 'assistant', 'system'")
-    content: str = Field(..., description="Message text content")
+    role: Literal["user", "assistant", "system"] = Field("user", description="Message role")
+    content: str = Field(..., min_length=1, max_length=10000, description="Message text content")
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, description="User legal question or chat turn")
-    session_id: Optional[str] = Field("default_session", description="Conversation Session / Thread ID")
-    user_tier: Optional[str] = Field("free", description="User subscription tier: 'free' | 'paid'")
-    history: Optional[List[ChatMessageItem]] = Field(default_factory=list, description="Recent conversation history")
+    message: str = Field(..., min_length=1, max_length=4000, description="User legal question or chat turn")
+    session_id: Optional[str] = Field("default_session", min_length=1, max_length=128, description="Conversation Session / Thread ID")
+    user_tier: Literal["free", "paid"] = Field("free", description="User subscription tier")
+    history: Optional[List[ChatMessageItem]] = Field(default_factory=list, max_length=12, description="Recent conversation history")
 
 class ChatResponse(BaseModel):
     success: bool = True
@@ -76,10 +88,10 @@ async def generate_embeddings(payload: EmbeddingRequest):
 
     try:
         if payload.text is not None:
-            vec = embedding_service.encode(payload.text)
+            vec = await run_in_threadpool(embedding_service.encode, payload.text)
             return EmbeddingResponse(embedding=vec, dimension=len(vec))
         elif payload.texts is not None:
-            vecs = embedding_service.encode_batch(payload.texts)
+            vecs = await run_in_threadpool(embedding_service.encode_batch, payload.texts)
             dim = len(vecs[0]) if len(vecs) > 0 else 384
             return EmbeddingResponse(embeddings=vecs, dimension=dim)
     except Exception as e:
@@ -91,7 +103,7 @@ async def search_legal_context(payload: SearchRequest):
     Hybrid Search combining Milvus Vector Search and Neo4j Knowledge Graph Traversal.
     """
     try:
-        res = rag_service.search_hybrid(payload.query, top_k=payload.top_k)
+        res = await run_in_threadpool(rag_service.search_hybrid, payload.query, payload.top_k)
         return SearchResponse(
             context=res.get("context", ""),
             references=res.get("references", []),
@@ -106,7 +118,7 @@ async def ask_legal_question(payload: AskRequest):
     End-to-End RAG: Vector Search + Graph Traversal + Gemini LLM Answer Generation (Single Query).
     """
     try:
-        res = rag_service.ask(payload.question, top_k=payload.top_k)
+        res = await run_in_threadpool(rag_service.ask, payload.question, payload.top_k)
         return AskResponse(
             answer=res.get("answer", ""),
             context=res.get("context", ""),
@@ -142,7 +154,7 @@ async def chat_multi_agent_session(payload: ChatRequest):
             context=res.get("context", ""),
             references=res.get("references", []),
             rewritten_query=res.get("rewritten_query", payload.message),
-            model=res.get("model", "gemini-2.5-flash"),
+            model=res.get("model", settings.GEMINI_MODEL),
             agent_orchestrator=res.get("agent_orchestrator", "LANGGRAPH_MULTI_AGENT")
         )
     except Exception as e:

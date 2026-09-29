@@ -1,6 +1,5 @@
 import * as sql from 'mssql';
 import * as mysql from 'mysql2/promise';
-import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 
@@ -9,40 +8,20 @@ dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 dotenv.config({ path: path.join(process.cwd(), '../.env') });
 
-export const loadCredentials = () => {
-  try {
-    let filePath = path.join(__dirname, '../../../credential.json'); // backend/src/core/database/ → backend/
-    if (!fs.existsSync(filePath)) {
-      filePath = path.join(process.cwd(), 'credential.json'); // cwd = backend/
-    }
-    if (!fs.existsSync(filePath)) {
-      filePath = path.join(process.cwd(), '../credential.json'); // fallback to workspace root
-    }
-    if (fs.existsSync(filePath)) {
-      const fileContent = fs.readFileSync(filePath, 'utf-8');
-      return JSON.parse(fileContent);
-    }
-    return null;
-  } catch (error: any) {
-    console.error('Error loading credential.json:', error.message);
-    return null;
+const requiredEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`${name} must be configured in the environment`);
   }
+  return value;
 };
 
-const credentials = loadCredentials();
-
-const rawPort = process.env.DB_PORT || (credentials?.database?.port ? String(credentials?.database?.port) : '');
-const dbDriver = (
-  process.env.DB_TYPE ||
-  credentials?.database?.type ||
-  (rawPort === '3306' ? 'mysql' : 'mysql')
-).toLowerCase();
-
-const dbHost = process.env.DB_HOST || credentials?.database?.host || credentials?.database?.server || 'localhost';
-const dbPort = rawPort ? parseInt(rawPort, 10) : dbDriver === 'mysql' ? 3306 : 1433;
-const dbUser = process.env.DB_USER || credentials?.database?.user || (dbDriver === 'mysql' ? 'root' : 'sa');
-const dbPassword = process.env.DB_PASSWORD ?? credentials?.database?.password ?? '';
-const dbName = process.env.DB_NAME || credentials?.database?.database || 'ForestryLawDB';
+const dbDriver = requiredEnv('DB_TYPE').toLowerCase();
+const dbHost = requiredEnv('DB_HOST');
+const dbPort = parseInt(requiredEnv('DB_PORT'), 10);
+const dbUser = requiredEnv('DB_USER');
+const dbPassword = requiredEnv('DB_PASSWORD');
+const dbName = requiredEnv('DB_NAME');
 
 export interface IDbRequest {
   input(name: string, typeOrValue: any, value?: any): IDbRequest;
@@ -169,11 +148,11 @@ export const sqlConfig: sql.config = {
   password: dbPassword,
   database: dbName,
   options: {
-    encrypt: process.env.DB_ENCRYPT === 'false' ? false : (credentials?.database?.options?.encrypt ?? true),
+    encrypt: process.env.DB_ENCRYPT !== 'false',
     trustServerCertificate:
       process.env.DB_TRUST_SERVER_CERTIFICATE === 'false'
         ? false
-        : (credentials?.database?.options?.trustServerCertificate ?? true),
+        : process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false',
   },
 };
 
@@ -212,13 +191,12 @@ export const poolPromise: Promise<IDbPool | null> = (async () => {
 })();
 
 export const jwtSecret: string =
-  process.env.JWT_SECRET || credentials?.jwt?.secret || 'F0r3stRY_L@w_F!rm';
+  requiredEnv('JWT_SECRET');
 
 export const apiKeys: Record<string, any> = {
-  ...credentials?.apiKeys,
-  gemini: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || credentials?.apiKeys?.gemini || '',
+  gemini: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '',
   testBackdoorKey:
-    process.env.TEST_BACKDOOR_KEY || credentials?.apiKeys?.testBackdoorKey || 'flapikey-test-backdoor-dev-key-1234567890',
+    process.env.TEST_BACKDOOR_KEY || '',
 };
 
 export { sql };

@@ -49,20 +49,11 @@ class MultiAgentGraphService:
     def initialize(self):
         """Initializes LangGraph workflow and LLM agents."""
         try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
             from langgraph.graph import StateGraph, START, END
             from langgraph.checkpoint.memory import MemorySaver
 
-            if settings.GEMINI_API_KEY:
-                # We use temperature=0.1 for high precision legal reasoning
-                self._llm = ChatGoogleGenerativeAI(
-                    model=settings.GEMINI_MODEL,
-                    google_api_key=settings.GEMINI_API_KEY,
-                    temperature=0.1,
-                )
-                logger.info(f"✅ LangChain ChatGoogleGenerativeAI initialized with model: {settings.GEMINI_MODEL}")
-
             self._checkpointer = MemorySaver()
+            logger.info("✅ LangGraph workflow dependencies initialized")
 
             # Build State Graph
             workflow = StateGraph(MultiAgentState)
@@ -172,8 +163,13 @@ class MultiAgentGraphService:
 
         # Quick heuristic for common greetings
         lower_q = question.lower()
-        if any(greet in lower_q for greet in ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"]):
+        is_chitchat = any(greet in lower_q for greet in ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"])
+        if is_chitchat:
             return {"intent": "chitchat"}
+
+        # Keep the free tier to one Gemini generation per request.
+        if state.get("user_tier", "free") == "free":
+            return {"intent": "legal_qa"}
 
         # Use LLM to classify if necessary
         system_prompt = (
@@ -195,7 +191,8 @@ class MultiAgentGraphService:
         question = state.get("question", "").strip()
         history = state.get("history", [])
 
-        if not history:
+        # The free tier does not spend a second generation on query rewriting.
+        if state.get("user_tier", "free") == "free" or not history:
             return {"rewritten_query": question}
 
         # Build recent conversation history snippet
@@ -278,6 +275,12 @@ QUY TẮC BẮT BUỘC (CRITICAL COMPLIANCE RULES):
             prompt += f"\n[GÓP Ý HIỆU CHỈNH TỪ KIỂM TOÁN VIÊN PHÁP LÝ]:\n{critique_feedback}\nHãy hoàn thiện lại câu trả lời và khắc phục triệt để các góp ý trên.\n"
 
         draft_answer = self._call_gemini_raw(prompt, system_instruction=system_instruction)
+        if not draft_answer:
+            draft_answer = (
+                "Gemini hiện đang tạm thời hết hạn mức request. "
+                "Hệ thống vẫn tìm thấy ngữ cảnh pháp luật liên quan nhưng chưa thể tổng hợp câu trả lời tự động.\n\n"
+                f"{context}"
+            )
         return {
             "draft_answer": draft_answer,
             "iteration_count": iteration_count

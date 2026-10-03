@@ -19,9 +19,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies first for efficient layer caching
-COPY requirements.txt .
+# Use the CPU wheel so pip does not pull the CUDA dependency tree.
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install -r requirements.txt
+        pip install --index-url https://download.pytorch.org/whl/cpu \
+            'torch==2.6.0+cpu' && \
+        true
+
+COPY requirements.txt .
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+        pip install --cache-dir /root/.cache/pip \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            --prefer-binary \
+            -r requirements.txt
 
 # Copy source code and data files
 COPY src/ ./src/

@@ -3,34 +3,30 @@
 # ============================================================
 
 # Web API Framework
-fastapi>=0.110.0
-uvicorn[standard]>=0.28.0
-pydantic>=2.6.0
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.6
 
 # AI & Embedding Model
-sentence-transformers>=2.3.0
-torch>=2.1.0; sys_platform != 'win32'
-torch; sys_platform == 'win32'
+sentence-transformers==3.4.1
+# Docker installs the CPU-only Linux wheel separately.
+torch==2.6.0+cpu; sys_platform != 'win32'
+torch==2.6.0; sys_platform == 'win32'
 
 # Vector Database (Milvus)
-pymilvus>=2.3.0
+pymilvus==2.5.6
 
 # Graph Database (Neo4j)
-neo4j>=5.0.0
+neo4j==5.28.1
 
 # Google Gemini LLM SDK & LangChain / LangGraph Multi-Agent
-google-genai>=0.1.0
-google-generativeai>=0.8.0
-langchain>=0.3.0
-langchain-core>=0.3.0
-langgraph>=0.2.0
-langchain-google-genai>=2.0.0
-langchain-community>=0.3.0
+google-genai==1.1.0
+langchain-core==0.3.40
+langgraph==0.2.74
 
 # PDF & Document Processing
-pymupdf>=1.23.0
+pymupdf==1.25.3
 
 # Utilities
-python-dotenv>=1.0.0
-requests>=2.31.0
-numpy>=1.24.0
+python-dotenv==1.0.1
+numpy==2.1.3

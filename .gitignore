@@ -35,12 +35,16 @@ ai-engine/__pycache__/
 ai-engine/**/*.pyc
 ai-engine/.venv/
 ai-engine/venv/
+ai-engine/data/raw_crawled/
+ai-engine/data/rawcrawled/
+ai-engine/data/processed/
 *.pyc
 __pycache__/
 
 # ============================================================
 # AI Engine data (large files — excluded from VCS)
 # ============================================================
+ai-engine/data/processed/
 ai-engine/data/*.json
 ai-engine/data/*.md
 
@@ -68,6 +72,7 @@ Thumbs.db
 # ============================================================
 .agents/
 .agent/
+docs/
 AGENTS.md
 PROJECT_RULES.md
 

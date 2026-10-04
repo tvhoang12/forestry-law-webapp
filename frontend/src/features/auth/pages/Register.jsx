@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signup } from "../api/authApi";
+import Icon from "../../../components/Icon";
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -33,14 +34,14 @@ export default function Register() {
   return (
     <div className="auth-page">
       <div className="auth-card auth-card-wide">
-        <div className="auth-logo">🌲</div>
+        <div className="auth-logo auth-logo-mark"><Icon name="scale" size={26} /></div>
         <span className="eyebrow dark">THAM GIA LÂM LUẬT</span>
         <h1>Tạo tài khoản</h1>
-        <p className="muted">
-          Đăng ký tài khoản để sử dụng đầy đủ các dịch vụ của cổng thông tin.
+        <p className="muted auth-intro">
+          Tạo tài khoản để lưu văn bản, theo dõi yêu cầu và sử dụng các dịch vụ dành cho khách hàng. Tài khoản tự đăng ký chỉ có quyền xem và sử dụng các chức năng dành cho người dùng.
         </p>
         {error && <div className="alert error">{error}</div>}
-        <form onSubmit={submit}>
+        <form onSubmit={submit} className="register-form">
           <div className="form-grid">
             <label>
               Tên đăng nhập
@@ -76,7 +77,7 @@ export default function Register() {
               />
             </label>
           </div>
-          <label>
+          <label className="register-wide">
             Email
             <input
               required
@@ -85,7 +86,7 @@ export default function Register() {
               onChange={update("email")}
             />
           </label>
-          <label>
+          <label className="register-wide">
             Mật khẩu
             <input
               required
@@ -95,7 +96,7 @@ export default function Register() {
               placeholder="Tối thiểu 8 ký tự, có hoa/thường/số/ký tự đặc biệt"
             />
           </label>
-          <label>
+          <label className="register-wide">
             Nhập lại mật khẩu
             <input
               required
@@ -104,7 +105,7 @@ export default function Register() {
               onChange={update("reCheckPassword")}
             />
           </label>
-          <button className="btn btn-primary full" disabled={loading}>
+          <button className="btn btn-primary full register-submit" disabled={loading}>
             {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
           </button>
         </form>

@@ -12,6 +12,8 @@ export default function Account() {
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [form, setForm] = useState({});
+  const [savedDocs] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-saved-docs") || "[]"); } catch { return []; } });
+  const [chatCount] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-ai-chats-v2") || "[]").length; } catch { return 0; } });
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -76,6 +78,11 @@ export default function Account() {
         </div>
         {msg && <div className="alert success">{msg}</div>}
         {error && <div className="alert error">{error}</div>}
+        <div className="account-stats">
+          <div><span>01</span><b>{savedDocs.length}</b><small>Văn bản đã lưu</small></div>
+          <div><span>02</span><b>{chatCount}</b><small>Cuộc trò chuyện AI</small></div>
+          <div><span>03</span><b>{current === "free" ? "FREE" : current.toUpperCase()}</b><small>Gói hiện tại</small></div>
+        </div>
         <div className="account-grid">
           <form className="form-card" onSubmit={save}>
             <h2>Thông tin tài khoản</h2>

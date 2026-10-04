@@ -1,15 +1,12 @@
 import React from "react";
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route,
-  Navigate,
-} from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
+import AdminPortal from "./pages/AdminPortal";
 import Login from "./features/auth/pages/Login";
+import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
 import Chatbot from "./features/chatbot/pages/Chatbot";
 import News from "./features/news/pages/News";
@@ -18,63 +15,69 @@ import LegalDocuments from "./features/documents/pages/LegalDocuments";
 import DocumentDetail from "./features/documents/pages/DocumentDetail";
 import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
+import PersonalLibrary from "./features/documents/pages/PersonalLibrary";
+import ProblemGuide from "./features/guide/pages/ProblemGuide";
+import LegalQuiz from "./features/quiz/pages/LegalQuiz";
 import "./index.css";
 
 function Guard({ children }) {
-  return localStorage.getItem("token") && localStorage.getItem("user") ? (
-    <>{children}</>
-  ) : (
-    <Navigate to="/login" replace />
-  );
+  return localStorage.getItem("token") && localStorage.getItem("user") ? children : <Navigate to="/login" replace />;
 }
-function AdminGuard({ children }) {
-  const user = JSON.parse(localStorage.getItem("user") || "null");
-  return user?.role === "admin" ? children : <Navigate to="/" replace />;
+
+function getUser() {
+  try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
 }
+
+function AdminGuard({ children, roles = ["admin", "lawyer"] }) {
+  const user = getUser();
+  if (localStorage.getItem("token") && roles.includes(user?.role)) return children;
+  return <Navigate to="/admin/login" replace />;
+}
+
 export default function App() {
+  React.useEffect(() => {
+    if (window.location.pathname.startsWith("/admin")) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const total = Number(localStorage.getItem("portal_visit_count") || 0) + 1;
+    let daily = {};
+    try { daily = JSON.parse(localStorage.getItem("portal_daily_visits") || "{}"); } catch {}
+    daily[today] = Number(daily[today] || 0) + 1;
+    localStorage.setItem("portal_visit_count", String(total));
+    localStorage.setItem("portal_daily_visits", JSON.stringify(daily));
+  }, []);
+  return <Router><AppShell /></Router>;
+}
+
+function AppShell() {
+  const { pathname } = useLocation();
+  const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
   return (
-    <Router>
-      <div className="app-container">
-        <Navbar />
-        <main>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/news" element={<News />} />
-            <Route path="/news/:id" element={<NewsDetail />} />
-            <Route path="/documents" element={<LegalDocuments />} />
-            <Route path="/documents/:id" element={<DocumentDetail />} />
-            <Route path="/chatbot" element={<Chatbot />} />
-            <Route
-              path="/appointments"
-              element={
-                <Guard>
-                  <Appointments />
-                </Guard>
-              }
-            />
-            <Route
-              path="/account"
-              element={
-                <Guard>
-                  <Account />
-                </Guard>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <AdminGuard>
-                  <AdminDashboard />
-                </AdminGuard>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
-    </Router>
+    <div className="app-container">
+      {!isAdminArea && <Navbar />}
+      <main>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/news" element={<News />} />
+          <Route path="/news/:id" element={<NewsDetail />} />
+          <Route path="/documents" element={<LegalDocuments />} />
+          <Route path="/documents/:id" element={<DocumentDetail />} />
+          <Route path="/chatbot" element={<Chatbot />} />
+          <Route path="/appointments" element={<Appointments />} />
+          <Route path="/library" element={<PersonalLibrary />} />
+          <Route path="/guide" element={<ProblemGuide />} />
+          <Route path="/quiz" element={<LegalQuiz />} />
+          <Route path="/account" element={<Guard><Account /></Guard>} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin" element={<AdminGuard roles={["admin"]}><AdminPortal /></AdminGuard>} />
+          <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
+          <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
+          <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      {!isAdminArea && <Footer />}
+    </div>
   );
 }

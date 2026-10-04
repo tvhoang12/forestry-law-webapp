@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getDocumentById, getDownloadUrl } from "../api/documentsApi";
+import { getDocumentById } from "../api/documentsApi";
 const title = (x) =>
   x?.title || x?.name || x?.documentName || x?.tenVanBan || "Văn bản pháp luật";
 const desc = (x) =>
@@ -15,7 +15,17 @@ export default function DocumentDetail() {
     [error, setError] = useState("");
   useEffect(() => {
     getDocumentById(id)
-      .then((r) => setItem(r?.data || r))
+      .then((r) => {
+        const x = r?.data || r;
+        setItem(x);
+        try {
+          const key = "lam-luat-document-history";
+          const current = JSON.parse(localStorage.getItem(key) || "[]");
+          const entry = { ...x, id: String(x.id ?? id), viewedAt: new Date().toISOString() };
+          const next = [entry, ...current.filter((v) => String(v.id) !== String(entry.id))].slice(0, 20);
+          localStorage.setItem(key, JSON.stringify(next));
+        } catch {}
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [id]);
@@ -70,6 +80,11 @@ export default function DocumentDetail() {
           </div>
           <div className="article-content">
             <p>{desc(item)}</p>
+          </div>
+          <div className="document-ai-cta">
+            <div className="document-ai-icon">✦</div>
+            <div><span className="eyebrow dark">LÂM LUẬT AI</span><h3>Chưa rõ điều khoản này?</h3><p>Đưa câu hỏi sang trợ lý AI để được giải thích theo cách dễ hiểu.</p></div>
+            <Link to={`/chatbot?document=${encodeURIComponent(title(item))}`} className="btn btn-primary">Hỏi AI <span>→</span></Link>
           </div>
         </main>
         <aside className="side-card">

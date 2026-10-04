@@ -1,85 +1,28 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { getDocuments } from "../api/documentsApi";
-const unwrap = (r) =>
-  Array.isArray(r) ? r : r?.data || r?.items || r?.results || [];
-const title = (x) =>
-  x.title || x.name || x.documentName || x.tenVanBan || "Văn bản pháp luật";
-const desc = (x) =>
-  x.description || x.summary || x.content || "Thông tin văn bản pháp luật.";
-export default function LegalDocuments() {
-  const [items, setItems] = useState([]),
-    [q, setQ] = useState(""),
-    [loading, setLoading] = useState(true),
-    [err, setErr] = useState("");
-  useEffect(() => {
-    getDocuments()
-      .then((r) => setItems(unwrap(r)))
-      .catch((e) => setErr(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-  const filtered = useMemo(
-    () =>
-      items.filter((x) =>
-        (title(x) + " " + desc(x)).toLowerCase().includes(q.toLowerCase()),
-      ),
-    [items, q],
-  );
-  return (
-    <div className="page">
-      <div className="container">
-        <div className="page-hero">
-          <span className="eyebrow dark">KHO VĂN BẢN</span>
-          <h1>Văn bản pháp luật</h1>
-          <p>
-            Tra cứu các luật, nghị định, thông tư và tài liệu liên quan đến lĩnh
-            vực lâm nghiệp.
-          </p>
-        </div>
-        <div className="searchbar">
-          <span>⌕</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm theo tên hoặc nội dung văn bản..."
-          />
-        </div>
-        {err && <div className="alert error">{err}</div>}
-        {loading ? (
-          <div className="loading-box">Đang tải văn bản...</div>
-        ) : (
-          <div className="document-list document-page-list">
-            {filtered.map((d, i) => (
-              <div className="document-row" key={d.id || i}>
-                <span className="doc-icon">
-                  {(d.fileType || "PDF").toUpperCase()}
-                </span>
-                <div>
-                  <h3>{title(d)}</h3>
-                  <p>
-                    {d.documentNumber ? `${d.documentNumber} · ` : ""}
-                    {d.issueDate
-                      ? new Date(d.issueDate).toLocaleDateString("vi-VN") +
-                        " · "
-                      : ""}
-                    {desc(d).slice(0, 130)}
-                  </p>
-                </div>
-                <Link className="outline-btn" to={`/documents/${d.id}`}>
-                  Chi tiết →
-                </Link>
-              </div>
-            ))}
-            {!filtered.length && (
-              <div className="empty">
-                {items.length
-                  ? "Không tìm thấy văn bản phù hợp."
-                  : "API chưa trả về dữ liệu văn bản."}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+import React,{useEffect,useMemo,useState} from "react";
+import {Link, useSearchParams} from "react-router-dom";
+import {getDocuments} from "../api/documentsApi";
+import Icon from "../../../components/Icon";
+const unwrap=r=>Array.isArray(r)?r:r?.data||r?.items||r?.results||[];
+const title=x=>x?.title||x?.name||x?.documentName||x?.tenVanBan||"Văn bản pháp luật";
+const desc=x=>x?.description||x?.summary||x?.content||"Thông tin văn bản pháp luật.";
+export default function LegalDocuments(){
+ const [params] = useSearchParams();
+ const [items,setItems]=useState([]),[q,setQ]=useState(()=>params.get("q")||""),[type,setType]=useState("Tất cả"),[loading,setLoading]=useState(true),[err,setErr]=useState(""),[saved,setSaved]=useState(()=>{try{return JSON.parse(localStorage.getItem("lam-luat-saved-docs")||"[]")}catch{return[]}});
+ useEffect(()=>{getDocuments().then(r=>setItems(unwrap(r))).catch(e=>setErr(e.message)).finally(()=>setLoading(false))},[]);
+ const types=["Tất cả","Luật","Nghị định","Thông tư","Quyết định"];
+ const toggleSaved=(id, doc)=>setSaved(prev=>{
+  const key=String(id);
+  const existing=prev.map(x=>typeof x==="object"?x:{id:String(x),title:"Văn bản đã lưu"});
+  const next=existing.some(x=>String(x.id)===key) ? existing.filter(x=>String(x.id)!==key) : [...existing,{...doc,id:key,savedAt:new Date().toISOString()}];
+  localStorage.setItem("lam-luat-saved-docs",JSON.stringify(next));
+  return next;
+});
+ const filtered=useMemo(()=>items.filter(x=>{const text=(title(x)+" "+desc(x)+" "+(x.documentNumber||"")).toLowerCase(); const matches=text.includes(q.toLowerCase()); const raw=String(x.documentType||x.type||x.fileType||"").toLowerCase(); const t=type==="Tất cả"||raw.includes(type.toLowerCase()); return matches&&t}),[items,q,type]);
+ return <div className="page documents-redesign"><div className="container">
+  <div className="page-hero"><span className="eyebrow dark">KHO VĂN BẢN</span><h1>Văn bản pháp luật</h1><p>Tra cứu các luật, nghị định, thông tư và tài liệu liên quan đến lĩnh vực lâm nghiệp.</p></div>
+  <div className="documents-toolbar"><div className="searchbar"><Icon name="search" size={18}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Tìm theo tên, số hiệu hoặc nội dung..."/></div><div className="document-filters">{types.map(t=><button key={t} className={type===t?"active":""} onClick={()=>setType(t)}>{t}</button>)}</div></div>
+  {err&&<div className="alert error">{err}</div>}
+  <div className="document-result-head"><b>{filtered.length}</b> văn bản <span>·</span> cập nhật theo dữ liệu hệ thống</div>
+  {loading?<div className="document-list-skeleton">{[1,2,3,4].map(i=><div key={i}/>)}</div>:filtered.length?<div className="law-library">{filtered.map((d,i)=><article className="law-row" key={d.id||i}><div className="law-file-icon"><Icon name="document" size={21}/><small>{String(d.fileType||"PDF").toUpperCase()}</small></div><div className="law-main"><div className="law-meta"><span>{d.documentNumber||d.code||"Chưa có số hiệu"}</span><i/> <span>{d.issueDate?new Date(d.issueDate).toLocaleDateString("vi-VN"):"Đang cập nhật"}</span></div><h3><Link to={`/documents/${d.id}`}>{title(d)}</Link></h3><p>{desc(d).slice(0,170)}</p></div><button className={`law-save ${saved.some(x=>String(typeof x==="object"?x.id:x)===String(d.id))?"saved":""}`} onClick={()=>toggleSaved(d.id,d)} title={saved.some(x=>String(typeof x==="object"?x.id:x)===String(d.id))?"Bỏ lưu":"Lưu văn bản"}>☆</button><Link className="law-open" to={`/documents/${d.id}`} aria-label="Xem văn bản"><Icon name="arrow" size={17}/></Link></article>)}</div>:<div className="empty">{items.length?"Không tìm thấy văn bản phù hợp.":"API chưa trả về dữ liệu văn bản."}</div>}
+ </div></div>
 }

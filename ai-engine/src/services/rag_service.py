@@ -90,7 +90,7 @@ class RAGService:
                     collection_name=settings.MILVUS_COLLECTION,
                     data=[query_vector],
                     limit=top_k,
-                    output_fields=["search_text", "chapter", "article", "parent_context"],
+                    output_fields=["search_text", "chapter", "article", "parent_context", "document_id", "document_title"],
                     search_params={"metric_type": "COSINE", "params": {"ef": 64}}
                 )
 
@@ -101,6 +101,8 @@ class RAGService:
                         article = entity.get("article", "")
                         chapter = entity.get("chapter", "")
                         context = entity.get("parent_context", "")
+                        doc_id = entity.get("document_id", "")
+                        doc_title = entity.get("document_title", "")
 
                         match_dieu = re.search(r'\[(.*?)\]', search_text)
                         article_name = match_dieu.group(1).strip() if match_dieu else (article or "").strip()
@@ -109,12 +111,16 @@ class RAGService:
                             articles_map[article_name] = {
                                 "article": article_name,
                                 "chapter": chapter,
-                                "context": context
+                                "context": context,
+                                "document_id": doc_id,
+                                "document_title": doc_title
                             }
 
                         milvus_matches.append({
                             "article": article_name or article,
                             "chapter": chapter,
+                            "document_id": doc_id,
+                            "document_title": doc_title,
                             "score": float(match.get("distance", 0.0) if isinstance(match, dict) else getattr(match, "distance", 0.0))
                         })
             except Exception as e:
@@ -148,21 +154,30 @@ class RAGService:
                             full_context += f"📌 {chuong_text} - {full_dieu}:\n{record['context']}\n{'-'*40}\n"
                             references.append(f"{full_dieu} ({chuong_text})")
                         elif item.get("context"):
-                            full_context += f"📌 {item.get('chapter', '')} - {ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                            references.append(ten_dieu)
+                            doc_title = item.get("document_title", "")
+                            doc_tag = f"[{doc_title}] " if doc_title else ""
+                            chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
+                            full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
+                            references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
             except Exception as e:
                 logger.error(f"Neo4j graph traversal error: {e}")
                 # Fallback to Milvus payload context
                 for ten_dieu, item in articles_map.items():
                     if item.get("context"):
-                        full_context += f"📌 {item.get('chapter', '')} - {ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                        references.append(ten_dieu)
+                        doc_title = item.get("document_title", "")
+                        doc_tag = f"[{doc_title}] " if doc_title else ""
+                        chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
+                        full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
+                        references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
         else:
             # Fallback if Neo4j is not connected
             for ten_dieu, item in articles_map.items():
                 if item.get("context"):
-                    full_context += f"📌 {item.get('chapter', '')} - {ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                    references.append(ten_dieu)
+                    doc_title = item.get("document_title", "")
+                    doc_tag = f"[{doc_title}] " if doc_title else ""
+                    chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
+                    full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
+                    references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
 
         return {
             "context": full_context.strip(),
@@ -189,13 +204,24 @@ class RAGService:
             }
 
         # System Instruction for Legal Assistant
-        system_instruction = f"""Bạn là Trợ lý Pháp lý chuyên nghiệp về Luật Lâm nghiệp Việt Nam (Văn bản hợp nhất 2026).
-Dưới đây là một số Điều luật được trích xuất từ cơ sở dữ liệu tri thức. Hãy đọc kỹ và giải đáp câu hỏi của người dùng một cách chính xác, logic và đầy đủ.
+        system_instruction = f"""Bạn là Trợ lý Cố vấn Pháp lý chuyên sâu về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp, các Luật chuyên ngành liên quan, Nghị định của Chính phủ và Thông tư hướng dẫn).
+Nhiệm vụ của bạn là giải đáp thắc mắc của người dùng dựa trên các Điều khoản quy phạm pháp luật được trích xuất từ cơ sở dữ liệu tri thức bên dưới, giúp người dùng hiểu tường tận, chính xác bản chất pháp lý của vấn đề.
 
-QUY TẮC BẮT BUỘC:
-1. Trả lời trực diện, rõ ràng, chia ý mạch lạc (gạch đầu dòng hoặc đánh số).
-2. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ (Ví dụ: "Theo Khoản X, Điều Y...", "Căn cứ Điều Z Luật Lâm nghiệp").
-3. Tuyệt đối không tự bịa thông tin ngoài các văn bản luật được cung cấp. Nếu trong các điều luật không có thông tin, hãy trả lời trung thực: "Dữ liệu hiện tại không đề cập đến nội dung này".
+NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
+1. DIỄN ĐẠT MƯỢT MÀ, TỰ NHIÊN: Lồng ghép đầy đủ các khía cạnh phân tích pháp lý nhưng TUYỆT ĐỐI KHÔNG viết thô kệch dưới dạng các tiêu đề rời rạc (KHÔNG viết kiểu: "What: ...", "When: ...", "Who: ...", "Why: ...", "How: ..."). Hãy hành văn liền mạch, chuẩn mực như một chuyên gia tư vấn pháp lý thực thụ.
+2. TRUYỀN TẢI ĐẦY ĐỦ VÀ RÕ RÀNG CÁC KHÍA CẠNH:
+   - Bản chất quy định (Nội dung chính): Hành vi, quyền lợi, trách nhiệm hoặc nghĩa vụ được quy định cụ thể là gì?
+   - Chủ thể áp dụng: Cơ quan, tổ chức, cộng đồng dân cư hay cá nhân nào có thẩm quyền, nghĩa vụ hoặc chịu tác động?
+   - Phạm vi & Thời hiệu: Áp dụng trên phạm vi/loại rừng nào? Có hiệu lực từ thời điểm nào theo văn bản quy phạm pháp luật?
+   - Căn cứ & Điều kiện: Cơ sở pháp lý, mục tiêu hoặc điều kiện tiên quyết để được áp dụng quy định.
+   - Trình tự & Thủ tục (nếu có): Các bước tiến hành, hồ sơ hoặc phương thức thực hiện cụ thể.
+
+QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 100%):
+1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ: Mọi phân tích, khẳng định đều phải dẫn chứng rõ ràng (Ví dụ: "Căn cứ Khoản X Điều Y Nghị định số...", "Theo Khoản A Điều B Luật Lâm nghiệp...").
+2. QUY TẮC XỬ LÝ KHI DỮ LIỆU ĐỂ TRỐNG HOẶC NULL:
+   - Nếu trong văn bản trích dẫn một trường/khía cạnh (như thời hạn, thẩm quyền xử lý, thủ tục chi tiết hay trường hợp ngoại lệ) mang giá trị null, để trống hoặc không được văn bản quy định, bạn BẮT BUỘC phải thông báo và giải thích minh bạch cho người dùng biết rằng: Pháp luật hiện hành / văn bản pháp luật trích dẫn không quy định về nội dung này.
+   - TUYỆT ĐỐI KHÔNG BỊA ĐẶT, KHÔNG TỰ SUY DIỄN: Nghiêm cấm tự tạo ra quy trình ngoài thực tế, không phỏng đoán số ngày/thời hạn, không tự gán quyền cho cơ quan không được luật trao quyền.
+3. PHẠM VI TRẢ LỜI: Chỉ sử dụng thông tin từ [CÁC ĐIỀU LUẬT LIÊN QUAN TRÍCH XUẤT TỪ HỆ THỐNG] bên dưới. Nếu dữ liệu được cung cấp hoàn toàn không chứa câu trả lời, hãy trả lời thẳng thắn: "Dữ liệu pháp luật hiện có chưa có quy định về vấn đề này".
 
 [CÁC ĐIỀU LUẬT LIÊN QUAN TRÍCH XUẤT TỪ HỆ THỐNG]:
 {full_context}

@@ -1,102 +1,144 @@
 import json
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Collection, utility
 from sentence_transformers import SentenceTransformer
 
+# Load environment variables
 for env_path in [
     Path(__file__).resolve().parents[2] / ".env",
     Path(__file__).resolve().parents[2] / "backend" / ".env",
 ]:
-    load_dotenv(env_path)
+    if env_path.exists():
+        load_dotenv(env_path)
 
-def build_vector_db(json_path):
-    milvus_url = os.environ["MILVUS_URL"]
+def build_vector_db(json_path: str):
+    milvus_url = os.environ.get("MILVUS_URL", "http://localhost:19530")
     milvus_address = milvus_url.replace("http://", "").replace("https://", "")
     milvus_host, milvus_port = milvus_address.rsplit(":", 1)
+
     print(f"⏳ Bước 1: Kết nối tới Milvus ({milvus_url})...")
     connections.connect("default", host=milvus_host, port=milvus_port)
 
-    print("⏳ Bước 2: Khởi tạo Mô hình AI (Embedding Model)...")
-    # Sử dụng mô hình đa ngôn ngữ mã nguồn mở siêu nhẹ, hỗ trợ Tiếng Việt cực tốt
-    model = SentenceTransformer(os.environ["EMBEDDING_MODEL_NAME"])
-    DIMENSION = 384 # Chiều dài vector của mô hình này
+    embedding_model_name = os.environ.get("EMBEDDING_MODEL_NAME", "bkai-foundation-models/vietnamese-bi-encoder")
+    print(f"⏳ Bước 2: Khởi tạo Mô hình AI Embedding ({embedding_model_name})...")
+    model = SentenceTransformer(embedding_model_name)
+    DIMENSION = model.get_sentence_embedding_dimension() or 384
+    print(f"   => Kích thước vector: {DIMENSION}")
 
     print("⏳ Bước 3: Định nghĩa cấu trúc Database (Schema)...")
-    collection_name = os.environ["MILVUS_COLLECTION"]
-    
-    # Nếu collection đã tồn tại thì xóa đi làm lại (dành cho việc test)
-    if utility.has_collection(collection_name):
-        utility.drop_collection(collection_name) 
+    collection_name = os.environ.get("MILVUS_COLLECTION", "forestry_law")
 
-    # Định nghĩa các trường dữ liệu (Cực kỳ quan trọng)
+    # Nếu collection đã tồn tại thì xóa đi làm lại
+    if utility.has_collection(collection_name):
+        print(f"   => Xóa collection cũ '{collection_name}' để nạp lại toàn bộ...")
+        utility.drop_collection(collection_name)
+
+    # Định nghĩa các trường dữ liệu được nâng cấp thêm document_id, document_title
     fields = [
-        FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True), # ID tự động tăng
-        FieldSchema(name="chapter", dtype=DataType.VARCHAR, max_length=200),
+        FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True),
+        FieldSchema(name="document_id", dtype=DataType.VARCHAR, max_length=100),
+        FieldSchema(name="document_title", dtype=DataType.VARCHAR, max_length=500),
+        FieldSchema(name="chapter", dtype=DataType.VARCHAR, max_length=250),
         FieldSchema(name="article", dtype=DataType.VARCHAR, max_length=500),
-        FieldSchema(name="clause_id", dtype=DataType.VARCHAR, max_length=50),
+        FieldSchema(name="clause_id", dtype=DataType.VARCHAR, max_length=100),
         FieldSchema(name="search_text", dtype=DataType.VARCHAR, max_length=10000),
-        FieldSchema(name="parent_context", dtype=DataType.VARCHAR, max_length=40000), # Lưu toàn bộ Điều luật
-        FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=DIMENSION)        # Vector AI
+        FieldSchema(name="parent_context", dtype=DataType.VARCHAR, max_length=40000),
+        FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=DIMENSION)
     ]
-    
-    schema = CollectionSchema(fields, description="Vector DB Luật Lâm nghiệp VBHN 2026")
+
+    schema = CollectionSchema(fields, description="Vector DB Toàn Bộ Văn Bản Pháp Luật Lâm Nghiệp 5W1H")
     collection = Collection(collection_name, schema)
 
-    print(f"⏳ Bước 4: Đọc file {json_path} và nhúng (Embed) thành Vector...")
+    print(f"⏳ Bước 4: Đọc file '{json_path}'...")
     with open(json_path, 'r', encoding='utf-8') as f:
         data = json.load(f)
 
-    # Chuẩn bị dữ liệu dạng cột (Column-based) cho Milvus
+    total_items = len(data)
+    print(f"   => Tổng số chunks cần nhúng và nạp: {total_items}")
+
+    # Chuẩn bị dữ liệu theo cột, xử lý null an toàn
+    doc_ids, doc_titles = [], []
     chapters, articles, clause_ids = [], [], []
-    search_texts, parent_contexts, vectors = [], [], []
+    search_texts, parent_contexts, texts_to_embed = [], [], []
 
     for item in data:
-        chapters.append(item['chapter'])
-        articles.append(item['article'])
-        clause_ids.append(item['clause_id'])
-        search_texts.append(item['search_text'])
-        parent_contexts.append(item['parent_context'])
-        
-        # CHUYỂN TEXT THÀNH VECTOR
-        vector = model.encode(item['search_text']).tolist()
-        vectors.append(vector)
+        meta = item.get("document_metadata") or {}
+        doc_ids.append(str(meta.get("document_id") or "")[:100])
+        doc_titles.append(str(meta.get("document_title") or "")[:500])
 
-    print(f"   => Đã xử lý xong {len(data)} chunks. Đang đẩy vào Milvus...")
-    
-    # Insert theo mảng các cột
-    collection.insert([chapters, articles, clause_ids, search_texts, parent_contexts, vectors])
+        chapters.append(str(item.get("chapter") or "")[:250])
+        articles.append(str(item.get("article") or "")[:500])
+        clause_ids.append(str(item.get("clause_id") or "")[:100])
 
-    print("⏳ Bước 5: Tạo Index để tối ưu hóa tốc độ tìm kiếm siêu tốc...")
-    # Sử dụng thuật toán HNSW phổ biến nhất cho Vector DB, đo lường bằng Cosine Similarity
+        search_text = str(item.get("search_text") or "")[:10000]
+        parent_context = str(item.get("parent_context") or "")[:40000]
+        search_texts.append(search_text)
+        parent_contexts.append(parent_context)
+
+        # Ưu tiên embedding_text có làm giàu 5W1H, fallback search_text
+        text_for_vector = str(item.get("embedding_text") or search_text or parent_context)[:2000]
+        texts_to_embed.append(text_for_vector)
+
+    print("⏳ Bước 5: Tiến hành mã hóa Vector (Batch Embedding)...")
+    batch_size = 64
+    vectors = []
+    for i in range(0, total_items, batch_size):
+        batch = texts_to_embed[i:i + batch_size]
+        batch_vectors = model.encode(batch, show_progress_bar=False).tolist()
+        vectors.extend(batch_vectors)
+        if (i + batch_size) % 256 == 0 or (i + len(batch)) == total_items:
+            print(f"   => Đã mã hóa {min(i + len(batch), total_items)}/{total_items} chunks...")
+
+    print("⏳ Bước 6: Đẩy dữ liệu vào Milvus theo lô...")
+    insert_batch_size = 200
+    for i in range(0, total_items, insert_batch_size):
+        end_idx = min(i + insert_batch_size, total_items)
+        collection.insert([
+            doc_ids[i:end_idx],
+            doc_titles[i:end_idx],
+            chapters[i:end_idx],
+            articles[i:end_idx],
+            clause_ids[i:end_idx],
+            search_texts[i:end_idx],
+            parent_contexts[i:end_idx],
+            vectors[i:end_idx]
+        ])
+
+    print("⏳ Bước 7: Tạo Index HNSW để tối ưu hóa tốc độ tìm kiếm siêu tốc...")
     index_params = {
-        "metric_type": "COSINE", 
+        "metric_type": "COSINE",
         "index_type": "HNSW",
         "params": {"M": 8, "efConstruction": 64}
     }
     collection.create_index(field_name="vector", index_params=index_params)
-    
+
     # Load collection vào RAM để sẵn sàng query
     collection.load()
-    print("✅ HOÀN TẤT! Dữ liệu đã được nạp thành công vào Milvus.")
+    print("=" * 60)
+    print(f"✅ HOÀN TẤT! Đã nạp thành công {total_items} chunks vào Milvus collection '{collection_name}'.")
+    print("=" * 60)
 
 if __name__ == "__main__":
-    import os
     possible_paths = [
-        "luatlamnghiep_2026.json",
-        "data/luatlamnghiep_2026.json",
-        "../data/luatlamnghiep_2026.json",
-        "scripts/luatlamnghiep_2026.json",
-        os.path.join(os.path.dirname(__file__), "luatlamnghiep_2026.json"),
-        os.path.join(os.path.dirname(__file__), "../data/luatlamnghiep_2026.json")
+        # Tệp tổng hợp mới nhất
+        Path(__file__).resolve().parent.parent / "data" / "processed" / "all_documents_5w1h.json",
+        Path(__file__).resolve().parent / "luatlamnghiep_2026.json",
+        Path(__file__).resolve().parent.parent / "data" / "luatlamnghiep_2026.json"
     ]
     target_path = None
     for p in possible_paths:
-        if os.path.exists(p):
-            target_path = p
+        if p.exists():
+            target_path = str(p)
             break
+
+    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
+        target_path = sys.argv[1]
+
     if target_path:
+        print(f"🎯 Sử dụng nguồn dữ liệu: {target_path}")
         build_vector_db(target_path)
     else:
-        print("❌ Không tìm thấy file luatlamnghiep_2026.json!")
+        print("❌ Không tìm thấy tệp dữ liệu JSON phù hợp để nạp vào Milvus!")

@@ -128,7 +128,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     try {
       const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -167,12 +167,12 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
    */
   private async callAiServiceRag(
     question: string,
-    topK = 4,
+    topK = 8,
   ): Promise<{ answer: string; context: string; references: string[]; model: string } | null> {
     try {
       const url = `${this.getAiServiceUrl()}/api/v1/rag/ask`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -865,13 +865,17 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
           const neo4jResult = await session.run(
             `MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
              WHERE toLower(d.ten_dieu) CONTAINS toLower($tenDieu) OR toLower($tenDieu) CONTAINS toLower(d.ten_dieu)
-             RETURN d.parent_context AS context, c.ten_chuong AS chuong
+             RETURN d.parent_context AS context, c.ten_chuong AS chuong, d.historical_note AS hist_note
              LIMIT 1`,
             { tenDieu },
           );
           for (const record of neo4jResult.records) {
-            const context = record.get('context');
+            let context = record.get('context');
             const chuong = record.get('chuong');
+            const hist = record.get('hist_note');
+            if (hist && context && !context.includes(hist)) {
+              context = `${context}\n\n${hist}`;
+            }
             if (context) {
               fullContext += `📌 ${chuong} - ${tenDieu}:\n${context}\n----------------------------------------\n`;
               foundInGraph = true;
@@ -897,10 +901,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
    * Calls Google Gemini API directly using REST endpoint
    */
   private async callGeminiApi(userQuestion: string, fullContext: string, apiKey: string): Promise<string> {
-    const systemInstruction = `Bạn là Trợ lý Pháp lý chuyên nghiệp về Luật Lâm nghiệp Việt Nam.
+    const systemInstruction = `Bạn là Trợ lý Pháp lý chuyên sâu về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
 Dưới đây là một số Điều luật được trích xuất từ cơ sở dữ liệu. Hãy đọc kỹ và tìm ra câu trả lời ĐÚNG NHẤT cho người dùng.
-- Tổng hợp thông tin logic, đi thẳng vào vấn đề.
-- BẮT BUỘC TRÍCH DẪN NGUỒN ở cuối câu (Ví dụ: Theo Khoản X, Điều Y...). Nếu thông tin nằm ở nhiều Điều, hãy trích dẫn đủ.
+- Tổng hợp thông tin logic, đi thẳng vào vấn đề theo phương pháp 5W1H tròn văn, tự nhiên.
+- BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ (Ví dụ: Theo Khoản X, Điều Y...).
+- NGUYÊN TẮC ĐỐI CHIẾU THỜI KỲ & LỊCH SỬ SỬA ĐỔI: Khi người dùng hỏi về quy định của Luật Lâm nghiệp 2017, phải nêu rõ quy định gốc năm 2017 (trước khi sửa đổi), sau đó giải thích rõ việc chuyển giao thẩm quyền / sửa đổi theo văn bản hiện hành (như Luật số 146/2025/QH15 hiệu lực từ 01/01/2026 chuyển giao thẩm quyền từ UBND cấp huyện sang Chủ tịch UBND cấp xã) và khẳng định rõ quy định áp dụng hiện nay.
 - Tuyệt đối không tự bịa thêm thông tin ngoài các Điều luật được cung cấp. Nếu trong toàn bộ các Điều luật này không có dữ liệu để trả lời, hãy nói "Dữ liệu hiện tại không đề cập đến vấn đề này".
 
 [CÁC ĐIỀU LUẬT LIÊN QUAN]:

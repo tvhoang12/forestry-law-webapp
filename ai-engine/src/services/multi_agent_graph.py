@@ -224,7 +224,7 @@ class MultiAgentGraphService:
     # ------------------------------------------------------------
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
         query = state.get("rewritten_query") or state.get("question", "")
-        top_k = 5 if state.get("user_tier") == "paid" else 4
+        top_k = 10 if state.get("user_tier") == "paid" else 8
 
         search_res = rag_service.search_hybrid(query, top_k=top_k)
         context = search_res.get("context", "")
@@ -257,8 +257,8 @@ class MultiAgentGraphService:
                 "iteration_count": iteration_count
             }
 
-        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Cao cấp về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp, các Luật chuyên ngành liên quan, Nghị định của Chính phủ và Thông tư hướng dẫn).
-Nhiệm vụ: Giải đáp câu hỏi của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý.
+        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Cao cấp về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
+Nhiệm vụ: Giải đáp câu hỏi của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý và các mốc sửa đổi qua các thời kỳ.
 
 NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
 1. DIỄN ĐẠT MƯỢT MÀ, TỰ NHIÊN: Lồng ghép đầy đủ các khía cạnh phân tích pháp lý nhưng TUYỆT ĐỐI KHÔNG viết thô kệch dưới dạng các tiêu đề rời rạc (KHÔNG viết kiểu: "What: ...", "When: ...", "Who: ...", "Why: ...", "How: ..."). Hãy hành văn liền mạch, chuẩn mực như một chuyên gia tư vấn pháp lý thực thụ.
@@ -268,6 +268,12 @@ NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
    - Phạm vi & Thời hiệu: Áp dụng trên phạm vi/loại rừng nào? Có hiệu lực từ thời điểm nào theo văn bản quy phạm pháp luật?
    - Căn cứ & Điều kiện: Cơ sở pháp lý, mục tiêu hoặc điều kiện tiên quyết để được áp dụng quy định.
    - Trình tự & Thủ tục (nếu có): Các bước tiến hành, hồ sơ hoặc phương thức thực hiện cụ thể.
+
+QUY TẮC BẮT BUỘC VỀ ĐỐI CHIẾU THỜI KỲ & LỊCH SỬ SỬA ĐỔI (BẮT BUỘC):
+- Khi người dùng hỏi về quy định của "Luật Lâm nghiệp 2017" hoặc các thẩm quyền/quy định có sự thay đổi giữa các thời kỳ:
+  1. TRẢ LỜI ĐẦY ĐỦ QUY ĐỊNH GỐC NĂM 2017: Nêu rõ quy định theo Luật Lâm nghiệp 2017 gốc (trước khi sửa đổi) dựa trên mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】 trong ngữ cảnh. Ví dụ: "Theo quy định tại Khoản 2 Điều 23 Luật Lâm nghiệp 2017 (số 16/2017/QH14), thẩm quyền giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng đối với hộ gia đình, cá nhân và cộng đồng dân cư thuộc về Ủy ban nhân dân cấp huyện."
+  2. GIẢI THÍCH RÕ SỰ CHUYỂN GIAO THẨM QUYỀN / SỬA ĐỔI THEO LUẬT MỚI: Chỉ rõ căn cứ pháp lý sửa đổi (ví dụ: Khoản 7 Điều 8 Luật số 146/2025/QH15 có hiệu lực từ ngày 01/01/2026), giải thích rõ sự chuyển giao thẩm quyền (thẩm quyền này đã được phân cấp chuyển giao từ Ủy ban nhân dân cấp huyện cho Chủ tịch Ủy ban nhân dân cấp xã; Ủy ban nhân dân cấp huyện không còn thẩm quyền này kể từ ngày 01/01/2026).
+  3. KẾT LUẬN MINH BẠCH: Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững cả quy định của văn bản 2017 gốc và văn bản hiện hành đang có hiệu lực thi hành.
 
 QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 100%):
 1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ theo cấu trúc: "Theo Khoản X, Điều Y [Tên văn bản]...", "Căn cứ Điều Z...".

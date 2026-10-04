@@ -36,9 +36,16 @@ def normalize_chunk(chunk: dict, fallback_doc_id: str = "unknown") -> dict:
     search_text = clean_value(chunk.get("search_text"), "")
     parent_context = clean_value(chunk.get("parent_context"), "")
     embedding_text = clean_value(chunk.get("embedding_text"), "")
+    hist_amend = chunk.get("historical_amendment")
 
     if not parent_context:
         parent_context = original_text or search_text
+
+    # Đảm bảo nếu có ghi chú lịch sử sửa đổi thì đưa vào parent_context để RAG có đầy đủ dữ liệu
+    if hist_amend and isinstance(hist_amend, dict) and hist_amend.get("historical_note"):
+        hist_note = hist_amend["historical_note"]
+        if "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】" not in parent_context:
+            parent_context = f"{parent_context}\n\n{hist_note}"
 
     if not search_text:
         header = f"[{doc_number} {article} {clause_id}]".strip()
@@ -47,8 +54,8 @@ def normalize_chunk(chunk: dict, fallback_doc_id: str = "unknown") -> dict:
     if not embedding_text:
         embedding_text = search_text or original_text
 
-    # Giữ nguyên cấu trúc đầy đủ chuẩn 5W1H
-    return {
+    # Giữ nguyên cấu trúc đầy đủ chuẩn 5W1H và dữ liệu đa thời kỳ
+    norm_doc = {
         "document_metadata": {
             "document_id": doc_id,
             "document_type": clean_value(meta.get("document_type"), ""),
@@ -75,6 +82,9 @@ def normalize_chunk(chunk: dict, fallback_doc_id: str = "unknown") -> dict:
         },
         "embedding_text": embedding_text
     }
+    if hist_amend:
+        norm_doc["historical_amendment"] = hist_amend
+    return norm_doc
 
 def main():
     print("=" * 60)

@@ -1,6 +1,8 @@
 import React from "react";
 
 const paths = {
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  trees: '<path d="m6 14 4-6 4 6H6Z"/><path d="m11 19 5-8 5 8h-10Z"/><path d="M10 14v6M16 19v2"/>',
   home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',
   scale: '<path d="M12 3v18"/><path d="M5 6h14"/><path d="m5 6-3 6a4 4 0 0 0 6 0L5 6Z"/><path d="m19 6-3 6a4 4 0 0 0 6 0l-3-6Z"/><path d="M8 21h8"/>',
   newspaper: '<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>',

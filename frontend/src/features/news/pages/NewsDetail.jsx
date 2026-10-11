@@ -7,16 +7,6 @@ const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghi�
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
 const dateOf = (x) => x?.createdAt ? new Date(x.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật";
 const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
-const DEMO_NEWS = [
-  { id: "demo-1", title: "Cập nhật chính sách và quy định mới trong lĩnh vực lâm nghiệp", content: "Những nội dung đáng chú ý được cập nhật để hỗ trợ người dân và tổ chức tra cứu pháp luật.\n\nNgười dùng có thể tiếp tục tra cứu các văn bản liên quan trong kho văn bản pháp luật của hệ thống.", createdAt: new Date().toISOString(), mediaUrl: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=85" },
-  { id: "demo-2", title: "Tăng cường bảo vệ và phát triển rừng bền vững", content: "Các định hướng mới về quản lý, bảo vệ và phát triển tài nguyên rừng.", createdAt: new Date().toISOString(), mediaUrl: "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=900&q=80" },
-  { id: "demo-3", title: "Hướng dẫn tra cứu văn bản pháp luật lâm nghiệp", content: "Một số lưu ý giúp người dùng tìm kiếm và đọc văn bản pháp luật hiệu quả.", createdAt: new Date().toISOString() },
-  { id: "demo-4", title: "Quản lý rừng và trách nhiệm của chủ rừng", content: "Thông tin tổng quan về trách nhiệm trong công tác quản lý và bảo vệ rừng.", createdAt: new Date().toISOString() },
-  { id: "demo-5", title: "Một số điểm cần lưu ý khi khai thác lâm sản", content: "Các quy định cần tham khảo trước khi thực hiện hoạt động khai thác lâm sản.", createdAt: new Date().toISOString() },
-  { id: "demo-6", title: "Phòng cháy, chữa cháy rừng trong mùa khô", content: "Khuyến nghị và quy định liên quan đến công tác phòng cháy, chữa cháy rừng.", createdAt: new Date().toISOString() },
-  { id: "demo-7", title: "Chuyển đổi số trong quản lý tài nguyên rừng", content: "Ứng dụng dữ liệu và công nghệ trong quản lý, theo dõi tài nguyên rừng.", createdAt: new Date().toISOString() },
-];
-
 export default function NewsDetail() {
   const { id } = useParams();
   const [item, setItem] = useState(null);
@@ -28,12 +18,14 @@ export default function NewsDetail() {
   useEffect(() => {
     setLoading(true);
     Promise.allSettled([getNewsById(id), getNews()]).then(([detail, all]) => {
-      if (detail.status === "fulfilled") setItem(detail.value?.data || detail.value);
-      else if (String(id).startsWith("demo-")) { setItem(DEMO_NEWS.find((x) => x.id === id) || null); }
-      else setError(detail.reason?.message || "Không thể tải bài viết.");
+      if (detail.status === "fulfilled") {
+        const record = detail.value?.data || detail.value;
+        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name)) setItem(record);
+        else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
+      } else setError(detail.reason?.message || "Không thể tải bài viết.");
       if (all.status === "fulfilled") {
         const list = Array.isArray(all.value) ? all.value : all.value?.data || all.value?.items || all.value?.results || [];
-        setRelated((list.length ? list : DEMO_NEWS).filter((x) => String(x.id) !== String(id)).slice(0, 3));
+        setRelated(list.filter((x) => String(x.id || x._id) !== String(id)).slice(0, 3));
       }
     }).finally(() => setLoading(false));
   }, [id]);
@@ -103,7 +95,7 @@ export default function NewsDetail() {
             <div className="section-head"><div><span className="eyebrow dark">ĐỌC THÊM</span><h2>Tin tức liên quan</h2></div></div>
             <div className="news-grid">
               {related.map((n, i) => (
-                <Link className="news-card related-card" to={`/news/${n.id}`} key={n.id || i}>
+                <Link className="news-card related-card" to={`/news/${n.id || n._id}`} key={n.id || n._id || i}>
                   {imageOf(n) && <div className="news-image" style={{ backgroundImage: `url(${imageOf(n)})` }} />}
                   <div className="news-body"><small>{dateOf(n)}</small><h3>{title(n)}</h3><span>Đọc bài viết →</span></div>
                 </Link>

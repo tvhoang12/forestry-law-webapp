@@ -73,35 +73,84 @@ def build_knowledge_graph(json_path):
             execute_query(query_chuong, {"chuong_id": chuong_id, "ten_chuong": chapter})
 
         # TẠO/TÌM ĐIỀU VÀ LINK TỚI CHƯƠNG
+        hist_amend = chunk.get("historical_amendment", {})
         query_dieu = """
         MATCH (c:Chuong {id: $chuong_id})
         MERGE (d:Dieu {id: $dieu_id})
-        ON CREATE SET d.ten_dieu = $ten_dieu, d.parent_context = $parent_context
+        SET d.ten_dieu = $ten_dieu, 
+            d.parent_context = $parent_context,
+            d.is_amended = $is_amended,
+            d.amended_by = $amended_by,
+            d.effective_from = $effective_from,
+            d.amendment_type = $amendment_type,
+            d.change_summary = $change_summary,
+            d.historical_note = $historical_note
         MERGE (d)-[:THUOC_CHUONG]->(c)
         """
         execute_query(query_dieu, {
             "chuong_id": chuong_id if chapter else "C_unknown", 
             "dieu_id": dieu_id, 
             "ten_dieu": article, 
-            "parent_context": parent_context
+            "parent_context": parent_context,
+            "is_amended": hist_amend.get("is_amended", False),
+            "amended_by": hist_amend.get("amended_by", ""),
+            "effective_from": hist_amend.get("effective_from", "2019-01-01"),
+            "amendment_type": hist_amend.get("amendment_type", "GIU_NGUYEN_2017"),
+            "change_summary": hist_amend.get("change_summary", ""),
+            "historical_note": hist_amend.get("historical_note", "")
         })
+
+        # NẾU CÓ SỬA ĐỔI, TẠO NODE VĂN BẢN SỬA ĐỔI & QUAN HỆ SỬA ĐỔI
+        if hist_amend.get("is_amended") and hist_amend.get("amended_by"):
+            query_amend = """
+            MATCH (d:Dieu {id: $dieu_id})
+            MERGE (vb:VanBanSuaDoi {ten: $amended_by})
+            MERGE (d)-[:SUA_DOI_BOI {hieu_luc: $effective_from, loai: $amendment_type}]->(vb)
+            """
+            execute_query(query_amend, {
+                "dieu_id": dieu_id,
+                "amended_by": hist_amend.get("amended_by"),
+                "effective_from": hist_amend.get("effective_from"),
+                "amendment_type": hist_amend.get("amendment_type")
+            })
+
+            # NẾU LÀ THAY THẾ/CHUYỂN GIAO THẨM QUYỀN CẤP HUYỆN SANG CẤP XÃ
+            if "huyện" in hist_amend.get("change_summary", "").lower() or "xã" in hist_amend.get("change_summary", "").lower():
+                query_coquan = """
+                MATCH (d:Dieu {id: $dieu_id})
+                MERGE (cq_huyen:CoQuan {ten: 'Ủy ban nhân dân cấp huyện'})
+                MERGE (cq_xa:CoQuan {ten: 'Chủ tịch Ủy ban nhân dân cấp xã'})
+                MERGE (d)-[:LIEN_QUAN_THAM_QUYEN]->(cq_huyen)
+                MERGE (d)-[:LIEN_QUAN_THAM_QUYEN]->(cq_xa)
+                MERGE (cq_xa)-[:THAY_THE_THAM_QUYEN {can_cu: $amended_by, hieu_luc: $effective_from}]->(cq_huyen)
+                """
+                execute_query(query_coquan, {
+                    "dieu_id": dieu_id,
+                    "amended_by": hist_amend.get("amended_by"),
+                    "effective_from": hist_amend.get("effective_from")
+                })
 
         # TẠO KHOẢN VÀ LINK TỚI ĐIỀU
         query_khoan = """
         MATCH (d:Dieu {id: $dieu_id})
         MERGE (k:Khoan {id: $khoan_id})
-        ON CREATE SET k.so_khoan = $so_khoan, k.search_text = $search_text
+        SET k.so_khoan = $so_khoan, 
+            k.search_text = $search_text,
+            k.original_text = $original_text,
+            k.is_amended = $is_amended
         MERGE (k)-[:THUOC_DIEU]->(d)
         """
         execute_query(query_khoan, {
             "dieu_id": dieu_id, 
             "khoan_id": khoan_id, 
             "so_khoan": clause_id, 
-            "search_text": search_text
+            "search_text": search_text,
+            "original_text": chunk.get("original_text", ""),
+            "is_amended": hist_amend.get("is_amended", False)
         })
 
     driver.close()
-    print("✅ HOÀN TẤT! Đã bóc tách List JSON thành Mạng lưới Đồ thị trên Neo4j.")
+    print("✅ HOÀN TẤT! Đã bóc tách List JSON thành Mạng lưới Đồ thị Tri thức Đa thời kỳ trên Neo4j.")
 
 if __name__ == "__main__":
     import os

@@ -224,7 +224,7 @@ class MultiAgentGraphService:
     # ------------------------------------------------------------
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
         query = state.get("rewritten_query") or state.get("question", "")
-        top_k = 5 if state.get("user_tier") == "paid" else 4
+        top_k = 10 if state.get("user_tier") == "paid" else 8
 
         search_res = rag_service.search_hybrid(query, top_k=top_k)
         context = search_res.get("context", "")
@@ -257,14 +257,30 @@ class MultiAgentGraphService:
                 "iteration_count": iteration_count
             }
 
-        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Cao cấp về Luật Lâm nghiệp Việt Nam (Văn bản hợp nhất 2026).
-Nhiệm vụ: Giải đáp câu hỏi của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp.
+        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Cao cấp về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
+Nhiệm vụ: Giải đáp câu hỏi của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý và các mốc sửa đổi qua các thời kỳ.
 
-QUY TẮC BẮT BUỘC (CRITICAL COMPLIANCE RULES):
-1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ theo cấu trúc: "Theo Khoản X, Điều Y...", "Căn cứ Điều Z Luật Lâm nghiệp 2026...".
-2. Bám sát nội dung các Điều luật bên dưới. Tuyệt đối không tự bịa đặt thông tin ngoài phạm vi tài liệu được cấp.
-3. Trình bày rõ ràng: Chia các ý chính bằng gạch đầu dòng, nêu rõ điều kiện, quyền hạn, nghĩa vụ hoặc mức xử phạt nếu có.
-4. Giữ giọng văn chuyên nghiệp, khách quan và đáng tin cậy.
+NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
+1. DIỄN ĐẠT MƯỢT MÀ, TỰ NHIÊN: Lồng ghép đầy đủ các khía cạnh phân tích pháp lý nhưng TUYỆT ĐỐI KHÔNG viết thô kệch dưới dạng các tiêu đề rời rạc (KHÔNG viết kiểu: "What: ...", "When: ...", "Who: ...", "Why: ...", "How: ..."). Hãy hành văn liền mạch, chuẩn mực như một chuyên gia tư vấn pháp lý thực thụ.
+2. TRUYỀN TẢI ĐẦY ĐỦ VÀ RÕ RÀNG CÁC KHÍA CẠNH:
+   - Bản chất quy định (Nội dung chính): Hành vi, quyền lợi, trách nhiệm hoặc nghĩa vụ được quy định cụ thể là gì?
+   - Chủ thể áp dụng: Cơ quan, tổ chức, cộng đồng dân cư hay cá nhân nào có thẩm quyền, nghĩa vụ hoặc chịu tác động?
+   - Phạm vi & Thời hiệu: Áp dụng trên phạm vi/loại rừng nào? Có hiệu lực từ thời điểm nào theo văn bản quy phạm pháp luật?
+   - Căn cứ & Điều kiện: Cơ sở pháp lý, mục tiêu hoặc điều kiện tiên quyết để được áp dụng quy định.
+   - Trình tự & Thủ tục (nếu có): Các bước tiến hành, hồ sơ hoặc phương thức thực hiện cụ thể.
+
+QUY TẮC BẮT BUỘC VỀ ĐỐI CHIẾU THỜI KỲ & LỊCH SỬ SỬA ĐỔI (BẮT BUỘC):
+- Khi người dùng hỏi về quy định của "Luật Lâm nghiệp 2017" hoặc các thẩm quyền/quy định có sự thay đổi giữa các thời kỳ:
+  1. TRẢ LỜI ĐẦY ĐỦ QUY ĐỊNH GỐC NĂM 2017: Nêu rõ quy định theo Luật Lâm nghiệp 2017 gốc (trước khi sửa đổi) dựa trên mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】 trong ngữ cảnh. Ví dụ: "Theo quy định tại Khoản 2 Điều 23 Luật Lâm nghiệp 2017 (số 16/2017/QH14), thẩm quyền giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng đối với hộ gia đình, cá nhân và cộng đồng dân cư thuộc về Ủy ban nhân dân cấp huyện."
+  2. GIẢI THÍCH RÕ SỰ CHUYỂN GIAO THẨM QUYỀN / SỬA ĐỔI THEO LUẬT MỚI: Chỉ rõ căn cứ pháp lý sửa đổi (ví dụ: Khoản 7 Điều 8 Luật số 146/2025/QH15 có hiệu lực từ ngày 01/01/2026), giải thích rõ sự chuyển giao thẩm quyền (thẩm quyền này đã được phân cấp chuyển giao từ Ủy ban nhân dân cấp huyện cho Chủ tịch Ủy ban nhân dân cấp xã; Ủy ban nhân dân cấp huyện không còn thẩm quyền này kể từ ngày 01/01/2026).
+  3. KẾT LUẬN MINH BẠCH: Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững cả quy định của văn bản 2017 gốc và văn bản hiện hành đang có hiệu lực thi hành.
+
+QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 100%):
+1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ theo cấu trúc: "Theo Khoản X, Điều Y [Tên văn bản]...", "Căn cứ Điều Z...".
+2. QUY TẮC XỬ LÝ KHI DỮ LIỆU ĐỂ TRỐNG HOẶC NULL:
+   - Nếu trong văn bản trích dẫn một trường/khía cạnh (như thời hạn, thẩm quyền xử lý, thủ tục chi tiết hay trường hợp ngoại lệ) mang giá trị null, để trống hoặc không được văn bản quy định, bạn BẮT BUỘC phải thông báo và giải thích minh bạch cho người dùng biết rằng: Pháp luật hiện hành / văn bản pháp luật trích dẫn không quy định về nội dung này.
+   - TUYỆT ĐỐI KHÔNG BỊA ĐẶT, KHÔNG TỰ SUY DIỄN: Nghiêm cấm tự tạo ra quy trình ngoài thực tế, không phỏng đoán số ngày/thời hạn, không tự gán quyền cho cơ quan không được luật trao quyền.
+3. PHẠM VI TRẢ LỜI: Chỉ sử dụng thông tin từ [CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC] bên dưới. Nếu dữ liệu hoàn toàn không có thông tin, trả lời trung thực: "Dữ liệu pháp luật hiện có chưa có quy định về vấn đề này".
 
 [CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:
 {context}
@@ -305,11 +321,13 @@ QUY TẮC BẮT BUỘC (CRITICAL COMPLIANCE RULES):
 
         # Paid tier: Deep audit check
         system_instruction = """Bạn là Kiểm toán viên Pháp lý & Đánh giá Trích dẫn (Legal Compliance & Citation Auditor Critic).
-Nhiệm vụ: Thẩm định xem bản thảo câu trả lời có đạt chuẩn pháp lý hay không.
+Nhiệm vụ: Thẩm định xem bản thảo câu trả lời có đạt chuẩn pháp lý, có tuân thủ quy tắc 5W1H tự nhiên và nguyên tắc Null-Safety hay không.
 
 TIÊU CHÍ ĐÁNH GIÁ:
 1. Bản thảo có trích dẫn đúng Điều/Khoản luật có trong dữ liệu trích xuất không?
-2. Có hiện tượng tự bịa số liệu, số điều luật hoặc sai lệch quy định không?
+2. Có hiện tượng tự bịa số liệu, số điều luật hoặc suy diễn quy định không có trong văn bản không?
+3. Nếu nội dung luật không quy định hoặc mang giá trị null/trống, bản thảo có nêu rõ điều đó với người dùng không (hay tự ý bịa đặt bổ sung)? Nếu tự bịa đặt -> passed: false.
+4. Cách hành văn có tự nhiên, tròn văn (không viết thô kiểu tiêu đề What, When, Who...) không?
 
 Hãy trả về định dạng JSON duy nhất:
 {

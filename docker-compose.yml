@@ -212,6 +212,7 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set in .env}
     volumes:
       - ai_model_cache:/root/.cache/huggingface
+      - ./ai-engine/data:/app/data:ro
       - ./ai-engine/scripts/luatlamnghiep_2026.json:/app/data/luatlamnghiep_2026.json:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import Icon from "../../../components/Icon";
+import { signin } from "../api/authApi";
 
 const DEMO_ACCOUNTS = [
   { username: "admin", password: "admin123", role: "admin", id: "demo-admin", firstName: "Quản trị", lastName: "viên" },
@@ -11,25 +12,42 @@ export default function AdminLogin() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
-  const currentUser = JSON.parse(localStorage.getItem("user") || "null");
+  const [loading, setLoading] = useState(false);
+  const demoEnabled = import.meta.env.VITE_ENABLE_ADMIN_DEMO === "true";
+  let currentUser = null;
+  try { currentUser = JSON.parse(localStorage.getItem("user") || "null"); } catch { currentUser = null; }
 
-  if (localStorage.getItem("token") && ["admin", "lawyer"].includes(currentUser?.role)) {
-    return <Navigate to={currentUser.role === "admin" ? "/admin" : "/admin/news"} replace />;
+  const currentRole = String(currentUser?.role || currentUser?.roleName || currentUser?.userRole || "").toLowerCase();
+  if (localStorage.getItem("token") && ["admin", "lawyer"].includes(currentRole)) {
+    return <Navigate to={currentRole === "admin" ? "/admin" : "/admin/news"} replace />;
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
-    const account = DEMO_ACCOUNTS.find(
-      (x) => x.username === form.username.trim() && x.password === form.password,
-    );
-    if (!account) {
-      setError("Tên đăng nhập hoặc mật khẩu không đúng.");
-      return;
+    setLoading(true);
+    try {
+      const response = await signin({ username: form.username.trim(), password: form.password });
+      const token = response?.token || response?.access_token || response?.data?.token || response?.data?.access_token;
+      const user = response?.user || response?.data?.user || response?.data || {};
+      const role = String(user.role || user.roleName || user.userRole || "").toLowerCase();
+      if (!token) throw new Error("API đăng nhập không trả về token hợp lệ.");
+      if (!["admin", "lawyer"].includes(role)) throw new Error("Tài khoản này không có quyền truy cập khu vực quản trị.");
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+      navigate(role === "admin" ? "/admin" : "/admin/news", { replace: true });
+    } catch (apiError) {
+      const account = demoEnabled ? DEMO_ACCOUNTS.find((x) => x.username === form.username.trim() && x.password === form.password) : null;
+      if (account) {
+        localStorage.setItem("token", `demo-${account.role}-token`);
+        localStorage.setItem("user", JSON.stringify({ ...account, isDemoAdmin: true }));
+        navigate(account.role === "admin" ? "/admin" : "/admin/news", { replace: true });
+      } else {
+        setError(demoEnabled ? (apiError?.message || "Không thể đăng nhập.") : `${apiError?.message || "Không thể đăng nhập."} Nếu cần dùng tài khoản demo để trình diễn giao diện, hãy bật VITE_ENABLE_ADMIN_DEMO=true trong frontend/.env.`);
+      }
+    } finally {
+      setLoading(false);
     }
-    localStorage.setItem("token", `demo-${account.role}-token`);
-    localStorage.setItem("user", JSON.stringify({ ...account, isDemoAdmin: true }));
-    navigate(account.role === "admin" ? "/admin" : "/admin/news", { replace: true });
   };
 
   return (
@@ -48,14 +66,14 @@ export default function AdminLogin() {
             <label>Mật khẩu
               <input required type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Nhập mật khẩu" />
             </label>
-            <button className="btn btn-primary full">Đăng nhập</button>
+            <button className="btn btn-primary full" disabled={loading}>{loading ? "Đang xác thực..." : "Đăng nhập"}</button>
           </form>
-          <div className="admin-demo-note">
-            <b>Tài khoản demo FE</b>
+          {demoEnabled && <div className="admin-demo-note">
+            <b>ĐANG BẬT CHẾ ĐỘ DEMO FE</b>
             <span>Admin: admin / admin123</span>
             <span>Luật sư: lawyer / lawyer123</span>
-            <small>Chỉ dùng để kiểm tra giao diện và phân quyền FE. Khi BE hoàn thiện sẽ thay bằng đăng nhập thật.</small>
-          </div>
+            <small>Tài khoản demo chỉ kiểm tra giao diện, không phải xác thực bảo mật. Tắt chế độ này trước khi triển khai thật.</small>
+          </div>}
         </div>
       </div>
     </div>

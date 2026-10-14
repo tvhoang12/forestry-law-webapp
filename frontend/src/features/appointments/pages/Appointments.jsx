@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
-
-const MOCK_KEY = "lam-luat-appointment-requests";
+import { createAppointment } from "../api/appointmentsApi";
 
 const emptyForm = {
   fullName: "",
@@ -13,13 +12,6 @@ const emptyForm = {
   content: "",
 };
 
-function getMockRequests() {
-  try {
-    return JSON.parse(localStorage.getItem(MOCK_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
 
 function formatDate(date) {
   if (!date) return "";
@@ -31,12 +23,6 @@ function formatDate(date) {
   });
 }
 
-function makeCode() {
-  const stamp = new Date();
-  const date = `${stamp.getFullYear()}${String(stamp.getMonth() + 1).padStart(2, "0")}${String(stamp.getDate()).padStart(2, "0")}`;
-  const suffix = String(Math.floor(100 + Math.random() * 900));
-  return `LH-${date}-${suffix}`;
-}
 
 export default function Appointments() {
   const [form, setForm] = useState(emptyForm);
@@ -45,6 +31,7 @@ export default function Appointments() {
   const [requestCode, setRequestCode] = useState("");
   const [submittedForm, setSubmittedForm] = useState(emptyForm);
   const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const minDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -84,24 +71,29 @@ export default function Appointments() {
     if (validate()) setStep("confirm");
   };
 
-  const submitMock = async () => {
+  const submitAppointment = async () => {
     setSending(true);
-    await new Promise((resolve) => setTimeout(resolve, 900));
-
-    const code = makeCode();
-    const request = {
-      ...form,
-      code,
-      status: "Đã tiếp nhận",
-      createdAt: new Date().toISOString(),
-      recipient: "nguyenskt2004@gmail.com",
-    };
-    localStorage.setItem(MOCK_KEY, JSON.stringify([request, ...getMockRequests()]));
-    setRequestCode(code);
-    setSubmittedForm(form);
-    setSending(false);
-    setStep("success");
-    setForm(emptyForm);
+    setSubmitError("");
+    try {
+      const result = await createAppointment({
+        fullName: form.fullName.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        date: form.date,
+        time: form.time,
+        content: form.content.trim(),
+      });
+      const data = result?.data || result || {};
+      const code = data.code || data.requestCode || data.referenceCode || data.id || data._id || "";
+      setRequestCode(String(code || "Đã được hệ thống tiếp nhận"));
+      setSubmittedForm({ ...form });
+      setStep("success");
+      setForm(emptyForm);
+    } catch (error) {
+      setSubmitError(`Chưa gửi được yêu cầu đến hệ thống. ${error?.message || "Vui lòng kiểm tra kết nối rồi thử lại."}`);
+    } finally {
+      setSending(false);
+    }
   };
 
   const fieldClass = (field) => errors[field] ? "appointment-field has-error" : "appointment-field";
@@ -114,7 +106,7 @@ export default function Appointments() {
             <div className="success-icon"><Icon name="shield" size={30} /></div>
             <span className="eyebrow dark">YÊU CẦU ĐÃ ĐƯỢC TIẾP NHẬN</span>
             <h1>Đặt lịch thành công</h1>
-            <p>Thông tin tư vấn của bạn đã được ghi nhận. Khi kết nối BE, yêu cầu này sẽ được gửi tự động tới người phụ trách pháp luật.</p>
+            <p>Hệ thống đã phản hồi thành công với yêu cầu tư vấn của bạn. Hãy lưu lại mã yêu cầu để tiện đối chiếu khi cần.</p>
             <div className="success-code">
               <span>Mã yêu cầu</span>
               <b>{requestCode}</b>
@@ -235,10 +227,11 @@ export default function Appointments() {
                 <div><span>Lịch mong muốn</span><b>{formatDate(form.date)} · {form.time}</b></div>
                 <div className="confirm-content"><span>Nội dung</span><p>{form.content}</p></div>
               </div>
-              <div className="confirm-notice"><Icon name="message" size={16} /><span>Khi BE được kết nối, yêu cầu sẽ được gửi tới người phụ trách qua email.</span></div>
+              <div className="confirm-notice"><Icon name="message" size={16} /><span>Yêu cầu chỉ được xác nhận sau khi hệ thống phản hồi thành công. Email thông báo phụ thuộc cấu hình phía máy chủ.</span></div>
               <div className="modal-actions">
+                {submitError && <div className="alert error" role="alert">{submitError}</div>}
                 <button className="btn btn-secondary" onClick={() => setStep("form")} disabled={sending}>Chỉnh sửa</button>
-                <button className="btn btn-primary" onClick={submitMock} disabled={sending}>{sending ? "Đang tiếp nhận..." : "Xác nhận gửi"} {!sending && <Icon name="arrow" size={16} />}</button>
+                <button className="btn btn-primary" onClick={submitAppointment} disabled={sending}>{sending ? "Đang tiếp nhận..." : "Xác nhận gửi"} {!sending && <Icon name="arrow" size={16} />}</button>
               </div>
             </div>
           </div>

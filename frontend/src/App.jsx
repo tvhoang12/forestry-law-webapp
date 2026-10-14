@@ -30,7 +30,7 @@ function getUser() {
 
 function AdminGuard({ children, roles = ["admin", "lawyer"] }) {
   const user = getUser();
-  if (localStorage.getItem("token") && roles.includes(user?.role)) return children;
+  if (localStorage.getItem("token") && roles.includes(String(user?.role || user?.roleName || user?.userRole || "").toLowerCase())) return children;
   return <Navigate to="/admin/login" replace />;
 }
 

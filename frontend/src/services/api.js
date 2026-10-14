@@ -18,8 +18,8 @@ async function request(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
-  if (apiKey) headers.set("X-API-Key", apiKey);
-  if (token && token !== "mock_jwt_token_123")
+  if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
+  if (token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
     headers.set("Authorization", `Bearer ${token}`);
   if (user?.id) headers.set("x-user-id", String(user.id));
 

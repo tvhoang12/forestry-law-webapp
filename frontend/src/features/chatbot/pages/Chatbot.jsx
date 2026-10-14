@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { sendMessage } from "../api/chatbotApi";
 import Icon from "../../../components/Icon";
+import { useSearchParams } from "react-router-dom";
 
 const STORAGE_KEY = "lam-luat-ai-chats-v2";
 const THEME_KEY = "lam-luat-ai-theme";
@@ -73,6 +74,8 @@ function MarkdownMessage({ text }) {
 }
 
 export default function Chatbot() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const documentContext = searchParams.get("document") || "";
   const [chats, setChats] = useState(loadChats);
   const [activeId, setActiveId] = useState(() => loadChats()[0]?.id || null);
   const [input, setInput] = useState("");
@@ -105,9 +108,12 @@ export default function Chatbot() {
     if (!chatId) { const chat = makeChat(); chat.title = text.slice(0, 42); chat.messages = [{ role: "user", text }]; setChats((prev) => [chat, ...prev]); setActiveId(chat.id); chatId = chat.id; }
     else updateChat(chatId, (c) => ({ ...c, title: c.messages.length ? c.title : text.slice(0, 42), updatedAt: Date.now(), messages: [...c.messages, { role: "user", text }] }));
     setInput(""); setLoading(true);
-    try { const r = await sendMessage(text); updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", text: extractResponse(r), sources: extractSources(r) }] })); }
-    catch (err) { updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", error: true, text: `Không thể kết nối với trợ lý AI. ${err?.message || "Vui lòng thử lại sau."}` }] })); }
-    finally { setLoading(false); }
+    try {
+      const r = await sendMessage(text, { mode, documentContext });
+      updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", text: extractResponse(r), sources: extractSources(r) }] }));
+    } catch (err) {
+      updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", error: true, retryText: text, text: `Không thể kết nối với trợ lý AI. ${err?.message || "Vui lòng thử lại sau."}` }] }));
+    } finally { setLoading(false); }
   };
   const retry = (index) => { const previousUser = [...messages.slice(0, index)].reverse().find((m) => m.role === "user"); if (previousUser) submit(null, previousUser.text); };
   const copyMessage = async (text, index) => { try { await navigator.clipboard.writeText(text); setCopied(index); setTimeout(() => setCopied(null), 1400); } catch {} };
@@ -149,7 +155,25 @@ export default function Chatbot() {
                   {m.role === "assistant" && <div className="message-label"><span>Lâm Luật AI</span><small>Trợ lý pháp luật</small></div>}
                   <div className="message-text"><MarkdownMessage text={m.text} /></div>
                   {m.sources?.length > 0 && <div className="source-box legal-citation"><div className="source-title"><Icon name="book" size={14} /> Căn cứ & nguồn tham khảo</div>{m.sources.slice(0, 5).map((s, j) => <div className="source-item" key={j}><span className="source-index">{j + 1}</span><span>{typeof s === "string" ? s : s.title || s.name || s.article || JSON.stringify(s)}</span></div>)}</div>}
-                  {m.role === "assistant" && !loading && !m.error && <><div className="message-actions"><button onClick={() => copyMessage(m.text, i)}><Icon name="copy" size={14} /> {copied === i ? "Đã sao chép" : "Sao chép"}</button><button onClick={() => retry(i)}><Icon name="refresh" size={14} /> Thử lại</button></div>{i === messages.length - 1 && <div className="followup-row"><span>Hỏi tiếp</span>{followups.map((f) => <button key={f} onClick={() => submit(null, f)}>{f}</button>)}</div>}</>}
+                  {m.role === "assistant" && !loading && !m.error && (
+                    <>
+                      <div className="message-actions">
+                        <button onClick={() => copyMessage(m.text, i)}><Icon name="copy" size={14} /> {copied === i ? "Đã sao chép" : "Sao chép"}</button>
+                        <button onClick={() => retry(i)}><Icon name="refresh" size={14} /> Thử lại</button>
+                      </div>
+                      {i === messages.length - 1 && (
+                        <div className="followup-row">
+                          <span>Hỏi tiếp</span>
+                          {followups.map((f) => <button key={f} onClick={() => submit(null, f)}>{f}</button>)}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {m.role === "assistant" && m.error && !loading && (
+                    <div className="message-actions">
+                      <button onClick={() => submit(null, m.retryText || [...messages.slice(0, i)].reverse().find((x) => x.role === "user")?.text || "")}><Icon name="refresh" size={14} /> Thử gửi lại</button>
+                    </div>
+                  )}
                 </div>
               </div>)}
               {loading && <div className="chat-message assistant"><div className="message-avatar"><Icon name="scale" size={15} /></div><div className="message-body"><div className="message-label"><span>Lâm Luật AI</span><small>Đang suy nghĩ</small></div><div className="ai-thinking"><span>Đang phân tích câu hỏi</span><i /><i /><i /></div></div></div>}
@@ -157,7 +181,7 @@ export default function Chatbot() {
             </div>
           </div>
 
-          <div className="chat-composer-area"><form className="chat-composer-v2" onSubmit={submit}><button type="button" className="composer-add" title="Tính năng đính kèm" onClick={() => alert("Đính kèm văn bản sẽ được kết nối với API tài liệu ở bước tiếp theo.")}>＋</button><textarea ref={textareaRef} rows="1" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Hỏi về ${mode.toLowerCase()}...`} disabled={loading} /><button className="send-btn-v2" type="submit" disabled={!input.trim() || loading} aria-label="Gửi câu hỏi"><Icon name="arrow-up" size={17} /></button></form><div className="composer-tools"><span>Enter gửi · Shift + Enter xuống dòng</span><span>Kiểm chứng với văn bản hiện hành trước khi áp dụng</span></div></div>
+          <div className="chat-composer-area">{documentContext && <div className="chat-context-note"><Icon name="book" size={14}/> Đang hỏi về văn bản: <b>{documentContext}</b><button type="button" onClick={() => setSearchParams((current) => { const next = new URLSearchParams(current); next.delete("document"); return next; })} aria-label="Bỏ ngữ cảnh văn bản">×</button></div>}<form className="chat-composer-v2" onSubmit={submit}><button type="button" className="composer-add" title="Tính năng đính kèm" onClick={() => alert("Đính kèm văn bản sẽ được kết nối với API tài liệu ở bước tiếp theo.")}>＋</button><textarea ref={textareaRef} rows="1" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown} placeholder={`Hỏi về ${mode.toLowerCase()}...`} disabled={loading} /><button className="send-btn-v2" type="submit" disabled={!input.trim() || loading} aria-label="Gửi câu hỏi"><Icon name="arrow-up" size={17} /></button></form><div className="composer-tools"><span>Enter gửi · Shift + Enter xuống dòng</span><span>Kiểm chứng với văn bản hiện hành trước khi áp dụng</span></div></div>
         </section>
       </div>
     </div>

@@ -7,6 +7,12 @@ const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghi�
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
 const dateOf = (x) => x?.createdAt ? new Date(x.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật";
 const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
+const isPublic = (x) => {
+  const raw = x?.status ?? x?.publicationStatus ?? x?.publishStatus ?? x?.state;
+  if (x?.published === false || x?.isPublished === false) return false;
+  if (raw == null || raw === "") return true; // API cũ có thể không trả trạng thái; BE vẫn phải lọc quyền truy cập.
+  return ["published", "public", "approved", "đã duyệt", "đã công khai", "active"].includes(String(raw).toLowerCase()) || x?.published === true || x?.isPublished === true;
+};
 export default function NewsDetail() {
   const { id } = useParams();
   const [item, setItem] = useState(null);
@@ -14,21 +20,22 @@ export default function NewsDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     Promise.allSettled([getNewsById(id), getNews()]).then(([detail, all]) => {
       if (detail.status === "fulfilled") {
         const record = detail.value?.data || detail.value;
-        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name)) setItem(record);
+        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name) && isPublic(record)) setItem(record);
         else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
       } else setError(detail.reason?.message || "Không thể tải bài viết.");
       if (all.status === "fulfilled") {
         const list = Array.isArray(all.value) ? all.value : all.value?.data || all.value?.items || all.value?.results || [];
-        setRelated(list.filter((x) => String(x.id || x._id) !== String(id)).slice(0, 3));
+        setRelated(list.filter((x) => isPublic(x) && String(x.id || x._id) !== String(id)).slice(0, 3));
       }
     }).finally(() => setLoading(false));
-  }, [id]);
+  }, [id, reloadKey]);
 
   const printArticle = () => window.print();
 
@@ -57,7 +64,7 @@ export default function NewsDetail() {
   const paragraphs = useMemo(() => content(item).split(/\n+/).map((p) => p.trim()).filter(Boolean), [item]);
 
   if (loading) return <div className="page"><div className="container"><div className="loading-box">Đang tải bài viết...</div></div></div>;
-  if (error || !item) return <div className="page"><div className="container"><div className="empty"><b>Không thể tải bài viết.</b><p>{error}</p><Link className="text-link" to="/news">← Quay lại tin tức</Link></div></div></div>;
+  if (error || !item) return <div className="page"><div className="container"><div className="empty"><b>Không thể tải bài viết.</b><p>{error}</p><div className="inline-actions"><button className="btn btn-primary" onClick={() => setReloadKey((v) => v + 1)}>Thử lại</button> <Link className="text-link" to="/news">← Quay lại tin tức</Link></div></div></div></div>;
 
   const image = imageOf(item);
   return (

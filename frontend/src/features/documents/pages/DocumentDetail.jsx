@@ -12,12 +12,16 @@ export default function DocumentDetail() {
   const { id } = useParams();
   const [item, setItem] = useState(null),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError("");
     getDocumentById(id)
       .then((r) => {
         const x = r?.data || r;
-        setItem(x);
+        if (alive) setItem(x);
         try {
           const key = "lam-luat-document-history";
           const current = JSON.parse(localStorage.getItem(key) || "[]");
@@ -26,9 +30,10 @@ export default function DocumentDetail() {
           localStorage.setItem(key, JSON.stringify(next));
         } catch {}
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .catch((e) => { if (alive) { setItem(null); setError(e.message || "Không thể tải văn bản."); } })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [id, reloadKey]);
   if (loading)
     return (
       <div className="page">
@@ -41,7 +46,7 @@ export default function DocumentDetail() {
     return (
       <div className="page">
         <div className="container">
-          <div className="empty">Không thể tải văn bản. {error}</div>
+          <div className="empty" role="alert"><b>Không thể tải văn bản.</b><p>{error || "Văn bản không tồn tại hoặc chưa được cung cấp."}</p><button className="btn btn-primary" onClick={() => setReloadKey((v) => v + 1)}>Thử lại</button> <Link to="/documents" className="text-link">Quay lại kho văn bản</Link></div>
         </div>
       </div>
     );

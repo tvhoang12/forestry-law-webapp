@@ -53,12 +53,7 @@ let UserAuthGuard = class UserAuthGuard {
                 throw ai_quota_exception_1.AiQuotaException.unauthenticated('Token JWT không hợp lệ hoặc đã hết hạn.');
             }
         }
-        if (request.headers['x-user-id']) {
-            request.user = { id: parseInt(request.headers['x-user-id'], 10), username: 'demo_user' };
-            return true;
-        }
-        request.user = { id: 1, username: 'default_user' };
-        return true;
+        throw ai_quota_exception_1.AiQuotaException.unauthenticated('Authentication is required. Provide a valid JWT or API key.');
     }
 };
 exports.UserAuthGuard = UserAuthGuard;

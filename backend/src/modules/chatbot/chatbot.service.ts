@@ -151,7 +151,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             context: data.context || '',
             references: data.references || [],
             rewrittenQuery: data.rewritten_query || message,
-            model: data.model || 'gemini-2.5-flash',
+            model: data.model || 'gemini-3.5-flash-lite',
             agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
           };
         }
@@ -189,7 +189,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             answer: data.answer,
             context: data.context || '',
             references: data.references || [],
-            model: data.model || 'gemini-2.5-flash',
+            model: data.model || 'gemini-3.5-flash-lite',
           };
         }
       }
@@ -911,7 +911,7 @@ Dưới đây là một số Điều luật được trích xuất từ cơ sở
 [CÁC ĐIỀU LUẬT LIÊN QUAN]:
 ${fullContext}`;
 
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-2.0-flash'];
+    const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'];
     let lastError = '';
 
     for (const model of modelsToTry) {

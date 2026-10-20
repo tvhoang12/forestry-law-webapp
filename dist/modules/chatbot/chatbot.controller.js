@@ -47,12 +47,7 @@ let ChatbotController = class ChatbotController {
         return this.chatbotService.updateSessionTitle(userId, sessionId, dto.title || 'Cuộc trò chuyện mới');
     }
     sendMessage(dto, req) {
-        const headerUserId = req.headers['x-user-id'];
-        const parsedUserId = typeof headerUserId === 'string' ? Number(headerUserId) : undefined;
-        const webUserId = parsedUserId !== undefined && Number.isInteger(parsedUserId)
-            ? parsedUserId
-            : req.user?.id;
-        return this.chatbotService.sendMessage(dto, req.apiKey, webUserId);
+        return this.chatbotService.sendMessage(dto, req.apiKey, req.user?.id);
     }
 };
 exports.ChatbotController = ChatbotController;

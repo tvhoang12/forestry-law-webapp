@@ -175,9 +175,9 @@ export class ApiKeyService {
    */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
     const backdoorKey = process.env.TEST_BACKDOOR_KEY || apiKeys?.testBackdoorKey;
-    const isDevelopmentBackdoorEnabled = process.env.NODE_ENV !== 'production' && Boolean(backdoorKey);
+    const isTestBackdoorEnabled = process.env.ENABLE_TEST_BACKDOOR === 'true' && Boolean(backdoorKey);
 
-    if (isDevelopmentBackdoorEnabled && rawKey === backdoorKey) {
+    if (isTestBackdoorEnabled && rawKey === backdoorKey) {
       return {
         isValid: true,
         keyRecord: {

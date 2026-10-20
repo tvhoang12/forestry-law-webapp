@@ -313,7 +313,7 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
         if (sub.dailyQueryLimit !== -1 && usedToday >= sub.dailyQueryLimit) {
             throw ai_quota_exception_1.AiQuotaException.quotaExceeded(`Bạn đã dùng hết ${usedToday}/${sub.dailyQueryLimit} câu hỏi AI trong ngày cho gói '${sub.plan.toUpperCase()}'. Vui lòng nâng cấp gói cước cao hơn hoặc quay lại vào ngày mai.`, sub.plan, sub.dailyQueryLimit, usedToday);
         }
-        const newUsedCount = usedToday + 1;
+        let newUsedCount = usedToday + 1;
         const pool = await database_provider_1.poolPromise;
         if (!pool) {
             const key = `${userId}:${todayStr}`;
@@ -323,15 +323,30 @@ let SubscriptionService = SubscriptionService_1 = class SubscriptionService {
             try {
                 const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
                 if (isMySQL) {
-                    await pool
+                    const incrementResult = await pool
                         .request()
                         .input('userId', database_provider_1.sql.Int, userId)
                         .input('usageDate', database_provider_1.sql.Date, todayStr)
+                        .input('dailyLimit', database_provider_1.sql.Int, sub.dailyQueryLimit)
                         .query(`
               INSERT INTO UserDailyUsage (userId, usageDate, queryCount, updatedAt)
               VALUES (@userId, @usageDate, 1, NOW())
-              ON DUPLICATE KEY UPDATE queryCount = queryCount + 1, updatedAt = NOW()
+              ON DUPLICATE KEY UPDATE
+                queryCount = IF(@dailyLimit = -1 OR queryCount < @dailyLimit, queryCount + 1, queryCount),
+                updatedAt = IF(@dailyLimit = -1 OR queryCount < @dailyLimit, NOW(), updatedAt)
             `);
+                    if (sub.dailyQueryLimit !== -1 && incrementResult.rowsAffected[0] === 0) {
+                        throw ai_quota_exception_1.AiQuotaException.quotaExceeded(`Bạn đã dùng hết ${sub.dailyQueryLimit}/${sub.dailyQueryLimit} câu hỏi AI trong ngày cho gói '${sub.plan.toUpperCase()}'. Vui lòng quay lại vào ngày mai.`, sub.plan, sub.dailyQueryLimit, sub.dailyQueryLimit);
+                    }
+                    const usageResult = await pool
+                        .request()
+                        .input('userId', database_provider_1.sql.Int, userId)
+                        .input('usageDate', database_provider_1.sql.Date, todayStr)
+                        .query('SELECT queryCount FROM UserDailyUsage WHERE userId = @userId AND usageDate = @usageDate LIMIT 1');
+                    const persistedCount = usageResult.recordset[0]?.queryCount;
+                    if (Number.isInteger(persistedCount)) {
+                        newUsedCount = persistedCount;
+                    }
                 }
                 else {
                     await pool

@@ -32,8 +32,12 @@ def build_vector_db(json_path: str):
     use_api = False
     model = None
     try:
-        test_resp = requests.get(f"{ai_service_url}/health", timeout=2)
-        if test_resp.ok:
+        test_resp = requests.post(
+            f"{ai_service_url}/api/v1/embeddings",
+            json={"texts": ["embedding health check"]},
+            timeout=10,
+        )
+        if test_resp.ok and test_resp.json().get("embeddings"):
             use_api = True
             print(f"   => Sử dụng AI Service trực tiếp tại {ai_service_url} để tạo embedding siêu tốc!")
     except Exception:
@@ -62,16 +66,12 @@ def build_vector_db(json_path: str):
     schema = CollectionSchema(fields, description="Vector DB Toàn Bộ Văn Bản Pháp Luật Lâm Nghiệp 5W1H")
 
     if utility.has_collection(collection_name):
-        print(f"   => Sử dụng collection hiện hữu '{collection_name}' (giữ an toàn dữ liệu)...")
-        collection = Collection(collection_name)
-        try:
-            collection.release()
-            print("   => Đã giải phóng bộ nhớ (release) collection trước khi nạp mới...")
-        except Exception as e:
-            print(f"   => Release note: {e}")
-    else:
-        print(f"   => Tạo mới collection '{collection_name}'...")
-        collection = Collection(collection_name, schema)
+        print(f"   => Xóa collection hiện hữu '{collection_name}' để nạp thay thế...")
+        Collection(collection_name).release()
+        utility.drop_collection(collection_name)
+
+    print(f"   => Tạo collection '{collection_name}'...")
+    collection = Collection(collection_name, schema)
 
     print(f"⏳ Bước 4: Đọc file '{json_path}'...")
     with open(json_path, 'r', encoding='utf-8') as f:
@@ -112,8 +112,7 @@ def build_vector_db(json_path: str):
         texts_to_embed.append(text_for_vector)
 
     print("⏳ Bước 5: Tiến hành mã hóa Vector (Batch Embedding)...")
-    batch_size = 32
-    vectors = []
+    batch_size = 16
     for i in range(0, total_items, batch_size):
         batch = texts_to_embed[i:i + batch_size]
         if use_api:
@@ -125,14 +124,7 @@ def build_vector_db(json_path: str):
             batch_vectors = resp.json().get("embeddings", [])
         else:
             batch_vectors = model.encode(batch, show_progress_bar=False).tolist()
-        vectors.extend(batch_vectors)
-        if (i + batch_size) % 128 == 0 or (i + len(batch)) == total_items:
-            print(f"   => Đã mã hóa {min(i + len(batch), total_items)}/{total_items} chunks...")
-
-    print("⏳ Bước 6: Đẩy dữ liệu vào Milvus theo lô...")
-    insert_batch_size = 200
-    for i in range(0, total_items, insert_batch_size):
-        end_idx = min(i + insert_batch_size, total_items)
+        end_idx = min(i + len(batch), total_items)
         collection.insert([
             doc_ids[i:end_idx],
             doc_titles[i:end_idx],
@@ -141,8 +133,10 @@ def build_vector_db(json_path: str):
             clause_ids[i:end_idx],
             search_texts[i:end_idx],
             parent_contexts[i:end_idx],
-            vectors[i:end_idx]
+            batch_vectors,
         ])
+        if (i + batch_size) % 128 == 0 or (i + len(batch)) == total_items:
+            print(f"   => Đã mã hóa {min(i + len(batch), total_items)}/{total_items} chunks...")
 
     print("⏳ Bước 6.5: Flush dữ liệu vào Milvus lưu trữ an toàn...")
     collection.flush()

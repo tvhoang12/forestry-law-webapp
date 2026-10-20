@@ -8,13 +8,12 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var ApiKeyService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ApiKeyService = void 0;
 const common_1 = require("@nestjs/common");
 const database_provider_1 = require("../../core/database/database.provider");
 const api_key_util_1 = require("../../common/utils/api-key.util");
-let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
+let ApiKeyService = class ApiKeyService {
     constructor() {
         this.inMemoryCache = new Map();
         this.tablesInitialized = false;
@@ -163,10 +162,9 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
         }
     }
     async verifyApiKey(rawKey) {
-        const backdoorKey = process.env.TEST_BACKDOOR_KEY ||
-            database_provider_1.apiKeys?.testBackdoorKey ||
-            ApiKeyService_1.TEST_BACKDOOR_KEY;
-        if (rawKey && (rawKey === backdoorKey || rawKey === ApiKeyService_1.TEST_BACKDOOR_KEY)) {
+        const backdoorKey = process.env.TEST_BACKDOOR_KEY || database_provider_1.apiKeys?.testBackdoorKey;
+        const isTestBackdoorEnabled = process.env.ENABLE_TEST_BACKDOOR === 'true' && Boolean(backdoorKey);
+        if (isTestBackdoorEnabled && rawKey === backdoorKey) {
             return {
                 isValid: true,
                 keyRecord: {
@@ -408,8 +406,7 @@ let ApiKeyService = ApiKeyService_1 = class ApiKeyService {
     }
 };
 exports.ApiKeyService = ApiKeyService;
-ApiKeyService.TEST_BACKDOOR_KEY = 'flapikey-test-backdoor-dev-key-1234567890';
-exports.ApiKeyService = ApiKeyService = ApiKeyService_1 = __decorate([
+exports.ApiKeyService = ApiKeyService = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [])
 ], ApiKeyService);

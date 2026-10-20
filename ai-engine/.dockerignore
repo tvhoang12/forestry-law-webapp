@@ -11,6 +11,9 @@ env
 *.md
 tests
 scripts/*.py
+!scripts/json_to_milvus.py
+!scripts/update_neo4j_comprehensive.py
+!scripts/normalize_rag_data.py
 scripts/*.md
 scripts/*.sh
 scripts/*.csv

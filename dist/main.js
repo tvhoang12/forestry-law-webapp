@@ -16,15 +16,28 @@ async function bootstrap() {
         forbidNonWhitelisted: true,
         transform: true,
     }));
-    app.enableCors();
+    const configuredOrigins = (process.env.CORS_ORIGINS || '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean);
+    app.enableCors({
+        origin: configuredOrigins.length > 0
+            ? configuredOrigins
+            : process.env.NODE_ENV === 'production'
+                ? []
+                : true,
+        credentials: true,
+    });
     const config = new swagger_1.DocumentBuilder()
         .setTitle('Forestry Law Web App API')
         .setDescription('API documentation for Forestry Law Web Application')
         .setVersion('1.0')
         .addBearerAuth()
         .build();
-    const document = swagger_1.SwaggerModule.createDocument(app, config);
-    swagger_1.SwaggerModule.setup('api-docs', app, document);
+    if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'true') {
+        const document = swagger_1.SwaggerModule.createDocument(app, config);
+        swagger_1.SwaggerModule.setup('api-docs', app, document);
+    }
     const PORT = process.env.PORT || 3000;
     await app.listen(PORT);
     console.log('\n==================================================');

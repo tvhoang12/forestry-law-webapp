@@ -178,7 +178,7 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
 """
 
     try:
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
         response = gemini_client.models.generate_content(
             model=model_name,
             contents=user_question,

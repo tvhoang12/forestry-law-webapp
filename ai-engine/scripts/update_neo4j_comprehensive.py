@@ -43,9 +43,11 @@ def extract_id(prefix, text):
     return f"{prefix}_unknown"
 
 def main():
-    json_path = BASE_DIR / "scripts" / "luatlamnghiep_2026.json"
+    json_path = BASE_DIR / "data" / "processed" / "all_documents_5w1h.json"
     if not json_path.exists():
-        json_path = BASE_DIR / "data" / "luatlamnghiep_2026.json"
+        json_path = BASE_DIR / "scripts" / "luatlamnghiep_2026.json"
+    if len(os.sys.argv) > 1:
+        json_path = Path(os.sys.argv[1]).resolve()
     
     print(f"📖 Đang đọc dữ liệu từ: {json_path}")
     with open(json_path, "r", encoding="utf-8") as f:

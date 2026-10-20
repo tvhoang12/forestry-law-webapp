@@ -18,11 +18,14 @@ exports.ChatHistoryItemDto = ChatHistoryItemDto;
 __decorate([
     (0, swagger_1.ApiProperty)({ example: 'user', enum: ['user', 'assistant', 'system'] }),
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsIn)(['user', 'assistant', 'system']),
+    (0, class_validator_1.MaxLength)(20),
     __metadata("design:type", String)
 ], ChatHistoryItemDto.prototype, "role", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ example: 'Quy định về bảo vệ rừng đặc dụng là gì?' }),
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(8000),
     __metadata("design:type", String)
 ], ChatHistoryItemDto.prototype, "content", void 0);
 class SendMessageDto {
@@ -44,6 +47,7 @@ __decorate([
     }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsUUID)(),
     __metadata("design:type", String)
 ], SendMessageDto.prototype, "sessionId", void 0);
 __decorate([
@@ -53,6 +57,7 @@ __decorate([
     }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.ArrayMaxSize)(20),
     __metadata("design:type", Array)
 ], SendMessageDto.prototype, "history", void 0);
 //# sourceMappingURL=send-message.dto.js.map

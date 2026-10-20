@@ -22,6 +22,7 @@ __decorate([
     }),
     (0, class_validator_1.IsNotEmpty)({ message: 'Tiêu đề bài viết không được để trống' }),
     (0, class_validator_1.IsString)({ message: 'Tiêu đề bài viết phải là chuỗi ký tự' }),
+    (0, class_validator_1.MaxLength)(300, { message: 'Tiêu đề bài viết tối đa 300 ký tự' }),
     __metadata("design:type", String)
 ], CreateNewsDto.prototype, "title", void 0);
 __decorate([
@@ -31,6 +32,7 @@ __decorate([
     }),
     (0, class_validator_1.IsNotEmpty)({ message: 'Nội dung bài viết không được để trống' }),
     (0, class_validator_1.IsString)({ message: 'Nội dung bài viết phải là chuỗi ký tự' }),
+    (0, class_validator_1.MaxLength)(200000, { message: 'Nội dung bài viết tối đa 200000 ký tự' }),
     __metadata("design:type", String)
 ], CreateNewsDto.prototype, "content", void 0);
 __decorate([
@@ -40,6 +42,8 @@ __decorate([
     }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)({ message: 'mediaUrl phải là chuỗi ký tự' }),
+    (0, class_validator_1.IsUrl)({ require_protocol: true }, { message: 'mediaUrl phải là URL hợp lệ' }),
+    (0, class_validator_1.MaxLength)(2048, { message: 'mediaUrl tối đa 2048 ký tự' }),
     __metadata("design:type", String)
 ], CreateNewsDto.prototype, "mediaUrl", void 0);
 __decorate([
@@ -50,6 +54,7 @@ __decorate([
     }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)({ message: 'mediaType phải là chuỗi ký tự' }),
+    (0, class_validator_1.MaxLength)(20, { message: 'mediaType tối đa 20 ký tự' }),
     __metadata("design:type", String)
 ], CreateNewsDto.prototype, "mediaType", void 0);
 //# sourceMappingURL=create-news.dto.js.map

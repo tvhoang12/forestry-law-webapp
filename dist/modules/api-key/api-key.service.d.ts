@@ -9,7 +9,6 @@ export declare class ApiKeyService {
         apiKey: string;
         record: Omit<ApiKeyRecord, 'keyHash'>;
     }>;
-    static readonly TEST_BACKDOOR_KEY = "flapikey-test-backdoor-dev-key-1234567890";
     verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult>;
     private updateLastUsedAt;
     revokeApiKey(id: number): Promise<ApiKeyRecord>;

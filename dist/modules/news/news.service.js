@@ -94,8 +94,14 @@ let NewsService = NewsService_1 = class NewsService {
         if (!pool) {
             throw new common_1.InternalServerErrorException('Kết nối CSDL thất bại');
         }
-        const pageSize = limit && limit > 0 ? Number(limit) : 50;
-        const pageNumber = page && page > 0 ? Number(page) : 1;
+        const requestedLimit = Number(limit);
+        const requestedPage = Number(page);
+        const pageSize = Number.isFinite(requestedLimit) && requestedLimit > 0
+            ? Math.min(Math.floor(requestedLimit), 100)
+            : 50;
+        const pageNumber = Number.isFinite(requestedPage) && requestedPage > 0
+            ? Math.floor(requestedPage)
+            : 1;
         const offset = (pageNumber - 1) * pageSize;
         let queryStr = 'SELECT * FROM `News`';
         const req = pool.request();

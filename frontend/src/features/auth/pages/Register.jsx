@@ -23,7 +23,9 @@ export default function Register() {
     setLoading(true);
     setError("");
     try {
-      await signup(form);
+      if (form.password !== form.reCheckPassword) throw new Error("Mật khẩu nhập lại chưa khớp.");
+      const { reCheckPassword, ...payload } = form;
+      await signup(payload);
       nav("/login?registered=1");
     } catch (e) {
       setError(e.message);

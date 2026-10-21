@@ -5,6 +5,7 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
+import AdminApiKeys from "./pages/AdminApiKeys";
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -73,6 +74,7 @@ function AppShell() {
           <Route path="/admin" element={<AdminGuard roles={["admin"]}><AdminPortal /></AdminGuard>} />
           <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
           <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
+          <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

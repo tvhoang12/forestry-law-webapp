@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getDocumentById } from "../api/documentsApi";
+import { getDocumentById, getDownloadUrl } from "../api/documentsApi";
 const title = (x) =>
   x?.title || x?.name || x?.documentName || x?.tenVanBan || "Văn bản pháp luật";
 const desc = (x) =>
@@ -50,7 +50,7 @@ export default function DocumentDetail() {
         </div>
       </div>
     );
-  const url = item.fileUrl || item.url || null;
+  const url = item.fileUrl || item.pdfUrl || item.url || getDownloadUrl(id);
   return (
     <div className="page">
       <div className="container detail-grid">

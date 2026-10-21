@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { sendMessage } from "../api/chatbotApi";
+import { sendMessage, getChatSessions, createChatSession, getChatSession, deleteChatSession, updateChatSession } from "../api/chatbotApi";
 import Icon from "../../../components/Icon";
 import { useSearchParams } from "react-router-dom";
 
@@ -94,23 +94,98 @@ export default function Chatbot() {
   const visibleChats = useMemo(() => chats.filter((c) => c.title.toLowerCase().includes(search.toLowerCase())).slice(0, 20), [chats, search]);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(chats)); }, [chats]);
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token || token.startsWith("demo-")) return;
+    let alive = true;
+    getChatSessions().then((response) => {
+      const source = response?.data ?? response;
+      const records = Array.isArray(source) ? source : source?.items || source?.sessions || source?.results || source?.data || [];
+      if (!alive || !Array.isArray(records) || !records.length) return;
+      const remoteChats = records.map((session) => ({
+        id: String(session.id || session._id || session.sessionId || ""),
+        title: session.title || session.name || "Cuộc trò chuyện mới",
+        updatedAt: new Date(session.updatedAt || session.updated_at || session.createdAt || Date.now()).getTime(),
+        messages: (session.messages || session.history || []).map((message) => ({
+          role: String(message.role || message.sender || "user").toLowerCase().includes("assistant") || String(message.role || message.sender || "").toLowerCase().includes("bot") ? "assistant" : "user",
+          text: message.text || message.content || message.message || "",
+          sources: message.sources || [],
+        })),
+        remote: true,
+      })).filter((chat) => chat.id);
+      if (remoteChats.length) {
+        setChats((localChats) => {
+          const localOnly = localChats.filter((chat) => !remoteChats.some((remote) => remote.id === chat.id));
+          return [...remoteChats, ...localOnly];
+        });
+        setActiveId((current) => current || remoteChats[0].id);
+      }
+    }).catch(() => { /* Local history remains available when session API is unavailable. */ });
+    return () => { alive = false; };
+  }, []);
   useEffect(() => { localStorage.setItem(THEME_KEY, theme); }, [theme]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
-  const createChat = () => { const chat = makeChat(); setChats((prev) => [chat, ...prev]); setActiveId(chat.id); setInput(""); setMobileSidebar(false); setTimeout(() => textareaRef.current?.focus(), 50); };
-  const selectChat = (id) => { setActiveId(id); setMobileSidebar(false); setInput(""); };
-  const deleteChat = (id) => { setChats((prev) => prev.filter((c) => c.id !== id)); if (id === activeId) setActiveId(chats.find((c) => c.id !== id)?.id || null); };
+  const createChat = async () => {
+    const token = localStorage.getItem("token");
+    let chat = makeChat();
+    if (token && !token.startsWith("demo-")) {
+      try {
+        const response = await createChatSession({ title: chat.title });
+        const session = response?.data || response?.session || response;
+        const remoteId = session?.id || session?._id || session?.sessionId;
+        if (remoteId) chat = { ...chat, id: String(remoteId), title: session.title || chat.title, remote: true };
+      } catch { /* Allow local-only chat if session creation is not available. */ }
+    }
+    setChats((prev) => [chat, ...prev]); setActiveId(chat.id); setInput(""); setMobileSidebar(false); setTimeout(() => textareaRef.current?.focus(), 50);
+  };
+  const selectChat = async (id) => {
+    setActiveId(id); setMobileSidebar(false); setInput("");
+    const selected = chats.find((chat) => chat.id === id);
+    if (selected?.remote) {
+      try {
+        const response = await getChatSession(id);
+        const session = response?.data || response?.session || response;
+        const history = session?.messages || session?.history || session?.chatHistory;
+        if (Array.isArray(history)) updateChat(id, (chat) => ({ ...chat, title: session.title || chat.title, messages: history.map((message) => ({ role: String(message.role || message.sender || "user").toLowerCase().includes("assistant") || String(message.role || message.sender || "").toLowerCase().includes("bot") ? "assistant" : "user", text: message.text || message.content || message.message || "", sources: message.sources || [] })) }));
+      } catch { /* Keep the history already shown locally. */ }
+    }
+  };
+  const deleteChat = async (id) => {
+    const chat = chats.find((item) => item.id === id);
+    if (chat?.remote) {
+      try { await deleteChatSession(id); } catch (error) { window.alert(`Không thể xóa phiên chat trên máy chủ: ${error.message}`); return; }
+    }
+    setChats((prev) => prev.filter((c) => c.id !== id)); if (id === activeId) setActiveId(chats.find((c) => c.id !== id)?.id || null);
+  };
   const updateChat = (id, updater) => setChats((prev) => prev.map((c) => c.id === id ? updater(c) : c));
 
   const submit = async (e, preset) => {
     e?.preventDefault(); const text = (preset ?? input).trim(); if (!text || loading) return;
     let chatId = activeId;
-    if (!chatId) { const chat = makeChat(); chat.title = text.slice(0, 42); chat.messages = [{ role: "user", text }]; setChats((prev) => [chat, ...prev]); setActiveId(chat.id); chatId = chat.id; }
-    else updateChat(chatId, (c) => ({ ...c, title: c.messages.length ? c.title : text.slice(0, 42), updatedAt: Date.now(), messages: [...c.messages, { role: "user", text }] }));
+    let createdRemoteSession = false;
+    if (!chatId) {
+      let chat = { ...makeChat(), title: text.slice(0, 42), messages: [{ role: "user", text }] };
+      const token = localStorage.getItem("token");
+      if (token && !token.startsWith("demo-")) {
+        try {
+          const response = await createChatSession({ title: text.slice(0, 60) });
+          const session = response?.data || response?.session || response;
+          const remoteId = session?.id || session?._id || session?.sessionId;
+          if (remoteId) { chat = { ...chat, id: String(remoteId), remote: true }; createdRemoteSession = true; }
+        } catch { /* Continue with local-only session if backend session creation fails. */ }
+      }
+      setChats((prev) => [chat, ...prev]); setActiveId(chat.id); chatId = chat.id;
+    } else updateChat(chatId, (c) => ({ ...c, title: c.messages.length ? c.title : text.slice(0, 42), updatedAt: Date.now(), messages: [...c.messages, { role: "user", text }] }));
     setInput(""); setLoading(true);
     try {
-      const r = await sendMessage(text, { mode, documentContext });
+      const currentChat = chats.find((chat) => chat.id === chatId);
+      const r = await sendMessage(text, { mode, documentContext, sessionId: currentChat?.remote || createdRemoteSession ? chatId : undefined });
       updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", text: extractResponse(r), sources: extractSources(r) }] }));
+      const updatedChat = chats.find((chat) => chat.id === chatId);
+      if ((updatedChat?.remote || createdRemoteSession) && (!updatedChat?.messages.length || updatedChat?.title === "Cuộc trò chuyện mới")) {
+        updateChatSession(chatId, { title: text.slice(0, 60) }).catch(() => {});
+      }
     } catch (err) {
       updateChat(chatId, (c) => ({ ...c, updatedAt: Date.now(), messages: [...c.messages, { role: "assistant", error: true, retryText: text, text: `Không thể kết nối với trợ lý AI. ${err?.message || "Vui lòng thử lại sau."}` }] }));
     } finally { setLoading(false); }

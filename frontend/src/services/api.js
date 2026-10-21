@@ -58,8 +58,22 @@ const api = {
     request(path, { ...options, method: "POST", body: JSON.stringify(body) }),
   put: (path, body, options = {}) =>
     request(path, { ...options, method: "PUT", body: JSON.stringify(body) }),
+  patch: (path, body, options = {}) =>
+    request(path, { ...options, method: "PATCH", body: JSON.stringify(body) }),
   delete: (path, options = {}) =>
     request(path, { ...options, method: "DELETE" }),
+  // Health is documented at /health (outside the /api prefix).
+  getRoot: async (path, options = {}) => {
+    const headers = new Headers(options.headers || {});
+    const token = localStorage.getItem("token");
+    if (token && !token.startsWith("demo-")) headers.set("Authorization", `Bearer ${token}`);
+    const response = await fetch(path, { ...options, method: "GET", headers });
+    const text = await response.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!response.ok) throw new Error(data?.message || data?.error || `HTTP ${response.status}`);
+    return data;
+  },
 };
 
 export default api;

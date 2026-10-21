@@ -1,3 +1,4 @@
+import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
@@ -62,7 +63,7 @@ export default function AdminDashboard({ mode = "news" }) {
     persistCategories(next); setMsg("Đã cập nhật trạng thái danh mục."); setError("");
   };
 
-  const logout = () => { localStorage.removeItem("token"); localStorage.removeItem("user"); navigate("/admin/login", { replace: true }); };
+  const logout = async () => { try { await signout(); } catch {} localStorage.removeItem("token"); localStorage.removeItem("user"); navigate("/admin/login", { replace: true }); };
   const resetNews = () => { setForm(emptyNews); setEditing(null); };
   const resetUser = () => { setUserForm(emptyUser); setEditingUser(null); };
 
@@ -105,6 +106,7 @@ export default function AdminDashboard({ mode = "news" }) {
         {me?.role === "admin" && <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>}
         <Link className={`admin-side-link ${!isAccounts ? "active" : ""}`} to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
         {me?.role === "admin" && <Link className={`admin-side-link ${isAccounts ? "active" : ""}`} to="/admin/accounts"><Icon name="user" size={17} /> Tài khoản</Link>}
+        {me?.role === "admin" && <Link className="admin-side-link" to="/admin/api-keys"><Icon name="key" size={17} /> Quản lý API key</Link>}
         <div className="admin-side-label">TÀI KHOẢN</div>
         <div className="admin-side-user"><Icon name="shield" size={16} /><div><b>{me?.role === "admin" ? "Admin" : "Luật sư"}</b><small>{me?.username}</small></div></div>
         <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={17} /> Đăng xuất</button>

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import Icon from "../../../components/Icon";
-import { signin } from "../api/authApi";
+import { signin, signout } from "../api/authApi";
 
 const DEMO_ACCOUNTS = [
   { username: "admin", password: "admin123", role: "admin", id: "demo-admin", firstName: "Quản trị", lastName: "viên" },
@@ -28,8 +28,9 @@ export default function AdminLogin() {
     setLoading(true);
     try {
       const response = await signin({ username: form.username.trim(), password: form.password });
-      const token = response?.token || response?.access_token || response?.data?.token || response?.data?.access_token;
-      const user = response?.user || response?.data?.user || response?.data || {};
+      const result = response?.data || response;
+      const token = result?.token || result?.access_token || result?.accessToken || result?.data?.token || result?.data?.access_token;
+      const user = result?.user || result?.profile || result?.data?.user || result?.data?.profile || result?.data || {};
       const role = String(user.role || user.roleName || user.userRole || "").toLowerCase();
       if (!token) throw new Error("API đăng nhập không trả về token hợp lệ.");
       if (!["admin", "lawyer"].includes(role)) throw new Error("Tài khoản này không có quyền truy cập khu vực quản trị.");

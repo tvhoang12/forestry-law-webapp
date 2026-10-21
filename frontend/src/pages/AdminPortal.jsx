@@ -1,8 +1,10 @@
+import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { getNews } from "../features/news/api/newsApi";
 import { getUsers } from "../features/user/api/userApi";
+import { getSystemHealth } from "../services/appApi";
 
 const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
 
@@ -67,6 +69,8 @@ export default function AdminPortal() {
   const [users, setUsers] = useState([]);
   const [visits, setVisits] = useState(readVisits());
   const [period, setPeriod] = useState("7days");
+  const [systemHealth, setSystemHealth] = useState(null);
+  const [healthError, setHealthError] = useState("");
   const me = getUser();
 
   useEffect(() => {
@@ -75,6 +79,7 @@ export default function AdminPortal() {
       if (b.status === "fulfilled") setUsers(arr(b.value));
     });
     setVisits(readVisits());
+    getSystemHealth().then(setSystemHealth).catch((error) => setHealthError(error.message || "Không lấy được trạng thái hệ thống."));
   }, []);
 
   const chart = useMemo(() => buildChart(period, visits.daily), [period, visits.daily]);
@@ -91,7 +96,8 @@ export default function AdminPortal() {
   const areaPath = points.length ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} 228 L ${points[0].x.toFixed(1)} 228 Z` : "";
   const visibleLabels = chart.length <= 8 ? chart : chart.filter((_, i) => i % Math.ceil(chart.length / 7) === 0 || i === chart.length - 1);
 
-  const logout = () => {
+  const logout = async () => {
+    try { await signout(); } catch { /* Clear the local session even if the API is unavailable. */ }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/admin/login", { replace: true });
@@ -114,6 +120,7 @@ export default function AdminPortal() {
         <Link className="admin-side-link active" to="/admin"><Icon name="home" size={18} /> <span>Tổng quan</span></Link>
         <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={18} /> <span>Quản lý bài báo</span><Icon name="chevron" size={14} /></Link>
         <Link className="admin-side-link" to="/admin/accounts"><Icon name="user" size={18} /> <span>Tài khoản</span><Icon name="chevron" size={14} /></Link>
+        <Link className="admin-side-link" to="/admin/api-keys"><Icon name="key" size={18} /> <span>Quản lý API key</span><Icon name="chevron" size={14} /></Link>
 
         <div className="admin-sidebar-spacer" />
         <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={19} /> <span>Đăng xuất</span></button>
@@ -129,6 +136,10 @@ export default function AdminPortal() {
           <div className="admin-profile"><span className="admin-profile-dot"><Icon name="user" size={15} /></span>{me?.username || "admin"}<Icon name="chevron" size={13} /></div>
         </header>
 
+        <section className="admin-dashboard-head">
+          <div><span className="admin-section-icon"><Icon name="shield" size={20} /></span><div><h2>Trạng thái backend</h2><p>{healthError ? `Chưa kiểm tra được: ${healthError}` : systemHealth ? "API health đã phản hồi" : "Đang kiểm tra kết nối API…"}</p></div></div>
+          <span className="admin-demo-badge">{healthError ? "Chưa xác minh" : systemHealth ? "Đã phản hồi" : "Đang kiểm tra"}</span>
+        </section>
         <section className="admin-dashboard-head">
           <div><span className="admin-section-icon"><Icon name="panel" size={20} /></span><div><h2>Tổng quan hệ thống</h2><p>Cập nhật số liệu theo thời gian thực</p></div></div>
           <div className="admin-period-control"><Icon name="calendar" size={16} /><span>Tháng này (01/{String(new Date().getMonth() + 1).padStart(2, "0")} - {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()}/{String(new Date().getMonth() + 1).padStart(2, "0")})</span><Icon name="chevron" size={13} /></div>

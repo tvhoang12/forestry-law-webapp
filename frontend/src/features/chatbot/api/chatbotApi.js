@@ -8,7 +8,12 @@ export const sendMessage = (message, options = {}) => {
     documentContext ? `[Văn bản liên quan: ${documentContext}]` : "",
     String(message || "").trim(),
   ].filter(Boolean).join("\n\n");
-  return api.post("/chatbot/message", { message: prompt });
+  return api.post("/chatbot/message", { message: prompt, ...(options.sessionId ? { sessionId: options.sessionId } : {}) });
 };
 
 export const getAiHealth = () => api.get("/chatbot/health");
+export const getChatSessions = () => api.get("/chatbot/sessions");
+export const createChatSession = (payload) => api.post("/chatbot/sessions", payload);
+export const getChatSession = (id) => api.get(`/chatbot/sessions/${encodeURIComponent(id)}`);
+export const deleteChatSession = (id) => api.delete(`/chatbot/sessions/${encodeURIComponent(id)}`);
+export const updateChatSession = (id, payload) => api.patch(`/chatbot/sessions/${encodeURIComponent(id)}`, payload);

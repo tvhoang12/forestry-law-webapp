@@ -6,7 +6,6 @@ import { DatabaseModule } from './core/database/database.module';
 import { RedisModule } from './core/redis/redis.module';
 import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { NewsModule } from './modules/news/news.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
@@ -20,7 +19,6 @@ import { AiExceptionFilter } from './common/filters/ai-exception.filter';
     RedisModule,
     UserModule,
     AuthModule,
-    AppointmentsModule,
     NewsModule,
     DocumentsModule,
     ChatbotModule,

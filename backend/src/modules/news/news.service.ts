@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  InternalServerErrorException,
-  Logger,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { sql, poolPromise } from '../../core/database/database.provider';
@@ -16,23 +10,13 @@ export class NewsService implements OnModuleInit {
   private readonly logger = new Logger(NewsService.name);
   private tablesInitialized = false;
 
-  async onModuleInit() {
-    await this.ensureTablesAndSeed();
-  }
+  async onModuleInit() { await this.ensureTablesAndSeed(); }
 
-  /**
-   * Đảm bảo bảng News tồn tại trong CSDL và tự động seed dữ liệu nếu bảng rỗng.
-   */
-  public async ensureTablesAndSeed(): Promise<void> {
+  async ensureTablesAndSeed(): Promise<void> {
     if (this.tablesInitialized) return;
     try {
       const pool = await poolPromise;
-      if (!pool) {
-        this.logger.warn('Database pool chưa sẵn sàng để khởi tạo bảng News');
-        return;
-      }
-
-      // 1. Tạo bảng News nếu chưa tồn tại
+      if (!pool) return;
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`News\` (
           \`id\` INT AUTO_INCREMENT PRIMARY KEY,
@@ -40,290 +24,83 @@ export class NewsService implements OnModuleInit {
           \`content\` LONGTEXT NOT NULL,
           \`mediaUrl\` VARCHAR(1000) NULL,
           \`mediaType\` VARCHAR(50) NULL DEFAULT 'image',
+          \`categoryName\` VARCHAR(150) NULL,
           \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           \`updatedAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           INDEX \`IX_News_createdAt\` (\`createdAt\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
-
+      await pool.request().query('ALTER TABLE `News` ADD COLUMN IF NOT EXISTS `categoryName` VARCHAR(150) NULL');
       this.tablesInitialized = true;
-      this.logger.log('✅ Bảng News đã được kiểm tra / khởi tạo thành công.');
-
-      // 2. Kiểm tra số lượng bản ghi, nếu bảng rỗng (0 bản ghi) thì tự động seed
       const countResult = await pool.request().query('SELECT COUNT(*) as total FROM `News`');
-      const total = countResult.recordset?.[0]?.total || 0;
-
-      if (Number(total) === 0) {
-        this.logger.log('🌱 Bảng News đang rỗng. Đang tự động nạp dữ liệu tin tức mẫu...');
-        await this.seedInitialNews();
-      }
-    } catch (err: any) {
-      this.logger.error(`Lỗi khi khởi tạo / seed bảng News: ${err.message}`);
-    }
+      if (Number(countResult.recordset?.[0]?.total || 0) === 0) await this.seedInitialNews();
+    } catch (error: any) { this.logger.error(`Lỗi khởi tạo bảng News: ${error.message}`); }
   }
 
-  /**
-   * Đọc tệp news-seed.json và nạp dữ liệu ban đầu vào MySQL
-   */
-  public async seedInitialNews(): Promise<number> {
-    const candidatePaths = [
-      path.join(__dirname, '../../data/news-seed.json'),
-      path.join(__dirname, '../data/news-seed.json'),
-      path.join(process.cwd(), 'src/data/news-seed.json'),
-      path.join(process.cwd(), 'backend/src/data/news-seed.json'),
-      path.join(process.cwd(), 'data/news-seed.json'),
-    ];
-
-    let rawData = '';
-    let seedFilePath = '';
-    for (const p of candidatePaths) {
-      if (fs.existsSync(p)) {
-        rawData = fs.readFileSync(p, 'utf-8');
-        seedFilePath = p;
-        break;
-      }
-    }
-
-    if (!rawData) {
-      this.logger.warn('Không tìm thấy tệp news-seed.json để tự động nạp dữ liệu.');
-      return 0;
-    }
-
+  async seedInitialNews(): Promise<number> {
+    const candidates = [path.join(__dirname, '../../data/news-seed.json'), path.join(process.cwd(), 'src/data/news-seed.json'), path.join(process.cwd(), 'backend/src/data/news-seed.json')];
+    const filePath = candidates.find((candidate) => fs.existsSync(candidate));
+    if (!filePath) return 0;
     try {
-      const items: CreateNewsDto[] = JSON.parse(rawData);
-      if (!Array.isArray(items) || items.length === 0) {
-        return 0;
-      }
-
+      const items: CreateNewsDto[] = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
       await this.bulkCreate(items);
-      this.logger.log(`🎉 Đã tự động nạp ${items.length} bài viết tin tức từ ${seedFilePath} vào MySQL!`);
       return items.length;
-    } catch (e: any) {
-      this.logger.error(`Lỗi phân tích tệp seed news: ${e.message}`);
-      return 0;
-    }
+    } catch (error: any) { this.logger.error(`Lỗi seed News: ${error.message}`); return 0; }
   }
 
-  /**
-   * Lấy danh sách tất cả tin tức (hỗ trợ tìm kiếm theo từ khóa và sắp xếp mới nhất)
-   */
   async findAll(search?: string, limit?: number, page?: number) {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
-
-    const requestedLimit = Number(limit);
-    const requestedPage = Number(page);
-    const pageSize = Number.isFinite(requestedLimit) && requestedLimit > 0
-      ? Math.min(Math.floor(requestedLimit), 100)
-      : 50;
-    const pageNumber = Number.isFinite(requestedPage) && requestedPage > 0
-      ? Math.floor(requestedPage)
-      : 1;
-    const offset = (pageNumber - 1) * pageSize;
-
-    let queryStr = 'SELECT * FROM `News`';
-    const req = pool.request();
-
-    if (search && search.trim()) {
-      queryStr += ' WHERE `title` LIKE @search OR `content` LIKE @search';
-      req.input('search', sql.NVarChar, `%${search.trim()}%`);
-    }
-
-    queryStr += ` ORDER BY \`createdAt\` DESC LIMIT ${pageSize} OFFSET ${offset}`;
-
-    const result = await req.query(queryStr);
-
-    return {
-      message: 'Lấy danh sách tin tức thành công',
-      data: result.recordset,
-      page: pageNumber,
-      limit: pageSize,
-    };
+    const pool = await this.getPool();
+    const pageSize = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.min(Math.floor(Number(limit)), 100) : 50;
+    const pageNumber = Number.isFinite(Number(page)) && Number(page) > 0 ? Math.floor(Number(page)) : 1;
+    const request = pool.request();
+    let query = 'SELECT * FROM `News`';
+    if (search?.trim()) { query += ' WHERE `title` LIKE @search OR `content` LIKE @search'; request.input('search', sql.NVarChar, `%${search.trim()}%`); }
+    query += ` ORDER BY \`createdAt\` DESC LIMIT ${pageSize} OFFSET ${(pageNumber - 1) * pageSize}`;
+    const result = await request.query(query);
+    return { message: 'Lấy danh sách tin tức thành công', data: result.recordset, page: pageNumber, limit: pageSize };
   }
 
-  /**
-   * Lấy chi tiết một bài viết tin tức theo ID
-   */
-  async findOne(id: number | string) {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
+  async findOne(id: number | string) { return { message: 'Lấy chi tiết tin tức thành công', data: await this.getById(id) }; }
 
-    const numericId = Number(id);
-    if (isNaN(numericId)) {
-      throw new NotFoundException(`ID tin tức không hợp lệ: ${id}`);
-    }
-
-    const result = await pool
-      .request()
-      .input('id', sql.Int, numericId)
-      .query('SELECT * FROM `News` WHERE `id` = @id');
-
-    if (!result.recordset || result.recordset.length === 0) {
-      throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
-    }
-
-    return {
-      message: 'Lấy chi tiết tin tức thành công',
-      data: result.recordset[0],
-    };
-  }
-
-  /**
-   * Tạo một bài viết tin tức mới
-   */
   async create(dto: CreateNewsDto) {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
-
-    const result = await pool
-      .request()
-      .input('title', sql.NVarChar, dto.title)
-      .input('content', sql.NVarChar, dto.content)
-      .input('mediaUrl', sql.NVarChar, dto.mediaUrl || null)
-      .input('mediaType', sql.NVarChar, dto.mediaType || 'image')
-      .query(`
-        INSERT INTO \`News\` (\`title\`, \`content\`, \`mediaUrl\`, \`mediaType\`, \`createdAt\`, \`updatedAt\`)
-        VALUES (@title, @content, @mediaUrl, @mediaType, NOW(), NOW())
-      `);
-
-    const createdId = result.recordset?.[0]?.id;
-
-    return {
-      message: 'Tạo bài viết tin tức thành công',
-      data: {
-        id: createdId,
-        title: dto.title,
-        content: dto.content,
-        mediaUrl: dto.mediaUrl || null,
-        mediaType: dto.mediaType || 'image',
-      },
-    };
+    const pool = await this.getPool();
+    const result = await pool.request().input('title', sql.NVarChar, dto.title).input('content', sql.NVarChar, dto.content).input('mediaUrl', sql.NVarChar, dto.mediaUrl || null).input('mediaType', sql.NVarChar, dto.mediaType || 'image').input('categoryName', sql.NVarChar, dto.categoryName || null).query('INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, NOW(), NOW())');
+    return { message: 'Tạo bài viết tin tức thành công', data: { id: result.recordset?.[0]?.id, ...dto, mediaType: dto.mediaType || 'image' } };
   }
 
-  /**
-   * Import hàng loạt (Bulk Create) danh sách bài viết tin tức vào MySQL
-   */
   async bulkCreate(items: CreateNewsDto[]) {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
-
-    if (!items || items.length === 0) {
-      return { message: 'Danh sách rỗng, không có bản ghi nào được import', count: 0 };
-    }
-
-    let insertedCount = 0;
-    for (const item of items) {
-      await pool
-        .request()
-        .input('title', sql.NVarChar, item.title)
-        .input('content', sql.NVarChar, item.content)
-        .input('mediaUrl', sql.NVarChar, item.mediaUrl || null)
-        .input('mediaType', sql.NVarChar, item.mediaType || 'image')
-        .query(`
-          INSERT INTO \`News\` (\`title\`, \`content\`, \`mediaUrl\`, \`mediaType\`, \`createdAt\`, \`updatedAt\`)
-          VALUES (@title, @content, @mediaUrl, @mediaType, NOW(), NOW())
-        `);
-      insertedCount++;
-    }
-
-    return {
-      message: `Đã import thành công ${insertedCount} bài viết tin tức vào CSDL`,
-      count: insertedCount,
-    };
+    if (!items?.length) return { message: 'Danh sách rỗng', count: 0 };
+    for (const item of items) await this.create(item);
+    return { message: `Đã import thành công ${items.length} bài viết tin tức vào CSDL`, count: items.length };
   }
 
-  /**
-   * Cập nhật thông tin bài viết tin tức
-   */
   async update(id: number | string, dto: UpdateNewsDto) {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
-
-    const numericId = Number(id);
-    if (isNaN(numericId)) {
-      throw new NotFoundException(`ID tin tức không hợp lệ: ${id}`);
-    }
-
-    // Kiểm tra tồn tại
-    const existing = await pool
-      .request()
-      .input('id', sql.Int, numericId)
-      .query('SELECT * FROM `News` WHERE `id` = @id');
-
-    if (!existing.recordset || existing.recordset.length === 0) {
-      throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
-    }
-
-    const current = existing.recordset[0];
-    const newTitle = dto.title !== undefined ? dto.title : current.title;
-    const newContent = dto.content !== undefined ? dto.content : current.content;
-    const newMediaUrl = dto.mediaUrl !== undefined ? dto.mediaUrl : current.mediaUrl;
-    const newMediaType = dto.mediaType !== undefined ? dto.mediaType : current.mediaType;
-
-    await pool
-      .request()
-      .input('id', sql.Int, numericId)
-      .input('title', sql.NVarChar, newTitle)
-      .input('content', sql.NVarChar, newContent)
-      .input('mediaUrl', sql.NVarChar, newMediaUrl)
-      .input('mediaType', sql.NVarChar, newMediaType)
-      .query(`
-        UPDATE \`News\`
-        SET \`title\` = @title,
-            \`content\` = @content,
-            \`mediaUrl\` = @mediaUrl,
-            \`mediaType\` = @mediaType,
-            \`updatedAt\` = NOW()
-        WHERE \`id\` = @id
-      `);
-
-    return {
-      message: `Cập nhật bài viết tin tức #${id} thành công`,
-      data: {
-        id: numericId,
-        title: newTitle,
-        content: newContent,
-        mediaUrl: newMediaUrl,
-        mediaType: newMediaType,
-      },
-    };
+    const current = await this.getById(id);
+    const pool = await this.getPool();
+    const values = { title: dto.title ?? current.title, content: dto.content ?? current.content, mediaUrl: dto.mediaUrl ?? current.mediaUrl, mediaType: dto.mediaType ?? current.mediaType, categoryName: dto.categoryName ?? current.categoryName };
+    await pool.request().input('id', sql.Int, Number(id)).input('title', sql.NVarChar, values.title).input('content', sql.NVarChar, values.content).input('mediaUrl', sql.NVarChar, values.mediaUrl).input('mediaType', sql.NVarChar, values.mediaType).input('categoryName', sql.NVarChar, values.categoryName).query('UPDATE `News` SET `title` = @title, `content` = @content, `mediaUrl` = @mediaUrl, `mediaType` = @mediaType, `categoryName` = @categoryName, `updatedAt` = NOW() WHERE `id` = @id');
+    return { message: `Cập nhật bài viết tin tức #${id} thành công`, data: { id: Number(id), ...values } };
   }
 
-  /**
-   * Xóa bài viết tin tức theo ID
-   */
   async remove(id: number | string) {
+    const pool = await this.getPool();
+    const result = await pool.request().input('id', sql.Int, Number(id)).query('DELETE FROM `News` WHERE `id` = @id');
+    if (!result.rowsAffected?.[0]) throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
+    return { message: `Xóa bài viết tin tức #${id} thành công` };
+  }
+
+  private async getPool() {
     const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    }
+    if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
+    return pool;
+  }
 
+  private async getById(id: number | string) {
     const numericId = Number(id);
-    if (isNaN(numericId)) {
-      throw new NotFoundException(`ID tin tức không hợp lệ: ${id}`);
-    }
-
-    const result = await pool
-      .request()
-      .input('id', sql.Int, numericId)
-      .query('DELETE FROM \`News\` WHERE \`id\` = @id');
-
-    if (result.rowsAffected?.[0] === 0) {
-      throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
-    }
-
-    return {
-      message: `Xóa bài viết tin tức #${id} thành công`,
-    };
+    if (!Number.isInteger(numericId) || numericId <= 0) throw new NotFoundException(`ID tin tức không hợp lệ: ${id}`);
+    const pool = await this.getPool();
+    const result = await pool.request().input('id', sql.Int, numericId).query('SELECT * FROM `News` WHERE `id` = @id');
+    if (!result.recordset?.[0]) throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
+    return result.recordset[0];
   }
 }

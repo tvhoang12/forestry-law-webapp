@@ -66,7 +66,6 @@ function getUser() {
 export default function AdminPortal() {
   const navigate = useNavigate();
   const [news, setNews] = useState([]);
-  const [users, setUsers] = useState([]);
   const [visits, setVisits] = useState(readVisits());
   const [period, setPeriod] = useState("7days");
   const [systemHealth, setSystemHealth] = useState(null);
@@ -74,9 +73,8 @@ export default function AdminPortal() {
   const me = getUser();
 
   useEffect(() => {
-    Promise.allSettled([getNews(), getUsers()]).then(([a, b]) => {
+    Promise.allSettled([getNews()]).then(([a]) => {
       if (a.status === "fulfilled") setNews(arr(a.value));
-      if (b.status === "fulfilled") setUsers(arr(b.value));
     });
     setVisits(readVisits());
     getSystemHealth().then(setSystemHealth).catch((error) => setHealthError(error.message || "Không lấy được trạng thái hệ thống."));
@@ -86,10 +84,6 @@ export default function AdminPortal() {
   const points = useMemo(() => makeLinePoints(chart), [chart]);
   const max = Math.max(...chart.map((x) => x.value), 1);
   const totalPeriod = chart.reduce((sum, x) => sum + x.value, 0);
-  const userCount = users.length;
-  const adminCount = users.filter((x) => String(x.role || "").toLowerCase() === "admin").length;
-  const lawyerCount = users.filter((x) => String(x.role || "").toLowerCase() === "lawyer").length;
-  const customerCount = Math.max(userCount - adminCount - lawyerCount, 0);
   const periodLabel = period === "today" ? "Hôm nay" : period === "7days" ? "7 ngày" : "Tháng này";
 
   const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
@@ -146,7 +140,6 @@ export default function AdminPortal() {
         </section>
 
         <section className="admin-stats admin-stats-three">
-          <div className="admin-stat-card stat-green"><span className="admin-stat-icon"><Icon name="user" size={21} /></span><div><small>SỐ LƯỢNG NGƯỜI DÙNG</small><strong>{userCount.toLocaleString("vi-VN")}</strong><span>Tổng tài khoản trong hệ thống</span></div><Icon name="user" size={38} /></div>
           <div className="admin-stat-card stat-blue"><span className="admin-stat-icon"><Icon name="newspaper" size={21} /></span><div><small>TỔNG BÀI BÁO</small><strong>{news.length.toLocaleString("vi-VN")}</strong><span>Nội dung đang có trên cổng tin</span></div><Icon name="newspaper" size={38} /></div>
           <div className="admin-stat-card stat-purple"><span className="admin-stat-icon"><Icon name="panel" size={21} /></span><div><small>LƯỢT XEM</small><strong>{visits.total.toLocaleString("vi-VN")}</strong><span>Dữ liệu demo phía FE</span></div><Icon name="panel" size={38} /></div>
         </section>
@@ -181,28 +174,14 @@ export default function AdminPortal() {
         </section>
 
         <section className="admin-dashboard-grid-bottom">
-          <div className="admin-panel distribution-panel">
-            <div className="admin-panel-head"><div className="panel-title"><span className="mini-icon"><Icon name="user" size={16} /></span><div><span className="eyebrow dark">NGƯỜI DÙNG</span><h2>Phân bố người dùng</h2></div></div></div>
-            <div className="donut-area">
-              <div className="donut" style={{ "--customer": `${customerCount}`, "--lawyer": `${lawyerCount}`, "--admin": `${adminCount}`, "--total": `${Math.max(userCount, 1)}` }}><div><strong>{userCount.toLocaleString("vi-VN")}</strong><span>người dùng</span></div></div>
-              <div className="donut-legend">
-                <div><i className="dot dot-customer" /><span>Người dùng thường</span><b>{customerCount.toLocaleString("vi-VN")}</b><small>{userCount ? ((customerCount / userCount) * 100).toFixed(1) : "0.0"}%</small></div>
-                <div><i className="dot dot-lawyer" /><span>Luật sư</span><b>{lawyerCount.toLocaleString("vi-VN")}</b><small>{userCount ? ((lawyerCount / userCount) * 100).toFixed(1) : "0.0"}%</small></div>
-                <div><i className="dot dot-admin" /><span>Admin</span><b>{adminCount.toLocaleString("vi-VN")}</b><small>{userCount ? ((adminCount / userCount) * 100).toFixed(1) : "0.0"}%</small></div>
-              </div>
-            </div>
-          </div>
-
           <div className="admin-panel activity-panel">
             <div className="admin-panel-head"><div className="panel-title"><span className="mini-icon"><Icon name="clock" size={16} /></span><div><span className="eyebrow dark">HOẠT ĐỘNG</span><h2>Hoạt động gần đây</h2></div></div></div>
             <div className="activity-table">
               <div className="activity-row activity-head"><span>Thời gian</span><span>Hành động</span><span>Tài khoản</span><span>Chi tiết</span></div>
               <div className="activity-row"><span>Hôm nay</span><span>Đăng nhập</span><b className="activity-pill admin-pill">admin</b><span>Đăng nhập thành công</span></div>
-              <div className="activity-row"><span>Hôm nay</span><span>Thêm bài báo</span><b className="activity-pill lawyer-pill">lawyer</b><span>Cập nhật nội dung bài viết</span></div>
-              <div className="activity-row"><span>Hôm nay</span><span>Tạo tài khoản</span><b className="activity-pill admin-pill">admin</b><span>Tạo tài khoản nội bộ</span></div>
-              <div className="activity-row"><span>Hôm nay</span><span>Sửa bài báo</span><b className="activity-pill lawyer-pill">lawyer</b><span>Chỉnh sửa bài viết</span></div>
+              <div className="activity-row"><span>Hôm nay</span><span>Quản lý bài báo</span><b className="activity-pill admin-pill">admin</b><span>Cập nhật nội dung bài viết</span></div>
             </div>
-            <small className="activity-note">* Nhật ký hoạt động hiện là dữ liệu mô phỏng phía FE, chờ BE cung cấp API thống kê.</small>
+            <small className="activity-note">* Nhật ký hoạt động sẽ được nối API khi backend cung cấp thống kê.</small>
           </div>
         </section>
 

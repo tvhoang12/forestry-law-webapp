@@ -12,13 +12,8 @@ export default function Login() {
     setLoading(true);
     setError("");
     try {
-      const response = await signin(form);
-      const r = response?.data || response;
-      const token = r?.token || r?.access_token || r?.accessToken || r?.data?.token || r?.data?.access_token;
-      const user = r?.user || r?.profile || r?.data?.user || r?.data?.profile || {};
-      if (!token) throw new Error("API đăng nhập không trả về token. Kiểm tra response của endpoint /api/user/login.");
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(user));
+      const r = await signin(form);
+      localStorage.setItem("user", JSON.stringify(r.user || {}));
       nav("/");
     } catch (e) {
       setError(e.message);

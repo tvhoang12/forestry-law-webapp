@@ -90,3 +90,17 @@ feat(fe): integrate RAG chatbot interface
 fix(be): correct SQL pool connection timeout
 
 docs: update development setup guide
+
+V. CẤU TRÚC ADMIN HIỆN TẠI
+
+Khu vực admin chỉ chạy ba màn hình:
+
+- `frontend/src/pages/AdminPortal.jsx`: dashboard tổng quan.
+- `frontend/src/pages/AdminDashboard.jsx`: CRUD bài báo.
+- `frontend/src/pages/AdminDocuments.jsx`: CRUD văn bản pháp luật.
+
+Backend bảo vệ các thao tác ghi của News và LegalDocuments bằng `AdminAuthGuard`. Guard đọc JWT từ HTTP-only cookie và chỉ chấp nhận tài khoản có `id` trùng `ADMIN_USER_ID`, đồng thời có `role = 'admin'` trong MySQL.
+
+Module và source appointments được giữ lại để nghiên cứu, nhưng không được import trong `AppModule`, không đăng ký route backend/frontend và không xuất hiện trong Navbar/Footer.
+
+Documents được lưu trong bảng MySQL `LegalDocuments`; categories của News được lưu trong cột `categoryName`.

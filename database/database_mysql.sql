@@ -1,12 +1,7 @@
--- ============================================================
--- MySQL Database Schema for Forestry Law Web App
--- Database Name: ForestryLawDB
--- ============================================================
 
 CREATE DATABASE IF NOT EXISTS ForestryLawDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE ForestryLawDB;
 
--- 1. Users Table
 CREATE TABLE IF NOT EXISTS Users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
@@ -20,18 +15,17 @@ CREATE TABLE IF NOT EXISTS Users (
     updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- 2. News Table
 CREATE TABLE IF NOT EXISTS News (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
     content LONGTEXT NOT NULL,
     mediaUrl VARCHAR(1000) NULL,
     mediaType VARCHAR(50) NULL,
+    categoryName VARCHAR(150) NULL,
     createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- 3. Legal Documents Table
 CREATE TABLE IF NOT EXISTS LegalDocuments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(255) NOT NULL,
@@ -44,7 +38,6 @@ CREATE TABLE IF NOT EXISTS LegalDocuments (
     updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- 4. Appointments Table
 CREATE TABLE IF NOT EXISTS Appointments (
     id INT AUTO_INCREMENT PRIMARY KEY,
     userId INT NULL,
@@ -61,7 +54,6 @@ CREATE TABLE IF NOT EXISTS Appointments (
     FOREIGN KEY (lawyerId) REFERENCES Users(id) ON DELETE SET NULL
 );
 
--- 5. Subscriptions Table
 CREATE TABLE IF NOT EXISTS Subscriptions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     userId INT NOT NULL,
@@ -75,7 +67,6 @@ CREATE TABLE IF NOT EXISTS Subscriptions (
     FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE
 );
 
--- 6. UsageLogs Table
 CREATE TABLE IF NOT EXISTS UsageLogs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     userId INT NOT NULL,
@@ -87,7 +78,6 @@ CREATE TABLE IF NOT EXISTS UsageLogs (
     FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE
 );
 
--- 7. ApiKeys Table
 CREATE TABLE IF NOT EXISTS ApiKeys (
     id INT AUTO_INCREMENT PRIMARY KEY,
     developerId INT NOT NULL,
@@ -101,6 +91,4 @@ CREATE TABLE IF NOT EXISTS ApiKeys (
     FOREIGN KEY (developerId) REFERENCES Users(id) ON DELETE CASCADE
 );
 
--- Seed Initial Admin Account (Password: admin123)
-INSERT IGNORE INTO Users (username, password, email, role, firstName, lastName, phoneNumber)
-VALUES ('admin', 'admin123', 'admin@forestrylaw.com', 'admin', 'System', 'Admin', '0901234567');
+-- Create exactly one admin manually with a PBKDF2 password hash, then set ADMIN_USER_ID.

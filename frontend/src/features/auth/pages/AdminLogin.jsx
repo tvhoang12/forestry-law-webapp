@@ -5,7 +5,6 @@ import { signin } from "../api/authApi";
 
 const DEMO_ACCOUNTS = [
   { username: "admin", password: "admin123", role: "admin", id: "demo-admin", firstName: "Quản trị", lastName: "viên" },
-  { username: "lawyer", password: "lawyer123", role: "lawyer", id: "demo-lawyer", firstName: "Luật sư", lastName: "demo" },
 ];
 
 export default function AdminLogin() {
@@ -18,8 +17,8 @@ export default function AdminLogin() {
   try { currentUser = JSON.parse(localStorage.getItem("user") || "null"); } catch { currentUser = null; }
 
   const currentRole = String(currentUser?.role || currentUser?.roleName || currentUser?.userRole || "").toLowerCase();
-  if (localStorage.getItem("token") && ["admin", "lawyer"].includes(currentRole)) {
-    return <Navigate to={currentRole === "admin" ? "/admin" : "/admin/news"} replace />;
+  if (localStorage.getItem("user") && currentRole === "admin") {
+    return <Navigate to="/admin" replace />;
   }
 
   const submit = async (e) => {
@@ -28,18 +27,14 @@ export default function AdminLogin() {
     setLoading(true);
     try {
       const response = await signin({ username: form.username.trim(), password: form.password });
-      const token = response?.token || response?.access_token || response?.data?.token || response?.data?.access_token;
       const user = response?.user || response?.data?.user || response?.data || {};
       const role = String(user.role || user.roleName || user.userRole || "").toLowerCase();
-      if (!token) throw new Error("API đăng nhập không trả về token hợp lệ.");
-      if (!["admin", "lawyer"].includes(role)) throw new Error("Tài khoản này không có quyền truy cập khu vực quản trị.");
-      localStorage.setItem("token", token);
+      if (role !== "admin") throw new Error("Tài khoản này không có quyền truy cập khu vực quản trị.");
       localStorage.setItem("user", JSON.stringify(user));
       navigate(role === "admin" ? "/admin" : "/admin/news", { replace: true });
     } catch (apiError) {
       const account = demoEnabled ? DEMO_ACCOUNTS.find((x) => x.username === form.username.trim() && x.password === form.password) : null;
       if (account) {
-        localStorage.setItem("token", `demo-${account.role}-token`);
         localStorage.setItem("user", JSON.stringify({ ...account, isDemoAdmin: true }));
         navigate(account.role === "admin" ? "/admin" : "/admin/news", { replace: true });
       } else {
@@ -71,7 +66,6 @@ export default function AdminLogin() {
           {demoEnabled && <div className="admin-demo-note">
             <b>ĐANG BẬT CHẾ ĐỘ DEMO FE</b>
             <span>Admin: admin / admin123</span>
-            <span>Luật sư: lawyer / lawyer123</span>
             <small>Tài khoản demo chỉ kiểm tra giao diện, không phải xác thực bảo mật. Tắt chế độ này trước khi triển khai thật.</small>
           </div>}
         </div>

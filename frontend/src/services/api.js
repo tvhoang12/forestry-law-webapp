@@ -12,18 +12,15 @@ function getStoredUser() {
 }
 
 async function request(path, options = {}) {
-  const token = localStorage.getItem("token");
   const user = getStoredUser();
   const apiKey = import.meta.env.VITE_CHATBOT_API_KEY;
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
-  if (token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
-    headers.set("Authorization", `Bearer ${token}`);
   if (user?.id) headers.set("x-user-id", String(user.id));
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: "include" });
   const text = await response.text();
   let data = null;
   try {
@@ -38,7 +35,6 @@ async function request(path, options = {}) {
       path !== "/user/login" &&
       path !== "/auth/signin"
     ) {
-      localStorage.removeItem("token");
       localStorage.removeItem("user");
     }
     const nested =

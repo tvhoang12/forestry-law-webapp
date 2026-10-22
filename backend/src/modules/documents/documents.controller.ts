@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Put, Delete, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
+import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 
 @ApiTags('Documents')
 @Controller('documents')
@@ -31,6 +32,7 @@ export class DocumentsController {
   }
 
   @Post()
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Create new document' })
   @ApiResponse({ status: 201, description: 'Document created' })
   create(@Body() dto: CreateDocumentDto) {
@@ -38,6 +40,7 @@ export class DocumentsController {
   }
 
   @Put(':id')
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Update document' })
   @ApiResponse({ status: 200, description: 'Document updated' })
   update(@Param('id') id: string, @Body() dto: UpdateDocumentDto) {
@@ -45,6 +48,7 @@ export class DocumentsController {
   }
 
   @Delete(':id')
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Delete document' })
   @ApiResponse({ status: 200, description: 'Document deleted' })
   remove(@Param('id') id: string) {

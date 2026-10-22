@@ -13,8 +13,6 @@ export default function Login() {
     setError("");
     try {
       const r = await signin(form);
-      if (!r?.token) throw new Error("API đăng nhập không trả về JWT.");
-      localStorage.setItem("token", r.token);
       localStorage.setItem("user", JSON.stringify(r.user || {}));
       nav("/");
     } catch (e) {

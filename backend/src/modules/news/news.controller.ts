@@ -15,6 +15,8 @@ import {
   ApiQuery,
   ApiBody,
 } from '@nestjs/swagger';
+import { UseGuards } from '@nestjs/common';
+import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { NewsService } from './news.service';
 import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
@@ -48,6 +50,7 @@ export class NewsController {
   }
 
   @Post()
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Tạo mới một bài viết tin tức' })
   @ApiResponse({ status: 201, description: 'Bài viết được tạo thành công' })
   create(@Body() dto: CreateNewsDto) {
@@ -55,6 +58,7 @@ export class NewsController {
   }
 
   @Post('bulk')
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Import hàng loạt bài viết tin tức vào database (Bulk Import)' })
   @ApiBody({ type: BulkCreateNewsDto })
   @ApiResponse({ status: 201, description: 'Import hàng loạt thành công' })
@@ -63,6 +67,7 @@ export class NewsController {
   }
 
   @Put(':id')
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Cập nhật bài viết tin tức theo ID' })
   @ApiResponse({ status: 200, description: 'Bài viết đã được cập nhật' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy bài viết cần sửa' })
@@ -71,6 +76,7 @@ export class NewsController {
   }
 
   @Delete(':id')
+  @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Xóa bài viết tin tức theo ID' })
   @ApiResponse({ status: 200, description: 'Bài viết đã được xóa' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy bài viết cần xóa' })

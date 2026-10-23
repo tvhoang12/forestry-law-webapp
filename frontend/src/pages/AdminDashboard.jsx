@@ -162,8 +162,8 @@ export default function AdminDashboard({ mode = "news" }) {
           </div>
         ) : (
           <>
-          <div className="admin-management-grid">
-            <form className="form-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
+          <div className="admin-news-management-grid">
+            <form className="form-card admin-news-editor-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
               <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
               <div className="admin-pdf-upload">
                 <label htmlFor="news-pdf">Tải file PDF bài báo</label>
@@ -190,8 +190,11 @@ export default function AdminDashboard({ mode = "news" }) {
               </div>
               <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
             </form>
-            <div className="admin-list">{news.map((x, i) => <div className="admin-item" key={x.id || i}><div><b>{x.title || "Không có tiêu đề"}</b><small>{x.categoryName || x.category?.name || x.category || "Chưa phân loại"} · {x.content || "Không có nội dung"}</small></div><div className="admin-actions"><button className="edit" onClick={() => editNews(x)}>Sửa</button><button onClick={() => removeNews(x)}>Xóa</button></div></div>)}{!news.length && <div className="empty">Chưa có bài báo.</div>}</div>
           </div>
+          <section className="admin-news-list-section">
+            <div className="admin-news-list-heading"><div><span className="eyebrow dark">DANH SÁCH NỘI DUNG</span><h2>Bài báo đã thêm <span>{news.length}</span></h2><p>Các bài báo hiện có được hiển thị bên dưới khu vực soạn thảo.</p></div>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Thoát chỉnh sửa</button>}</div>
+            <div className="admin-list">{news.map((x, i) => <div className="admin-item" key={x.id || i}><div><b>{x.title || "Không có tiêu đề"}</b><small>{x.categoryName || x.category?.name || x.category || "Chưa phân loại"} · {String(x.content || "Không có nội dung").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 220)}</small></div><div className="admin-actions"><button className="edit" onClick={() => editNews(x)}>Sửa</button><button type="button" onClick={() => removeNews(x)}>Xóa</button></div></div>)}{!news.length && <div className="empty">Chưa có bài báo.</div>}</div>
+          </section>
           <section className="admin-category-manager">
             <div><span className="eyebrow dark">PHÂN LOẠI NỘI DUNG</span><h2>Danh mục tin tức</h2><p>Danh mục được lưu trong trình duyệt hiện tại. Khi có API quản lý danh mục, cần chuyển phần lưu trữ này sang backend để đồng bộ cho mọi người dùng.</p></div>
             {me?.role === "admin" && <form className="admin-category-add" onSubmit={addCategory}><input value={categoryInput} onChange={(e) => setCategoryInput(e.target.value)} placeholder="Tên danh mục mới" aria-label="Tên danh mục mới" required/><button className="btn btn-primary">Thêm danh mục</button></form>}

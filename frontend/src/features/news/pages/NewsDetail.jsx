@@ -35,6 +35,7 @@ export default function NewsDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
+  const [saved, setSaved] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -42,7 +43,17 @@ export default function NewsDetail() {
     Promise.allSettled([getNewsById(id), getNews()]).then(([detail, all]) => {
       if (detail.status === "fulfilled") {
         const record = detail.value?.data || detail.value;
-        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name) && isPublic(record)) setItem(record);
+        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name) && isPublic(record)) {
+          setItem(record);
+          const recordId = String(record.id || record._id || "");
+          try {
+            const savedItems = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
+            setSaved(Array.isArray(savedItems) && savedItems.some((x) => String(x.id || x._id) === recordId));
+            const history = JSON.parse(localStorage.getItem("lamluat_news_history") || "[]");
+            const next = [{ ...record, viewedAt: new Date().toISOString() }, ...(Array.isArray(history) ? history.filter((x) => String(x.id || x._id) !== recordId) : [])].slice(0, 30);
+            localStorage.setItem("lamluat_news_history", JSON.stringify(next));
+          } catch {}
+        }
         else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
       } else setError(detail.reason?.message || "Không thể tải bài viết.");
       if (all.status === "fulfilled") {
@@ -51,6 +62,21 @@ export default function NewsDetail() {
       }
     }).finally(() => setLoading(false));
   }, [id, reloadKey]);
+
+  const toggleSaved = () => {
+    const recordId = String(item?.id || item?._id || "");
+    if (!recordId) return;
+    try {
+      const list = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
+      const current = Array.isArray(list) ? list : [];
+      const exists = current.some((x) => String(x.id || x._id) === recordId);
+      const next = exists ? current.filter((x) => String(x.id || x._id) !== recordId) : [{ ...item, savedAt: new Date().toISOString() }, ...current];
+      localStorage.setItem("lamluat_saved_news", JSON.stringify(next));
+      setSaved(!exists);
+      setShareMessage(exists ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào hồ sơ cá nhân.");
+      window.setTimeout(() => setShareMessage(""), 2200);
+    } catch { setShareMessage("Không thể lưu bài viết trên trình duyệt này."); }
+  };
 
   const printArticle = () => window.print();
 
@@ -102,6 +128,9 @@ export default function NewsDetail() {
             </button>
             <button type="button" className="article-action" onClick={printArticle}>
               <Icon name="printer" size={17} /> In bài viết
+            </button>
+            <button type="button" className="article-action" onClick={toggleSaved}>
+              <Icon name={saved ? "check" : "book"} size={17} /> {saved ? "Đã lưu bài viết" : "Lưu bài viết"}
             </button>
             <button type="button" className="article-action" onClick={shareArticle}>
               <Icon name="share" size={17} /> Chia sẻ

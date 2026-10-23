@@ -86,6 +86,13 @@ export default function Appointments() {
       const data = result?.data || result || {};
       const code = data.code || data.requestCode || data.referenceCode || data.id || data._id || "";
       setRequestCode(String(code || "Đã được hệ thống tiếp nhận"));
+      // Keep a minimal device-local history only; no backend/database changes.
+      try {
+        const key = "lamluat_appointment_history";
+        const old = JSON.parse(localStorage.getItem(key) || "[]");
+        const list = Array.isArray(old) ? old : [];
+        localStorage.setItem(key, JSON.stringify([{ id: String(code || Date.now()), requestCode: String(code || "Đã tiếp nhận"), date: form.date, time: form.time, createdAt: new Date().toISOString() }, ...list].slice(0, 20)));
+      } catch {}
       setSubmittedForm({ ...form });
       setStep("success");
       setForm(emptyForm);

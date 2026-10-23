@@ -2,60 +2,97 @@ import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
-import { createNews, deleteNews, getNews, updateNews } from "../features/news/api/newsApi";
+import RichTextEditor from "../components/RichTextEditor";
+import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
+import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
 
-const emptyNews = { title: "", content: "", mediaUrl: "", mediaType: "image", categoryName: "Chính sách pháp luật" };
-const list = (response) => (Array.isArray(response) ? response : response?.data || response?.items || []);
+const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
+const emptyNews = { title: "", content: "", mediaUrl: "", categoryName: "Chính sách pháp luật" };
+const DEFAULT_NEWS_CATEGORIES = ["Chính sách pháp luật", "Bảo vệ và phát triển rừng", "Hoạt động lâm nghiệp", "Hướng dẫn pháp luật", "Tin tức khác"].map((name) => ({ name, visible: true }));
+const emptyUser = { username: "", email: "", password: "", firstName: "", lastName: "", phoneNumber: "", role: "lawyer" };
 const getUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ mode = "news" }) {
   const navigate = useNavigate();
-  const [news, setNews] = useState([]);
-  const [form, setForm] = useState(emptyNews);
-  const [editing, setEditing] = useState(null);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
   const me = getUser();
+  const isAccounts = mode === "accounts";
+  const [news, setNews] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [form, setForm] = useState(emptyNews);
+  const [userForm, setUserForm] = useState(emptyUser);
+  const [editing, setEditing] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [categories, setCategories] = useState(DEFAULT_NEWS_CATEGORIES);
+  const [categoryInput, setCategoryInput] = useState("");
+  const [pdfFile, setPdfFile] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
 
   const load = async () => {
-    try { setNews(list(await getNews())); } catch (requestError) { setError(requestError.message); }
+    const results = await Promise.allSettled([getNews(), getUsers()]);
+    if (results[0].status === "fulfilled") setNews(arr(results[0].value));
+    if (results[1].status === "fulfilled") setUsers(arr(results[1].value));
   };
   useEffect(() => { load(); }, []);
-
-  const logout = async () => {
-    try { await fetch(`${import.meta.env.VITE_API_BASE_URL || "/api"}/user/logout`, { method: "POST", credentials: "include" }); } catch {}
-    localStorage.removeItem("user");
-    navigate("/admin/login", { replace: true });
-  };
-  const reset = () => { setForm(emptyNews); setEditing(null); };
-  const submit = async (event) => {
-    event.preventDefault(); setMessage(""); setError("");
+  useEffect(() => {
+    const previews = imageFiles.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setImagePreviews(previews);
+    return () => previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+  }, [imageFiles]);
+  useEffect(() => {
     try {
-      editing ? await updateNews(editing, form) : await createNews(form);
-      setMessage(editing ? "Đã cập nhật bài báo." : "Đã tạo bài báo."); reset(); await load();
-    } catch (requestError) { setError(requestError.message); }
+      const saved = JSON.parse(localStorage.getItem("lamluat_news_categories") || "null");
+      const initial = Array.isArray(saved) && saved.length ? saved : DEFAULT_NEWS_CATEGORIES;
+      setCategories(initial);
+      if (!Array.isArray(saved) || !saved.length) localStorage.setItem("lamluat_news_categories", JSON.stringify(initial));
+    } catch {
+      setCategories(DEFAULT_NEWS_CATEGORIES);
+      localStorage.setItem("lamluat_news_categories", JSON.stringify(DEFAULT_NEWS_CATEGORIES));
+    }
+  }, []);
+
+  const persistCategories = (next) => {
+    setCategories(next);
+    localStorage.setItem("lamluat_news_categories", JSON.stringify(next));
   };
-  const edit = (article) => {
-    setEditing(article.id);
-    setForm({ title: article.title || "", content: article.content || "", mediaUrl: article.mediaUrl || "", mediaType: article.mediaType || "image", categoryName: article.categoryName || "Chính sách pháp luật" });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const addCategory = (e) => {
+    e.preventDefault();
+    const name = categoryInput.trim();
+    if (!name) return;
+    if (categories.some((c) => c.name.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))) {
+      setError("Danh mục này đã tồn tại."); return;
+    }
+    persistCategories([...categories, { name, visible: true }]);
+    setCategoryInput(""); setMsg("Đã thêm danh mục trên giao diện hiện tại."); setError("");
   };
-  const remove = async (article) => {
-    if (!window.confirm(`Xóa bài báo "${article.title || "này"}"?`)) return;
-    try { await deleteNews(article.id); setMessage("Đã xóa bài báo."); await load(); } catch (requestError) { setError(requestError.message); }
+  const toggleCategory = (name) => {
+    const next = categories.map((c) => c.name === name ? { ...c, visible: c.visible === false } : c);
+    persistCategories(next); setMsg("Đã cập nhật trạng thái danh mục."); setError("");
   };
 
   const logout = async () => { try { await signout(); } catch {} localStorage.removeItem("token"); localStorage.removeItem("user"); navigate("/admin/login", { replace: true }); };
-  const resetNews = () => { setForm(emptyNews); setEditing(null); };
+  const resetNews = () => { setForm(emptyNews); setEditing(null); setPdfFile(null); setImageFiles([]); };
   const resetUser = () => { setUserForm(emptyUser); setEditingUser(null); };
 
   const submitNews = async (e) => {
     e.preventDefault(); setMsg(""); setError("");
     try {
       const payload = { title: form.title, content: form.content, mediaUrl: form.mediaUrl, mediaType: form.mediaUrl ? "image" : null, categoryName: form.categoryName };
-      editing ? await updateNews(editing, payload) : await createNews(payload);
+      if ((pdfFile || imageFiles.length) && editing) {
+        setError("Để tránh mất file đính kèm hiện có, hãy tạo bài báo mới khi cần tải PDF/ảnh lên. Cập nhật file của bài đã đăng cần API cập nhật file từ backend.");
+        return;
+      }
+      if (pdfFile || imageFiles.length) {
+        setPdfBusy(true);
+        await createNewsWithFiles({ ...payload, pdfFileName: pdfFile?.name || "" }, { pdfFile, imageFiles });
+      } else {
+        editing ? await updateNews(editing, payload) : await createNews(payload);
+      }
       setMsg(editing ? "Đã cập nhật bài báo." : "Đã tạo bài báo."); resetNews(); await load();
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError((pdfFile || imageFiles.length) ? `Không tải được bài báo kèm file. Backend cần hỗ trợ POST /api/news dạng multipart/form-data (trường “pdf” và các trường “images”). Chi tiết: ${e.message}` : e.message); } finally { setPdfBusy(false); }
   };
 
   const submitUser = async (e) => {
@@ -128,10 +165,30 @@ export default function AdminDashboard() {
           <div className="admin-management-grid">
             <form className="form-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
               <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-              <label>Nội dung<textarea required rows="12" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} /></label>
+              <div className="admin-pdf-upload">
+                <label htmlFor="news-pdf">Tải file PDF bài báo</label>
+                <input id="news-pdf" type="file" accept="application/pdf,.pdf" disabled={pdfBusy} onChange={(e) => { const file = e.target.files?.[0] || null; setPdfFile(file); setError(""); if (file && file.size > 25 * 1024 * 1024) { setError("File PDF vượt quá 25 MB. Vui lòng chọn file nhỏ hơn."); setPdfFile(null); e.target.value = ""; return; } if (file && file.type && file.type !== "application/pdf") { setError("Vui lòng chọn file PDF hợp lệ."); setPdfFile(null); e.target.value = ""; } }} />
+                {pdfFile && <div className="admin-pdf-selected"><Icon name="file-text" size={19} /><div><b>{pdfFile.name}</b><small>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB · PDF gốc sẽ được gửi kèm bài báo</small></div><button type="button" onClick={() => setPdfFile(null)}>Bỏ file</button></div>}
+                <p className="muted admin-form-note">Chọn PDF để đính kèm. Nội dung trích xuất tự động cần thư viện đọc PDF và API backend hỗ trợ lưu file; nếu backend chưa hỗ trợ, hệ thống sẽ báo rõ thay vì giả lập tải thành công.</p>
+              </div>
+              <div className="admin-editor-field"><label>Nội dung bài báo</label><RichTextEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} /><input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={form.content.replace(/<[^>]*>/g, "").trim() ? "ok" : ""} required onChange={() => {}} /></div>
               <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
-              <label>Ảnh minh họa (URL)<input value={form.mediaUrl} onChange={(e) => setForm({ ...form, mediaUrl: e.target.value })} placeholder="https://..." /></label>
-              <div className="form-actions"><button className="btn btn-primary">{editing ? "Lưu thay đổi" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
+              <div className="admin-pdf-upload admin-image-upload">
+                <label htmlFor="news-images">Ảnh minh họa (chọn file ảnh, tối đa 10 ảnh)</label>
+                <input id="news-images" type="file" accept="image/*" multiple disabled={pdfBusy} onChange={(e) => {
+                  const chosen = Array.from(e.target.files || []);
+                  setError("");
+                  if (chosen.length > 10) { setError("Bạn chỉ được chọn tối đa 10 ảnh cho một bài báo."); e.target.value = ""; return; }
+                  const invalid = chosen.find((file) => !file.type.startsWith("image/"));
+                  if (invalid) { setError("Vui lòng chỉ chọn file ảnh hợp lệ."); e.target.value = ""; return; }
+                  const tooLarge = chosen.find((file) => file.size > 5 * 1024 * 1024);
+                  if (tooLarge) { setError(`Ảnh “${tooLarge.name}” vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.`); e.target.value = ""; return; }
+                  setImageFiles(chosen);
+                }} />
+                <p className="muted admin-form-note">Có thể chọn nhiều ảnh cùng lúc. Hỗ trợ tối đa 10 ảnh, mỗi ảnh tối đa 5 MB. Không cần nhập URL.</p>
+                {imageFiles.length > 0 && <div className="admin-image-preview-grid">{imagePreviews.map(({ file, url }, index) => <div className="admin-image-preview" key={`${file.name}-${file.lastModified}-${index}`}><img src={url} alt={`Ảnh xem trước ${index + 1}`} /><div><b>{index + 1}. {file.name}</b><small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small></div></div>)}<button type="button" className="btn btn-secondary" onClick={() => { setImageFiles([]); const input = document.getElementById("news-images"); if (input) input.value = ""; }}>Bỏ tất cả ảnh</button></div>}
+              </div>
+              <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
             </form>
             <div className="admin-list">{news.map((x, i) => <div className="admin-item" key={x.id || i}><div><b>{x.title || "Không có tiêu đề"}</b><small>{x.categoryName || x.category?.name || x.category || "Chưa phân loại"} · {x.content || "Không có nội dung"}</small></div><div className="admin-actions"><button className="edit" onClick={() => editNews(x)}>Sửa</button><button onClick={() => removeNews(x)}>Xóa</button></div></div>)}{!news.length && <div className="empty">Chưa có bài báo.</div>}</div>
           </div>
@@ -145,30 +202,4 @@ export default function AdminDashboard() {
       </main>
     </div>
   );
-  return <div className="admin-portal">
-    <aside className="admin-sidebar">
-      <div className="admin-side-brand"><span className="admin-side-mark"><Icon name="scale" size={23} /></span><span><b>LÂM LUẬT</b><small>ADMIN CENTER</small></span></div>
-      <div className="admin-side-label">QUẢN LÝ</div>
-      <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>
-      <Link className="admin-side-link active" to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
-      <Link className="admin-side-link" to="/admin/documents"><Icon name="document" size={17} /> Văn bản pháp luật</Link>
-      <div className="admin-side-label">TÀI KHOẢN</div>
-      <div className="admin-side-user"><Icon name="shield" size={16} /><div><b>Admin</b><small>{me?.username}</small></div></div>
-      <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={17} /> Đăng xuất</button>
-    </aside>
-    <main className="admin-main">
-      <div className="admin-topbar"><div><span className="eyebrow dark">NEWS MANAGEMENT</span><h1>Quản lý bài báo</h1><p>Thêm, chỉnh sửa hoặc xóa các bài báo trên cổng thông tin.</p></div><div className="admin-profile"><Icon name="user" size={18} /> {me?.username}</div></div>
-      {(message || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || message}</div>}
-      <div className="admin-management-grid">
-        <form className="form-card" onSubmit={submit}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
-          <label>Tiêu đề<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
-          <label>Nội dung<textarea required rows="12" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} /></label>
-          <label>Danh mục<input value={form.categoryName} onChange={(event) => setForm({ ...form, categoryName: event.target.value })} /></label>
-          <label>Ảnh minh họa (URL)<input type="url" value={form.mediaUrl} onChange={(event) => setForm({ ...form, mediaUrl: event.target.value })} placeholder="https://..." /></label>
-          <div className="form-actions"><button className="btn btn-primary">{editing ? "Lưu thay đổi" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={reset}>Hủy</button>}</div>
-        </form>
-        <div className="admin-list">{news.map((article, index) => <div className="admin-item" key={article.id || index}><div><b>{article.title || "Không có tiêu đề"}</b><small>{article.categoryName || "Chưa phân loại"} · {article.content || "Không có nội dung"}</small></div><div className="admin-actions"><button className="edit" onClick={() => edit(article)}>Sửa</button><button onClick={() => remove(article)}>Xóa</button></div></div>)}{!news.length && <div className="empty">Chưa có bài báo.</div>}</div>
-      </div>
-    </main>
-  </div>;
 }

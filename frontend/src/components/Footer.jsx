@@ -19,6 +19,7 @@ export default function Footer() {
         </div>
         <div>
           <h4>Hỗ trợ</h4>
+          <Link to="/appointments">Đặt lịch tư vấn</Link>
           <Link to="/login">Tài khoản</Link>
         </div>
         <div>

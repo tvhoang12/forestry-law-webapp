@@ -30,7 +30,10 @@ export class NewsService implements OnModuleInit {
           INDEX \`IX_News_createdAt\` (\`createdAt\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
-      await pool.request().query('ALTER TABLE `News` ADD COLUMN IF NOT EXISTS `categoryName` VARCHAR(150) NULL');
+      const categoryColumn = await pool.request().query("SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'News' AND COLUMN_NAME = 'categoryName'");
+      if (Number(categoryColumn.recordset?.[0]?.total || 0) === 0) {
+        await pool.request().query('ALTER TABLE `News` ADD COLUMN `categoryName` VARCHAR(150) NULL');
+      }
       this.tablesInitialized = true;
       const countResult = await pool.request().query('SELECT COUNT(*) as total FROM `News`');
       if (Number(countResult.recordset?.[0]?.total || 0) === 0) await this.seedInitialNews();
@@ -38,7 +41,7 @@ export class NewsService implements OnModuleInit {
   }
 
   async seedInitialNews(): Promise<number> {
-    const candidates = [path.join(__dirname, '../../data/news-seed.json'), path.join(process.cwd(), 'src/data/news-seed.json'), path.join(process.cwd(), 'backend/src/data/news-seed.json')];
+    const candidates = [path.join(__dirname, '../../../data/news-seed.json'), path.join(__dirname, '../../data/news-seed.json'), path.join(process.cwd(), 'data/news-seed.json'), path.join(process.cwd(), 'src/data/news-seed.json'), path.join(process.cwd(), 'backend/src/data/news-seed.json')];
     const filePath = candidates.find((candidate) => fs.existsSync(candidate));
     if (!filePath) return 0;
     try {

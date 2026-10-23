@@ -37,13 +37,15 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # Copy compiled output from build stage
 COPY --from=build /app/dist ./dist
+# Include the optional startup seed used when the News table is empty.
+COPY src/data/news-seed.json ./data/news-seed.json
 
 # Expose backend port
-EXPOSE 3000
+EXPOSE 3001
 
 # Health check using node http request
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/', (res) => process.exit(res.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
+  CMD node -e "require('http').get('http://localhost:3001/', (res) => process.exit(res.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"
 
 # Start the application
 CMD ["node", "dist/main.js"]

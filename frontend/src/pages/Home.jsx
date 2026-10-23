@@ -96,6 +96,7 @@ export default function Home() {
         <Link to="/documents"><b><Icon name="scale" size={25}/></b><span><strong>Văn bản pháp luật</strong><small>Tra cứu & theo dõi văn bản</small></span></Link>
         <Link to="/news"><b><Icon name="newspaper" size={25}/></b><span><strong>Tin tức lâm nghiệp</strong><small>Cập nhật thông tin mới nhất</small></span></Link>
         <Link to="/chatbot"><b><Icon name="bot" size={25}/></b><span><strong>Trợ lý pháp luật AI</strong><small>Giải đáp câu hỏi nhanh chóng</small></span></Link>
+        <Link to="/appointments"><b><Icon name="calendar" size={25}/></b><span><strong>Tư vấn chuyên gia</strong><small>Đặt lịch tư vấn trực tuyến</small></span></Link>
       </section>
       <section className="home-stats container">
         <div><span className="stat-mark"><Icon name="document" size={18}/></span><b>{docs.length || "—"}</b><small>Văn bản trong hệ thống</small></div>

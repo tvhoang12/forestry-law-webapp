@@ -5,7 +5,7 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
-import AdminDocuments from "./pages/AdminDocuments";
+import AdminApiKeys from "./pages/AdminApiKeys";
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -14,23 +14,25 @@ import News from "./features/news/pages/News";
 import NewsDetail from "./features/news/pages/NewsDetail";
 import LegalDocuments from "./features/documents/pages/LegalDocuments";
 import DocumentDetail from "./features/documents/pages/DocumentDetail";
+import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
+import UserInfo from "./features/account/pages/UserInfo";
 import PersonalLibrary from "./features/documents/pages/PersonalLibrary";
 import ProblemGuide from "./features/guide/pages/ProblemGuide";
 import LegalQuiz from "./features/quiz/pages/LegalQuiz";
 import "./index.css";
 
 function Guard({ children }) {
-  return localStorage.getItem("user") ? children : <Navigate to="/login" replace />;
+  return localStorage.getItem("token") && localStorage.getItem("user") ? children : <Navigate to="/login" replace />;
 }
 
 function getUser() {
   try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
 }
 
-function AdminGuard({ children, roles = ["admin"] }) {
+function AdminGuard({ children, roles = ["admin", "lawyer"] }) {
   const user = getUser();
-  if (localStorage.getItem("user") && roles.includes(String(user?.role || user?.roleName || user?.userRole || "").toLowerCase())) return children;
+  if (localStorage.getItem("token") && roles.includes(String(user?.role || user?.roleName || user?.userRole || "").toLowerCase())) return children;
   return <Navigate to="/admin/login" replace />;
 }
 
@@ -64,14 +66,17 @@ function AppShell() {
           <Route path="/documents" element={<LegalDocuments />} />
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
+          <Route path="/appointments" element={<Appointments />} />
           <Route path="/library" element={<PersonalLibrary />} />
           <Route path="/guide" element={<ProblemGuide />} />
           <Route path="/quiz" element={<LegalQuiz />} />
           <Route path="/account" element={<Guard><Account /></Guard>} />
+          <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<AdminGuard roles={["admin"]}><AdminPortal /></AdminGuard>} />
           <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
           <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
+          <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

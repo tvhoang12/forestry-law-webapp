@@ -1,0 +1,27 @@
+.user-info-page { padding-top: 34px; padding-bottom: 72px; background: #f6f8f6; min-height: 70vh; }
+.user-info-hero { margin: 10px auto 26px; max-width: 900px; }
+.user-info-hero h1 { margin: 8px 0 10px; }
+.user-info-hero p { color: #66746d; margin: 0; }
+.user-info-card { max-width: 900px; margin: 0 auto; background: #fff; border: 1px solid #e2e9e4; border-radius: 20px; box-shadow: 0 12px 35px rgba(20,55,39,.06); overflow: hidden; }
+.user-info-profile { display: flex; align-items: center; gap: 16px; padding: 26px 30px; background: linear-gradient(120deg,#f0f8f2,#fff); border-bottom: 1px solid #e7eee9; }
+.user-info-avatar { width: 64px; height: 64px; border-radius: 50%; background: #176847; color: white; display: grid; place-items: center; font-size: 21px; font-weight: 750; flex-shrink: 0; }
+.user-info-identity { flex: 1; min-width: 0; }
+.user-info-identity h2 { margin: 0 0 6px; font-size: 21px; }
+.user-info-identity p { display: flex; align-items: center; gap: 6px; margin: 0; color: #748078; }
+.user-info-badge { display: inline-flex; align-items: center; gap: 6px; background: #e4f4e9; color: #176847; border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 700; }
+.user-info-form { padding: 28px 30px 30px; }
+.user-info-section-title { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 24px; color: #176847; }
+.user-info-section-title h3 { margin: 0 0 4px; color: #1d3026; font-size: 17px; }
+.user-info-section-title p { margin: 0; color: #77827b; font-size: 13px; }
+.user-info-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.user-info-fields label { display: flex; flex-direction: column; gap: 8px; color: #33443a; font-size: 13px; font-weight: 650; }
+.user-info-fields input { width: 100%; box-sizing: border-box; border: 1px solid #dce5de; border-radius: 10px; padding: 12px 13px; background: #fff; color: #20342a; font: inherit; font-weight: 400; outline: none; transition: border-color .15s,box-shadow .15s; }
+.user-info-fields input:focus { border-color: #21845b; box-shadow: 0 0 0 3px rgba(33,132,91,.12); }
+.user-info-readonly { margin-top: 22px; border: 1px solid #e4ebe6; background: #f8faf8; border-radius: 11px; padding: 14px 16px; display: grid; gap: 5px; }
+.user-info-readonly span { color: #65746b; font-size: 12px; }
+.user-info-readonly b { color: #24372c; font-size: 14px; }
+.user-info-readonly small { color: #8a948e; }
+.user-info-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
+.user-info-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.user-info-actions button:disabled { opacity: .65; cursor: wait; }
+@media(max-width:640px) { .user-info-page { padding-top: 22px; } .user-info-profile { padding: 20px; flex-wrap: wrap; } .user-info-form { padding: 22px 20px; } .user-info-fields { grid-template-columns: 1fr; gap: 16px; } .user-info-badge { margin-left: 80px; } .user-info-actions button { width: 100%; } }

@@ -12,15 +12,18 @@ function getStoredUser() {
 }
 
 async function request(path, options = {}) {
+  const token = localStorage.getItem("token");
   const user = getStoredUser();
   const apiKey = import.meta.env.VITE_CHATBOT_API_KEY;
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
+  if (token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
+    headers.set("Authorization", `Bearer ${token}`);
   if (user?.id) headers.set("x-user-id", String(user.id));
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: "include" });
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const text = await response.text();
   let data = null;
   try {
@@ -35,6 +38,7 @@ async function request(path, options = {}) {
       path !== "/user/login" &&
       path !== "/auth/signin"
     ) {
+      localStorage.removeItem("token");
       localStorage.removeItem("user");
     }
     const nested =
@@ -51,11 +55,11 @@ async function request(path, options = {}) {
 const api = {
   get: (path, options = {}) => request(path, { ...options, method: "GET" }),
   post: (path, body, options = {}) =>
-    request(path, { ...options, method: "POST", body: JSON.stringify(body) }),
+    request(path, { ...options, method: "POST", body: body instanceof FormData ? body : JSON.stringify(body) }),
   put: (path, body, options = {}) =>
-    request(path, { ...options, method: "PUT", body: JSON.stringify(body) }),
+    request(path, { ...options, method: "PUT", body: body instanceof FormData ? body : JSON.stringify(body) }),
   patch: (path, body, options = {}) =>
-    request(path, { ...options, method: "PATCH", body: JSON.stringify(body) }),
+    request(path, { ...options, method: "PATCH", body: body instanceof FormData ? body : JSON.stringify(body) }),
   delete: (path, options = {}) =>
     request(path, { ...options, method: "DELETE" }),
   // Health is documented at /health (outside the /api prefix).

@@ -7,6 +7,21 @@ const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghi�
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
 const dateOf = (x) => x?.createdAt ? new Date(x.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật";
 const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
+const sanitizeArticleHtml = (html) => {
+  if (typeof window === "undefined") return "";
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  const allowed = new Set(["P", "BR", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S", "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "DIV", "SPAN"]);
+  doc.body.querySelectorAll("*").forEach((node) => {
+    if (!allowed.has(node.tagName)) { node.replaceWith(...node.childNodes); return; }
+    [...node.attributes].forEach((attr) => {
+      if (node.tagName === "A" && attr.name === "href" && /^https?:\/\//i.test(attr.value)) return;
+      node.removeAttribute(attr.name);
+    });
+    if (node.tagName === "A") { node.setAttribute("rel", "noopener noreferrer"); node.setAttribute("target", "_blank"); }
+  });
+  return doc.body.innerHTML;
+};
+const plainText = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const isPublic = (x) => {
   const raw = x?.status ?? x?.publicationStatus ?? x?.publishStatus ?? x?.state;
   if (x?.published === false || x?.isPublished === false) return false;
@@ -47,7 +62,7 @@ export default function NewsDetail() {
   };
 
   const shareArticle = async () => {
-    const shareData = { title: title(item), text: content(item).slice(0, 160), url: window.location.href };
+    const shareData = { title: title(item), text: plainText(content(item)).slice(0, 160), url: window.location.href };
     try {
       if (navigator.share) {
         await navigator.share(shareData);
@@ -61,7 +76,11 @@ export default function NewsDetail() {
     }
   };
 
-  const paragraphs = useMemo(() => content(item).split(/\n+/).map((p) => p.trim()).filter(Boolean), [item]);
+  const articleContent = useMemo(() => {
+    const raw = content(item);
+    const isHtml = /<\/?(p|h[2-4]|ul|ol|li|strong|b|em|i|blockquote|div|br)\b/i.test(raw);
+    return isHtml ? { html: sanitizeArticleHtml(raw), paragraphs: [] } : { html: "", paragraphs: raw.split(/\n+/).map((p) => p.trim()).filter(Boolean) };
+  }, [item]);
 
   if (loading) return <div className="page"><div className="container"><div className="loading-box">Đang tải bài viết...</div></div></div>;
   if (error || !item) return <div className="page"><div className="container"><div className="empty"><b>Không thể tải bài viết.</b><p>{error}</p><div className="inline-actions"><button className="btn btn-primary" onClick={() => setReloadKey((v) => v + 1)}>Thử lại</button> <Link className="text-link" to="/news">← Quay lại tin tức</Link></div></div></div></div>;
@@ -92,7 +111,7 @@ export default function NewsDetail() {
           <div className="pdf-hint print-hide"><Icon name="download" size={14} /> Khi chọn “Tải PDF”, hãy chọn <b>Save as PDF / Lưu dưới dạng PDF</b> trong hộp thoại in.</div>
           {image && <img className="article-cover" src={image} alt={title(item)} />}
           <div className="article-content">
-            {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+            {articleContent.html ? <div className="article-rich-content" dangerouslySetInnerHTML={{ __html: articleContent.html }} /> : articleContent.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
           </div>
           <div className="article-source"><span>Nguồn:</span> Cổng thông tin pháp luật lâm nghiệp</div>
         </article>

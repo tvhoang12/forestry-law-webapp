@@ -14,6 +14,7 @@ class RAGService:
     _neo4j_driver = None
     _gemini_client = None
     _milvus_ready = False
+    _milvus_collection_loaded = False
     _neo4j_ready = False
     _gemini_ready = False
 
@@ -22,26 +23,47 @@ class RAGService:
             cls._instance = super(RAGService, cls).__new__(cls)
         return cls._instance
 
-    def initialize(self):
-        """Initializes database connections and LLM client."""
-        # 1. Connect to Milvus
+    def ensure_milvus_connected(self) -> bool:
+        """Ensures Milvus client is connected, reconnecting if necessary."""
+        if self._milvus_ready and self._milvus_client is not None:
+            return True
         try:
-            logger.info(f"⏳ Connecting to Milvus at {settings.MILVUS_URI}...")
             self._milvus_client = MilvusClient(uri=settings.MILVUS_URI, timeout=5.0)
-            try:
-                self._milvus_client.load_collection(collection_name=settings.MILVUS_COLLECTION, timeout=5.0)
-                self._milvus_ready = True
-                logger.info(f"✅ Loaded Milvus collection: {settings.MILVUS_COLLECTION}")
-            except Exception as e:
-                self._milvus_ready = False
-                logger.warning(f"Milvus collection load notice: {e}")
+            self._milvus_ready = True
+            logger.info(f"✅ Connected to Milvus at {settings.MILVUS_URI}")
+            self.ensure_collection_loaded()
+            return True
         except Exception as e:
             self._milvus_ready = False
-            logger.error(f"❌ Failed to connect to Milvus: {e}")
+            return False
 
-        # 2. Connect to Neo4j
+    def ensure_collection_loaded(self) -> bool:
+        """Tries to load collection on-demand if it wasn't loaded during startup."""
+        if self._milvus_collection_loaded:
+            return True
+        if not self._milvus_client:
+            if not self.ensure_milvus_connected():
+                return False
         try:
-            logger.info(f"⏳ Connecting to Neo4j at {settings.NEO4J_URI}...")
+            if self._milvus_client.has_collection(collection_name=settings.MILVUS_COLLECTION):
+                self._milvus_client.load_collection(collection_name=settings.MILVUS_COLLECTION, timeout=5.0)
+                self._milvus_collection_loaded = True
+                logger.info(f"✅ Loaded Milvus collection: {settings.MILVUS_COLLECTION}")
+                return True
+            else:
+                self._milvus_collection_loaded = False
+                logger.warning(f"⚠️ Milvus collection '{settings.MILVUS_COLLECTION}' does not exist yet (seed pending).")
+                return False
+        except Exception as e:
+            self._milvus_collection_loaded = False
+            logger.warning(f"Milvus collection load notice: {e}")
+            return False
+
+    def ensure_neo4j_connected(self) -> bool:
+        """Ensures Neo4j driver is connected."""
+        if self._neo4j_ready and self._neo4j_driver is not None:
+            return True
+        try:
             self._neo4j_driver = GraphDatabase.driver(
                 settings.NEO4J_URI,
                 auth=(settings.NEO4J_USER, settings.NEO4J_PASSWORD)
@@ -49,9 +71,18 @@ class RAGService:
             self._neo4j_driver.verify_connectivity()
             self._neo4j_ready = True
             logger.info("✅ Neo4j connection established!")
-        except Exception as e:
+            return True
+        except Exception:
             self._neo4j_ready = False
-            logger.error(f"❌ Failed to connect to Neo4j: {e}")
+            return False
+
+    def initialize(self):
+        """Initializes database connections and LLM client."""
+        # 1. Connect to Milvus
+        self.ensure_milvus_connected()
+
+        # 2. Connect to Neo4j
+        self.ensure_neo4j_connected()
 
         # 3. Initialize Gemini Client
         if settings.GEMINI_API_KEY:
@@ -65,9 +96,14 @@ class RAGService:
                 logger.warning(f"Gemini client initialization notice: {e}")
 
     @property
-    def health(self) -> Dict[str, bool]:
+    def health(self) -> Dict[str, Any]:
+        if not self._milvus_ready:
+            self.ensure_milvus_connected()
+        if not self._neo4j_ready:
+            self.ensure_neo4j_connected()
         return {
             "milvus": self._milvus_ready,
+            "milvus_collection_loaded": self._milvus_collection_loaded,
             "neo4j": self._neo4j_ready,
             "gemini": self._gemini_ready,
         }
@@ -86,50 +122,52 @@ class RAGService:
         milvus_matches: List[Dict[str, Any]] = []
 
         if self._milvus_client:
-            try:
-                results = self._milvus_client.search(
-                    collection_name=settings.MILVUS_COLLECTION,
-                    data=[query_vector],
-                    limit=top_k,
-                    output_fields=["search_text", "chapter", "article", "parent_context", "document_id", "document_title"],
-                    search_params={"metric_type": "COSINE", "params": {"ef": 64}}
-                )
+            self.ensure_collection_loaded()
+            if self._milvus_collection_loaded:
+                try:
+                    results = self._milvus_client.search(
+                        collection_name=settings.MILVUS_COLLECTION,
+                        data=[query_vector],
+                        limit=top_k,
+                        output_fields=["search_text", "chapter", "article", "parent_context", "document_id", "document_title"],
+                        search_params={"metric_type": "COSINE", "params": {"ef": 64}}
+                    )
 
-                if results and len(results) > 0 and len(results[0]) > 0:
-                    for match in results[0]:
-                        entity = match.get("entity", {}) if isinstance(match, dict) and "entity" in match else match
-                        search_text = entity.get("search_text", "")
-                        article = entity.get("article", "")
-                        chapter = entity.get("chapter", "")
-                        context = entity.get("parent_context", "")
-                        doc_id = entity.get("document_id", "")
-                        doc_title = entity.get("document_title", "")
+                    if results and len(results) > 0 and len(results[0]) > 0:
+                        for match in results[0]:
+                            entity = match.get("entity", {}) if isinstance(match, dict) and "entity" in match else match
+                            search_text = entity.get("search_text", "")
+                            article = entity.get("article", "")
+                            chapter = entity.get("chapter", "")
+                            context = entity.get("parent_context", "")
+                            doc_id = entity.get("document_id", "")
+                            doc_title = entity.get("document_title", "")
 
-                        match_dieu = re.search(r'\[(.*?)\]', search_text)
-                        article_name = match_dieu.group(1).strip() if match_dieu else (article or "").strip()
+                            match_dieu = re.search(r'\[(.*?)\]', search_text)
+                            article_name = match_dieu.group(1).strip() if match_dieu else (article or "").strip()
 
-                        m_id = re.search(r'Điều\s+(\d+[a-z]?)', f"{article_name} {article} {search_text}", re.IGNORECASE)
-                        if m_id:
-                            article_ids.add(f"D_{m_id.group(1)}")
+                            m_id = re.search(r'Điều\s+(\d+[a-z]?)', f"{article_name} {article} {search_text}", re.IGNORECASE)
+                            if m_id:
+                                article_ids.add(f"D_{m_id.group(1)}")
 
-                        if article_name:
-                            articles_map[article_name] = {
-                                "article": article_name,
+                            if article_name:
+                                articles_map[article_name] = {
+                                    "article": article_name,
+                                    "chapter": chapter,
+                                    "context": context,
+                                    "document_id": doc_id,
+                                    "document_title": doc_title
+                                }
+
+                            milvus_matches.append({
+                                "article": article_name or article,
                                 "chapter": chapter,
-                                "context": context,
                                 "document_id": doc_id,
-                                "document_title": doc_title
-                            }
-
-                        milvus_matches.append({
-                            "article": article_name or article,
-                            "chapter": chapter,
-                            "document_id": doc_id,
-                            "document_title": doc_title,
-                            "score": float(match.get("distance", 0.0) if isinstance(match, dict) else getattr(match, "distance", 0.0))
-                        })
-            except Exception as e:
-                logger.error(f"Milvus search error: {e}")
+                                "document_title": doc_title,
+                                "score": float(match.get("distance", 0.0) if isinstance(match, dict) else getattr(match, "distance", 0.0))
+                            })
+                except Exception as e:
+                    logger.error(f"Milvus search error: {e}")
 
         # Step 3: Graph Traversal in Neo4j to retrieve full article context & historical notes
         full_context = ""

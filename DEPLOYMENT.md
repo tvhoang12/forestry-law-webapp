@@ -121,7 +121,26 @@ chmod +x deploy.sh
 
 ---
 
-## 🌐 5. Kiểm Tra Các Đường Dẫn Dịch Vụ Sau Khi Deploy
+## 👑 5. Tạo Hoặc Đặt Lại Mật Khẩu Tài Khoản Admin
+
+Sau khi hệ thống khởi động thành công, chạy script tạo tài khoản Admin:
+
+```bash
+chmod +x create-admin.sh
+./create-admin.sh
+```
+*Script sẽ hỏi Tên đăng nhập, Mật khẩu, Email hoặc bạn có thể nhấn Enter để nhận giá trị mặc định (`admin` / `Admin@123456`). Tài khoản này sẽ được tự động băm mật khẩu PBKDF2-SHA512 và gán quyền `admin` tại `ID = 1`.*
+
+Hoặc chạy nhanh với tham số truyền vào:
+```bash
+./create-admin.sh <username> <password> <email>
+# Ví dụ:
+./create-admin.sh myadmin "MatKhauBaoMat@2026" admin@forestry.vn
+```
+
+---
+
+## 🌐 6. Kiểm Tra Các Đường Dẫn Dịch Vụ Sau Khi Deploy
 
 Giả sử IP máy chủ của bạn là `103.x.x.x`:
 - **Giao diện người dùng Web App (Frontend)**: `http://103.x.x.x:8080`

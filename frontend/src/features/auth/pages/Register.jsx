@@ -23,9 +23,30 @@ export default function Register() {
     setLoading(true);
     setError("");
     try {
-      if (form.password !== form.reCheckPassword) throw new Error("Mật khẩu nhập lại chưa khớp.");
-      const { reCheckPassword, ...payload } = form;
-      await signup(payload);
+      if (form.password !== form.reCheckPassword) {
+        throw new Error("Mật khẩu nhập lại chưa khớp.");
+      }
+
+      const hasUppercase = /[A-Z]/.test(form.password);
+      const hasLowercase = /[a-z]/.test(form.password);
+      const hasNumber = /[0-9]/.test(form.password);
+      const hasSpecialChar = /[^A-Za-z0-9]/.test(form.password);
+
+      if (form.password.length < 8 || !hasUppercase || !hasLowercase || !hasNumber || !hasSpecialChar) {
+        throw new Error(
+          "Mật khẩu phải dài tối thiểu 8 ký tự, bao gồm ít nhất 1 chữ hoa, 1 chữ thường, 1 số và 1 ký tự đặc biệt."
+        );
+      }
+
+      const phone = form.phoneNumber.trim();
+      const isPhoneValid =
+        (phone.startsWith("0") && phone.length === 10 && /^\d+$/.test(phone)) ||
+        (phone.startsWith("+84") && phone.length === 12 && /^\+\d+$/.test(phone));
+      if (!isPhoneValid) {
+        throw new Error("Số điện thoại không đúng định dạng (10 chữ số bắt đầu bằng 0, hoặc +84...).");
+      }
+
+      await signup(form);
       nav("/login?registered=1");
     } catch (e) {
       setError(e.message);

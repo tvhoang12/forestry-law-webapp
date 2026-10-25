@@ -165,18 +165,21 @@ export default function AdminDashboard({ mode = "news" }) {
           <div className="admin-news-management-grid">
             <form className="form-card admin-news-editor-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
               <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+              {/* PHẦN TẢI FILE PDF BÀI BÁO — TẠM ẨN, SẼ DÙNG CHO PHẦN ĐĂNG VĂN BẢN (DOCUMENTS) SAU NÀY
               <div className="admin-pdf-upload">
                 <label htmlFor="news-pdf">Tải file PDF bài báo</label>
                 <input id="news-pdf" type="file" accept="application/pdf,.pdf" disabled={pdfBusy} onChange={(e) => { const file = e.target.files?.[0] || null; setPdfFile(file); setError(""); if (file && file.size > 25 * 1024 * 1024) { setError("File PDF vượt quá 25 MB. Vui lòng chọn file nhỏ hơn."); setPdfFile(null); e.target.value = ""; return; } if (file && file.type && file.type !== "application/pdf") { setError("Vui lòng chọn file PDF hợp lệ."); setPdfFile(null); e.target.value = ""; } }} />
                 {pdfFile && <div className="admin-pdf-selected"><Icon name="file-text" size={19} /><div><b>{pdfFile.name}</b><small>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB · PDF gốc sẽ được gửi kèm bài báo</small></div><button type="button" onClick={() => setPdfFile(null)}>Bỏ file</button></div>}
                 <p className="muted admin-form-note">Chọn PDF để đính kèm. Nội dung trích xuất tự động cần thư viện đọc PDF và API backend hỗ trợ lưu file; nếu backend chưa hỗ trợ, hệ thống sẽ báo rõ thay vì giả lập tải thành công.</p>
               </div>
+              */}
               <div className="admin-editor-field">
                 <label>Nội dung bài báo</label>
                 <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />
                 <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
               </div>
               <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
+              {/* PHẦN ẢNH MINH HỌA NGOÀI — TẠM ẨN VÌ ĐÃ CÓ TIPTAP EDITOR HỖ TRỢ COPY/PASTE VÀ CHÈN ẢNH TRỰC TIẾP
               <div className="admin-pdf-upload admin-image-upload">
                 <label htmlFor="news-images">Ảnh minh họa (chọn file ảnh, tối đa 10 ảnh)</label>
                 <input id="news-images" type="file" accept="image/*" multiple disabled={pdfBusy} onChange={(e) => {
@@ -192,6 +195,7 @@ export default function AdminDashboard({ mode = "news" }) {
                 <p className="muted admin-form-note">Có thể chọn nhiều ảnh cùng lúc. Hỗ trợ tối đa 10 ảnh, mỗi ảnh tối đa 5 MB. Không cần nhập URL.</p>
                 {imageFiles.length > 0 && <div className="admin-image-preview-grid">{imagePreviews.map(({ file, url }, index) => <div className="admin-image-preview" key={`${file.name}-${file.lastModified}-${index}`}><img src={url} alt={`Ảnh xem trước ${index + 1}`} /><div><b>{index + 1}. {file.name}</b><small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small></div></div>)}<button type="button" className="btn btn-secondary" onClick={() => { setImageFiles([]); const input = document.getElementById("news-images"); if (input) input.value = ""; }}>Bỏ tất cả ảnh</button></div>}
               </div>
+              */}
               <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
             </form>
           </div>

@@ -2,7 +2,7 @@ import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
-import RichTextEditor from "../components/RichTextEditor";
+import TipTapEditor from "../components/TipTapEditor";
 import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
 import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
 
@@ -171,7 +171,11 @@ export default function AdminDashboard({ mode = "news" }) {
                 {pdfFile && <div className="admin-pdf-selected"><Icon name="file-text" size={19} /><div><b>{pdfFile.name}</b><small>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB · PDF gốc sẽ được gửi kèm bài báo</small></div><button type="button" onClick={() => setPdfFile(null)}>Bỏ file</button></div>}
                 <p className="muted admin-form-note">Chọn PDF để đính kèm. Nội dung trích xuất tự động cần thư viện đọc PDF và API backend hỗ trợ lưu file; nếu backend chưa hỗ trợ, hệ thống sẽ báo rõ thay vì giả lập tải thành công.</p>
               </div>
-              <div className="admin-editor-field"><label>Nội dung bài báo</label><RichTextEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} /><input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={form.content.replace(/<[^>]*>/g, "").trim() ? "ok" : ""} required onChange={() => {}} /></div>
+              <div className="admin-editor-field">
+                <label>Nội dung bài báo</label>
+                <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />
+                <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
+              </div>
               <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
               <div className="admin-pdf-upload admin-image-upload">
                 <label htmlFor="news-images">Ảnh minh họa (chọn file ảnh, tối đa 10 ảnh)</label>

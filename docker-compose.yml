@@ -138,10 +138,10 @@ services:
       - milvus_data:/var/lib/milvus
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
-      interval: 30s
-      start_period: 30s
-      timeout: 20s
-      retries: 3
+      interval: 10s
+      start_period: 90s
+      timeout: 10s
+      retries: 6
     ports:
       - "19530:19530"
       - "9091:9091"
@@ -248,10 +248,6 @@ services:
       mysql:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      milvus:
-        condition: service_healthy
-      neo4j:
         condition: service_healthy
       ai-service:
         condition: service_healthy

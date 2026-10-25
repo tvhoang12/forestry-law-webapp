@@ -1994,3 +1994,187 @@ body{background:var(--paper)}
 .admin-news-list-section .admin-actions{display:flex;align-items:center;gap:8px;flex:none}
 .admin-news-list-section .admin-actions button{margin:0;padding:8px 12px;border-radius:8px;cursor:pointer}
 @media(max-width:700px){.admin-news-list-heading{align-items:flex-start;flex-direction:column}.admin-news-list-section .admin-item{align-items:flex-start;flex-direction:column}.admin-news-list-section .admin-actions{width:100%}.admin-news-list-section .admin-actions button{flex:1}.admin-news-editor-card .rte-editable{min-height:480px;padding:22px 18px;font-size:15px}.admin-news-editor-card{padding:16px}}
+
+/* ============================================================
+   Tiptap Modern WYSIWYG Editor Styles
+   ============================================================ */
+.tiptap-editor-wrap {
+  position: relative;
+}
+.rte-tool-group button.active {
+  background: #e0f2e9;
+  color: #157347;
+  border-color: #badcc8;
+}
+.rte-btn-sub {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  width: auto !important;
+  height: 28px !important;
+  border-radius: 6px;
+  background: #eef3f0;
+  color: #2d4f3e;
+  border: 1px solid #d4e0d9 !important;
+  cursor: pointer;
+}
+.rte-btn-sub:hover {
+  background: #e2ece6;
+  color: #176b49;
+}
+.rte-btn-danger {
+  background: #fff0f0;
+  color: #b91c1c;
+  border-color: #fecaca !important;
+}
+.rte-btn-danger:hover {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.rte-insert-image-btn {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  height: 32px !important;
+  padding: 0 11px !important;
+  border-radius: 7px;
+  background: #e8f5ed;
+  color: #1b6845;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #c2e2d0 !important;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.rte-insert-image-btn:hover {
+  background: #d8efe1;
+  border-color: #9eccb3 !important;
+}
+.rte-upload-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #eef7f2;
+  border-bottom: 1px solid #c7e5d3;
+  color: #176b49;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rte-upload-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #a3d9bc;
+  border-top-color: #1b6845;
+  border-radius: 50%;
+  animation: rte-spin .7s linear infinite;
+}
+@keyframes rte-spin {
+  to { transform: rotate(360deg); }
+}
+.rte-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 16px;
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 13px;
+}
+.rte-error-banner button {
+  background: transparent;
+  border: none;
+  color: #dc2626;
+  cursor: pointer;
+  font-weight: bold;
+}
+.rte-paste-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #1c6e48;
+  background: #e8f4ed;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.rte-tiptap-container {
+  width: 100%;
+}
+.rte-tiptap-container .ProseMirror {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: min(65vh, 760px);
+  margin: 0 auto;
+  padding: clamp(24px, 4.5vw, 56px);
+  background: #fff;
+  border: 1px solid #e9edea;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(28,49,37,.06);
+  outline: none;
+  color: #202a24;
+  font-size: 16.5px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.rte-tiptap-container .ProseMirror:focus {
+  border-color: #9acbb2;
+  box-shadow: 0 0 0 2px rgba(45,143,94,.12), 0 4px 16px rgba(28,49,37,.06);
+}
+.rte-tiptap-container .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #9cb0a4;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Embedded image styling in editor and article view */
+.editor-embedded-image,
+.article-rich-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 1.8rem auto;
+  box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+  border: 1px solid #e5ebe7;
+}
+
+/* Table styling in editor and article view */
+.editor-table,
+.article-rich-content table {
+  border-collapse: collapse;
+  margin: 1.8rem 0;
+  width: 100%;
+  overflow-x: auto;
+  display: table;
+  border: 1px solid #d4dfd8;
+  border-radius: 8px;
+}
+.editor-table th,
+.editor-table td,
+.article-rich-content th,
+.article-rich-content td {
+  border: 1px solid #d4dfd8;
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 100px;
+}
+.editor-table th,
+.article-rich-content th {
+  background-color: #f1f7f4;
+  font-weight: 700;
+  color: #174232;
+}
+.rte-footer-left,
+.rte-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

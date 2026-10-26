@@ -1994,3 +1994,21 @@ body{background:var(--paper)}
 .admin-news-list-section .admin-actions{display:flex;align-items:center;gap:8px;flex:none}
 .admin-news-list-section .admin-actions button{margin:0;padding:8px 12px;border-radius:8px;cursor:pointer}
 @media(max-width:700px){.admin-news-list-heading{align-items:flex-start;flex-direction:column}.admin-news-list-section .admin-item{align-items:flex-start;flex-direction:column}.admin-news-list-section .admin-actions{width:100%}.admin-news-list-section .admin-actions button{flex:1}.admin-news-editor-card .rte-editable{min-height:480px;padding:22px 18px;font-size:15px}.admin-news-editor-card{padding:16px}}
+
+/* V33 HOTFIX: force the news editor to occupy the full admin content width. */
+.admin-portal .admin-main { max-width: none !important; width: 100%; min-width: 0; }
+.admin-portal .admin-news-management-grid { display: block !important; width: 100% !important; max-width: none !important; min-width: 0; }
+.admin-portal .admin-news-editor-card { display: flex; flex-direction: column; width: 100% !important; max-width: none !important; min-width: 0; box-sizing: border-box; }
+.admin-portal .admin-news-editor-card > label,
+.admin-portal .admin-news-editor-card .admin-editor-field,
+.admin-portal .admin-news-editor-card .admin-pdf-upload,
+.admin-portal .admin-news-editor-card .admin-image-upload { width: 100%; max-width: none !important; box-sizing: border-box; }
+.admin-portal .admin-news-editor-card .rte-paper-wrap,
+.admin-portal .admin-news-editor-card .rte-toolbar,
+.admin-portal .admin-news-editor-card .rte-editable { width: 100%; max-width: none !important; box-sizing: border-box; }
+.admin-portal .admin-news-editor-card .rte-editable { min-height: min(72vh, 900px); }
+.admin-portal .admin-news-list-section { width: 100%; max-width: none; box-sizing: border-box; }
+@media (min-width: 1200px) {
+  .admin-portal .admin-news-editor-card { padding: clamp(28px, 3vw, 48px); }
+  .admin-portal .admin-news-editor-card .rte-editable { min-height: 760px; }
+}

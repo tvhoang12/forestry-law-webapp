@@ -29,4 +29,10 @@ export const createNewsWithFiles = (payload, { pdfFile = null, imageFiles = [] }
   return api.post("/news", body);
 };
 
+export const uploadNewsImage = (imageFile) => {
+  const body = new FormData();
+  body.append("image", imageFile);
+  return api.post("/news/upload-image", body);
+};
+
 export const createNewsWithPdf = (payload, pdfFile) => createNewsWithFiles(payload, { pdfFile });

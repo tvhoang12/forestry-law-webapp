@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.75
-    mem_limit: 512m
+    mem_limit: 384m
     pids_limit: 256
     ports:
       - "${DB_PORT:-3306}:3306"
@@ -31,6 +31,10 @@ services:
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
       --default-authentication-plugin=mysql_native_password
+      --performance_schema=OFF
+      --innodb_buffer_pool_size=128M
+      --innodb_log_buffer_size=16M
+      --max_connections=50
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:?DB_PASSWORD must be set in .env}"]
       interval: 10s
@@ -52,7 +56,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.25
-    mem_limit: 128m
+    mem_limit: 64m
     pids_limit: 128
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -76,7 +80,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.25
-    mem_limit: 128m
+    mem_limit: 96m
     pids_limit: 128
     environment:
       - ETCD_AUTO_COMPACTION_MODE=revision
@@ -102,7 +106,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.50
-    mem_limit: 384m
+    mem_limit: 192m
     pids_limit: 256
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -126,7 +130,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 1.00
-    mem_limit: 1280m
+    mem_limit: 896m
     pids_limit: 512
     command: ["milvus", "run", "standalone"]
     security_opt:
@@ -138,10 +142,10 @@ services:
       - milvus_data:/var/lib/milvus
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
-      interval: 30s
-      start_period: 30s
-      timeout: 20s
-      retries: 3
+      interval: 10s
+      start_period: 90s
+      timeout: 10s
+      retries: 6
     ports:
       - "19530:19530"
       - "9091:9091"
@@ -161,7 +165,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.75
-    mem_limit: 768m
+    mem_limit: 640m
     pids_limit: 512
     ports:
       - "7474:7474"
@@ -169,9 +173,9 @@ services:
     environment:
       - NEO4J_AUTH=${NEO4J_USER:?NEO4J_USER must be set in .env}/${NEO4J_PASSWORD:?NEO4J_PASSWORD must be set in .env}
       - NEO4J_PLUGINS=["apoc"]
-      - NEO4J_server_memory_heap_initial__size=256m
-      - NEO4J_server_memory_heap_max__size=512m
-      - NEO4J_server_memory_pagecache_size=256m
+      - NEO4J_server_memory_heap_initial__size=128m
+      - NEO4J_server_memory_heap_max__size=384m
+      - NEO4J_server_memory_pagecache_size=128m
     volumes:
       - neo4j_data:/data
       - neo4j_logs:/logs
@@ -193,8 +197,8 @@ services:
     container_name: forestry-ai-service
     restart: unless-stopped
     init: true
-    cpus: 1.50
-    mem_limit: 2560m
+    cpus: 1.00
+    mem_limit: 1024m
     pids_limit: 512
     ports:
       - "8001:8001"
@@ -239,8 +243,8 @@ services:
     container_name: forestry-backend
     restart: unless-stopped
     init: true
-    cpus: 1.00
-    mem_limit: 512m
+    cpus: 0.75
+    mem_limit: 384m
     pids_limit: 256
     ports:
       - "${PORT:-3001}:3001"
@@ -249,10 +253,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      milvus:
-        condition: service_healthy
-      neo4j:
-        condition: service_healthy
       ai-service:
         condition: service_healthy
     env_file:
@@ -260,6 +260,7 @@ services:
     environment:
       # Override host values for Docker internal networking
       PORT: 3001
+      NODE_OPTIONS: "--max-old-space-size=384"
       DB_HOST: mysql
       DB_PORT: 3306
       REDIS_HOST: redis
@@ -282,7 +283,7 @@ services:
     restart: unless-stopped
     init: true
     cpus: 0.25
-    mem_limit: 128m
+    mem_limit: 64m
     pids_limit: 128
     ports:
       - "8080:80"

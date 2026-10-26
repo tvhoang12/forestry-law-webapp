@@ -2,7 +2,7 @@ import { Injectable, InternalServerErrorException, Logger, NotFoundException, On
 import * as fs from 'fs';
 import * as path from 'path';
 import { sql, poolPromise } from '../../core/database/database.provider';
-import { CreateNewsDto } from './dto/create-news.dto';
+import { CreateNewsDto, NewsMediaDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
 
 @Injectable()
@@ -25,6 +25,7 @@ export class NewsService implements OnModuleInit {
           \`mediaUrl\` VARCHAR(1000) NULL,
           \`mediaType\` VARCHAR(50) NULL DEFAULT 'image',
           \`categoryName\` VARCHAR(150) NULL,
+          \`media\` JSON NULL,
           \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           \`updatedAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           INDEX \`IX_News_createdAt\` (\`createdAt\`)
@@ -34,6 +35,12 @@ export class NewsService implements OnModuleInit {
       if (Number(categoryColumn.recordset?.[0]?.total || 0) === 0) {
         await pool.request().query('ALTER TABLE `News` ADD COLUMN `categoryName` VARCHAR(150) NULL');
       }
+      const mediaColumn = await pool.request().query(
+        "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'News' AND COLUMN_NAME = 'media'",
+      );
+      if (Number(mediaColumn.recordset?.[0]?.total || 0) === 0) {
+        await pool.request().query('ALTER TABLE `News` ADD COLUMN `media` JSON NULL');
+      }
       this.tablesInitialized = true;
       const countResult = await pool.request().query('SELECT COUNT(*) as total FROM `News`');
       if (Number(countResult.recordset?.[0]?.total || 0) === 0) await this.seedInitialNews();
@@ -41,14 +48,130 @@ export class NewsService implements OnModuleInit {
   }
 
   async seedInitialNews(): Promise<number> {
-    const candidates = [path.join(__dirname, '../../../data/news-seed.json'), path.join(__dirname, '../../data/news-seed.json'), path.join(process.cwd(), 'data/news-seed.json'), path.join(process.cwd(), 'src/data/news-seed.json'), path.join(process.cwd(), 'backend/src/data/news-seed.json')];
+    const candidates = [
+      path.join(__dirname, '../../../data/news-seed.json'),
+      path.join(__dirname, '../../data/news-seed.json'),
+      path.join(process.cwd(), 'data/news-seed.json'),
+      path.join(process.cwd(), 'src/data/news-seed.json'),
+      path.join(process.cwd(), 'backend/src/data/news-seed.json'),
+    ];
     const filePath = candidates.find((candidate) => fs.existsSync(candidate));
     if (!filePath) return 0;
     try {
       const items: CreateNewsDto[] = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
       await this.bulkCreate(items);
       return items.length;
-    } catch (error: any) { this.logger.error(`Lỗi seed News: ${error.message}`); return 0; }
+    } catch (error: any) {
+      this.logger.error(`Lỗi seed News: ${error.message}`);
+      return 0;
+    }
+  }
+
+  private ensureUploadsDir(): string {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'news');
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    return uploadDir;
+  }
+
+  /**
+   * Bóc tách các ảnh/video base64 có trong HTML content hoặc mảng media:
+   * Lưu vật lý thành file tĩnh trong /uploads/news/, thay thế link nội bộ /api/uploads/news/...
+   * và gom metadata vào danh sách media để lưu DB (không lưu file nhị phân vào DB).
+   */
+  private processBase64Media(
+    rawContent: string,
+    existingMedia?: NewsMediaDto[],
+  ): { cleanContent: string; mediaList: NewsMediaDto[] } {
+    const uploadDir = this.ensureUploadsDir();
+    let content = rawContent || '';
+    const mediaList: NewsMediaDto[] = Array.isArray(existingMedia) ? [...existingMedia] : [];
+
+    // 1. Quét chuỗi base64 có trong nội dung content (ví dụ thẻ <img> hoặc <video>)
+    const base64Regex = /data:(image|video)\/([a-zA-Z0-9\+\-\.]+);base64,([A-Za-z0-9+/=]+)/g;
+
+    content = content.replace(base64Regex, (match, mediaCategory, subType, base64Data) => {
+      try {
+        const ext = subType === 'svg+xml' ? 'svg' : subType.toLowerCase();
+        const fileName = `news-paste-${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
+        const filePath = path.join(uploadDir, fileName);
+        const buffer = Buffer.from(base64Data, 'base64');
+
+        fs.writeFileSync(filePath, buffer);
+
+        const relativeUrl = `/api/uploads/news/${fileName}`;
+        const type: 'image' | 'video' = mediaCategory === 'video' ? 'video' : 'image';
+
+        mediaList.push({
+          url: relativeUrl,
+          type,
+          fileName,
+          size: buffer.length,
+          mimeType: `${mediaCategory}/${subType}`,
+        });
+
+        return relativeUrl;
+      } catch (err: any) {
+        this.logger.error(`Lỗi khi lưu base64 media: ${err.message}`);
+        return match;
+      }
+    });
+
+    // 2. Quét các item trong mảng media nếu có phần tử chứa URL dạng base64
+    for (let i = 0; i < mediaList.length; i++) {
+      const item = mediaList[i];
+      if (item.url && item.url.startsWith('data:')) {
+        const m = item.url.match(/^data:(image|video)\/([a-zA-Z0-9\+\-\.]+);base64,([A-Za-z0-9+/=]+)$/);
+        if (m) {
+          try {
+            const [, mediaCategory, subType, base64Data] = m;
+            const ext = subType === 'svg+xml' ? 'svg' : subType.toLowerCase();
+            const fileName = `news-media-${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
+            const filePath = path.join(uploadDir, fileName);
+            const buffer = Buffer.from(base64Data, 'base64');
+            fs.writeFileSync(filePath, buffer);
+
+            item.url = `/api/uploads/news/${fileName}`;
+            item.fileName = fileName;
+            item.size = buffer.length;
+            item.mimeType = `${mediaCategory}/${subType}`;
+            item.type = mediaCategory === 'video' ? 'video' : 'image';
+          } catch (err: any) {
+            this.logger.error(`Lỗi giải mã base64 trong media item: ${err.message}`);
+          }
+        }
+      }
+    }
+
+    return { cleanContent: content, mediaList };
+  }
+
+  private formatNewsRecord(record: any) {
+    if (!record) return record;
+    let parsedMedia: any[] = [];
+    if (Array.isArray(record.media)) {
+      parsedMedia = record.media;
+    } else if (typeof record.media === 'string') {
+      try {
+        parsedMedia = JSON.parse(record.media);
+      } catch {
+        parsedMedia = [];
+      }
+    } else if (record.media && typeof record.media === 'object') {
+      parsedMedia = Array.isArray(record.media) ? record.media : [record.media];
+    } else if (record.mediaUrl) {
+      parsedMedia = [
+        {
+          url: record.mediaUrl,
+          type: record.mediaType || 'image',
+        },
+      ];
+    }
+    return {
+      ...record,
+      media: parsedMedia,
+    };
   }
 
   async findAll(search?: string, limit?: number, page?: number) {
@@ -60,15 +183,49 @@ export class NewsService implements OnModuleInit {
     if (search?.trim()) { query += ' WHERE `title` LIKE @search OR `content` LIKE @search'; request.input('search', sql.NVarChar, `%${search.trim()}%`); }
     query += ` ORDER BY \`createdAt\` DESC LIMIT ${pageSize} OFFSET ${(pageNumber - 1) * pageSize}`;
     const result = await request.query(query);
-    return { message: 'Lấy danh sách tin tức thành công', data: result.recordset, page: pageNumber, limit: pageSize };
+    const data = (result.recordset || []).map((row) => this.formatNewsRecord(row));
+    return { message: 'Lấy danh sách tin tức thành công', data, page: pageNumber, limit: pageSize };
   }
 
-  async findOne(id: number | string) { return { message: 'Lấy chi tiết tin tức thành công', data: await this.getById(id) }; }
+  async findOne(id: number | string) {
+    const record = await this.getById(id);
+    return { message: 'Lấy chi tiết tin tức thành công', data: this.formatNewsRecord(record) };
+  }
 
   async create(dto: CreateNewsDto) {
     const pool = await this.getPool();
-    const result = await pool.request().input('title', sql.NVarChar, dto.title).input('content', sql.NVarChar, dto.content).input('mediaUrl', sql.NVarChar, dto.mediaUrl || null).input('mediaType', sql.NVarChar, dto.mediaType || 'image').input('categoryName', sql.NVarChar, dto.categoryName || null).query('INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, NOW(), NOW())');
-    return { message: 'Tạo bài viết tin tức thành công', data: { id: result.recordset?.[0]?.id, ...dto, mediaType: dto.mediaType || 'image' } };
+    const { cleanContent, mediaList } = this.processBase64Media(dto.content, dto.media);
+
+    const primaryMedia = mediaList.find((m) => m.type === 'image') || mediaList[0];
+    const coverUrl = dto.mediaUrl || primaryMedia?.url || null;
+    const coverType = dto.mediaType || primaryMedia?.type || 'image';
+    const mediaJson = mediaList.length > 0 ? JSON.stringify(mediaList) : null;
+
+    const result = await pool
+      .request()
+      .input('title', sql.NVarChar, dto.title)
+      .input('content', sql.NVarChar, cleanContent)
+      .input('mediaUrl', sql.NVarChar, coverUrl)
+      .input('mediaType', sql.NVarChar, coverType)
+      .input('categoryName', sql.NVarChar, dto.categoryName || null)
+      .input('media', sql.NVarChar, mediaJson)
+      .query(
+        'INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `media`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, NOW(), NOW())',
+      );
+
+    const createdId = result.recordset?.[0]?.id;
+    return {
+      message: 'Tạo bài viết tin tức thành công',
+      data: {
+        id: createdId,
+        title: dto.title,
+        content: cleanContent,
+        mediaUrl: coverUrl,
+        mediaType: coverType,
+        categoryName: dto.categoryName || null,
+        media: mediaList,
+      },
+    };
   }
 
   async bulkCreate(items: CreateNewsDto[]) {
@@ -80,9 +237,55 @@ export class NewsService implements OnModuleInit {
   async update(id: number | string, dto: UpdateNewsDto) {
     const current = await this.getById(id);
     const pool = await this.getPool();
-    const values = { title: dto.title ?? current.title, content: dto.content ?? current.content, mediaUrl: dto.mediaUrl ?? current.mediaUrl, mediaType: dto.mediaType ?? current.mediaType, categoryName: dto.categoryName ?? current.categoryName };
-    await pool.request().input('id', sql.Int, Number(id)).input('title', sql.NVarChar, values.title).input('content', sql.NVarChar, values.content).input('mediaUrl', sql.NVarChar, values.mediaUrl).input('mediaType', sql.NVarChar, values.mediaType).input('categoryName', sql.NVarChar, values.categoryName).query('UPDATE `News` SET `title` = @title, `content` = @content, `mediaUrl` = @mediaUrl, `mediaType` = @mediaType, `categoryName` = @categoryName, `updatedAt` = NOW() WHERE `id` = @id');
-    return { message: `Cập nhật bài viết tin tức #${id} thành công`, data: { id: Number(id), ...values } };
+
+    let cleanContent = dto.content ?? current.content;
+    let existingMediaList: NewsMediaDto[] = [];
+    if (dto.media !== undefined) {
+      existingMediaList = dto.media;
+    } else if (current.media) {
+      try {
+        existingMediaList = typeof current.media === 'string' ? JSON.parse(current.media) : current.media;
+      } catch {
+        existingMediaList = [];
+      }
+    }
+
+    if (dto.content) {
+      const processed = this.processBase64Media(dto.content, existingMediaList);
+      cleanContent = processed.cleanContent;
+      existingMediaList = processed.mediaList;
+    }
+
+    const primaryMedia = existingMediaList.find((m) => m.type === 'image') || existingMediaList[0];
+    const coverUrl = dto.mediaUrl ?? current.mediaUrl ?? primaryMedia?.url ?? null;
+    const coverType = dto.mediaType ?? current.mediaType ?? primaryMedia?.type ?? 'image';
+    const mediaJson = existingMediaList.length > 0 ? JSON.stringify(existingMediaList) : null;
+
+    await pool
+      .request()
+      .input('id', sql.Int, Number(id))
+      .input('title', sql.NVarChar, dto.title ?? current.title)
+      .input('content', sql.NVarChar, cleanContent)
+      .input('mediaUrl', sql.NVarChar, coverUrl)
+      .input('mediaType', sql.NVarChar, coverType)
+      .input('categoryName', sql.NVarChar, dto.categoryName ?? current.categoryName)
+      .input('media', sql.NVarChar, mediaJson)
+      .query(
+        'UPDATE `News` SET `title` = @title, `content` = @content, `mediaUrl` = @mediaUrl, `mediaType` = @mediaType, `categoryName` = @categoryName, `media` = @media, `updatedAt` = NOW() WHERE `id` = @id',
+      );
+
+    return {
+      message: `Cập nhật bài viết tin tức #${id} thành công`,
+      data: {
+        id: Number(id),
+        title: dto.title ?? current.title,
+        content: cleanContent,
+        mediaUrl: coverUrl,
+        mediaType: coverType,
+        categoryName: dto.categoryName ?? current.categoryName,
+        media: existingMediaList,
+      },
+    };
   }
 
   async remove(id: number | string) {

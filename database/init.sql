@@ -34,9 +34,11 @@ CREATE TABLE IF NOT EXISTS `Users` (
 CREATE TABLE IF NOT EXISTS `News` (
     `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     `title` VARCHAR(255) NOT NULL,
-    `content` TEXT NOT NULL,
+    `content` LONGTEXT NOT NULL,
     `mediaUrl` VARCHAR(1000) NULL,       -- Metadata for media (image or file links)
     `mediaType` VARCHAR(50) NULL,        -- 'image', 'video', 'pdf', 'none'
+    `categoryName` VARCHAR(150) NULL,
+    `media` JSON NULL,                   -- Array of media metadata items (JSON)
     `createdAt` DATETIME NOT NULL DEFAULT NOW(),
     `updatedAt` DATETIME NOT NULL DEFAULT NOW() ON UPDATE NOW()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

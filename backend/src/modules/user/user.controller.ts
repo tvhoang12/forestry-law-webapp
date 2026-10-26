@@ -33,8 +33,7 @@ export class UserController {
   async login(@Body() dto: LoginUserDto, @Res({ passthrough: true }) response: Response) {
     const result = await this.userService.login(dto);
     response.header('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(result.token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`);
-    const { token, ...safeResult } = result;
-    return safeResult;
+    return result;
   }
 
   @Post('logout')

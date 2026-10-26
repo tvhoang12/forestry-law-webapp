@@ -4,10 +4,23 @@ dotenv.config();
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import * as path from 'path';
+import * as fs from 'fs';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  const uploadsDir = path.join(process.cwd(), 'uploads');
+  const newsUploadsDir = path.join(uploadsDir, 'news');
+  if (!fs.existsSync(newsUploadsDir)) {
+    fs.mkdirSync(newsUploadsDir, { recursive: true });
+  }
+
+  // Phục vụ static files cho ảnh upload
+  app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
+  app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/' });
 
   // Set global API prefix 'api', excluding root and healthcheck endpoints
   app.setGlobalPrefix('api', {

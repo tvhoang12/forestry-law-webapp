@@ -88,6 +88,7 @@ async def health_check():
         "dependencies": dependencies,
         "model_loaded": dependencies["embedding"],
         "model_loading": embedding_service.is_loading,
+        "collection_loaded": dependencies.get("milvus_collection_loaded", False),
         "model_name": settings.MODEL_NAME
     }
     if not required_ready:

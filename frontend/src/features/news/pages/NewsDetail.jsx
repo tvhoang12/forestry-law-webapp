@@ -10,11 +10,20 @@ const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
 const sanitizeArticleHtml = (html) => {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
-  const allowed = new Set(["P", "BR", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S", "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "DIV", "SPAN"]);
+  const allowed = new Set([
+    "P", "BR", "H1", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S",
+    "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "DIV", "SPAN",
+    "IMG", "VIDEO", "SOURCE", "FIGURE", "FIGCAPTION",
+    "TABLE", "THEAD", "TBODY", "TR", "TH", "TD",
+  ]);
   doc.body.querySelectorAll("*").forEach((node) => {
     if (!allowed.has(node.tagName)) { node.replaceWith(...node.childNodes); return; }
     [...node.attributes].forEach((attr) => {
       if (node.tagName === "A" && attr.name === "href" && /^https?:\/\//i.test(attr.value)) return;
+      if (node.tagName === "IMG" && ["src", "alt", "title", "class", "width", "height"].includes(attr.name)) return;
+      if (node.tagName === "VIDEO" && ["src", "controls", "poster", "width", "height"].includes(attr.name)) return;
+      if (node.tagName === "SOURCE" && ["src", "type"].includes(attr.name)) return;
+      if (["TABLE", "TH", "TD"].includes(node.tagName) && ["colspan", "rowspan", "class"].includes(attr.name)) return;
       node.removeAttribute(attr.name);
     });
     if (node.tagName === "A") { node.setAttribute("rel", "noopener noreferrer"); node.setAttribute("target", "_blank"); }
@@ -104,7 +113,7 @@ export default function NewsDetail() {
 
   const articleContent = useMemo(() => {
     const raw = content(item);
-    const isHtml = /<\/?(p|h[2-4]|ul|ol|li|strong|b|em|i|blockquote|div|br)\b/i.test(raw);
+    const isHtml = /<\/?(p|h[1-4]|ul|ol|li|strong|b|em|i|blockquote|div|br|img|table|video)\b/i.test(raw);
     return isHtml ? { html: sanitizeArticleHtml(raw), paragraphs: [] } : { html: "", paragraphs: raw.split(/\n+/).map((p) => p.trim()).filter(Boolean) };
   }, [item]);
 

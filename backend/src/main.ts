@@ -65,7 +65,7 @@ async function bootstrap() {
   }
 
   const PORT = process.env.PORT || 3000;
-  await app.listen(PORT);
+  await app.listen(PORT, '0.0.0.0');
   
   console.log('\n==================================================');
   console.log(`🚀 Server is running at:      \x1b[36mhttp://localhost:${PORT}\x1b[0m`);

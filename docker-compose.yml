@@ -197,25 +197,25 @@ services:
     container_name: forestry-ai-service
     restart: unless-stopped
     init: true
-    cpus: 2.00
-    mem_limit: 4096m
-    pids_limit: 512
+    cpus: 3.50
+    mem_limit: 8192m
+    pids_limit: 1024
     ports:
       - "8001:8001"
     env_file:
       - ./backend/.env
     environment:
       - PORT=8001
-      - OMP_NUM_THREADS=2
-      - MKL_NUM_THREADS=2
+      - OMP_NUM_THREADS=3
+      - MKL_NUM_THREADS=3
       - TOKENIZERS_PARALLELISM=false
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:?EMBEDDING_MODEL_NAME must be set in .env}
       - MILVUS_COLLECTION=${MILVUS_COLLECTION:?MILVUS_COLLECTION must be set in .env}
       - LOCAL_MODEL_REPO=${LOCAL_MODEL_REPO:?LOCAL_MODEL_REPO must be set in .env}
       - LOCAL_MODEL_FILENAME=${LOCAL_MODEL_FILENAME:?LOCAL_MODEL_FILENAME must be set in .env}
       - LOCAL_MODEL_PATH=${LOCAL_MODEL_PATH:-}
-      - LOCAL_MODEL_THREADS=${LOCAL_MODEL_THREADS:-4}
-      - LOCAL_MODEL_CTX_SIZE=${LOCAL_MODEL_CTX_SIZE:-8192}
+      - LOCAL_MODEL_THREADS=${LOCAL_MODEL_THREADS:-3}
+      - LOCAL_MODEL_CTX_SIZE=${LOCAL_MODEL_CTX_SIZE:-4096}
       - LOCAL_MODEL_NAME=${LOCAL_MODEL_NAME:?LOCAL_MODEL_NAME must be set in .env}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
       - MILVUS_URL=http://milvus:19530

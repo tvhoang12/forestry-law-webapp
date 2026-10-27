@@ -257,15 +257,15 @@ class MultiAgentGraphService:
 
     # ------------------------------------------------------------
     # ------------------------------------------------------------
-    # Node 4: Legal Context Analysis & Relevance Filter Agent (NEW)
+    # ------------------------------------------------------------
+    # Node 4: Legal Context Analysis & Relevance Filter Agent
     # ------------------------------------------------------------
     def _node_context_analyzer(self, state: MultiAgentState) -> Dict[str, Any]:
         """
-        Uses Local Qwen to filter irrelevant legal chunks, extract key 5W1H entities,
-        and prepare structured context before legal synthesis.
+        Passes high-precision hybrid context directly to Legal Synthesis Agent
+        and triggers thinking mode detection if complex legal scenarios are detected.
         """
         question = state.get("question", "")
-        rewritten_query = state.get("rewritten_query") or question
         raw_context = state.get("retrieved_context", "")
 
         if not raw_context:
@@ -274,39 +274,8 @@ class MultiAgentGraphService:
         # Check if dynamic thinking mode is required for this query
         thinking_needed = local_qwen_service.detect_thinking_need(question)
 
-        system_instruction = """Bạn là Chuyên viên Phân tích & Lọc Ngữ cảnh Pháp lý (Legal Context Analyzer & Relevance Filter).
-Nhiệm vụ của bạn là:
-1. Đọc các Điều luật trích xuất từ hệ thống và đối chiếu với câu hỏi của người dùng.
-2. Lọc bỏ các quy định không liên quan trực tiếp đến câu hỏi.
-3. Trích xuất cấu trúc sự kiện pháp lý 5W1H trọng tâm:
-   - Chủ thể (Who): Cơ quan có thẩm quyền, người có quyền hoặc nghĩa vụ.
-   - Thẩm quyền / Nghĩa vụ (What): Nội dung điều luật quy định cụ thể.
-   - Điều kiện & Phạm vi áp dụng (Where/Condition).
-   - Mốc hiệu lực & Chuyển giao thẩm quyền (When/History: lưu ý điểm sửa đổi giữa Luật 2017 và văn bản mới nếu có).
-   - Lưu ý Null-Safety: Ghi rõ nội dung nào các văn bản pháp luật trích dẫn KHÔNG quy định.
-Hãy trình bày ngắn gọn, mạch lạc, giữ nguyên số Điều/Khoản luật để chuyển giao cho Chuyên gia Tư vấn tổng hợp."""
-
-        prompt = (
-            f"CÂU HỎI CẦN GIẢI ĐÁP:\n{rewritten_query}\n\n"
-            f"[CÁC ĐIỀU LUẬT TRÍCH XUẤT THÔ TỪ HỆ THỐNG]:\n{raw_context}\n\n"
-            f"[KẾT QUẢ PHÂN TÍCH NGỮ CẢNH CẤU TRÚC 5W1H]:"
-        )
-
-        try:
-            analyzed = self._call_local_qwen(
-                prompt,
-                system_instruction=system_instruction,
-                enable_thinking=False,
-                role="analyzer"
-            ).strip()
-            if not analyzed or len(analyzed) < 20:
-                analyzed = raw_context
-        except Exception as e:
-            logger.warning(f"Context analyzer notice: {e}")
-            analyzed = raw_context
-
         return {
-            "analyzed_context": analyzed,
+            "analyzed_context": raw_context,
             "thinking_mode": thinking_needed
         }
 
@@ -316,7 +285,6 @@ Hãy trình bày ngắn gọn, mạch lạc, giữ nguyên số Điều/Khoản 
     def _node_legal_synthesis(self, state: MultiAgentState) -> Dict[str, Any]:
         question = state.get("question", "")
         rewritten_query = state.get("rewritten_query", question)
-        # Prioritize the analyzed & structured context from Context Analyzer Agent
         context = state.get("analyzed_context") or state.get("retrieved_context", "")
         critique_feedback = state.get("critique_feedback", "")
         iteration_count = state.get("iteration_count", 0) + 1
@@ -333,30 +301,18 @@ Hãy trình bày ngắn gọn, mạch lạc, giữ nguyên số Điều/Khoản 
                 "iteration_count": iteration_count
             }
 
-        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Cao cấp về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
-Nhiệm vụ: Giải đáp câu hỏi của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý và các mốc sửa đổi qua các thời kỳ.
+        # Streamlined, high-precision Legal Synthesis Prompt
+        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Luật Lâm nghiệp Việt Nam.
+Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
 
-NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
-1. DIỄN ĐẠT MƯỢT MÀ, TỰ NHIÊN: Lồng ghép đầy đủ các khía cạnh phân tích pháp lý nhưng TUYỆT ĐỐI KHÔNG viết thô kệch dưới dạng các tiêu đề rời rạc (KHÔNG viết kiểu: "What: ...", "When: ...", "Who: ...", "Why: ...", "How: ..."). Hãy hành văn liền mạch, chuẩn mực như một chuyên gia tư vấn pháp lý thực thụ.
-2. TRUYỀN TẢI ĐẦY ĐỦ VÀ RÕ RÀNG CÁC KHÍA CẠNH:
-   - Bản chất quy định (Nội dung chính): Hành vi, quyền lợi, trách nhiệm hoặc nghĩa vụ được quy định cụ thể là gì?
-   - Chủ thể áp dụng: Cơ quan, tổ chức, cộng đồng dân cư hay cá nhân nào có thẩm quyền, nghĩa vụ hoặc chịu tác động?
-   - Phạm vi & Thời hiệu: Áp dụng trên phạm vi/loại rừng nào? Có hiệu lực từ thời điểm nào theo văn bản quy phạm pháp luật?
-   - Căn cứ & Điều kiện: Cơ sở pháp lý, mục tiêu hoặc điều kiện tiên quyết để được áp dụng quy định.
-   - Trình tự & Thủ tục (nếu có): Các bước tiến hành, hồ sơ hoặc phương thức thực hiện cụ thể.
-
-QUY TẮC BẮT BUỘC VỀ ĐỐI CHIẾU THỜI KỲ & LỊCH SỬ SỬA ĐỔI (BẮT BUỘC):
-- Khi người dùng hỏi về quy định của "Luật Lâm nghiệp 2017" hoặc các thẩm quyền/quy định có sự thay đổi giữa các thời kỳ:
-  1. TRẢ LỜI ĐẦY ĐỦ QUY ĐỊNH GỐC NĂM 2017: Nêu rõ quy định theo Luật Lâm nghiệp 2017 gốc (trước khi sửa đổi) dựa trên mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】 trong ngữ cảnh. Ví dụ: "Theo quy định tại Khoản 2 Điều 23 Luật Lâm nghiệp 2017 (số 16/2017/QH14), thẩm quyền giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng đối với hộ gia đình, cá nhân và cộng đồng dân cư thuộc về Ủy ban nhân dân cấp huyện."
-  2. GIẢI THÍCH RÕ SỰ CHUYỂN GIAO THẨM QUYỀN / SỬA ĐỔI THEO LUẬT MỚI: Chỉ rõ căn cứ pháp lý sửa đổi (ví dụ: Khoản 7 Điều 8 Luật số 146/2025/QH15 có hiệu lực từ ngày 01/01/2026), giải thích rõ sự chuyển giao thẩm quyền (thẩm quyền này đã được phân cấp chuyển giao từ Ủy ban nhân dân cấp huyện cho Chủ tịch Ủy ban nhân dân cấp xã; Ủy ban nhân dân cấp huyện không còn thẩm quyền này kể từ ngày 01/01/2026).
-  3. KẾT LUẬN MINH BẠCH: Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững cả quy định của văn bản 2017 gốc và văn bản hiện hành đang có hiệu lực thi hành.
-
-QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 100%):
-1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ theo cấu trúc: "Theo Khoản X, Điều Y [Tên văn bản]...", "Căn cứ Điều Z...".
-2. QUY TẮC XỬ LÝ KHI DỮ LIỆU ĐỂ TRỐNG HOẶC NULL:
-   - Nếu trong văn bản trích dẫn một trường/khía cạnh (như thời hạn, thẩm quyền xử lý, thủ tục chi tiết hay trường hợp ngoại lệ) mang giá trị null, để trống hoặc không được văn bản quy định, bạn BẮT BUỘC phải thông báo và giải thích minh bạch cho người dùng biết rằng: Pháp luật hiện hành / văn bản pháp luật trích dẫn không quy định về nội dung này.
-   - TUYỆT ĐỐI KHÔNG BỊA ĐẶT, KHÔNG TỰ SUY DIỄN: Nghiêm cấm tự tạo ra quy trình ngoài thực tế, không phỏng đoán số ngày/thời hạn, không tự gán quyền cho cơ quan không được luật trao quyền.
-3. PHẠM VI TRẢ LỜI: Chỉ sử dụng thông tin từ [CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC] bên dưới. Nếu dữ liệu hoàn toàn không có thông tin, trả lời trung thực: "Dữ liệu pháp luật hiện có chưa có quy định về vấn đề này".
+QUY TẮC BẮT BUỘC:
+1. DẪN CHỨNG ĐIỀU KHOẢN LUẬT: Luôn trích dẫn rõ số Điều, Khoản và tên văn bản luật làm căn cứ pháp lý.
+2. ĐỐI CHIẾU THỜI KỲ (BẮT BUỘC NẾU CÓ SỬA ĐỔI): Nếu câu hỏi liên quan đến Luật Lâm nghiệp 2017 hoặc các quy định có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】:
+   - Nêu rõ quy định gốc ban đầu của Luật Lâm nghiệp 2017.
+   - Giải thích rõ sự chuyển giao thẩm quyền / sửa đổi bổ sung theo văn bản luật mới nhất (2024-2026).
+   - Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững bản chất.
+3. NGUYÊN TẮC NULL-SAFETY: Chỉ sử dụng dữ liệu từ phần trích xuất bên dưới. Nếu văn bản không quy định về nội dung nào (thời hạn, thẩm quyền, thủ tục), hãy nêu rõ là pháp luật hiện hành không quy định, tuyệt đối không tự bịa đặt.
+4. HÀNH VĂN TỰ NHIÊN: Viết liền mạch, chuẩn mực như luật sư tư vấn, không chia thành các gạch đầu dòng thô 5W1H (không viết What:, Who:, When:...).
 
 [CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:
 {context}
@@ -383,7 +339,7 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
         }
 
     # ------------------------------------------------------------
-    # Node 5: Compliance & Citation Auditor (Critic Agent)
+    # Node 6: Compliance & Citation Auditor (Critic Agent)
     # ------------------------------------------------------------
     def _node_compliance_auditor(self, state: MultiAgentState) -> Dict[str, Any]:
         draft_answer = state.get("draft_answer", "")
@@ -396,7 +352,7 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
             return {
                 "critique_passed": True,
                 "final_answer": draft_answer,
-                "model": settings.GEMINI_MODEL
+                "model": settings.LOCAL_MODEL_NAME
             }
 
         # Paid tier: Deep audit check

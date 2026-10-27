@@ -182,9 +182,20 @@ class LocalQwenService:
             try:
                 # If thinking is disabled, adjust temperature slightly lower for deterministic direct answers
                 current_temp = temperature if enable_thinking else max(0.1, temperature)
+                
+                # Context buffer protection: clamp max_tokens to fit within n_ctx
+                safe_max_tokens = max_tokens
+                try:
+                    prompt_token_count = len(self._llm.tokenize(formatted_prompt.encode("utf-8")))
+                    available = settings.LOCAL_MODEL_CTX_SIZE - prompt_token_count - 32
+                    if available > 0:
+                        safe_max_tokens = min(max_tokens, available)
+                except Exception:
+                    pass
+
                 response = self._llm(
                     formatted_prompt,
-                    max_tokens=max_tokens,
+                    max_tokens=safe_max_tokens,
                     temperature=current_temp,
                     stop=["<|im_end|>", "<|endoftext|>"],
                     echo=False

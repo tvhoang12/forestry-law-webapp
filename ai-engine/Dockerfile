@@ -13,9 +13,11 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Install curl for container healthcheck & basic build dependencies
+# Install curl for container healthcheck & build dependencies for llama-cpp-python CPU AVX2
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    build-essential \
+    cmake \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies first for efficient layer caching

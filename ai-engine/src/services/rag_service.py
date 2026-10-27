@@ -5,6 +5,7 @@ from pymilvus import MilvusClient
 from neo4j import GraphDatabase
 from src.config import settings
 from src.services.embedding_service import embedding_service
+from src.services.local_qwen_service import local_qwen_service
 
 logger = logging.getLogger("ai_service.rag")
 
@@ -84,16 +85,21 @@ class RAGService:
         # 2. Connect to Neo4j
         self.ensure_neo4j_connected()
 
-        # 3. Initialize Gemini Client
-        if settings.GEMINI_API_KEY:
-            try:
-                from google import genai
-                self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-                self._gemini_ready = True
-                logger.info("✅ Google Gemini client initialized!")
-            except Exception as e:
-                self._gemini_ready = False
-                logger.warning(f"Gemini client initialization notice: {e}")
+        # 3. Initialize Local Qwen in-process LLM
+        local_qwen_service.initialize_async()
+
+        # ============================================================
+        # BACKUP: GOOGLE GEMINI API INITIALIZATION (COMMENTED OUT)
+        # ============================================================
+        # if settings.GEMINI_API_KEY:
+        #     try:
+        #         from google import genai
+        #         self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        #         self._gemini_ready = True
+        #         logger.info("✅ Google Gemini client initialized!")
+        #     except Exception as e:
+        #         self._gemini_ready = False
+        #         logger.warning(f"Gemini client initialization notice: {e}")
 
     @property
     def health(self) -> Dict[str, Any]:
@@ -105,7 +111,8 @@ class RAGService:
             "milvus": self._milvus_ready,
             "milvus_collection_loaded": self._milvus_collection_loaded,
             "neo4j": self._neo4j_ready,
-            "gemini": self._gemini_ready,
+            "local_qwen": local_qwen_service.is_ready,
+            # "gemini": self._gemini_ready,  # BACKUP
         }
 
     def search_hybrid(self, question: str, top_k: int = 8) -> Dict[str, Any]:
@@ -254,7 +261,7 @@ class RAGService:
                 "answer": "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này.",
                 "context": "",
                 "references": [],
-                "model": settings.GEMINI_MODEL
+                "model": settings.LOCAL_MODEL_NAME
             }
 
         # System Instruction for Legal Assistant
@@ -287,34 +294,43 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
 {full_context}
 """
 
-        # Generate Response using Gemini
+        # Generate Response using Local Qwen Model in-process
         try:
-            if not self._gemini_client and settings.GEMINI_API_KEY:
-                from google import genai
-                self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-
-            if self._gemini_client:
-                from google.genai import types
-                response = self._gemini_client.models.generate_content(
-                    model=settings.GEMINI_MODEL,
-                    contents=question,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_instruction,
-                        temperature=0.1,
-                    )
-                )
-                answer_text = response.text or ""
-            else:
-                answer_text = f"Đã tìm thấy thông tin liên quan nhưng chưa cấu hình GEMINI_API_KEY.\n\n[Trích dẫn nội dung luật]:\n{full_context}"
+            answer_text = local_qwen_service.generate(
+                prompt=question,
+                system_instruction=system_instruction,
+                role="synthesis"
+            )
         except Exception as e:
-            logger.error(f"Gemini API invocation error: {e}")
+            logger.error(f"Local Qwen invocation error: {e}")
             answer_text = f"Trích xuất thông tin luật thành công từ cơ sở dữ liệu:\n\n{full_context}"
+
+        # ============================================================
+        # BACKUP: GOOGLE GEMINI API INVOCATION (COMMENTED OUT)
+        # ============================================================
+        # try:
+        #     if not self._gemini_client and settings.GEMINI_API_KEY:
+        #         from google import genai
+        #         self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        #     if self._gemini_client:
+        #         from google.genai import types
+        #         response = self._gemini_client.models.generate_content(
+        #             model=settings.GEMINI_MODEL,
+        #             contents=question,
+        #             config=types.GenerateContentConfig(
+        #                 system_instruction=system_instruction,
+        #                 temperature=0.1,
+        #             )
+        #         )
+        #         answer_text = response.text or ""
+        # except Exception as e:
+        #     logger.error(f"Gemini API invocation error: {e}")
 
         return {
             "answer": answer_text,
             "context": full_context,
             "references": references,
-            "model": settings.GEMINI_MODEL
+            "model": settings.LOCAL_MODEL_NAME
         }
 
 rag_service = RAGService()

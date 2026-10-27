@@ -154,7 +154,7 @@ async def chat_multi_agent_session(payload: ChatRequest):
             context=res.get("context", ""),
             references=res.get("references", []),
             rewritten_query=res.get("rewritten_query", payload.message),
-            model=res.get("model", settings.GEMINI_MODEL),
+            model=res.get("model", settings.LOCAL_MODEL_NAME),
             agent_orchestrator=res.get("agent_orchestrator", "LANGGRAPH_MULTI_AGENT")
         )
     except Exception as e:

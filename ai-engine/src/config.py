@@ -39,8 +39,16 @@ class Settings:
         if origin.strip()
     ]
 
-    # Google Gemini LLM
-    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    GEMINI_MODEL: str = os.environ["GEMINI_MODEL"]
+    # Local Qwen LLM Configuration (In-Process CPU GGUF)
+    LOCAL_MODEL_REPO: str = os.getenv("LOCAL_MODEL_REPO", "Qwen/Qwen3-4B-GGUF")
+    LOCAL_MODEL_FILENAME: str = os.getenv("LOCAL_MODEL_FILENAME", "qwen3-4b-instruct-q4_k_m.gguf")
+    LOCAL_MODEL_PATH: str = os.getenv("LOCAL_MODEL_PATH", "")  # Đường dẫn file nếu đã mount sẵn vào /app/models
+    LOCAL_MODEL_THREADS: int = int(os.getenv("LOCAL_MODEL_THREADS", "4"))
+    LOCAL_MODEL_CTX_SIZE: int = int(os.getenv("LOCAL_MODEL_CTX_SIZE", "8192"))
+    LOCAL_MODEL_NAME: str = os.getenv("LOCAL_MODEL_NAME", "Qwen/Qwen3-4B-Local")
+
+    # Google Gemini LLM (BACKUP - COMMENTED OUT IN ACTIVE LOGIC)
+    # GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    # GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 settings = Settings()

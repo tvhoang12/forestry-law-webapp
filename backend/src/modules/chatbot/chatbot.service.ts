@@ -151,7 +151,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             context: data.context || '',
             references: data.references || [],
             rewrittenQuery: data.rewritten_query || message,
-            model: data.model || 'gemini-3.5-flash-lite',
+            model: data.model || 'Qwen/Qwen3-4B-Local',
             agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
           };
         }
@@ -189,7 +189,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             answer: data.answer,
             context: data.context || '',
             references: data.references || [],
-            model: data.model || 'gemini-3.5-flash-lite',
+            model: data.model || 'Qwen/Qwen3-4B-Local',
           };
         }
       }
@@ -897,9 +897,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     return fullContext;
   }
 
-  /**
-   * Calls Google Gemini API directly using REST endpoint
-   */
+  // ============================================================
+  // BACKUP: GEMINI DIRECT REST API CALL (COMMENTED OUT AS REQUESTED)
+  // Preserved purely as an emergency backup.
+  // ============================================================
+  /*
   private async callGeminiApi(userQuestion: string, fullContext: string, apiKey: string): Promise<string> {
     const systemInstruction = `Bạn là Trợ lý Pháp lý chuyên sâu về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
 Dưới đây là một số Điều luật được trích xuất từ cơ sở dữ liệu. Hãy đọc kỹ và tìm ra câu trả lời ĐÚNG NHẤT cho người dùng.
@@ -958,6 +960,7 @@ ${fullContext}`;
 
     throw new Error(`Tất cả mô hình Gemini đều thất bại. Chi tiết: ${lastError}`);
   }
+  */
 
   /**
    * Health check for Chatbot AI Core, Python AI Microservice, Milvus, Neo4j, Redis, and Local JSON Fallback
@@ -1224,6 +1227,10 @@ ${fullContext}`;
 
     // 8. In-Process Node.js Fallback if Python AI Microservice is offline
     if (!reply) {
+      // ============================================================
+      // BACKUP: GEMINI DIRECT REST API CALL (COMMENTED OUT TO PREVENT CALLING)
+      // ============================================================
+      /*
       const geminiKey =
         process.env.GEMINI_API_KEY ||
         process.env.GOOGLE_API_KEY ||
@@ -1266,10 +1273,10 @@ ${fullContext}`;
         } catch (err: any) {
           reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
         }
-      } else {
-        reply =
-          '[Phản hồi mặc định - Thiếu Gemini Key]: Vui lòng khởi động AI Microservice (port 8000) hoặc cấu hình GEMINI_API_KEY trong file .env để kích hoạt AI.';
       }
+      */
+      reply =
+        '[Phản hồi hệ thống]: Dịch vụ AI Microservice cục bộ (Local Qwen Model) đang trong quá trình nạp hoặc bận. Vui lòng thử lại sau giây lát.';
     }
 
     return {

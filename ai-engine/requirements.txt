@@ -27,6 +27,10 @@ langgraph==0.2.74
 # PDF & Document Processing
 pymupdf==1.25.3
 
+# Local LLM Inference Engine (CPU In-Process GGUF)
+llama-cpp-python>=0.3.7
+huggingface-hub>=0.28.0
+
 # Utilities
 python-dotenv==1.0.1
 numpy==2.1.3

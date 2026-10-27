@@ -197,8 +197,8 @@ services:
     container_name: forestry-ai-service
     restart: unless-stopped
     init: true
-    cpus: 1.00
-    mem_limit: 1024m
+    cpus: 2.00
+    mem_limit: 4096m
     pids_limit: 512
     ports:
       - "8001:8001"
@@ -206,12 +206,18 @@ services:
       - ./backend/.env
     environment:
       - PORT=8001
-      - OMP_NUM_THREADS=1
-      - MKL_NUM_THREADS=1
+      - OMP_NUM_THREADS=2
+      - MKL_NUM_THREADS=2
       - TOKENIZERS_PARALLELISM=false
       - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:?EMBEDDING_MODEL_NAME must be set in .env}
       - MILVUS_COLLECTION=${MILVUS_COLLECTION:?MILVUS_COLLECTION must be set in .env}
-      - GEMINI_MODEL=${GEMINI_MODEL:?GEMINI_MODEL must be set in .env}
+      - LOCAL_MODEL_REPO=${LOCAL_MODEL_REPO:?LOCAL_MODEL_REPO must be set in .env}
+      - LOCAL_MODEL_FILENAME=${LOCAL_MODEL_FILENAME:?LOCAL_MODEL_FILENAME must be set in .env}
+      - LOCAL_MODEL_PATH=${LOCAL_MODEL_PATH:-}
+      - LOCAL_MODEL_THREADS=${LOCAL_MODEL_THREADS:-4}
+      - LOCAL_MODEL_CTX_SIZE=${LOCAL_MODEL_CTX_SIZE:-8192}
+      - LOCAL_MODEL_NAME=${LOCAL_MODEL_NAME:?LOCAL_MODEL_NAME must be set in .env}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
       - MILVUS_URL=http://milvus:19530
       - NEO4J_URI=bolt://neo4j:7687
       - NEO4J_USER=neo4j
@@ -219,6 +225,7 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:?CORS_ORIGINS must be set in .env}
     volumes:
       - ai_model_cache:/root/.cache/huggingface
+      - ./ai-engine/models:/app/models
       - ./ai-engine/data:/app/data:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/health"]

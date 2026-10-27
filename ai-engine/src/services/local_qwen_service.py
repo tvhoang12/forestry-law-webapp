@@ -47,21 +47,37 @@ class LocalQwenService:
         target_name = settings.LOCAL_MODEL_FILENAME.lower()
         for cdir in candidate_dirs:
             if cdir.exists():
-                for f in cdir.glob("*.gguf"):
+                all_ggufs = list(cdir.glob("*.gguf"))
+                for f in all_ggufs:
                     if target_name in f.name.lower() or "qwen" in f.name.lower():
                         return str(f)
+                if all_ggufs:
+                    return str(all_ggufs[0])
 
         # 3. Try downloading/resolving from Hugging Face Hub if internet is available
         try:
             from huggingface_hub import hf_hub_download
-            logger.info(f"⏳ Downloading/Resolving {settings.LOCAL_MODEL_FILENAME} from {settings.LOCAL_MODEL_REPO}...")
-            model_path = hf_hub_download(
-                repo_id=settings.LOCAL_MODEL_REPO,
-                filename=settings.LOCAL_MODEL_FILENAME,
-                cache_dir=settings.MODEL_CACHE_DIR,
-                resume_download=True,
-            )
-            return model_path
+            candidate_filenames = [
+                settings.LOCAL_MODEL_FILENAME,
+                "Qwen3-4B-Q4_K_M.gguf",
+                "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
+            ]
+            # Deduplicate while preserving order
+            unique_candidates = list(dict.fromkeys(candidate_filenames))
+
+            for fname in unique_candidates:
+                try:
+                    logger.info(f"⏳ Downloading/Resolving {fname} from {settings.LOCAL_MODEL_REPO}...")
+                    model_path = hf_hub_download(
+                        repo_id=settings.LOCAL_MODEL_REPO,
+                        filename=fname,
+                        cache_dir=settings.MODEL_CACHE_DIR,
+                    )
+                    if model_path and os.path.exists(model_path):
+                        return model_path
+                except Exception as ex:
+                    logger.warning(f"Candidate {fname} not found in {settings.LOCAL_MODEL_REPO}: {ex}")
+                    continue
         except Exception as e:
             logger.warning(f"Could not auto-download model from Hugging Face: {e}")
 

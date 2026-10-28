@@ -328,11 +328,12 @@ QUY TẮC BẮT BUỘC:
             enable_thinking=thinking_mode,
             role="synthesis"
         )
-        if not draft_answer:
-            draft_answer = (
-                "Hệ thống đã nhận diện câu hỏi và trích xuất căn cứ pháp luật tương ứng:\n\n"
-                f"{context}"
-            )
+        if not draft_answer or draft_answer.startswith("[Không có phản hồi"):
+            if context:
+                draft_answer = (
+                    "Hệ thống đã tra cứu các căn cứ pháp luật tương ứng từ cơ sở dữ liệu Luật Lâm nghiệp:\n\n"
+                    f"{context}"
+                )
         return {
             "draft_answer": draft_answer,
             "iteration_count": iteration_count
@@ -352,7 +353,7 @@ QUY TẮC BẮT BUỘC:
             return {
                 "critique_passed": True,
                 "final_answer": draft_answer,
-                "model": settings.LOCAL_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME
             }
 
         # Paid tier: Deep audit check
@@ -393,7 +394,7 @@ Hãy trả về định dạng JSON duy nhất:
                 "critique_passed": True,
                 "critique_feedback": "",
                 "final_answer": draft_answer,
-                "model": settings.LOCAL_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME
             }
         else:
             logger.info(f"⚠️ Critic Agent rejected draft (iteration {iteration_count}): {feedback}")
@@ -401,7 +402,7 @@ Hãy trả về định dạng JSON duy nhất:
                 "critique_passed": False,
                 "critique_feedback": feedback,
                 "final_answer": draft_answer,
-                "model": settings.LOCAL_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME
             }
 
     # ------------------------------------------------------------
@@ -421,7 +422,7 @@ Hãy trả về định dạng JSON duy nhất:
             "final_answer": answer,
             "references": [],
             "retrieved_context": "",
-            "model": settings.LOCAL_MODEL_NAME
+            "model": settings.ACTIVE_MODEL_NAME
         }
 
     # ------------------------------------------------------------
@@ -449,7 +450,7 @@ Hãy trả về định dạng JSON duy nhất:
             "thinking_mode": False,
             "draft_answer": "",
             "final_answer": "",
-            "model": settings.LOCAL_MODEL_NAME,
+            "model": settings.ACTIVE_MODEL_NAME,
         }
 
         # Execute through compiled LangGraph if available
@@ -462,7 +463,7 @@ Hãy trả về định dạng JSON duy nhất:
                     "context": final_state.get("analyzed_context") or final_state.get("retrieved_context", ""),
                     "references": final_state.get("references", []),
                     "rewritten_query": final_state.get("rewritten_query", question),
-                    "model": final_state.get("model", settings.LOCAL_MODEL_NAME),
+                    "model": final_state.get("model", settings.ACTIVE_MODEL_NAME),
                     "session_id": session_id,
                     "user_tier": user_tier,
                     "agent_orchestrator": "LANGGRAPH_MULTI_AGENT"
@@ -499,7 +500,7 @@ Hãy trả về định dạng JSON duy nhất:
                 "context": initial_state.get("analyzed_context") or initial_state.get("retrieved_context", ""),
                 "references": initial_state.get("references", []),
                 "rewritten_query": initial_state.get("rewritten_query", question),
-                "model": initial_state.get("model", settings.LOCAL_MODEL_NAME),
+                "model": initial_state.get("model", settings.ACTIVE_MODEL_NAME),
                 "session_id": session_id,
                 "user_tier": user_tier,
                 "agent_orchestrator": "MULTI_AGENT_DIRECT_FALLBACK"
@@ -513,7 +514,7 @@ Hãy trả về định dạng JSON duy nhất:
                 "context": fallback_rag.get("context", ""),
                 "references": fallback_rag.get("references", []),
                 "rewritten_query": question,
-                "model": settings.LOCAL_MODEL_NAME,
+                "model": settings.ACTIVE_MODEL_NAME,
                 "session_id": session_id,
                 "user_tier": user_tier,
                 "agent_orchestrator": "SINGLE_AGENT_RAG_FALLBACK"

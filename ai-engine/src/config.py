@@ -39,13 +39,29 @@ class Settings:
         if origin.strip()
     ]
 
+    # LLM Provider Configuration ("tunnel" | "local")
+    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "tunnel").strip()
+
+    # Cloudflare Tunnel / Remote OpenAI-Compatible LLM Configuration
+    # (Được cấu hình thông qua biến môi trường .env; không hardcode URL mặc định)
+    TUNNEL_API_URL: str = os.getenv("TUNNEL_API_URL", "").strip()
+    TUNNEL_MODEL_NAME: str = os.getenv("TUNNEL_MODEL_NAME", "Qwen/Qwen3.5-4B").strip()
+    TUNNEL_TIMEOUT: int = int(os.getenv("TUNNEL_TIMEOUT", "120"))
+    TUNNEL_API_KEY: str = os.getenv("TUNNEL_API_KEY", "").strip()
+
     # Local Qwen LLM Configuration (In-Process CPU GGUF)
     LOCAL_MODEL_REPO: str = os.getenv("LOCAL_MODEL_REPO", "Qwen/Qwen3-4B-GGUF")
     LOCAL_MODEL_FILENAME: str = os.getenv("LOCAL_MODEL_FILENAME", "Qwen3-4B-Q4_K_M.gguf")
     LOCAL_MODEL_PATH: str = os.getenv("LOCAL_MODEL_PATH", "")  # Đường dẫn file nếu đã mount sẵn vào /app/models
     LOCAL_MODEL_THREADS: int = int(os.getenv("LOCAL_MODEL_THREADS", "4"))
     LOCAL_MODEL_CTX_SIZE: int = int(os.getenv("LOCAL_MODEL_CTX_SIZE", "8192"))
-    LOCAL_MODEL_NAME: str = os.getenv("LOCAL_MODEL_NAME", "Qwen/Qwen3-4B-Local")
+    LOCAL_MODEL_NAME: str = os.getenv("LOCAL_MODEL_NAME", "Qwen/Qwen3.5-4B")
+
+    @property
+    def ACTIVE_MODEL_NAME(self) -> str:
+        if self.LLM_PROVIDER.lower() == "tunnel":
+            return self.TUNNEL_MODEL_NAME
+        return self.LOCAL_MODEL_NAME
 
     # Google Gemini LLM (BACKUP - COMMENTED OUT IN ACTIVE LOGIC)
     # GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

@@ -1,13 +1,17 @@
+import json
 import logging
 import os
 import re
 import threading
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
 from src.config import settings
 
-logger = logging.getLogger("ai_service.local_qwen")
+logger = logging.getLogger("ai_service.llm")
 
 class LocalQwenService:
     _instance = None
@@ -21,9 +25,38 @@ class LocalQwenService:
             cls._instance = super(LocalQwenService, cls).__new__(cls)
         return cls._instance
 
+    def _get_normalized_tunnel_url(self) -> str:
+        """Ensures the tunnel URL points to /v1/chat/completions."""
+        raw_url = (settings.TUNNEL_API_URL or "").strip()
+        if not raw_url:
+            raise ValueError(
+                "Biến môi trường TUNNEL_API_URL chưa được thiết lập trong .env. "
+                "Vui lòng cấu hình TUNNEL_API_URL=<đường_dẫn_api> vào file .env."
+            )
+
+        if raw_url.endswith("/chat/completions"):
+            return raw_url
+        if raw_url.endswith("/v1"):
+            return f"{raw_url}/chat/completions"
+        return f"{raw_url.rstrip('/')}/v1/chat/completions"
+
     def initialize_async(self):
-        """Starts model loading in a background thread so server starts instantly."""
+        """Starts model loading in a background thread or sets up remote tunnel."""
         with self._lock:
+            if settings.LLM_PROVIDER.lower() == "tunnel":
+                try:
+                    url = self._get_normalized_tunnel_url()
+                    logger.info(
+                        f"🚀 [LLMService] Running in TUNNEL mode: OpenAI-compatible API at {url} "
+                        f"(Model: {settings.ACTIVE_MODEL_NAME})"
+                    )
+                except ValueError as err:
+                    logger.warning(
+                        f"⚠️ [LLMService] Chế độ 'tunnel' được cấu hình nhưng: {err}"
+                    )
+                self._ready_event.set()
+                return
+
             if self._llm is not None or self._loading:
                 return
             self._loading = True
@@ -62,7 +95,6 @@ class LocalQwenService:
                 "Qwen3-4B-Q4_K_M.gguf",
                 "Qwen2.5-3B-Instruct-Q4_K_M.gguf",
             ]
-            # Deduplicate while preserving order
             unique_candidates = list(dict.fromkeys(candidate_filenames))
 
             for fname in unique_candidates:
@@ -117,18 +149,23 @@ class LocalQwenService:
 
     def initialize(self):
         """Synchronously load or wait for model to be loaded."""
+        if settings.LLM_PROVIDER.lower() == "tunnel":
+            self._ready_event.set()
+            return
         if self._llm is None and not self._loading:
             self.initialize_async()
         self._ready_event.wait(timeout=180)
 
     @property
     def is_ready(self) -> bool:
+        if settings.LLM_PROVIDER.lower() == "tunnel":
+            return bool((settings.TUNNEL_API_URL or "").strip())
         return self._llm is not None
 
     def detect_thinking_need(self, question: str) -> bool:
         """
         Determines whether the question requires deep Chain-of-Thought (Thinking Mode).
-        10% - 15% complex scenario triggers:
+        Triggers:
         - Fine / Administrative penalty quantification vs criminal liability
         - Timber volume calculation (m3, mét khối)
         - Multi-party land dispute resolution
@@ -156,7 +193,152 @@ class LocalQwenService:
 
         return False
 
-    def generate(
+    def _generate_tunnel(
+        self,
+        prompt: str,
+        system_instruction: str = "",
+        enable_thinking: Optional[bool] = None,
+        temperature: float = 0.2,
+        max_tokens: int = 2048,
+        role: str = "synthesis"
+    ) -> str:
+        """
+        Calls remote OpenAI-compatible /v1/chat/completions endpoint hosted via Cloudflare Tunnel.
+        """
+        try:
+            url = self._get_normalized_tunnel_url()
+        except ValueError as err:
+            logger.error(f"❌ [Tunnel LLM Configuration Error]: {err}")
+            return (
+                f"[Lỗi Cấu Hình AI]: Chưa cấu hình TUNNEL_API_URL trong file .env!\n\n"
+                f"Vui lòng mở file `.env` và cập nhật đường dẫn API từ Google Colab hoặc Cloudflare Tunnel "
+                f"vào biến `TUNNEL_API_URL` (ví dụ: `TUNNEL_API_URL=https://<tên-tunnel>.trycloudflare.com/v1/chat/completions`)."
+            )
+
+        model_name = settings.TUNNEL_MODEL_NAME
+
+        if enable_thinking is None:
+            enable_thinking = self.detect_thinking_need(prompt)
+
+        # Build standard OpenAI messages array
+        messages = []
+        sys_msg = (
+            system_instruction.strip()
+            if system_instruction
+            else "Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam."
+        )
+        messages.append({"role": "system", "content": sys_msg})
+        messages.append({"role": "user", "content": prompt})
+
+        current_temp = temperature if enable_thinking else max(0.1, temperature)
+
+        payload = {
+            "model": model_name,
+            "messages": messages,
+            "temperature": current_temp,
+            "max_tokens": max_tokens,
+        }
+
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "ForestryLaw-AiEngine/1.0"
+        }
+        if settings.TUNNEL_API_KEY:
+            headers["Authorization"] = f"Bearer {settings.TUNNEL_API_KEY}"
+
+        logger.info(
+            f"🌐 [Tunnel LLM] Sending {role} request to {url} "
+            f"(Model: {model_name}, temp={current_temp}, max_tokens={max_tokens})..."
+        )
+
+        start_time = time.time()
+        try:
+            req_data = json.dumps(payload).encode("utf-8")
+            req = urllib.request.Request(url, data=req_data, headers=headers, method="POST")
+
+            with urllib.request.urlopen(req, timeout=settings.TUNNEL_TIMEOUT) as response:
+                resp_bytes = response.read()
+                elapsed = time.time() - start_time
+
+            resp_json = json.loads(resp_bytes.decode("utf-8"))
+            raw_text = ""
+            finish_reason = ""
+
+            choices = resp_json.get("choices", [])
+            if choices:
+                choice = choices[0]
+                finish_reason = str(choice.get("finish_reason") or "")
+                msg = choice.get("message", {})
+                if isinstance(msg, dict):
+                    content = str(msg.get("content") or "").strip()
+                    reasoning = str(msg.get("reasoning_content") or msg.get("reasoning") or "").strip()
+
+                    if content:
+                        raw_text = content
+                        if enable_thinking and reasoning:
+                            raw_text = f"<think>\n{reasoning}\n</think>\n\n{content}"
+                    elif reasoning:
+                        # Model generated its answer or entire reasoning in reasoning_content
+                        logger.info(
+                            f"💡 [Tunnel LLM] Recovered response from 'reasoning_content' ({len(reasoning)} chars)."
+                        )
+                        raw_text = reasoning
+                    elif "text" in msg and msg.get("text"):
+                        raw_text = str(msg.get("text")).strip()
+
+                if not raw_text and "text" in choice:
+                    raw_text = str(choice.get("text") or "").strip()
+                if not raw_text and "delta" in choice:
+                    delta = choice.get("delta", {})
+                    raw_text = str(delta.get("content") or delta.get("reasoning_content") or "").strip()
+            elif "response" in resp_json:
+                raw_text = str(resp_json.get("response") or "").strip()
+            elif "text" in resp_json:
+                raw_text = str(resp_json.get("text") or "").strip()
+
+            raw_text = raw_text.strip()
+            logger.info(
+                f"✅ [Tunnel LLM] Received response in {elapsed:.2f}s ({len(raw_text)} chars) for {role}."
+            )
+
+            # If empty after parsing, log the raw payload for diagnosis
+            if not raw_text:
+                raw_snippet = json.dumps(choices[0] if choices else resp_json, ensure_ascii=False)[:300]
+                logger.warning(
+                    f"⚠️ [Tunnel LLM] Zero chars extracted from choice! finish_reason='{finish_reason}'. Snippet: {raw_snippet}"
+                )
+
+            # Filter out <think> tags if non-thinking mode is desired
+            if not enable_thinking and raw_text:
+                cleaned_text = re.sub(r'<think>.*?</think>', '', raw_text, flags=re.DOTALL).strip()
+                if cleaned_text:
+                    return cleaned_text
+                # If removing <think> left nothing (entire answer was inside <think>), unwrap it
+                unwrapped = re.sub(r'</?think>', '', raw_text).strip()
+                if unwrapped:
+                    return unwrapped
+
+            return raw_text if raw_text else "[Không có phản hồi từ mô hình trên Colab]"
+
+        except urllib.error.HTTPError as he:
+            err_body = he.read().decode("utf-8", errors="replace")
+            logger.error(f"❌ [Tunnel LLM] HTTP Error {he.code}: {err_body}")
+            return (
+                f"[Lỗi LLM Tunnel - HTTP {he.code}]: Google Colab / Cloudflare Tunnel trả về lỗi: {err_body}. "
+                f"Vui lòng kiểm tra tiến trình host mô hình trên Colab."
+            )
+        except urllib.error.URLError as ue:
+            logger.error(f"❌ [Tunnel LLM] URL Connection Error: {ue.reason}")
+            return (
+                f"[Lỗi LLM Tunnel - Kết nối]: Không thể kết nối tới Cloudflare Tunnel tại '{url}'. "
+                f"Chi tiết: {ue.reason}. Vui lòng kiểm tra xem Cloudflare Tunnel và Google Colab có đang chạy không."
+            )
+        except Exception as e:
+            logger.error(f"❌ [Tunnel LLM] Unexpected Error: {e}")
+            return f"[Lỗi LLM Tunnel]: Xử lý yêu cầu thất bại: {e}"
+
+    def _generate_local(
         self,
         prompt: str,
         system_instruction: str = "",
@@ -171,19 +353,18 @@ class LocalQwenService:
         if not self.is_ready:
             self.initialize()
 
-        # Auto-detect thinking mode if not explicitly set
         if enable_thinking is None:
             enable_thinking = self.detect_thinking_need(prompt)
 
         # Build ChatML Prompt
-        formatted_prompt = f"<|im_start|>system\n{system_instruction or 'Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam.'}<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+        formatted_prompt = (
+            f"<|im_start|>system\n{system_instruction or 'Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam.'}<|im_end|>\n"
+            f"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+        )
 
         if self._llm is not None:
             try:
-                # If thinking is disabled, adjust temperature slightly lower for deterministic direct answers
                 current_temp = temperature if enable_thinking else max(0.1, temperature)
-                
-                # Context buffer protection: clamp max_tokens to fit within n_ctx
                 safe_max_tokens = max_tokens
                 try:
                     prompt_token_count = len(self._llm.tokenize(formatted_prompt.encode("utf-8")))
@@ -202,7 +383,6 @@ class LocalQwenService:
                 )
                 raw_text = response["choices"][0]["text"].strip()
 
-                # Filter out <think> tags if non-thinking mode is desired
                 if not enable_thinking:
                     cleaned_text = re.sub(r'<think>.*?</think>', '', raw_text, flags=re.DOTALL).strip()
                     if cleaned_text:
@@ -212,11 +392,42 @@ class LocalQwenService:
                 logger.error(f"Local Qwen inference error: {e}")
                 return f"[Lỗi Lõi Local Qwen]: Không thể thực hiện suy luận cục bộ: {e}"
 
-        # Resilient local baseline when weights file is being downloaded / mounted
         logger.warning("Local Qwen model weights not ready. Returning structured legal baseline response.")
         return (
             f"[Local Qwen Model]: Đang khởi tạo mô hình cục bộ '{settings.LOCAL_MODEL_NAME}'.\n\n"
             f"Vui lòng đảm bảo file model '{settings.LOCAL_MODEL_FILENAME}' được đặt tại thư mục ai-engine/models/."
         )
 
+    def generate(
+        self,
+        prompt: str,
+        system_instruction: str = "",
+        enable_thinking: Optional[bool] = None,
+        temperature: float = 0.2,
+        max_tokens: int = 2048,
+        role: str = "synthesis"
+    ) -> str:
+        """
+        Dispatches inference to Tunnel OpenAI API or Local GGUF based on settings.LLM_PROVIDER.
+        """
+        if settings.LLM_PROVIDER.lower() == "tunnel":
+            return self._generate_tunnel(
+                prompt=prompt,
+                system_instruction=system_instruction,
+                enable_thinking=enable_thinking,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                role=role
+            )
+        return self._generate_local(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            enable_thinking=enable_thinking,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            role=role
+        )
+
 local_qwen_service = LocalQwenService()
+llm_service = local_qwen_service
+LLMService = LocalQwenService

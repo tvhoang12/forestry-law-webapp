@@ -8,6 +8,8 @@ from src.services.embedding_service import embedding_service
 from src.services.local_qwen_service import local_qwen_service
 
 logger = logging.getLogger("ai_service.rag")
+# Suppress non-critical missing schema notification warnings from Neo4j
+logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 class RAGService:
     _instance = None
@@ -112,7 +114,9 @@ class RAGService:
             "milvus_collection_loaded": self._milvus_collection_loaded,
             "neo4j": self._neo4j_ready,
             "local_qwen": local_qwen_service.is_ready,
-            # "gemini": self._gemini_ready,  # BACKUP
+            "llm_ready": local_qwen_service.is_ready,
+            "llm_provider": settings.LLM_PROVIDER,
+            "model": settings.ACTIVE_MODEL_NAME,
         }
 
     def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
@@ -274,7 +278,7 @@ class RAGService:
                 "answer": "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này.",
                 "context": "",
                 "references": [],
-                "model": settings.LOCAL_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME
             }
 
         # Streamlined & High-Precision System Instruction
@@ -294,7 +298,7 @@ QUY TẮC BẮT BUỘC:
 {full_context}
 """
 
-        # Generate Response using Local Qwen Model in-process
+        # Generate Response using Active LLM Model
         try:
             answer_text = local_qwen_service.generate(
                 prompt=question,
@@ -302,7 +306,7 @@ QUY TẮC BẮT BUỘC:
                 role="synthesis"
             )
         except Exception as e:
-            logger.error(f"Local Qwen invocation error: {e}")
+            logger.error(f"LLM invocation error: {e}")
             answer_text = f"Trích xuất thông tin luật thành công từ cơ sở dữ liệu:\n\n{full_context}"
 
         # ============================================================
@@ -330,7 +334,7 @@ QUY TẮC BẮT BUỘC:
             "answer": answer_text,
             "context": full_context,
             "references": references,
-            "model": settings.LOCAL_MODEL_NAME
+            "model": settings.ACTIVE_MODEL_NAME
         }
 
 rag_service = RAGService()

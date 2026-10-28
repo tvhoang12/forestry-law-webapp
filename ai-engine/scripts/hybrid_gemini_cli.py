@@ -24,7 +24,7 @@ if not GOOGLE_API_KEY:
 gemini_client = genai.Client(api_key=GOOGLE_API_KEY)
 
 EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
-AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://localhost:8000")
+AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://localhost:8001")
 MILVUS_URL = os.getenv("MILVUS_URL", "http://milvus:19530")
 MILVUS_COLLECTION = os.getenv("MILVUS_COLLECTION", "luat_lam_nghiep_2026")
 URI = os.getenv("NEO4J_URI", "bolt://neo4j:7687")

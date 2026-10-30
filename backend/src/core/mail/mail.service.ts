@@ -1,0 +1,267 @@
+import * as net from 'net';
+import * as tls from 'tls';
+
+export interface SendMailOptions {
+  to: string;
+  subject: string;
+  code: string;
+  type: 'register' | 'forgot' | 'change-email';
+  userName?: string;
+  newEmail?: string;
+}
+
+export class MailService {
+  private static instance: MailService;
+
+  public static getInstance(): MailService {
+    if (!MailService.instance) {
+      MailService.instance = new MailService();
+    }
+    return MailService.instance;
+  }
+
+  /**
+   * Builds a professional HTML email template
+   */
+  private buildHtmlTemplate(options: SendMailOptions): string {
+    const isRegister = options.type === 'register';
+    const isChangeEmail = options.type === 'change-email';
+    const title = isRegister
+      ? 'Xác thực đăng ký tài khoản Cổng Pháp Luật Lâm Nghiệp'
+      : isChangeEmail
+      ? 'Xác nhận thay đổi địa chỉ email - Cổng Pháp Luật Lâm Nghiệp'
+      : 'Khôi phục mật khẩu tài khoản Cổng Pháp Luật Lâm Nghiệp';
+    const subtitle = isRegister
+      ? 'Cảm ơn bạn đã đăng ký tài khoản tại Cổng Pháp Luật Lâm Nghiệp. Vui lòng sử dụng mã xác thực dưới đây để hoàn tất kích hoạt tài khoản của bạn:'
+      : isChangeEmail
+      ? `Chúng tôi nhận được yêu cầu thay đổi địa chỉ email tài khoản của bạn sang địa chỉ mới (<strong>${options.newEmail || 'Email mới'}</strong>). Để bảo mật, mã xác thực đã được gửi về email hiện tại này. Vui lòng nhập mã để hoàn tất:`
+      : 'Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn. Vui lòng sử dụng mã xác thực dưới đây để tiến hành đặt lại mật khẩu mới:';
+
+    return `
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>${title}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f6f8; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1f2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f4f6f8; padding: 40px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
+          <!-- Header Banner -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #245c43 0%, #1b4733 100%); padding: 32px 36px; text-align: center;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 1.5px;">CỔNG PHÁP LUẬT LÂM NGHIỆP</h1>
+              <p style="margin: 6px 0 0 0; color: #d1fae5; font-size: 13px; letter-spacing: 1px;">FORESTRY LAW PORTAL VIETNAM</p>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding: 36px 36px 24px 36px;">
+              <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 20px; font-weight: 600;">
+                ${isRegister ? 'Chào mừng bạn!' : isChangeEmail ? 'Xác thực thay đổi Email' : 'Yêu cầu khôi phục mật khẩu'}
+              </h2>
+              <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 14.5px; line-height: 1.6;">
+                ${subtitle}
+              </p>
+
+              <!-- OTP Code Display Card -->
+              <div style="background-color: #f0fdf4; border: 2px dashed #86efac; border-radius: 12px; padding: 24px; text-align: center; margin: 28px 0;">
+                <span style="display: block; font-size: 12px; font-weight: 600; color: #166534; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Mã xác thực của bạn (OTP)</span>
+                <span style="display: inline-block; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #15803d; font-family: monospace; background: #ffffff; padding: 8px 24px; border-radius: 8px; border: 1px solid #bbf7d0;">
+                  ${options.code}
+                </span>
+                <p style="margin: 12px 0 0 0; font-size: 12.5px; color: #166534;">
+                  Mã này có hiệu lực trong vòng <strong>10 phút</strong>.
+                </p>
+              </div>
+
+              <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 4px; margin-bottom: 24px;">
+                <p style="margin: 0; color: #92400e; font-size: 13px; line-height: 1.5;">
+                  ⚠️ <strong>Bảo mật tài khoản:</strong> Tuyệt đối không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên hỗ trợ của Cổng Pháp Luật Lâm Nghiệp.
+                </p>
+              </div>
+
+              <p style="margin: 0; color: #6b7280; font-size: 13px; line-height: 1.5;">
+                Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email hoặc thông báo ngay cho quản trị viên hệ thống để bảo vệ tài khoản.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f9fafb; padding: 20px 36px; border-top: 1px solid #e5e7eb; text-align: center;">
+              <p style="margin: 0; color: #9ca3af; font-size: 12px;">
+                Cổng Pháp Luật Lâm Nghiệp Việt Nam • Hỗ trợ: support@luatlamnghiep.vn
+              </p>
+              <p style="margin: 4px 0 0 0; color: #9ca3af; font-size: 11px;">
+                Email này được gửi tự động, vui lòng không phản hồi trực tiếp vào địa chỉ này.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+  }
+
+  /**
+   * Pure Node.js SMTP sender without any external libraries
+   */
+  private async sendSmtp(
+    host: string,
+    port: number,
+    user: string,
+    pass: string,
+    from: string,
+    to: string,
+    subject: string,
+    html: string,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const isSecure = port === 465;
+      let buffer = '';
+      let step = 0;
+
+      const onData = (data: Buffer, socket: net.Socket | tls.TLSSocket) => {
+        buffer += data.toString();
+        const lines = buffer.split('\r\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const code = parseInt(line.substring(0, 3), 10);
+          if (isNaN(code) || line.charAt(3) === '-') continue; // multiline continue
+
+          if (step === 0 && (code === 220 || code === 250)) {
+            socket.write(`EHLO localhost\r\n`);
+            step = 1;
+          } else if (step === 1 && code === 250) {
+            socket.write(`AUTH LOGIN\r\n`);
+            step = 2;
+          } else if (step === 2 && code === 334) {
+            socket.write(`${Buffer.from(user).toString('base64')}\r\n`);
+            step = 3;
+          } else if (step === 3 && code === 334) {
+            socket.write(`${Buffer.from(pass).toString('base64')}\r\n`);
+            step = 4;
+          } else if (step === 4 && (code === 235 || code === 250)) {
+            socket.write(`MAIL FROM:<${from}>\r\n`);
+            step = 5;
+          } else if (step === 5 && code === 250) {
+            socket.write(`RCPT TO:<${to}>\r\n`);
+            step = 6;
+          } else if (step === 6 && code === 250) {
+            socket.write(`DATA\r\n`);
+            step = 7;
+          } else if (step === 7 && code === 354) {
+            const boundary = `----Boundary_${Date.now()}`;
+            const mime = [
+              `From: "Cổng Pháp Luật Lâm Nghiệp" <${from}>`,
+              `To: <${to}>`,
+              `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`,
+              `MIME-Version: 1.0`,
+              `Content-Type: multipart/alternative; boundary="${boundary}"`,
+              ``,
+              `--${boundary}`,
+              `Content-Type: text/plain; charset=UTF-8`,
+              `Content-Transfer-Encoding: base64`,
+              ``,
+              Buffer.from(`Mã xác thực của bạn là: ${subject}`).toString('base64'),
+              ``,
+              `--${boundary}`,
+              `Content-Type: text/html; charset=UTF-8`,
+              `Content-Transfer-Encoding: base64`,
+              ``,
+              Buffer.from(html).toString('base64'),
+              ``,
+              `--${boundary}--`,
+              `.`,
+              ``,
+            ].join('\r\n');
+            socket.write(mime);
+            step = 8;
+          } else if (step === 8 && code === 250) {
+            socket.write(`QUIT\r\n`);
+            socket.end();
+            resolve();
+          } else if (code >= 400) {
+            socket.destroy();
+            reject(new Error(`SMTP error ${code}: ${line}`));
+          }
+        }
+      };
+
+      try {
+        if (isSecure) {
+          const socket = tls.connect(port, host, { rejectUnauthorized: false }, () => {
+            // connected
+          });
+          socket.on('data', (d) => onData(d, socket));
+          socket.on('error', reject);
+          socket.setTimeout(15000, () => {
+            socket.destroy();
+            reject(new Error('SMTP connection timed out'));
+          });
+        } else {
+          const socket = net.connect(port, host, () => {
+            // connected
+          });
+          socket.on('data', (d) => onData(d, socket));
+          socket.on('error', reject);
+          socket.setTimeout(15000, () => {
+            socket.destroy();
+            reject(new Error('SMTP connection timed out'));
+          });
+        }
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  /**
+   * Main sendVerificationCode method
+   */
+  async sendVerificationCode(options: SendMailOptions): Promise<{ sent: boolean; viaSmtp: boolean; error?: string }> {
+    const html = this.buildHtmlTemplate(options);
+    const host = process.env.SMTP_HOST;
+    const port = parseInt(process.env.SMTP_PORT || '465', 10);
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    const from = process.env.SMTP_FROM || user || 'noreply@forestrylaw.app';
+
+    const typeLabel =
+      options.type === 'register'
+        ? 'ĐĂNG KÝ TÀI KHOẢN'
+        : options.type === 'change-email'
+        ? `THAY ĐỔI EMAIL (Sang: ${options.newEmail || 'Email mới'})`
+        : 'KHÔI PHỤC MẬT KHẨU';
+
+    // 1. Always log visibly in server console for development and auditing
+    console.log('\n' + '═'.repeat(76));
+    console.log(` 📧 [EMAIL SERVICE] MÃ XÁC THỰC GỬI TỚI: ${options.to}`);
+    console.log(` 🔑 MÃ OTP:          [ ${options.code} ]`);
+    console.log(` 🏷️  LOẠI YÊU CẦU:     ${typeLabel}`);
+    console.log(` ⏳ THỜI GIAN HIỆU LỰC: 10 PHÚT`);
+    console.log('═'.repeat(76) + '\n');
+
+    // 2. If SMTP is configured, attempt real email delivery
+    if (host && user && pass) {
+      try {
+        await this.sendSmtp(host, port, user, pass, from, options.to, options.subject, html);
+        console.log(`[MailService] Email sent successfully via SMTP (${host}:${port}) to ${options.to}`);
+        return { sent: true, viaSmtp: true };
+      } catch (err: any) {
+        console.warn(`[MailService] SMTP delivery failed (${err.message}). Falling back to console OTP log.`);
+        return { sent: true, viaSmtp: false, error: err.message };
+      }
+    }
+
+    return { sent: true, viaSmtp: false };
+  }
+}

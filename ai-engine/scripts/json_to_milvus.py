@@ -28,7 +28,7 @@ def build_vector_db(json_path: str):
 
     # Kiểm tra xem AI Service endpoint có sẵn sàng không để tăng tốc
     import requests
-    ai_service_url = os.environ.get("AI_SERVICE_URL", "http://localhost:8000")
+    ai_service_url = os.environ.get("AI_SERVICE_URL", "http://localhost:8001")
     use_api = False
     model = None
     try:

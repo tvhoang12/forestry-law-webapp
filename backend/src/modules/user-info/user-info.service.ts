@@ -1,0 +1,424 @@
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as crypto from 'crypto';
+import { sql, poolPromise } from '../../core/database/database.provider';
+import { MailService } from '../../core/mail/mail.service';
+import { RedisService } from '../../core/redis/redis.service';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { RequestChangeEmailDto } from './dto/request-change-email.dto';
+import { VerifyChangeEmailDto } from './dto/verify-change-email.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+
+interface EmailOtpEntry {
+  code: string;
+  userId: number;
+  oldEmail: string;
+  newEmail: string;
+  expiresAt: number;
+}
+
+@Injectable()
+export class UserInfoService {
+  // In-memory fallback cache for OTP codes with 10-minute validity
+  private emailOtpStore = new Map<string, EmailOtpEntry>();
+
+  constructor(private readonly redisService: RedisService) {}
+
+  private hashPassword(password: string): string {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    return `${salt}:${hash}`;
+  }
+
+  private verifyPassword(password: string, storedPassword: string): boolean {
+    if (!storedPassword || !storedPassword.includes(':')) {
+      return false;
+    }
+    const [salt, originalHash] = storedPassword.split(':');
+    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    return hash === originalHash;
+  }
+
+  private generateOtp(): string {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  private validatePasswordStrength(password: string) {
+    const hasUppercase = /[A-Z]/.test(password);
+    const hasLowercase = /[a-z]/.test(password);
+    const hasNumber = /[0-9]/.test(password);
+    const hasSpecialChar = /[^A-Za-z0-9]/.test(password);
+
+    if (password.length < 8 || !hasUppercase || !hasLowercase || !hasNumber || !hasSpecialChar) {
+      throw new BadRequestException(
+        'Mật khẩu phải dài tối thiểu 8 ký tự, bao gồm ít nhất 1 ký tự in hoa, ít nhất 1 ký tự viết thường, ít nhất 1 ký tự số và ít nhất 1 ký tự đặc biệt.',
+      );
+    }
+  }
+
+  /**
+   * Lấy thông tin cá nhân của người dùng hiện tại
+   */
+  async getProfile(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    const result = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query(`
+        SELECT id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, authProvider, createdAt, updatedAt
+        FROM Users
+        WHERE id = @id
+      `);
+
+    const user = result.recordset?.[0];
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy thông tin người dùng.');
+    }
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: 'Lấy thông tin tài khoản thành công',
+      data: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        firstName: user.firstName || '',
+        lastName: user.lastName || '',
+        phoneNumber: user.phoneNumber || '',
+        avatarUrl: user.avatarUrl || null,
+        authProvider: user.authProvider || 'local',
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+    };
+  }
+
+  /**
+   * Cập nhật thông tin cá nhân (họ tên, số điện thoại, avatar)
+   */
+  async updateProfile(userId: number, dto: UpdateProfileDto) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    // Check user exists
+    const check = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, firstName, lastName, phoneNumber, avatarUrl FROM Users WHERE id = @id');
+
+    if (check.recordset.length === 0) {
+      throw new NotFoundException('Người dùng không tồn tại.');
+    }
+
+    const current = check.recordset[0];
+    const finalFirstName = dto.firstName !== undefined ? dto.firstName.trim() : current.firstName;
+    const finalLastName = dto.lastName !== undefined ? dto.lastName.trim() : current.lastName;
+    const finalPhoneNumber = dto.phoneNumber !== undefined ? dto.phoneNumber.trim() : current.phoneNumber;
+    const finalAvatarUrl = dto.avatarUrl !== undefined ? dto.avatarUrl.trim() : current.avatarUrl;
+
+    if (finalPhoneNumber) {
+      let isPhoneValid = false;
+      if (finalPhoneNumber.startsWith('0')) {
+        isPhoneValid = finalPhoneNumber.length === 10 && /^\d+$/.test(finalPhoneNumber);
+      } else if (finalPhoneNumber.startsWith('+84')) {
+        isPhoneValid = finalPhoneNumber.length === 12 && /^\+\d+$/.test(finalPhoneNumber);
+      }
+      if (!isPhoneValid) {
+        throw new BadRequestException(
+          'Số điện thoại không đúng định dạng chuẩn (10 chữ số bắt đầu bằng 0, hoặc 12 ký tự bắt đầu bằng +84).',
+        );
+      }
+    }
+
+    await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .input('firstName', sql.NVarChar, finalFirstName || null)
+      .input('lastName', sql.NVarChar, finalLastName || null)
+      .input('phoneNumber', sql.NVarChar, finalPhoneNumber || null)
+      .input('avatarUrl', sql.NVarChar, finalAvatarUrl || null)
+      .query(`
+        UPDATE Users
+        SET firstName = @firstName,
+            lastName = @lastName,
+            phoneNumber = @phoneNumber,
+            avatarUrl = @avatarUrl,
+            updatedAt = NOW()
+        WHERE id = @id
+      `);
+
+    return this.getProfile(userId);
+  }
+
+  /**
+   * Bước 1 Thay Đổi Email: Kiểm tra email mới và gửi mã xác thực về EMAIL CŨ (email hiện tại trong tài khoản)
+   */
+  async requestChangeEmail(userId: number, dto: RequestChangeEmailDto) {
+    const cleanNewEmail = dto.newEmail.trim().toLowerCase();
+
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    const userResult = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, username, email, firstName, lastName FROM Users WHERE id = @id');
+
+    const user = userResult.recordset?.[0];
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    const oldEmail = user.email.trim().toLowerCase();
+
+    if (oldEmail === cleanNewEmail) {
+      throw new BadRequestException('Email mới phải khác với địa chỉ email hiện tại của tài khoản.');
+    }
+
+    // Check if new email is already occupied by another account
+    const dupCheck = await pool
+      .request()
+      .input('newEmail', sql.NVarChar, cleanNewEmail)
+      .input('userId', sql.Int, userId)
+      .query('SELECT id FROM Users WHERE email = @newEmail AND id <> @userId');
+
+    if (dupCheck.recordset.length > 0) {
+      throw new BadRequestException('Địa chỉ email mới này đã được sử dụng bởi một tài khoản khác.');
+    }
+
+    const code = this.generateOtp();
+    const entry: EmailOtpEntry = {
+      code,
+      userId: user.id,
+      oldEmail,
+      newEmail: cleanNewEmail,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    };
+
+    // Store in Redis with TTL 600 seconds, and fallback to in-memory store
+    const redisKey = `otp:change-email:${oldEmail}`;
+    const redisUserKey = `otp:change-email:user:${userId}`;
+    await this.redisService.set(redisKey, entry, 600);
+    await this.redisService.set(redisUserKey, entry, 600);
+
+    this.emailOtpStore.set(`change-email:${oldEmail}`, entry);
+    this.emailOtpStore.set(`change-email:user:${userId}`, entry);
+
+    // Gửi mã xác thực về EMAIL CŨ của tài khoản
+    await MailService.getInstance().sendVerificationCode({
+      to: oldEmail,
+      subject: 'Mã xác thực thay đổi địa chỉ email - Cổng Pháp Luật Lâm Nghiệp',
+      code,
+      type: 'change-email',
+      userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
+      newEmail: cleanNewEmail,
+    });
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: `Mã xác thực đã được gửi về email hiện tại của bạn (${oldEmail}). Vui lòng kiểm tra hộp thư để xác nhận chuyển sang email mới.`,
+      data: {
+        oldEmail,
+        newEmail: cleanNewEmail,
+        devCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+      },
+    };
+  }
+
+  /**
+   * Bước 2 Thay Đổi Email: Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới
+   */
+  async verifyChangeEmail(currentUserId: number | null, dto: VerifyChangeEmailDto) {
+    const cleanCode = dto.code.trim();
+    const cleanNewEmail = dto.newEmail.trim().toLowerCase();
+    const cleanOldEmail = dto.email ? dto.email.trim().toLowerCase() : '';
+
+    // Retrieve OTP entry
+    let entry: EmailOtpEntry | null = null;
+
+    if (cleanOldEmail) {
+      entry = await this.redisService.get<EmailOtpEntry>(`otp:change-email:${cleanOldEmail}`);
+      if (!entry) {
+        entry = this.emailOtpStore.get(`change-email:${cleanOldEmail}`) || null;
+      }
+    }
+
+    if (!entry && currentUserId) {
+      entry = await this.redisService.get<EmailOtpEntry>(`otp:change-email:user:${currentUserId}`);
+      if (!entry) {
+        entry = this.emailOtpStore.get(`change-email:user:${currentUserId}`) || null;
+      }
+    }
+
+    // Fallback: search in memory by newEmail if needed
+    if (!entry) {
+      for (const val of this.emailOtpStore.values()) {
+        if (val.newEmail.toLowerCase() === cleanNewEmail) {
+          entry = val;
+          break;
+        }
+      }
+    }
+
+    if (!entry) {
+      throw new BadRequestException('Mã xác thực không tồn tại hoặc đã hết hạn (quá 10 phút). Vui lòng yêu cầu gửi lại.');
+    }
+
+    if (Date.now() > entry.expiresAt) {
+      this.clearOtp(entry);
+      throw new BadRequestException('Mã xác thực đã hết hạn. Vui lòng gửi lại yêu cầu đổi email mới.');
+    }
+
+    if (entry.code !== cleanCode) {
+      throw new BadRequestException('Mã xác thực không chính xác. Vui lòng kiểm tra lại email cũ của bạn.');
+    }
+
+    if (entry.newEmail.toLowerCase() !== cleanNewEmail) {
+      throw new BadRequestException('Địa chỉ email mới không khớp với yêu cầu thay đổi.');
+    }
+
+    const targetUserId = currentUserId || entry.userId;
+
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    // Final check for duplicates before applying update
+    const dupCheck = await pool
+      .request()
+      .input('newEmail', sql.NVarChar, cleanNewEmail)
+      .input('userId', sql.Int, targetUserId)
+      .query('SELECT id FROM Users WHERE email = @newEmail AND id <> @userId');
+
+    if (dupCheck.recordset.length > 0) {
+      this.clearOtp(entry);
+      throw new BadRequestException('Địa chỉ email này đã được sử dụng bởi một tài khoản khác.');
+    }
+
+    // Cập nhật sang email mới
+    await pool
+      .request()
+      .input('userId', sql.Int, targetUserId)
+      .input('newEmail', sql.NVarChar, cleanNewEmail)
+      .query(`
+        UPDATE Users
+        SET email = @newEmail,
+            updatedAt = NOW()
+        WHERE id = @userId
+      `);
+
+    // Clean up OTP state
+    this.clearOtp(entry);
+
+    const updatedProfile = await this.getProfile(targetUserId);
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: 'Địa chỉ email đã được thay đổi thành công!',
+      data: updatedProfile.data,
+    };
+  }
+
+  /**
+   * Gửi lại mã xác thực đổi email về email cũ
+   */
+  async resendChangeEmailCode(userId: number, newEmail: string) {
+    if (!newEmail) {
+      throw new BadRequestException('Email mới là bắt buộc.');
+    }
+    return this.requestChangeEmail(userId, { newEmail });
+  }
+
+  /**
+   * Đổi mật khẩu tài khoản cho người dùng đã đăng nhập
+   */
+  async changePassword(userId: number, dto: ChangePasswordDto) {
+    const { currentPassword, newPassword, confirmPassword } = dto;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      throw new BadRequestException('Tất cả các trường mật khẩu đều là bắt buộc.');
+    }
+
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException('Mật khẩu mới và xác nhận mật khẩu không khớp.');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException('Mật khẩu mới phải khác với mật khẩu hiện tại.');
+    }
+
+    this.validatePasswordStrength(newPassword);
+
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    const check = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, password, authProvider FROM Users WHERE id = @id');
+
+    const user = check.recordset?.[0];
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    if (!user.password) {
+      throw new BadRequestException(
+        'Tài khoản này được đăng ký thông qua mạng xã hội (Google / GitHub) và chưa thiết lập mật khẩu.',
+      );
+    }
+
+    const isMatch = this.verifyPassword(currentPassword, user.password);
+    if (!isMatch) {
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    const hashedNewPassword = this.hashPassword(newPassword);
+
+    await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .input('password', sql.NVarChar, hashedNewPassword)
+      .query(`
+        UPDATE Users
+        SET password = @password,
+            updatedAt = NOW()
+        WHERE id = @id
+      `);
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: 'Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn.',
+    };
+  }
+
+  private async clearOtp(entry: EmailOtpEntry) {
+    const oldEmailKey = `otp:change-email:${entry.oldEmail}`;
+    const userKey = `otp:change-email:user:${entry.userId}`;
+    await this.redisService.del(oldEmailKey);
+    await this.redisService.del(userKey);
+    this.emailOtpStore.delete(`change-email:${entry.oldEmail}`);
+    this.emailOtpStore.delete(`change-email:user:${entry.userId}`);
+  }
+}

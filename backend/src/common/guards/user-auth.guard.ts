@@ -35,11 +35,24 @@ export class UserAuthGuard implements CanActivate {
       return true;
     }
 
-    // 2. Try JWT Bearer Auth for Website Users
-    if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
+    // 2. Try JWT Auth for Website Users (Authorization Bearer header takes precedence, fallback to fl_jwt cookie)
+    let jwtToken = '';
+    const rawAuth = request.headers['authorization'];
+    if (typeof rawAuth === 'string') {
+      const match = rawAuth.match(/^Bearer\s+(.+)$/i);
+      if (match) {
+        jwtToken = match[1].trim();
+      }
+    }
+
+    if (!jwtToken) {
+      const cookies = this.parseCookies(request.headers['cookie']);
+      jwtToken = cookies['fl_jwt'] || '';
+    }
+
+    if (jwtToken) {
       try {
-        const decoded: any = jwt.verify(token, jwtSecret);
+        const decoded: any = jwt.verify(jwtToken, jwtSecret);
         request.user = decoded;
         return true;
       } catch (err) {
@@ -48,5 +61,20 @@ export class UserAuthGuard implements CanActivate {
     }
 
     throw AiQuotaException.unauthenticated('Authentication is required. Provide a valid JWT or API key.');
+  }
+
+  private parseCookies(header?: string): Record<string, string> {
+    return (header || '').split(';').reduce<Record<string, string>>((cookies, part) => {
+      const separator = part.indexOf('=');
+      if (separator < 0) return cookies;
+      const key = part.slice(0, separator).trim();
+      const value = part.slice(separator + 1).trim();
+      try {
+        cookies[key] = decodeURIComponent(value);
+      } catch {
+        cookies[key] = value;
+      }
+      return cookies;
+    }, {});
   }
 }

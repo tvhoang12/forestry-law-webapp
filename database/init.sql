@@ -18,15 +18,22 @@ USE ForestryLawDB;
 CREATE TABLE IF NOT EXISTS `Users` (
     `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     `username` VARCHAR(100) NOT NULL UNIQUE,
-    `password` VARCHAR(255) NOT NULL,
+    `password` VARCHAR(255) NULL,
     `email` VARCHAR(255) NOT NULL,
+    `authProvider` VARCHAR(50) NOT NULL DEFAULT 'local',
+    `providerId` VARCHAR(255) NULL,
     `role` VARCHAR(50) NOT NULL DEFAULT 'client', -- 'admin', 'lawyer', 'staff', 'client'
     `firstName` VARCHAR(100) NULL,
     `lastName` VARCHAR(100) NULL,
     `phoneNumber` VARCHAR(50) NULL,
+    `avatarUrl` VARCHAR(500) NULL,
     `createdAt` DATETIME NOT NULL DEFAULT NOW(),
-    `updatedAt` DATETIME NOT NULL DEFAULT NOW() ON UPDATE NOW()
+    `updatedAt` DATETIME NOT NULL DEFAULT NOW() ON UPDATE NOW(),
+    INDEX `idx_users_provider` (`authProvider`, `providerId`),
+    INDEX `idx_users_email` (`email`),
+    INDEX `idx_users_phone` (`phoneNumber`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- ============================================================
 -- 2. News Table

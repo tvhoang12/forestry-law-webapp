@@ -5,15 +5,22 @@ USE ForestryLawDB;
 CREATE TABLE IF NOT EXISTS Users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
+    password VARCHAR(255) NULL,
     email VARCHAR(255) NOT NULL,
+    authProvider VARCHAR(50) NOT NULL DEFAULT 'local',
+    providerId VARCHAR(255) NULL,
     role VARCHAR(50) NOT NULL DEFAULT 'client', -- 'admin', 'lawyer', 'staff', 'client'
     firstName VARCHAR(100) NULL,
     lastName VARCHAR(100) NULL,
     phoneNumber VARCHAR(50) NULL,
+    avatarUrl VARCHAR(500) NULL,
     createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_users_provider (authProvider, providerId),
+    INDEX idx_users_email (email),
+    INDEX idx_users_phone (phoneNumber)
 );
+
 
 CREATE TABLE IF NOT EXISTS News (
     id INT AUTO_INCREMENT PRIMARY KEY,

@@ -1,4 +1,4 @@
-﻿# AI Engine — Forestry Law Web App
+# AI Engine — Forestry Law Web App
 
 Bộ scripts Python để xử lý dữ liệu pháp luật và tích hợp AI (Gemini, Milvus, Neo4j).
 
@@ -74,9 +74,20 @@ python tests/check_milvus.py
 
 ### Biến môi trường runtime
 
-- `MILVUS_URL`, `MILVUS_COLLECTION`
-- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`
-- `GEMINI_API_KEY`, `GEMINI_MODEL`
-- `CORS_ORIGINS`: danh sách origin phân tách bằng dấu phẩy, ví dụ `http://localhost:3000,http://localhost:5173`
+- `MILVUS_URL`, `MILVUS_COLLECTION`: Cấu hình kết nối Milvus Vector DB.
+- `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`: Cấu hình kết nối Neo4j Knowledge Graph.
+- `LLM_PROVIDER`: Chế độ LLM (`tunnel` hoặc `local`). Mặc định: `tunnel`.
+- `TUNNEL_API_URL`: URL endpoint `/v1/chat/completions` qua Cloudflare Tunnel (Google Colab hoặc máy chủ GPU từ xa).
+- `TUNNEL_MODEL_NAME`: Tên mô hình OpenAI-compatible (ví dụ: `Qwen/Qwen3.5-4B`).
+- `TUNNEL_TIMEOUT`: Thời gian chờ tối đa khi suy luận từ xa (mặc định: `120` giây).
+- `LOCAL_MODEL_NAME`, `LOCAL_MODEL_FILENAME`: Cấu hình mô hình GGUF cục bộ (dùng làm fallback khi `LLM_PROVIDER=local`).
+- `CORS_ORIGINS`: Danh sách origin phân tách bằng dấu phẩy, ví dụ `http://localhost:3000,http://localhost:5173`.
 
-Endpoint `/health` chỉ trả HTTP 200 khi embedding model và Milvus collection đã sẵn sàng. Neo4j và Gemini được báo cáo riêng trong trường `dependencies` để hỗ trợ fallback có kiểm soát.
+### Kiểm tra kết nối Tunnel
+
+```bash
+# Kiểm tra trực tiếp kết nối tới mô hình trên Google Colab qua Cloudflare Tunnel
+python tests/test_tunnel_llm.py
+```
+
+Endpoint `/health` chỉ trả HTTP 200 khi embedding model và Milvus collection đã sẵn sàng. Trạng thái kết nối LLM được báo cáo tại trường `dependencies.local_qwen` và `dependencies.llm_ready`.

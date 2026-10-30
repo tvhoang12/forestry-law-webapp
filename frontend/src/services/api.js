@@ -19,11 +19,15 @@ async function request(path, options = {}) {
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
-  if (token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
+  if (!headers.has("Authorization") && token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
     headers.set("Authorization", `Bearer ${token}`);
   if (user?.id) headers.set("x-user-id", String(user.id));
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: options.credentials || "include",
+    ...options,
+    headers,
+  });
   const text = await response.text();
   let data = null;
   try {
@@ -66,8 +70,15 @@ const api = {
   getRoot: async (path, options = {}) => {
     const headers = new Headers(options.headers || {});
     const token = localStorage.getItem("token");
-    if (token && !token.startsWith("demo-")) headers.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(path, { ...options, method: "GET", headers });
+    if (!headers.has("Authorization") && token && token !== "mock_jwt_token_123" && !token.startsWith("demo-")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    const response = await fetch(path, {
+      credentials: options.credentials || "include",
+      ...options,
+      method: "GET",
+      headers,
+    });
     const text = await response.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }

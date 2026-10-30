@@ -90,3 +90,6 @@ tools/anthropic-mcp/index.js
 tools/anthropic-mcp/package.json
 tools/anthropic-mcp/package-lock.json
 tools/anthropic-mcp/node_modules/
+ai-engine/models/Qwen3-4B-Q4_K_M.gguf
+create-admin.sh
+deploy.sh

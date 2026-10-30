@@ -8,6 +8,8 @@ from src.services.embedding_service import embedding_service
 from src.services.local_qwen_service import local_qwen_service
 
 logger = logging.getLogger("ai_service.rag")
+# Suppress non-critical missing schema notification warnings from Neo4j
+logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 class RAGService:
     _instance = None
@@ -112,30 +114,45 @@ class RAGService:
             "milvus_collection_loaded": self._milvus_collection_loaded,
             "neo4j": self._neo4j_ready,
             "local_qwen": local_qwen_service.is_ready,
-            # "gemini": self._gemini_ready,  # BACKUP
+            "llm_ready": local_qwen_service.is_ready,
+            "llm_provider": settings.LLM_PROVIDER,
+            "model": settings.ACTIVE_MODEL_NAME,
         }
 
-    def search_hybrid(self, question: str, top_k: int = 8) -> Dict[str, Any]:
+    def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
         """
-        Executes Phase 1 (Vector Search) + Phase 2 (Graph Traversal).
-        Returns aggregated legal context and matched article references.
+        High-Precision Hybrid Retrieval:
+        1. Exact Legal Entity & Keyword Extraction (Điều, Khoản, Thẩm quyền...).
+        2. Vector Similarity Search (Milvus Dense Vectors).
+        3. Keyword & Exact Match Boosting with Hybrid Reranking.
+        4. Safe Knowledge Graph Enrichment (Neo4j) with graceful fallback.
+        5. Returns Top 3 - 5 most pertinent articles.
         """
-        # Step 1: Generate Vector Embedding
-        query_vector = embedding_service.encode(question)
+        # Step 1: Extract specific legal entities and target article numbers
+        target_article_nums = set(re.findall(r'điều\s+(\d+[a-z]?)', question, re.IGNORECASE))
+        target_article_ids = {f"D_{num}" for num in target_article_nums}
 
-        # Step 2: Search Milvus Vector DB
-        articles_map: Dict[str, Dict[str, str]] = {}
-        article_ids: Set[str] = set()
-        milvus_matches: List[Dict[str, Any]] = []
+        # Key legal domain terms for keyword boosting
+        legal_keywords = [
+            "thẩm quyền", "giao rừng", "cho thuê rừng", "chuyển mục đích", "thu hồi rừng",
+            "xử phạt", "hộ gia đình", "cá nhân", "cộng đồng dân cư", "ủy ban nhân dân",
+            "ubnd cấp xã", "ubnd cấp huyện", "ubnd cấp tỉnh", "chủ tịch ubnd",
+            "rừng đặc dụng", "rừng phòng hộ", "rừng sản xuất", "sở nông nghiệp", "kiểm lâm"
+        ]
+        matched_keywords = [kw for kw in legal_keywords if kw in question.lower()]
 
+        # Step 2: Dense Vector Search (Milvus)
+        candidate_matches: List[Dict[str, Any]] = []
         if self._milvus_client:
             self.ensure_collection_loaded()
             if self._milvus_collection_loaded:
                 try:
+                    query_vector = embedding_service.encode(question)
+                    search_limit = max(12, top_k * 3)
                     results = self._milvus_client.search(
                         collection_name=settings.MILVUS_COLLECTION,
                         data=[query_vector],
-                        limit=top_k,
+                        limit=search_limit,
                         output_fields=["search_text", "chapter", "article", "parent_context", "document_id", "document_title"],
                         search_params={"metric_type": "COSINE", "params": {"ef": 64}}
                     )
@@ -149,108 +166,108 @@ class RAGService:
                             context = entity.get("parent_context", "")
                             doc_id = entity.get("document_id", "")
                             doc_title = entity.get("document_title", "")
+                            cosine_score = float(match.get("distance", 0.0) if isinstance(match, dict) else getattr(match, "distance", 0.0))
 
                             match_dieu = re.search(r'\[(.*?)\]', search_text)
                             article_name = match_dieu.group(1).strip() if match_dieu else (article or "").strip()
 
+                            # Extract article number from text
                             m_id = re.search(r'Điều\s+(\d+[a-z]?)', f"{article_name} {article} {search_text}", re.IGNORECASE)
-                            if m_id:
-                                article_ids.add(f"D_{m_id.group(1)}")
+                            article_num = m_id.group(1).lower() if m_id else ""
 
-                            if article_name:
-                                articles_map[article_name] = {
-                                    "article": article_name,
-                                    "chapter": chapter,
-                                    "context": context,
-                                    "document_id": doc_id,
-                                    "document_title": doc_title
-                                }
+                            # Step 3: Hybrid Scoring (Vector Cosine + Keyword Exact Match Boost)
+                            keyword_boost = 0.0
+                            if article_num and article_num in target_article_nums:
+                                keyword_boost += 3.0  # Massive boost for explicitly queried Article
 
-                            milvus_matches.append({
+                            full_text_lower = f"{article_name} {article} {search_text} {context}".lower()
+                            for kw in matched_keywords:
+                                if kw in full_text_lower:
+                                    keyword_boost += 0.4
+
+                            combined_score = cosine_score + keyword_boost
+
+                            candidate_matches.append({
                                 "article": article_name or article,
+                                "article_num": article_num,
                                 "chapter": chapter,
+                                "context": context,
                                 "document_id": doc_id,
                                 "document_title": doc_title,
-                                "score": float(match.get("distance", 0.0) if isinstance(match, dict) else getattr(match, "distance", 0.0))
+                                "cosine_score": cosine_score,
+                                "combined_score": combined_score,
                             })
                 except Exception as e:
-                    logger.error(f"Milvus search error: {e}")
+                    logger.error(f"Milvus search notice: {e}")
 
-        # Step 3: Graph Traversal in Neo4j to retrieve full article context & historical notes
-        full_context = ""
-        references: List[str] = []
+        # Step 4: Rerank and pick Top unique articles
+        candidate_matches.sort(key=lambda x: x["combined_score"], reverse=True)
+        top_candidates: List[Dict[str, Any]] = []
+        seen_articles = set()
 
+        for c in candidate_matches:
+            art = c["article"]
+            if not art or art in seen_articles:
+                continue
+            seen_articles.add(art)
+            top_candidates.append(c)
+            if len(top_candidates) >= min(top_k, 5):
+                break
+
+        # Step 5: Safe Neo4j Graph Traversal for historical amendment context
+        historical_notes_map: Dict[str, str] = {}
         if self._neo4j_driver:
             try:
                 with self._neo4j_driver.session() as session:
-                    query_lower = question.lower()
                     cypher = """
-                    MATCH (d:Dieu)-[:THUOC_CHUONG]->(c:Chuong)
-                    OPTIONAL MATCH (d)-[:LIEN_QUAN_THAM_QUYEN]->(cq:CoQuan)
-                    WITH d, c, cq,
-                         CASE WHEN d.id IN $article_ids OR any(article_name IN $article_names WHERE d.ten_dieu CONTAINS article_name OR article_name CONTAINS d.ten_dieu) THEN 1 ELSE 0 END AS vector_matched
-                    WHERE vector_matched = 1
-                       OR (toLower(d.ten_dieu) CONTAINS 'giao rừng' AND toLower(d.ten_dieu) CONTAINS 'cho thuê rừng')
-                       OR ($query_lower CONTAINS 'thẩm quyền' AND toLower(d.ten_dieu) CONTAINS 'thẩm quyền')
-                    RETURN DISTINCT d.id AS id, d.parent_context AS context, c.ten_chuong AS chuong, d.ten_dieu AS full_dieu, d.historical_note AS hist_note, vector_matched
-                    ORDER BY vector_matched DESC, id ASC
-                    LIMIT 12
+                    MATCH (d:Dieu)
+                    WHERE d.id IN $article_ids OR any(aname IN $article_names WHERE d.ten_dieu CONTAINS aname)
+                    RETURN d.ten_dieu AS ten_dieu, d.historical_note AS hist_note
+                    LIMIT 10
                     """
-                    records = list(session.run(cypher, article_names=list(articles_map), article_ids=list(article_ids), query_lower=query_lower))
-                    seen_articles = set()
-
-                    for record in records:
-                        full_dieu = record["full_dieu"]
-                        if not full_dieu or full_dieu in seen_articles:
-                            continue
-                        seen_articles.add(full_dieu)
-                        chuong_text = record["chuong"] or ""
-                        ctx = record["context"] or ""
-                        hist = record.get("hist_note")
-                        if hist and hist not in ctx:
-                            ctx = f"{ctx}\n\n{hist}"
-                        full_context += f"📌 {chuong_text} - {full_dieu}:\n{ctx}\n{'-'*40}\n"
-                        references.append(f"{full_dieu} ({chuong_text})" if chuong_text else full_dieu)
-
-                    # Add remaining items from articles_map not yet retrieved from graph
-                    for ten_dieu, item in articles_map.items():
-                        if not any(ten_dieu in seen for seen in seen_articles) and item.get("context"):
-                            doc_title = item.get("document_title", "")
-                            doc_tag = f"[{doc_title}] " if doc_title else ""
-                            chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
-                            full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                            references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
+                    records = list(session.run(
+                        cypher,
+                        article_ids=list(target_article_ids),
+                        article_names=[c["article"] for c in top_candidates]
+                    ))
+                    for rec in records:
+                        td = rec.get("ten_dieu")
+                        hn = rec.get("hist_note")
+                        if td and hn:
+                            historical_notes_map[td] = hn
             except Exception as e:
-                logger.error(f"Neo4j graph traversal error: {e}")
-                # Fallback to Milvus payload context
-                for ten_dieu, item in articles_map.items():
-                    if item.get("context"):
-                        doc_title = item.get("document_title", "")
-                        doc_tag = f"[{doc_title}] " if doc_title else ""
-                        chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
-                        full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                        references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
-        else:
-            # Fallback if Neo4j is not connected
-            for ten_dieu, item in articles_map.items():
-                if item.get("context"):
-                    doc_title = item.get("document_title", "")
-                    doc_tag = f"[{doc_title}] " if doc_title else ""
-                    chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
-                    full_context += f"📌 {doc_tag}{chuong_str}{ten_dieu}:\n{item['context']}\n{'-'*40}\n"
-                    references.append(f"{ten_dieu} ({doc_title})" if doc_title else ten_dieu)
+                logger.debug(f"Neo4j graph traversal skipped: {e}")
+
+        # Step 6: Construct high-precision structured legal context
+        full_context = ""
+        references: List[str] = []
+
+        for item in top_candidates:
+            art = item["article"]
+            doc_title = item.get("document_title", "")
+            doc_tag = f"[{doc_title}] " if doc_title else ""
+            chuong_str = f"{item.get('chapter')} - " if item.get("chapter") else ""
+            ctx = item.get("context", "")
+
+            # Merge historical note if available from graph or context
+            hist = historical_notes_map.get(art)
+            if hist and hist not in ctx:
+                ctx = f"{ctx}\n\n【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】:\n{hist}"
+
+            full_context += f"📌 {doc_tag}{chuong_str}{art}:\n{ctx}\n{'-'*40}\n"
+            references.append(f"{art} ({doc_title})" if doc_title else art)
 
         return {
             "context": full_context.strip(),
             "references": list(dict.fromkeys(references)),
-            "matches": milvus_matches
+            "matches": top_candidates
         }
 
-    def ask(self, question: str, top_k: int = 8) -> Dict[str, Any]:
+    def ask(self, question: str, top_k: int = 4) -> Dict[str, Any]:
         """
-        Full End-to-End Hybrid RAG:
-        1. Retrieves legal context via Vector + Graph.
-        2. Synthesizes legal answer with Gemini LLM.
+        High-Precision End-to-End RAG:
+        1. Retrieves targeted legal context via Hybrid Search (Vector + Keyword + Graph).
+        2. Synthesizes legal answer with concise, grounded instruction.
         """
         hybrid_data = self.search_hybrid(question, top_k=top_k)
         full_context = hybrid_data.get("context", "")
@@ -261,40 +278,27 @@ class RAGService:
                 "answer": "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này.",
                 "context": "",
                 "references": [],
-                "model": settings.LOCAL_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME
             }
 
-        # System Instruction for Legal Assistant
-        system_instruction = f"""Bạn là Trợ lý Cố vấn Pháp lý chuyên sâu về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
-Nhiệm vụ của bạn là giải đáp thắc mắc của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý và các mốc sửa đổi qua các thời kỳ.
+        # Streamlined & High-Precision System Instruction
+        system_instruction = f"""Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam.
+Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
 
-NGUYÊN TẮC HÀNH VĂN & TỔNG HỢP THEO PHƯƠNG PHÁP 5W1H TRÒN VĂN:
-1. DIỄN ĐẠT MƯỢT MÀ, TỰ NHIÊN: Lồng ghép đầy đủ các khía cạnh phân tích pháp lý nhưng TUYỆT ĐỐI KHÔNG viết thô kệch dưới dạng các tiêu đề rời rạc (KHÔNG viết kiểu: "What: ...", "When: ...", "Who: ...", "Why: ...", "How: ..."). Hãy hành văn liền mạch, chuẩn mực như một chuyên gia tư vấn pháp lý thực thụ.
-2. TRUYỀN TẢI ĐẦY ĐỦ VÀ RÕ RÀNG CÁC KHÍA CẠNH:
-   - Bản chất quy định (Nội dung chính): Hành vi, quyền lợi, trách nhiệm hoặc nghĩa vụ được quy định cụ thể là gì?
-   - Chủ thể áp dụng: Cơ quan, tổ chức, cộng đồng dân cư hay cá nhân nào có thẩm quyền, nghĩa vụ hoặc chịu tác động?
-   - Phạm vi & Thời hiệu: Áp dụng trên phạm vi/loại rừng nào? Có hiệu lực từ thời điểm nào theo văn bản quy phạm pháp luật?
-   - Căn cứ & Điều kiện: Cơ sở pháp lý, mục tiêu hoặc điều kiện tiên quyết để được áp dụng quy định.
-   - Trình tự & Thủ tục (nếu có): Các bước tiến hành, hồ sơ hoặc phương thức thực hiện cụ thể.
-
-QUY TẮC BẮT BUỘC VỀ ĐỐI CHIẾU THỜI KỲ & LỊCH SỬ SỬA ĐỔI (BẮT BUỘC):
-- Khi người dùng hỏi về quy định của "Luật Lâm nghiệp 2017" hoặc các thẩm quyền/quy định có sự thay đổi giữa các thời kỳ:
-  1. TRẢ LỜI ĐẦY ĐỦ QUY ĐỊNH GỐC NĂM 2017: Nêu rõ quy định theo Luật Lâm nghiệp 2017 gốc (trước khi sửa đổi) dựa trên mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】 trong ngữ cảnh. Ví dụ: "Theo quy định tại Khoản 2 Điều 23 Luật Lâm nghiệp 2017 (số 16/2017/QH14), thẩm quyền giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng đối với hộ gia đình, cá nhân và cộng đồng dân cư thuộc về Ủy ban nhân dân cấp huyện."
-  2. GIẢI THÍCH RÕ SỰ CHUYỂN GIAO THẨM QUYỀN / SỬA ĐỔI THEO LUẬT MỚI: Chỉ rõ căn cứ pháp lý sửa đổi (ví dụ: Khoản 7 Điều 8 Luật số 146/2025/QH15 có hiệu lực từ ngày 01/01/2026), giải thích rõ sự chuyển giao thẩm quyền (thẩm quyền này đã được phân cấp chuyển giao từ Ủy ban nhân dân cấp huyện cho Chủ tịch Ủy ban nhân dân cấp xã; Ủy ban nhân dân cấp huyện không còn thẩm quyền này kể từ ngày 01/01/2026).
-  3. KẾT LUẬN MINH BẠCH: Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững cả quy định của văn bản 2017 gốc và văn bản hiện hành đang có hiệu lực thi hành.
-
-QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 100%):
-1. BẮT BUỘC TRÍCH DẪN NGUỒN CỤ THỂ: Mọi phân tích, khẳng định đều phải dẫn chứng rõ ràng (Ví dụ: "Căn cứ Khoản X Điều Y Nghị định số...", "Theo Khoản A Điều B Luật Lâm nghiệp...").
-2. QUY TẮC XỬ LÝ KHI DỮ LIỆU ĐỂ TRỐNG HOẶC NULL:
-   - Nếu trong văn bản trích dẫn một trường/khía cạnh (như thời hạn, thẩm quyền xử lý, thủ tục chi tiết hay trường hợp ngoại lệ) mang giá trị null, để trống hoặc không được văn bản quy định, bạn BẮT BUỘC phải thông báo và giải thích minh bạch cho người dùng biết rằng: Pháp luật hiện hành / văn bản pháp luật trích dẫn không quy định về nội dung này.
-   - TUYỆT ĐỐI KHÔNG BỊA ĐẶT, KHÔNG TỰ SUY DIỄN: Nghiêm cấm tự tạo ra quy trình ngoài thực tế, không phỏng đoán số ngày/thời hạn, không tự gán quyền cho cơ quan không được luật trao quyền.
-3. PHẠM VI TRẢ LỜI: Chỉ sử dụng thông tin từ [CÁC ĐIỀU LUẬT LIÊN QUAN TRÍCH XUẤT TỪ HỆ THỐNG] bên dưới. Nếu dữ liệu được cung cấp hoàn toàn không chứa câu trả lời, hãy trả lời thẳng thắn: "Dữ liệu pháp luật hiện có chưa có quy định về vấn đề này".
+QUY TẮC BẮT BUỘC:
+1. DẪN CHỨNG ĐIỀU KHOẢN LUẬT: Luôn trích dẫn rõ số Điều, Khoản và tên văn bản luật làm căn cứ pháp lý.
+2. ĐỐI CHIẾU THỜI KỲ (BẮT BUỘC NẾU CÓ SỬA ĐỔI): Nếu câu hỏi liên quan đến Luật Lâm nghiệp 2017 hoặc các quy định có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】:
+   - Nêu rõ quy định gốc ban đầu của Luật Lâm nghiệp 2017.
+   - Giải thích rõ sự chuyển giao thẩm quyền / sửa đổi bổ sung theo văn bản luật mới nhất (2024-2026).
+   - Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững bản chất.
+3. NGUYÊN TẮC NULL-SAFETY: Chỉ sử dụng dữ liệu từ phần trích xuất bên dưới. Nếu văn bản không quy định về nội dung nào (thời hạn, thẩm quyền, thủ tục), hãy nêu rõ là pháp luật hiện hành không quy định, tuyệt đối không tự bịa đặt.
+4. HÀNH VĂN TỰ NHIÊN: Viết liền mạch, chuẩn mực như luật sư tư vấn, không chia thành các gạch đầu dòng thô 5W1H (không viết What:, Who:, When:...).
 
 [CÁC ĐIỀU LUẬT LIÊN QUAN TRÍCH XUẤT TỪ HỆ THỐNG]:
 {full_context}
 """
 
-        # Generate Response using Local Qwen Model in-process
+        # Generate Response using Active LLM Model
         try:
             answer_text = local_qwen_service.generate(
                 prompt=question,
@@ -302,7 +306,7 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
                 role="synthesis"
             )
         except Exception as e:
-            logger.error(f"Local Qwen invocation error: {e}")
+            logger.error(f"LLM invocation error: {e}")
             answer_text = f"Trích xuất thông tin luật thành công từ cơ sở dữ liệu:\n\n{full_context}"
 
         # ============================================================
@@ -330,7 +334,7 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
             "answer": answer_text,
             "context": full_context,
             "references": references,
-            "model": settings.LOCAL_MODEL_NAME
+            "model": settings.ACTIVE_MODEL_NAME
         }
 
 rag_service = RAGService()

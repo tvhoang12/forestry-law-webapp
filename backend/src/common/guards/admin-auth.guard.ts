@@ -13,9 +13,17 @@ export class AdminAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    const cookies = this.parseCookies(request.headers.cookie);
     const bearer = request.headers.authorization;
-    const token = cookies[AUTH_COOKIE] || (typeof bearer === 'string' && bearer.startsWith('Bearer ') ? bearer.slice(7) : '');
+    let bearerToken = '';
+    if (typeof bearer === 'string') {
+      const match = bearer.match(/^Bearer\s+(.+)$/i);
+      if (match) {
+        bearerToken = match[1].trim();
+      }
+    }
+
+    const cookies = this.parseCookies(request.headers.cookie);
+    const token = bearerToken || cookies[AUTH_COOKIE] || '';
 
     if (!token) throw new UnauthorizedException('Yêu cầu đăng nhập quản trị.');
 
@@ -50,7 +58,11 @@ export class AdminAuthGuard implements CanActivate {
       if (separator < 0) return cookies;
       const key = part.slice(0, separator).trim();
       const value = part.slice(separator + 1).trim();
-      cookies[key] = decodeURIComponent(value);
+      try {
+        cookies[key] = decodeURIComponent(value);
+      } catch {
+        cookies[key] = value;
+      }
       return cookies;
     }, {});
   }

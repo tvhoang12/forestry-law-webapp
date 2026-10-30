@@ -90,7 +90,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   private getAiServiceUrl(): string {
-    return process.env.AI_SERVICE_URL || 'http://localhost:8000';
+    return process.env.AI_SERVICE_URL || 'http://localhost:8001';
   }
 
   /**
@@ -128,7 +128,8 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     try {
       const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
+      const timeoutId = setTimeout(() => controller.abort(), aiTimeout);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -151,7 +152,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             context: data.context || '',
             references: data.references || [],
             rewrittenQuery: data.rewritten_query || message,
-            model: data.model || 'Qwen/Qwen3-4B-Local',
+            model: data.model || 'Qwen/Qwen3.5-4B',
             agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
           };
         }
@@ -172,7 +173,8 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     try {
       const url = `${this.getAiServiceUrl()}/api/v1/rag/ask`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
+      const timeoutId = setTimeout(() => controller.abort(), aiTimeout);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -189,7 +191,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             answer: data.answer,
             context: data.context || '',
             references: data.references || [],
+<<<<<<< HEAD
             model: data.model || 'Qwen/Qwen3-4B-Local',
+=======
+            model: data.model || 'Qwen/Qwen3.5-4B',
+>>>>>>> new_login
           };
         }
       }

@@ -281,6 +281,13 @@ services:
       NEO4J_URI: ${NEO4J_URI:-bolt://neo4j:7687}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
       AI_SERVICE_TIMEOUT: ${AI_SERVICE_TIMEOUT:-300000}
+      FRONTEND_URL: ${FRONTEND_URL}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+      GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL}
     volumes:
       - ./ai-engine/data/processed/all_documents_5w1h.json:/app/data/luatlamnghiep_2026.json:ro
     networks:

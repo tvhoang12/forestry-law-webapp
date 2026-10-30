@@ -6,6 +6,10 @@ import { RegisterUserDto } from './dto/register-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { VerifyCodeDto } from './dto/verify-code.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ResendCodeDto } from './dto/resend-code.dto';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 
 const AUTH_COOKIE = 'fl_jwt';
@@ -23,6 +27,54 @@ export class UserController {
   @ApiResponse({ status: 400, description: 'Invalid inputs or duplicate user' })
   register(@Body() dto: RegisterUserDto) {
     return this.userService.register(dto);
+  }
+
+  @Post('register/send-code')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Send registration verification OTP to email' })
+  @ApiResponse({ status: 200, description: 'OTP sent to email' })
+  requestRegisterCode(@Body() dto: RegisterUserDto) {
+    return this.userService.requestRegisterCode(dto);
+  }
+
+  @Post('register/verify')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Verify email OTP code and complete user registration' })
+  @ApiResponse({ status: 200, description: 'Account verified and registered' })
+  verifyRegister(@Body() dto: VerifyCodeDto) {
+    return this.userService.verifyRegisterCode(dto);
+  }
+
+  @Post('forgot-password')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Request password reset verification OTP' })
+  @ApiResponse({ status: 200, description: 'Reset code sent to email' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.userService.forgotPassword(dto);
+  }
+
+  @Post('forgot-password/verify')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Verify OTP code for password reset' })
+  @ApiResponse({ status: 200, description: 'Reset OTP is valid' })
+  verifyForgotCode(@Body() dto: VerifyCodeDto) {
+    return this.userService.verifyForgotCode(dto);
+  }
+
+  @Post('reset-password')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Set a new password using verified OTP' })
+  @ApiResponse({ status: 200, description: 'Password reset successful' })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.userService.resetPassword(dto);
+  }
+
+  @Post('resend-code')
+  @ApiTags('Authentication')
+  @ApiOperation({ summary: 'Resend OTP code for register or forgot password' })
+  @ApiResponse({ status: 200, description: 'OTP resent successfully' })
+  resendCode(@Body() dto: ResendCodeDto) {
+    return this.userService.resendCode(dto);
   }
 
   @Post('login')

@@ -9,6 +9,10 @@ import AdminApiKeys from "./pages/AdminApiKeys";
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
+import ForgotPassword from "./features/auth/pages/ForgotPassword";
+import VerifyCode from "./features/auth/pages/VerifyCode";
+import SetPassword from "./features/auth/pages/SetPassword";
+import AuthCallback from "./features/auth/pages/AuthCallback";
 import Chatbot from "./features/chatbot/pages/Chatbot";
 import News from "./features/news/pages/News";
 import NewsDetail from "./features/news/pages/NewsDetail";
@@ -61,6 +65,11 @@ function AppShell() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/verify-code" element={<VerifyCode />} />
+          <Route path="/reset-password" element={<SetPassword />} />
+          <Route path="/set-password" element={<SetPassword />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/news" element={<News />} />
           <Route path="/news/:id" element={<NewsDetail />} />
           <Route path="/documents" element={<LegalDocuments />} />

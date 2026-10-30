@@ -33,14 +33,25 @@ export class AuthController {
   @Post('signin')
   @ApiOperation({ summary: 'User signin' })
   @ApiResponse({ status: 200, description: 'Signin successful' })
-  signin(@Body() dto: SigninDto) {
-    return this.authService.signin(dto);
+  async signin(@Body() dto: SigninDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.signin(dto);
+    if (result?.token) {
+      response.header(
+        'Set-Cookie',
+        `${AUTH_COOKIE}=${encodeURIComponent(result.token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`,
+      );
+    }
+    return result;
   }
 
   @Post('signout')
   @ApiOperation({ summary: 'User signout' })
   @ApiResponse({ status: 200, description: 'Signout successful' })
-  signout() {
+  signout(@Res({ passthrough: true }) response: Response) {
+    response.header(
+      'Set-Cookie',
+      `${AUTH_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
+    );
     return this.authService.signout();
   }
 

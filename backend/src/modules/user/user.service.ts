@@ -351,7 +351,12 @@ export class UserService {
   async resendCode(dto: ResendCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const type = dto.type;
-    const key = type === 'register' ? `reg:${cleanEmail}` : `forgot:${cleanEmail}`;
+    const key =
+      type === 'register'
+        ? `reg:${cleanEmail}`
+        : type === 'change-email'
+        ? `change-email:${cleanEmail}`
+        : `forgot:${cleanEmail}`;
     const existing = this.otpStore.get(key);
 
     const code = this.generateOtp();
@@ -362,14 +367,19 @@ export class UserService {
       verified: false,
     });
 
+    const subject =
+      type === 'register'
+        ? 'Mã xác thực đăng ký tài khoản (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
+        : type === 'change-email'
+        ? 'Mã xác thực thay đổi email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
+        : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
+
     await MailService.getInstance().sendVerificationCode({
       to: cleanEmail,
-      subject:
-        type === 'register'
-          ? 'Mã xác thực đăng ký tài khoản (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
-          : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp',
+      subject,
       code,
       type,
+      newEmail: dto.newEmail,
     });
 
     return {

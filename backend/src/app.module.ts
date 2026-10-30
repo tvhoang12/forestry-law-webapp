@@ -11,6 +11,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { ApiKeyModule } from './modules/api-key/api-key.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
+import { UserInfoModule } from './modules/user-info/user-info.module';
 import { AiExceptionFilter } from './common/filters/ai-exception.filter';
 
 @Module({
@@ -19,6 +20,7 @@ import { AiExceptionFilter } from './common/filters/ai-exception.filter';
     RedisModule,
     UserModule,
     AuthModule,
+    UserInfoModule,
     NewsModule,
     DocumentsModule,
     ChatbotModule,

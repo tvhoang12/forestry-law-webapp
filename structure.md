@@ -104,3 +104,34 @@ Backend bảo vệ các thao tác ghi của News và LegalDocuments bằng `Admi
 Module và source appointments được giữ lại để nghiên cứu, nhưng không được import trong `AppModule`, không đăng ký route backend/frontend và không xuất hiện trong Navbar/Footer.
 
 Documents được lưu trong bảng MySQL `LegalDocuments`; categories của News được lưu trong cột `categoryName`.
+
+VI. CẤU TRÚC MODULE USER-INFO (THÔNG TIN CÁ NHÂN & BẢO MẬT)
+
+1. Cấu trúc Module Backend (NestJS):
+```
+modules/user-info/
+├── dto/
+│   ├── update-profile.dto.ts        # DTO cập nhật họ tên, số điện thoại, avatar
+│   ├── request-change-email.dto.ts  # DTO yêu cầu đổi email mới
+│   ├── verify-change-email.dto.ts   # DTO xác thực mã OTP đổi email
+│   └── change-password.dto.ts       # DTO đổi mật khẩu tài khoản
+├── entities/
+│   └── user-profile.entity.ts       # Định nghĩa thực thể thông tin tài khoản
+├── user-info.controller.ts          # Endpoints xử lý profile, đổi email, đổi mật khẩu
+├── user-info.service.ts             # Logic nghiệp vụ, quản lý OTP đổi email, mã hóa PBKDF2
+└── user-info.module.ts              # Khai báo UserInfoModule (import vào AppModule)
+```
+
+2. Quy chuẩn Endpoints RESTful API:
+- `GET /api/user-info/profile`: Lấy thông tin tài khoản người dùng hiện tại (bảo vệ bởi `JwtAuthGuard`).
+- `PUT /api/user-info/profile`: Cập nhật họ tên, số điện thoại, avatarUrl (bảo vệ bởi `JwtAuthGuard`).
+- `POST /api/user-info/change-email/request`: Gửi yêu cầu đổi email mới -> Hệ thống tự động sinh OTP 6 số và gửi về EMAIL CŨ (email hiện có trong tài khoản).
+- `POST /api/user-info/change-email/verify`: Xác thực mã OTP nhập từ trang `/verify-code` và chính thức cập nhật sang email mới.
+- `POST /api/user-info/change-email/resend`: Gửi lại mã OTP xác nhận về email cũ.
+- `POST /api/user-info/change-password`: Đổi mật khẩu tài khoản (kiểm tra mật khẩu cũ qua PBKDF2).
+
+3. Quy trình Đổi Email Bảo Mật (Two-Step Email Change with OTP to Old Email):
+- Bước 1: Người dùng điền email mới vào form đổi email tại trang `user-info` (`/user-info`).
+- Bước 2: Frontend gọi `POST /api/user-info/change-email/request` kèm `newEmail`. Backend kiểm tra tính khả dụng của email mới, sinh mã OTP 6 chữ số (hiệu lực 10 phút, lưu tại Redis và fallback bộ nhớ), sau đó gửi email xác thực đến EMAIL CŨ đang gắn với tài khoản thông qua `MailService`.
+- Bước 3: Người dùng được tự động chuyển hướng đến trang xác thực mã đã tạo (`/verify-code?email=<old_email>&newEmail=<new_email>&flow=change-email`).
+- Bước 4: Sau khi người dùng nhập đúng mã OTP gửi về email cũ, client gửi yêu cầu `POST /api/user-info/change-email/verify`. Backend cập nhật trường `email` của tài khoản sang email mới trong database MySQL, hủy mã OTP và trả về thông tin người dùng đã cập nhật. Client chuyển hướng trở lại `/user-info` với thông báo thành công.

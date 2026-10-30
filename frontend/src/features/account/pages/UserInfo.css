@@ -76,3 +76,19 @@
 .user-info-subsection .user-info-list-head{justify-content:flex-start}
 .user-info-subsection .user-info-list-head h4{flex:1}
 @media(max-width:640px){.user-info-tabs{padding:10px;gap:4px}.user-info-tabs button{font-size:12px;padding:10px}.user-info-panel{padding:22px 18px}.activity-summary{grid-template-columns:1fr}.security-status{align-items:flex-start;flex-wrap:wrap}.security-status>div{min-width:60%}}
+
+.user-email-wrap { display: flex; flex-direction: column; gap: 8px; }
+.user-email-row { display: flex; align-items: center; gap: 10px; }
+.user-email-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: #166534; background: #e8f7ee; padding: 3px 8px; border-radius: 6px; border: 1px solid #bbf7d0; }
+.btn-change-email-toggle { font-size: 12.5px; color: #176847; background: transparent; border: 1px solid #c2decc; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; transition: all .2s; }
+.btn-change-email-toggle:hover { background: #eef8f2; border-color: #176847; }
+.change-email-card { margin-top: 24px; padding: 22px; background: #f8faf9; border: 1px solid #dce8e0; border-radius: 14px; display: grid; gap: 14px; }
+.change-email-card-header { display: flex; align-items: flex-start; gap: 10px; color: #176847; }
+.change-email-card-header h4 { margin: 0 0 4px; font-size: 15.5px; color: #1d3026; }
+.change-email-card-header p { margin: 0; font-size: 12.5px; color: #66746d; line-height: 1.5; }
+.change-email-field { display: flex; flex-direction: column; gap: 6px; }
+.change-email-field label { font-size: 13px; font-weight: 650; color: #33443a; }
+.change-email-field input { width: 100%; box-sizing: border-box; border: 1px solid #dce5de; border-radius: 10px; padding: 11px 13px; background: #fff; font: inherit; }
+.change-email-field input:focus { border-color: #21845b; outline: 2px solid #c4ead4; }
+.change-email-notice { background: #eff8f3; border-left: 3px solid #176847; padding: 9px 13px; font-size: 12px; color: #1c523a; border-radius: 4px; }
+.change-email-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }

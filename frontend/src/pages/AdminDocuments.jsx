@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { createDocument, deleteDocument, getDocuments, updateDocument } from "../features/documents/api/documentsApi";
+import { signout } from "../features/auth/api/authApi";
 
 const emptyDocument = { title: "", description: "", fileUrl: "", fileType: "pdf" };
 const list = (response) => (Array.isArray(response) ? response : response?.data || response?.items || []);
@@ -26,7 +27,8 @@ export default function AdminDocuments() {
 
   const reset = () => { setForm(emptyDocument); setEditing(null); };
   const logout = async () => {
-    try { await fetch(`${import.meta.env.VITE_API_BASE_URL || "/api"}/user/logout`, { method: "POST", credentials: "include" }); } catch {}
+    try { await signout(); } catch {}
+    localStorage.removeItem("token");
     localStorage.removeItem("user");
     navigate("/admin/login", { replace: true });
   };

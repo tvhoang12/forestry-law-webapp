@@ -7,8 +7,11 @@ export class ResendCodeDto {
   @IsEmail({}, { message: 'Email không đúng định dạng' })
   email: string;
 
-  @ApiProperty({ example: 'register', enum: ['register', 'forgot'], description: 'Loại mã xác thực cần gửi lại' })
+  @ApiProperty({ example: 'register', enum: ['register', 'forgot', 'change-email'], description: 'Loại mã xác thực cần gửi lại' })
   @IsNotEmpty({ message: 'Loại mã xác thực không được để trống' })
-  @IsIn(['register', 'forgot'], { message: 'Loại mã phải là register hoặc forgot' })
-  type: 'register' | 'forgot';
+  @IsIn(['register', 'forgot', 'change-email'], { message: 'Loại mã phải là register, forgot hoặc change-email' })
+  type: 'register' | 'forgot' | 'change-email';
+
+  @ApiProperty({ example: 'new_email@example.com', required: false, description: 'Địa chỉ email mới (dùng khi loại là change-email)' })
+  newEmail?: string;
 }

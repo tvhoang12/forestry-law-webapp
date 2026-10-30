@@ -16,6 +16,7 @@ export const forgotPassword = (payload) => api.post("/user/forgot-password", pay
 export const verifyForgotCode = (payload) => api.post("/user/forgot-password/verify", payload);
 export const resetPassword = (payload) => api.post("/user/reset-password", payload);
 export const resendCode = (payload) => api.post("/user/resend-code", payload);
+export const verifyChangeEmailCode = (payload) => api.post("/user-info/change-email/verify", payload);
 
 // OAuth 2.0 Providers & Direct Auth Endpoints
 export const getOAuthProviders = () => api.get("/auth/providers");

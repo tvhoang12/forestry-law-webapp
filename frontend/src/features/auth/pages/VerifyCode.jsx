@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { verifyRegisterCode, verifyForgotCode, resendCode } from "../api/authApi";
+import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
 import Icon from "../../../components/Icon";
 import verifyCodeVisualImg from "../../../assets/verify-code-3d.jpg";
 
@@ -9,10 +9,14 @@ export default function VerifyCode() {
   const nav = useNavigate();
 
   const queryEmail = params.get("email") || "";
-  const queryFlow = params.get("flow") || "forgot"; // 'register' | 'forgot'
+  const queryNewEmail = params.get("newEmail") || "";
+  const queryFlow = params.get("flow") || "forgot"; // 'register' | 'forgot' | 'change-email'
 
   const [email, setEmail] = useState(() => {
     return queryEmail || sessionStorage.getItem("auth_flow_email") || "";
+  });
+  const [newEmail, setNewEmail] = useState(() => {
+    return queryNewEmail || sessionStorage.getItem("auth_flow_new_email") || "";
   });
   const [flow, setFlow] = useState(() => {
     return queryFlow || sessionStorage.getItem("auth_flow_type") || "forgot";
@@ -41,10 +45,13 @@ export default function VerifyCode() {
     if (queryEmail && queryEmail !== email) {
       setEmail(queryEmail);
     }
+    if (queryNewEmail && queryNewEmail !== newEmail) {
+      setNewEmail(queryNewEmail);
+    }
     if (queryFlow && queryFlow !== flow) {
       setFlow(queryFlow);
     }
-  }, [queryEmail, queryFlow]);
+  }, [queryEmail, queryNewEmail, queryFlow]);
 
   const handleResend = async () => {
     if (countdown > 0 || resending || !email) return;
@@ -53,7 +60,7 @@ export default function VerifyCode() {
     setSuccessMsg("");
 
     try {
-      const res = await resendCode({ email, type: flow });
+      const res = await resendCode({ email, type: flow, newEmail });
       setSuccessMsg(res?.message || "Mã xác thực mới đã được gửi lại vào email của bạn.");
       if (res?.devCode) {
         setDevCode(res.devCode);
@@ -89,6 +96,23 @@ export default function VerifyCode() {
           sessionStorage.removeItem("auth_dev_code");
         } catch {}
         nav("/login?registered=1");
+      } else if (flow === "change-email") {
+        // Complete change-email flow
+        const res = await verifyChangeEmailCode({
+          code: cleanCode,
+          email,
+          newEmail,
+        });
+        try {
+          const stored = JSON.parse(localStorage.getItem("user") || "{}");
+          const nextUser = { ...stored, ...(res?.data || {}), email: newEmail };
+          localStorage.setItem("user", JSON.stringify(nextUser));
+          sessionStorage.removeItem("auth_flow_email");
+          sessionStorage.removeItem("auth_flow_new_email");
+          sessionStorage.removeItem("auth_flow_type");
+          sessionStorage.removeItem("auth_dev_code");
+        } catch {}
+        nav("/user-info?emailChanged=1");
       } else {
         // Verify code for forgot password flow
         const res = await verifyForgotCode({ email, code: cleanCode });
@@ -127,17 +151,29 @@ export default function VerifyCode() {
             </Link>
           </div>
 
-          {/* Back to Login link */}
-          <Link to="/login" className="forestry-back-link">
+          {/* Back link */}
+          <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link">
             <Icon name="arrow-left" size={16} />
-            <span>Quay lại đăng nhập</span>
+            <span>{flow === "change-email" ? "Quay lại Thông tin cá nhân" : "Quay lại đăng nhập"}</span>
           </Link>
 
           <div className="forestry-title-group">
-            <h1 className="forestry-page-title">Xác thực mã (Verify code)</h1>
+            <h1 className="forestry-page-title">
+              {flow === "change-email" ? "Xác nhận đổi email" : "Xác thực mã (Verify code)"}
+            </h1>
             <p className="forestry-page-subtitle">
-              Mã xác thực đã được gửi đến địa chỉ email:{" "}
-              <strong style={{ color: "#111827" }}>{email || "email của bạn"}</strong>
+              {flow === "change-email" ? (
+                <>
+                  Mã xác thực 6 số đã gửi về email cũ:{" "}
+                  <strong style={{ color: "#111827" }}>{email}</strong> để xác nhận chuyển sang email mới:{" "}
+                  <strong style={{ color: "#176847" }}>{newEmail}</strong>.
+                </>
+              ) : (
+                <>
+                  Mã xác thực đã được gửi đến địa chỉ email:{" "}
+                  <strong style={{ color: "#111827" }}>{email || "email của bạn"}</strong>
+                </>
+              )}
             </p>
           </div>
 

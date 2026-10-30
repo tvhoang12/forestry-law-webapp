@@ -14,13 +14,22 @@ async function bootstrap() {
 
   const uploadsDir = path.join(process.cwd(), 'uploads');
   const newsUploadsDir = path.join(uploadsDir, 'news');
+  const avatarUploadsDir = path.join(uploadsDir, 'avatars');
   if (!fs.existsSync(newsUploadsDir)) {
     fs.mkdirSync(newsUploadsDir, { recursive: true });
+  }
+  if (!fs.existsSync(avatarUploadsDir)) {
+    fs.mkdirSync(avatarUploadsDir, { recursive: true });
   }
 
   // Phục vụ static files cho ảnh upload
   app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
   app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/' });
+
+  // Cấu hình giới hạn payload body parser lên 15MB
+  const express = require('express');
+  app.use(express.json({ limit: '15mb' }));
+  app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
   // Set global API prefix 'api', excluding root and healthcheck endpoints
   app.setGlobalPrefix('api', {

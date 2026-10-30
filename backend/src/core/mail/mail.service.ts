@@ -5,8 +5,9 @@ export interface SendMailOptions {
   to: string;
   subject: string;
   code: string;
-  type: 'register' | 'forgot';
+  type: 'register' | 'forgot' | 'change-email';
   userName?: string;
+  newEmail?: string;
 }
 
 export class MailService {
@@ -24,11 +25,16 @@ export class MailService {
    */
   private buildHtmlTemplate(options: SendMailOptions): string {
     const isRegister = options.type === 'register';
+    const isChangeEmail = options.type === 'change-email';
     const title = isRegister
       ? 'Xác thực đăng ký tài khoản Cổng Pháp Luật Lâm Nghiệp'
+      : isChangeEmail
+      ? 'Xác nhận thay đổi địa chỉ email - Cổng Pháp Luật Lâm Nghiệp'
       : 'Khôi phục mật khẩu tài khoản Cổng Pháp Luật Lâm Nghiệp';
     const subtitle = isRegister
       ? 'Cảm ơn bạn đã đăng ký tài khoản tại Cổng Pháp Luật Lâm Nghiệp. Vui lòng sử dụng mã xác thực dưới đây để hoàn tất kích hoạt tài khoản của bạn:'
+      : isChangeEmail
+      ? `Chúng tôi nhận được yêu cầu thay đổi địa chỉ email tài khoản của bạn sang địa chỉ mới (<strong>${options.newEmail || 'Email mới'}</strong>). Để bảo mật, mã xác thực đã được gửi về email hiện tại này. Vui lòng nhập mã để hoàn tất:`
       : 'Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn. Vui lòng sử dụng mã xác thực dưới đây để tiến hành đặt lại mật khẩu mới:';
 
     return `
@@ -55,7 +61,7 @@ export class MailService {
           <tr>
             <td style="padding: 36px 36px 24px 36px;">
               <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 20px; font-weight: 600;">
-                ${isRegister ? 'Chào mừng bạn!' : 'Yêu cầu khôi phục mật khẩu'}
+                ${isRegister ? 'Chào mừng bạn!' : isChangeEmail ? 'Xác thực thay đổi Email' : 'Yêu cầu khôi phục mật khẩu'}
               </h2>
               <p style="margin: 0 0 24px 0; color: #4b5563; font-size: 14.5px; line-height: 1.6;">
                 ${subtitle}
@@ -229,11 +235,18 @@ export class MailService {
     const pass = process.env.SMTP_PASS;
     const from = process.env.SMTP_FROM || user || 'noreply@forestrylaw.app';
 
+    const typeLabel =
+      options.type === 'register'
+        ? 'ĐĂNG KÝ TÀI KHOẢN'
+        : options.type === 'change-email'
+        ? `THAY ĐỔI EMAIL (Sang: ${options.newEmail || 'Email mới'})`
+        : 'KHÔI PHỤC MẬT KHẨU';
+
     // 1. Always log visibly in server console for development and auditing
     console.log('\n' + '═'.repeat(76));
     console.log(` 📧 [EMAIL SERVICE] MÃ XÁC THỰC GỬI TỚI: ${options.to}`);
     console.log(` 🔑 MÃ OTP:          [ ${options.code} ]`);
-    console.log(` 🏷️  LOẠI YÊU CẦU:     ${options.type === 'register' ? 'ĐĂNG KÝ TÀI KHOẢN' : 'KHÔI PHỤC MẬT KHẨU'}`);
+    console.log(` 🏷️  LOẠI YÊU CẦU:     ${typeLabel}`);
     console.log(` ⏳ THỜI GIAN HIỆU LỰC: 10 PHÚT`);
     console.log('═'.repeat(76) + '\n');
 

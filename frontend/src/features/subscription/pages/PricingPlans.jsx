@@ -1,0 +1,264 @@
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Icon from "../../../components/Icon";
+import { getPlans, getMyPlan, upgradePlan, getMyOrders } from "../api/subscriptionApi";
+import "./PricingPlans.css";
+
+function getUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
+
+export default function PricingPlans() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(getUser());
+  const [plans, setPlans] = useState([]);
+  const [myPlan, setMyPlan] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submittingPlan, setSubmittingPlan] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [plansRes, myPlanRes, ordersRes] = await Promise.allSettled([
+        getPlans(),
+        user ? getMyPlan() : Promise.resolve(null),
+        user ? getMyOrders() : Promise.resolve(null),
+      ]);
+
+      if (plansRes.status === "fulfilled") {
+        const rawPlans = plansRes.value?.plans || plansRes.value?.data || plansRes.value || [];
+        setPlans(Array.isArray(rawPlans) ? rawPlans : []);
+      }
+
+      if (myPlanRes.status === "fulfilled" && myPlanRes.value) {
+        setMyPlan(myPlanRes.value);
+      }
+
+      if (ordersRes.status === "fulfilled" && ordersRes.value) {
+        const rawOrders = ordersRes.value?.orders || ordersRes.value?.data || [];
+        setOrders(Array.isArray(rawOrders) ? rawOrders : []);
+      }
+    } catch (err) {
+      setError("Không thể tải thông tin gói cước. Vui lòng thử lại sau.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSubscribe = async (planCode) => {
+    if (!user) {
+      navigate("/login?redirect=/pricing");
+      return;
+    }
+
+    setSubmittingPlan(planCode);
+    setMsg("");
+    setError("");
+
+    try {
+      const res = await upgradePlan(planCode);
+      const successMsg =
+        res?.message ||
+        `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
+      setMsg(successMsg);
+      await loadData();
+      window.scrollTo({ top: 120, behavior: "smooth" });
+    } catch (err) {
+      setError(err?.response?.data?.message || err?.message || "Lỗi khi đăng ký gói cước. Vui lòng thử lại.");
+    } finally {
+      setSubmittingPlan(null);
+    }
+  };
+
+  const currentPlanCode = (myPlan?.subscription?.plan || "free").toLowerCase();
+  const isUnlimited = myPlan?.subscription?.isUnlimited;
+  const tokenBalance = isUnlimited ? "Không giới hạn" : (myPlan?.tokenBalance ?? myPlan?.subscription?.tokenBalance ?? 10000).toLocaleString("vi-VN");
+  const minTokenAsk = myPlan?.minTokenAsk ?? myPlan?.subscription?.minTokenAsk ?? 50;
+  const canPropose = Boolean(myPlan?.canProposeContent || myPlan?.subscription?.canProposeContent);
+
+  // Filter 3 core tiers: plus, pro, max (and free if needed)
+  const corePlans = plans.filter((p) => ["plus", "pro", "max"].includes(p.code?.toLowerCase()));
+  const displayPlans = corePlans.length > 0 ? corePlans : plans;
+
+  return (
+    <div className="page pricing-page">
+      <div className="container">
+        {/* Hero Section */}
+        <div className="pricing-hero">
+          <span className="eyebrow dark">GÓI CƯỚC & BẢNG GIÁ AI</span>
+          <h1>Nâng Tầm Tra Cứu Pháp Luật Cùng Trợ Lý AI</h1>
+          <p>
+            Mỗi gói cước cung cấp định mức Token đo lường chuẩn xác từ mô hình <strong>Qwen 3.5-4B</strong>.
+            Đặc biệt, từ gói <strong>PRO</strong> trở lên, bạn được trao đặc quyền đề xuất bài viết và tài liệu cho Admin xét duyệt lên Cổng thông tin.
+          </p>
+        </div>
+
+        {msg && <div className="alert success">{msg}</div>}
+        {error && <div className="alert error">{error}</div>}
+
+        {/* User Balance Overview Bar */}
+        {user && (
+          <div className="pricing-balance-bar">
+            <div className="pricing-balance-info">
+              <h4>Gói cước hiện tại của bạn</h4>
+              <div className="pricing-balance-stat">
+                <Icon name="shield" size={26} />
+                <span>{(myPlan?.subscription?.plan || "free").toUpperCase()}</span>
+                <span className="pricing-badge active-plan">ĐANG KÍCH HOẠT</span>
+                {canPropose && (
+                  <span className="pricing-badge perk-allowed">
+                    ⭐ ĐƯỢC ĐỀ XUẤT TIN TỨC & TÀI LIỆU
+                  </span>
+                )}
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <h4>Số dư Token khả dụng</h4>
+              <div style={{ fontSize: "24px", fontWeight: "800", color: "#0284c7" }}>
+                {tokenBalance} <small style={{ fontSize: "14px", color: "#64748b" }}>Tokens</small>
+              </div>
+              <small style={{ color: "#64748b" }}>
+                Chặn dưới câu hỏi (minTokenAsk): <strong>{minTokenAsk} tokens/câu</strong>
+              </small>
+            </div>
+          </div>
+        )}
+
+        {/* 3 Core Subscription Tiers Grid */}
+        <div className="pricing-grid-3">
+          {displayPlans.map((plan) => {
+            const isCurrent = currentPlanCode === plan.code?.toLowerCase();
+            const isFeatured = plan.code?.toLowerCase() === "pro";
+            const priceFormatted =
+              plan.price === 0
+                ? "Miễn phí"
+                : `${Number(plan.price).toLocaleString("vi-VN")} đ`;
+
+            return (
+              <div
+                key={plan.code}
+                className={`pricing-card-v2 ${isFeatured ? "featured" : ""} ${
+                  isCurrent ? "current-user-plan" : ""
+                }`}
+              >
+                {isFeatured && <div className="featured-pill">GỢI Ý PHỔ BIẾN NHẤT</div>}
+
+                <div className="card-header-v2">
+                  <span className="eyebrow dark" style={{ color: isFeatured ? "#245c43" : "#64748b" }}>
+                    GÓI {plan.code?.toUpperCase()}
+                  </span>
+                  <div className="card-title-v2">{plan.name}</div>
+                  <div className="card-desc-v2">{plan.description}</div>
+                </div>
+
+                <div className="card-price-v2">
+                  <span className="price-number-v2">{priceFormatted}</span>
+                  {plan.price > 0 && <span className="price-cycle-v2">/ tháng</span>}
+                </div>
+
+                <div className="token-highlight-box">
+                  <span>Hạn mức Token:</span>
+                  <strong>+{Number(plan.tokenQuota).toLocaleString("vi-VN")} Tokens</strong>
+                </div>
+
+                <ul className="feature-list-v2">
+                  {plan.canProposeContent && (
+                    <li className="feature-item-v2 highlight-perk">
+                      <Icon name="spark" size={16} />
+                      <span>Được quyền đề xuất bài viết tin tức & tài liệu cho Admin xét duyệt</span>
+                    </li>
+                  )}
+                  {Array.isArray(plan.features) &&
+                    plan.features.map((feat, idx) => (
+                      <li key={idx} className="feature-item-v2">
+                        <Icon name="check" size={15} style={{ color: "#16a34a", minWidth: "15px" }} />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                </ul>
+
+                <button
+                  disabled={isCurrent || submittingPlan === plan.code}
+                  className={`pricing-btn-v2 ${isFeatured ? "primary" : "secondary"}`}
+                  onClick={() => handleSubscribe(plan.code)}
+                >
+                  {submittingPlan === plan.code
+                    ? "Đang kích hoạt..."
+                    : isCurrent
+                    ? "Gói đang sử dụng"
+                    : `Đăng ký ${plan.name}`}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Payment & Security Notice */}
+        <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
+            <Icon name="shield" size={18} style={{ color: "#245c43" }} />
+            <span>Chính sách kích hoạt gói cước & thông báo email tự động</span>
+          </div>
+          <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>
+            • Chức năng cổng thanh toán tự động đang trong quá trình tích hợp. Khi bạn bấm đăng ký, gói cước sẽ được kích hoạt thành công ngay lập tức và token được cộng trực tiếp vào tài khoản.<br />
+            • Sau khi đăng ký thành công, hệ thống gửi email xác nhận chi tiết về địa chỉ email đã đăng ký của bạn.
+          </p>
+        </div>
+
+        {/* User Purchase Orders Table */}
+        {user && orders.length > 0 && (
+          <div className="pricing-orders-section">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, fontSize: "18px", color: "#0f172a" }}>
+                📜 Lịch sử giao dịch & đăng ký gói cước
+              </h3>
+              <span style={{ fontSize: "13px", color: "#64748b" }}>
+                Tổng {orders.length} giao dịch
+              </span>
+            </div>
+            <table className="pricing-orders-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn hàng</th>
+                  <th>Gói cước</th>
+                  <th>Số tiền</th>
+                  <th>Token được cấp</th>
+                  <th>Trạng thái</th>
+                  <th>Ngày kích hoạt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.map((ord) => (
+                  <tr key={ord.id || ord.orderCode}>
+                    <td style={{ fontFamily: "monospace", fontWeight: "600" }}>{ord.orderCode}</td>
+                    <td><b>{ord.planName}</b></td>
+                    <td>{Number(ord.amount).toLocaleString("vi-VN")} đ</td>
+                    <td style={{ color: "#0284c7", fontWeight: "700" }}>+{Number(ord.tokensGranted).toLocaleString("vi-VN")}</td>
+                    <td>
+                      <span className="pricing-badge active-plan">
+                        {ord.paymentStatus === "completed" ? "Thành công" : ord.paymentStatus}
+                      </span>
+                    </td>
+                    <td>{new Date(ord.createdAt).toLocaleDateString("vi-VN")} {new Date(ord.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

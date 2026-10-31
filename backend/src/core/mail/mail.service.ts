@@ -10,6 +10,18 @@ export interface SendMailOptions {
   newEmail?: string;
 }
 
+export interface SubscriptionMailOptions {
+  to: string;
+  userName?: string;
+  planName: string;
+  planCode: string;
+  price: number;
+  tokensGranted: number;
+  minTokenAsk: number;
+  canProposeContent: boolean;
+  orderCode: string;
+}
+
 export class MailService {
   private static instance: MailService;
 
@@ -258,6 +270,147 @@ export class MailService {
         return { sent: true, viaSmtp: true };
       } catch (err: any) {
         console.warn(`[MailService] SMTP delivery failed (${err.message}). Falling back to console OTP log.`);
+        return { sent: true, viaSmtp: false, error: err.message };
+      }
+    }
+
+    return { sent: true, viaSmtp: false };
+  }
+
+  /**
+   * HTML template for subscription confirmation
+   */
+  private buildSubscriptionHtmlTemplate(options: SubscriptionMailOptions): string {
+    const formattedPrice = options.price === 0 ? 'Miễn phí' : `${Number(options.price).toLocaleString('vi-VN')} đ/tháng`;
+    const formattedTokens = Number(options.tokensGranted).toLocaleString('vi-VN');
+    const proposePerk = options.canProposeContent
+      ? '<span style="color: #15803d; font-weight: 600;">✅ Có (Được đề xuất tin tức & tài liệu cho Admin xét duyệt)</span>'
+      : '<span style="color: #6b7280;">Không áp dụng (Nâng cấp Pro/Max để mở khóa)</span>';
+
+    return `
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Xác nhận kích hoạt gói cước AI</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f4f6f8; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1f2937;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f4f6f8; padding: 40px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
+          <!-- Header Banner -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #245c43 0%, #1b4733 100%); padding: 32px 36px; text-align: center;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 1.5px;">CỔNG PHÁP LUẬT LÂM NGHIỆP</h1>
+              <p style="margin: 6px 0 0 0; color: #d1fae5; font-size: 13px; letter-spacing: 1px;">XÁC NHẬN ĐĂNG KÝ GÓI CƯỚC AI THÀNH CÔNG</p>
+            </td>
+          </tr>
+
+          <!-- Main Body -->
+          <tr>
+            <td style="padding: 36px 36px 24px 36px;">
+              <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 20px; font-weight: 600;">
+                Xin chào ${options.userName || 'Quý khách'}!
+              </h2>
+              <p style="margin: 0 0 20px 0; color: #4b5563; font-size: 14.5px; line-height: 1.6;">
+                Cảm ơn bạn đã lựa chọn gói dịch vụ trợ lý trí tuệ nhân tạo (AI) tại <strong>Cổng Pháp Luật Lâm Nghiệp</strong>. Yêu cầu đăng ký gói cước của bạn đã được hệ thống kích hoạt thành công.
+              </p>
+
+              <!-- Order Summary Card -->
+              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 24px 0;">
+                <h3 style="margin: 0 0 14px 0; color: #1e293b; font-size: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px;">
+                  📋 Thông tin gói cước chi tiết
+                </h3>
+                <table width="100%" cellpadding="6" cellspacing="0" style="font-size: 14px;">
+                  <tr>
+                    <td style="color: #64748b; width: 42%;">Mã giao dịch / Đơn hàng:</td>
+                    <td style="color: #0f172a; font-weight: 600; font-family: monospace;">${options.orderCode}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Gói cước đã chọn:</td>
+                    <td style="color: #15803d; font-weight: 700; font-size: 15px;">${options.planName} (${options.planCode.toUpperCase()})</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Giá cước:</td>
+                    <td style="color: #0f172a; font-weight: 600;">${formattedPrice}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Số lượng Token cấp:</td>
+                    <td style="color: #0284c7; font-weight: 700;">+${formattedTokens} Tokens</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Chặn dưới tối thiểu (minTokenAsk):</td>
+                    <td style="color: #0f172a; font-weight: 600;">${options.minTokenAsk} tokens/lượt hỏi</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Đặc quyền đề xuất bài viết & tài liệu:</td>
+                    <td>${proposePerk}</td>
+                  </tr>
+                  <tr>
+                    <td style="color: #64748b;">Thời hạn sử dụng:</td>
+                    <td style="color: #0f172a;">30 ngày (Gia hạn tự động hoặc khi đăng ký thêm)</td>
+                  </tr>
+                </table>
+              </div>
+
+              <div style="background-color: #f0fdf4; border-left: 4px solid #16a34a; padding: 12px 16px; margin: 20px 0; border-radius: 4px;">
+                <p style="margin: 0; color: #166534; font-size: 13.5px; line-height: 1.5;">
+                  💡 <strong>Gợi ý:</strong> Bạn có thể bắt đầu sử dụng trợ lý pháp lý AI Qwen 3.5-4B ngay bây giờ để tra cứu quy định luật, phân tích vụ việc hoặc giải thích điều khoản pháp lý phức tạp.
+                </p>
+              </div>
+
+              <!-- CTA Button -->
+              <div style="text-align: center; margin: 30px 0 10px 0;">
+                <a href="https://forestrylaw.app/chatbot" style="background-color: #245c43; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 28px; border-radius: 8px; display: inline-block;">
+                  🚀 Bắt đầu tra cứu cùng Trợ lý AI
+                </a>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f9fafb; padding: 24px 36px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #6b7280; line-height: 1.5;">
+              <p style="margin: 0 0 4px 0;">© 2026 Cổng Pháp Luật Lâm Nghiệp Việt Nam. All rights reserved.</p>
+              <p style="margin: 0;">Nếu cần hỗ trợ kỹ thuật hoặc thông tin gói cước, vui lòng liên hệ ban biên tập qua email hỗ trợ.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+  }
+
+  /**
+   * Send Subscription Confirmation Email
+   */
+  async sendSubscriptionEmail(options: SubscriptionMailOptions): Promise<{ sent: boolean; viaSmtp: boolean; error?: string }> {
+    const html = this.buildSubscriptionHtmlTemplate(options);
+    const subject = `[Cổng Pháp Luật Lâm Nghiệp] Xác nhận đăng ký thành công gói cước AI ${options.planName}`;
+    const host = process.env.SMTP_HOST;
+    const port = parseInt(process.env.SMTP_PORT || '465', 10);
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    const from = process.env.SMTP_FROM || user || 'noreply@forestrylaw.app';
+
+    console.log('\n' + '═'.repeat(76));
+    console.log(` 📧 [EMAIL SERVICE] THÔNG BÁO ĐĂNG KÝ GÓI CƯỚC AI TỚI: ${options.to}`);
+    console.log(` 📦 GÓI CƯỚC:        [ ${options.planName} (${options.planCode.toUpperCase()}) ]`);
+    console.log(` 💎 TOKEN CẤP:       +${options.tokensGranted.toLocaleString('vi-VN')} Tokens`);
+    console.log(` 🛡️  MÃ ĐƠN HÀNG:     ${options.orderCode}`);
+    console.log('═'.repeat(76) + '\n');
+
+    if (host && user && pass) {
+      try {
+        await this.sendSmtp(host, port, user, pass, from, options.to, subject, html);
+        console.log(`[MailService] Subscription email sent successfully via SMTP to ${options.to}`);
+        return { sent: true, viaSmtp: true };
+      } catch (err: any) {
+        console.warn(`[MailService] SMTP subscription delivery failed (${err.message}).`);
         return { sent: true, viaSmtp: false, error: err.message };
       }
     }

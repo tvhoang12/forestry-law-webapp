@@ -3,20 +3,22 @@ import { IsEnum, IsNotEmpty } from 'class-validator';
 
 export enum SubscriptionPlanEnum {
   FREE = 'free',
+  PLUS = 'plus',
   PRO = 'pro',
-  PREMIUM = 'premium',
-  BUSINESS = 'business',
+  MAX = 'max',
+  // PREMIUM = 'premium', // Cấu hình gói cũ (Premium) đã được comment out
+  // BUSINESS = 'business', // Cấu hình gói cũ (Business) đã được comment out
 }
 
 export class UpgradeSubscriptionDto {
   @ApiProperty({
     example: 'pro',
     enum: SubscriptionPlanEnum,
-    description: 'Select subscription plan: free ($0/mo, 10 questions/day), pro ($3/mo, 100 questions/day), premium ($8/mo, 1000 questions/day), business ($20/mo, unlimited)',
+    description: 'Chọn gói cước AI: plus (100.000 tokens), pro (500.000 tokens, đề xuất tin tức/tài liệu), max (2.000.000 tokens, đề xuất tin tức/tài liệu)',
   })
   @IsNotEmpty()
   @IsEnum(SubscriptionPlanEnum, {
-    message: 'Plan must be one of: free, pro, premium, business',
+    message: 'Gói cước phải là một trong các gói: plus, pro, max, free',
   })
   plan: SubscriptionPlanEnum;
 }

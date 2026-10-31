@@ -56,6 +56,7 @@ export default function AdminDocuments() {
       <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>
       <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
       <Link className="admin-side-link active" to="/admin/documents"><Icon name="document" size={17} /> Văn bản pháp luật</Link>
+      <Link className="admin-side-link" to="/admin/reviews"><Icon name="spark" size={17} /> Xét duyệt đề xuất</Link>
       <div className="admin-side-label">TÀI KHOẢN</div>
       <div className="admin-side-user"><Icon name="shield" size={16} /><div><b>Admin</b><small>{me?.username}</small></div></div>
       <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={17} /> Đăng xuất</button>

@@ -6,6 +6,9 @@ import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminApiKeys from "./pages/AdminApiKeys";
+import AdminDocuments from "./pages/AdminDocuments";
+import AdminReviews from "./pages/AdminReviews";
+import PricingPlans from "./features/subscription/pages/PricingPlans";
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -79,11 +82,16 @@ function AppShell() {
           <Route path="/library" element={<PersonalLibrary />} />
           <Route path="/guide" element={<ProblemGuide />} />
           <Route path="/quiz" element={<LegalQuiz />} />
+          <Route path="/pricing" element={<PricingPlans />} />
+          <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<AdminGuard roles={["admin"]}><AdminPortal /></AdminGuard>} />
           <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
+          <Route path="/admin/documents" element={<AdminGuard roles={["admin"]}><AdminDocuments /></AdminGuard>} />
+          <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
+          <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />

@@ -119,6 +119,8 @@ export default function AdminPortal() {
         <div className="admin-side-label">QUẢN LÝ</div>
         <Link className="admin-side-link active" to="/admin"><Icon name="home" size={18} /> <span>Tổng quan</span></Link>
         <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={18} /> <span>Quản lý bài báo</span><Icon name="chevron" size={14} /></Link>
+        <Link className="admin-side-link" to="/admin/documents"><Icon name="document" size={18} /> <span>Văn bản pháp luật</span><Icon name="chevron" size={14} /></Link>
+        <Link className="admin-side-link" to="/admin/reviews"><Icon name="spark" size={18} /> <span>Xét duyệt đề xuất</span><Icon name="chevron" size={14} /></Link>
         <Link className="admin-side-link" to="/admin/accounts"><Icon name="user" size={18} /> <span>Tài khoản</span><Icon name="chevron" size={14} /></Link>
         <Link className="admin-side-link" to="/admin/api-keys"><Icon name="key" size={18} /> <span>Quản lý API key</span><Icon name="chevron" size={14} /></Link>
 

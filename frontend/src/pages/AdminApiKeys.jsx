@@ -72,6 +72,8 @@ export default function AdminApiKeys() {
       <div className="admin-side-label">QUẢN LÝ</div>
       <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>
       <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
+      <Link className="admin-side-link" to="/admin/documents"><Icon name="document" size={17} /> Văn bản pháp luật</Link>
+      <Link className="admin-side-link" to="/admin/reviews"><Icon name="spark" size={17} /> Xét duyệt đề xuất</Link>
       <Link className="admin-side-link" to="/admin/accounts"><Icon name="user" size={17} /> Tài khoản</Link>
       <Link className="admin-side-link active" to="/admin/api-keys"><Icon name="key" size={17} /> Quản lý API key</Link>
       <div className="admin-sidebar-spacer" />

@@ -191,11 +191,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             answer: data.answer,
             context: data.context || '',
             references: data.references || [],
-<<<<<<< HEAD
-            model: data.model || 'Qwen/Qwen3-4B-Local',
-=======
             model: data.model || 'Qwen/Qwen3.5-4B',
->>>>>>> new_login
           };
         }
       }

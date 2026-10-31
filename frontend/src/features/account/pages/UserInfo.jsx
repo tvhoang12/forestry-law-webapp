@@ -10,13 +10,21 @@ import {
 import { signout } from "../../auth/api/authApi";
 import { getNews } from "../../news/api/newsApi";
 import Icon from "../../../components/Icon";
+import clearUserData from "../../../utils/clearUserData";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  setUserItem,
+  removeUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 import "./UserInfo.css";
 
-const AVATAR_KEY = "lamluat_user_avatar";
-const SAVED_NEWS_KEY = "lamluat_saved_news";
-const NEWS_HISTORY_KEY = "lamluat_news_history";
-const APPOINTMENT_HISTORY_KEY = "lamluat_appointment_history";
-const AI_CHATS_KEY = "lam-luat-ai-chats-v2";
+const AVATAR_KEY = STORAGE_KEYS.AVATAR;
+const SAVED_NEWS_KEY = STORAGE_KEYS.SAVED_NEWS;
+const NEWS_HISTORY_KEY = STORAGE_KEYS.NEWS_HISTORY;
+const APPOINTMENT_HISTORY_KEY = STORAGE_KEYS.APPOINTMENTS;
+const AI_CHATS_KEY = STORAGE_KEYS.AI_CHATS;
 
 const readUser = () => {
   try {
@@ -50,8 +58,9 @@ export default function UserInfo() {
   const [params] = useSearchParams();
 
   const [user, setUser] = useState(readUser);
+  const currentUserId = user?.id ?? user?._id;
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phoneNumber: "" });
-  const [avatar, setAvatar] = useState(() => localStorage.getItem(AVATAR_KEY) || "");
+  const [avatar, setAvatar] = useState(() => user?.avatarUrl || getUserItem(AVATAR_KEY, currentUserId, "") || "");
   const [tab, setTab] = useState("profile");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(() => {
@@ -67,11 +76,11 @@ export default function UserInfo() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailError, setEmailError] = useState("");
 
-  // Saved articles, history, activities
-  const [savedNews, setSavedNews] = useState(() => readList(SAVED_NEWS_KEY));
-  const [newsHistory, setNewsHistory] = useState(() => readList(NEWS_HISTORY_KEY));
-  const [appointments, setAppointments] = useState(() => readList(APPOINTMENT_HISTORY_KEY));
-  const [aiChats] = useState(() => readList(AI_CHATS_KEY));
+  // Saved articles, history, activities được đọc theo ID người dùng
+  const [savedNews, setSavedNews] = useState(() => getUserItem(SAVED_NEWS_KEY, currentUserId, []));
+  const [newsHistory, setNewsHistory] = useState(() => getUserItem(NEWS_HISTORY_KEY, currentUserId, []));
+  const [appointments, setAppointments] = useState(() => getUserItem(APPOINTMENT_HISTORY_KEY, currentUserId, []));
+  const [aiChats, setAiChats] = useState(() => getUserItem(AI_CHATS_KEY, currentUserId, []));
   const [newsItems, setNewsItems] = useState([]);
   const [newsError, setNewsError] = useState("");
 
@@ -86,6 +95,7 @@ export default function UserInfo() {
       .then((response) => {
         const profile = response?.data || response?.user || response;
         if (!profile || typeof profile !== "object") return;
+        const profileId = profile.id ?? profile._id;
         setUser(profile);
         setForm({
           firstName: profile.firstName || "",
@@ -93,9 +103,18 @@ export default function UserInfo() {
           email: profile.email || "",
           phoneNumber: profile.phoneNumber || profile.phone || "",
         });
-        if (profile.avatarUrl) {
-          setAvatar(profile.avatarUrl);
-        }
+
+        // Đọc avatar theo ID của user hiện tại, không giữ avatar cũ của user khác
+        const userAvatar =
+          profile.avatarUrl || getUserItem(AVATAR_KEY, profileId, "") || "";
+        setAvatar(userAvatar);
+
+        // Đọc và đồng bộ toàn bộ dữ liệu hoạt động theo đúng ID của user này
+        setSavedNews(getUserItem(SAVED_NEWS_KEY, profileId, []));
+        setNewsHistory(getUserItem(NEWS_HISTORY_KEY, profileId, []));
+        setAppointments(getUserItem(APPOINTMENT_HISTORY_KEY, profileId, []));
+        setAiChats(getUserItem(AI_CHATS_KEY, profileId, []));
+
         localStorage.setItem("user", JSON.stringify(profile));
       })
       .catch(() => {
@@ -106,7 +125,8 @@ export default function UserInfo() {
             email: user.email || "",
             phoneNumber: user.phoneNumber || user.phone || "",
           });
-          if (user.avatarUrl) setAvatar(user.avatarUrl);
+          const fallbackAvatar = user.avatarUrl || getUserItem(AVATAR_KEY, currentUserId, "") || "";
+          setAvatar(fallbackAvatar);
         }
       });
   }, []);
@@ -230,7 +250,7 @@ export default function UserInfo() {
       const res = await uploadAvatarApi(formData);
       const savedUrl = res?.data?.avatarUrl || res?.avatarUrl || previewUrl;
       setAvatar(savedUrl);
-      localStorage.setItem(AVATAR_KEY, savedUrl);
+      setUserItem(AVATAR_KEY, savedUrl, user?.id);
       setMessage("Đã cập nhật ảnh đại diện thành công.");
     } catch (err) {
       if (file.size <= 2 * 1024 * 1024) {
@@ -238,7 +258,7 @@ export default function UserInfo() {
         reader.onload = async () => {
           const value = String(reader.result || "");
           setAvatar(value);
-          localStorage.setItem(AVATAR_KEY, value);
+          setUserItem(AVATAR_KEY, value, user?.id);
           try {
             await updateUserProfile({ avatarUrl: value });
           } catch {}
@@ -256,7 +276,7 @@ export default function UserInfo() {
 
   const removeAvatar = async () => {
     setAvatar("");
-    localStorage.removeItem(AVATAR_KEY);
+    removeUserItem(AVATAR_KEY, user?.id);
     try {
       await updateUserProfile({ avatarUrl: null });
     } catch {}
@@ -266,7 +286,7 @@ export default function UserInfo() {
   const removeSavedNews = (id) => {
     const next = savedNews.filter((item) => newsId(item) !== String(id));
     setSavedNews(next);
-    localStorage.setItem(SAVED_NEWS_KEY, JSON.stringify(next));
+    setUserItem(SAVED_NEWS_KEY, next, user?.id);
   };
 
   const savedWithLinks = useMemo(
@@ -280,11 +300,11 @@ export default function UserInfo() {
 
   const clearNewsHistory = () => {
     setNewsHistory([]);
-    localStorage.removeItem(NEWS_HISTORY_KEY);
+    removeUserItem(NEWS_HISTORY_KEY, user?.id);
   };
   const clearAppointments = () => {
     setAppointments([]);
-    localStorage.removeItem(APPOINTMENT_HISTORY_KEY);
+    removeUserItem(APPOINTMENT_HISTORY_KEY, user?.id);
   };
 
   const changePassword = async (event) => {
@@ -321,8 +341,7 @@ export default function UserInfo() {
     try {
       await signout();
     } catch {}
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearUserData();
     window.location.href = "/";
   };
 

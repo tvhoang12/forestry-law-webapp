@@ -1,36 +1,41 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  setUserItem,
+  removeUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 
-const SAVED_KEY = "lam-luat-saved-docs";
-const HISTORY_KEY = "lam-luat-document-history";
+const SAVED_KEY = STORAGE_KEYS.SAVED_DOCS;
+const HISTORY_KEY = STORAGE_KEYS.DOC_HISTORY;
 
-const read = (key) => {
-  try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
-};
 const title = (x) => x?.title || x?.name || x?.documentName || x?.tenVanBan || "Văn bản pháp luật";
 const desc = (x) => x?.description || x?.summary || x?.content || "Thông tin văn bản pháp luật.";
 const date = (x) => x?.issueDate ? new Date(x.issueDate).toLocaleDateString("vi-VN") : "Đang cập nhật";
 
 function normalizeSaved(items) {
-  return items.map((item) => typeof item === "object" ? item : ({ id: String(item), title: "Văn bản đã lưu" }));
+  return (Array.isArray(items) ? items : []).map((item) => typeof item === "object" ? item : ({ id: String(item), title: "Văn bản đã lưu" }));
 }
 
 export default function PersonalLibrary() {
+  const currentUserId = getCurrentUserId();
   const [tab, setTab] = useState("saved");
   const [query, setQuery] = useState("");
-  const [saved, setSaved] = useState(() => normalizeSaved(read(SAVED_KEY)));
-  const [history, setHistory] = useState(() => read(HISTORY_KEY));
+  const [saved, setSaved] = useState(() => normalizeSaved(getUserItem(SAVED_KEY, currentUserId, [])));
+  const [history, setHistory] = useState(() => getUserItem(HISTORY_KEY, currentUserId, []));
 
   const removeSaved = (id) => {
     const next = saved.filter((x) => String(x.id) !== String(id));
     setSaved(next);
-    localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    setUserItem(SAVED_KEY, next, currentUserId);
   };
 
   const clearHistory = () => {
     setHistory([]);
-    localStorage.removeItem(HISTORY_KEY);
+    removeUserItem(HISTORY_KEY, currentUserId);
   };
 
   const list = tab === "saved" ? saved : history;

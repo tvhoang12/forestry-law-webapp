@@ -5,15 +5,21 @@ import {
   upgradePlan,
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 export default function Account() {
   const [user, setUser] = useState(
     JSON.parse(localStorage.getItem("user") || "null"),
   );
+  const currentUserId = user?.id ?? getCurrentUserId();
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [form, setForm] = useState({});
-  const [savedDocs] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-saved-docs") || "[]"); } catch { return []; } });
-  const [chatCount] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-ai-chats-v2") || "[]").length; } catch { return 0; } });
+  const [savedDocs] = useState(() => getUserItem(STORAGE_KEYS.SAVED_DOCS, currentUserId, []));
+  const [chatCount] = useState(() => getUserItem(STORAGE_KEYS.AI_CHATS, currentUserId, []).length);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {

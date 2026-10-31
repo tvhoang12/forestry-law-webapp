@@ -1,10 +1,11 @@
 import React,{useState} from "react";
 import {Link,NavLink,useNavigate} from "react-router-dom";
 import {signout} from "../features/auth/api/authApi";
+import clearUserData from "../utils/clearUserData";
 import Icon from "./Icon";
 export default function Navbar(){
  const [open,setOpen]=useState(false); const [toolsOpen,setToolsOpen]=useState(false); const navigate=useNavigate(); const user=JSON.parse(localStorage.getItem("user")||"null");
- const logout=async()=>{try{await signout()}catch{} localStorage.removeItem("token");localStorage.removeItem("user");navigate("/");setOpen(false)};
+ const logout=async()=>{try{await signout()}catch{} clearUserData();navigate("/");setOpen(false)};
  const links=[["/","Trang chủ","home"],["/documents","Văn bản pháp luật","scale"],["/news","Tin tức","newspaper"],["/chatbot","Trợ lý AI","bot"],["/appointments","Đặt lịch tư vấn","calendar"]];
  const tools=[["/library","Tủ pháp luật","book"],["/guide","Tôi đang gặp vấn đề?","search"],["/quiz","Quiz pháp luật","shield"]];
  const closeMenus=()=>{setOpen(false);setToolsOpen(false)};

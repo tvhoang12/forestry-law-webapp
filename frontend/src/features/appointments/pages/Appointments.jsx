@@ -80,21 +80,26 @@ export default function Appointments() {
   const submitAppointment = async () => {
     setSending(true);
     setSubmitError("");
+    const currentUserId = getCurrentUserId();
     try {
       const result = await createAppointment({
+        userId: currentUserId !== "guest" ? Number(currentUserId) : null,
+        clientName: form.fullName.trim(),
+        clientPhone: form.phone.trim(),
+        clientEmail: form.email.trim(),
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
         email: form.email.trim(),
         date: form.date,
         time: form.time,
         content: form.content.trim(),
+        description: form.content.trim(),
       });
       const data = result?.data || result || {};
       const code = data.code || data.requestCode || data.referenceCode || data.id || data._id || "";
       setRequestCode(String(code || "Đã được hệ thống tiếp nhận"));
       // Lưu lịch sử đặt lịch theo User ID
       try {
-        const currentUserId = getCurrentUserId();
         const old = getUserItem(STORAGE_KEYS.APPOINTMENTS, currentUserId, []);
         const list = Array.isArray(old) ? old : [];
         const next = [
@@ -108,7 +113,7 @@ export default function Appointments() {
           ...list,
         ].slice(0, 20);
         setUserItem(STORAGE_KEYS.APPOINTMENTS, next, currentUserId);
-      } catch {}
+      } catch { }
       setSubmittedForm({ ...form });
       setStep("success");
       setForm(emptyForm);

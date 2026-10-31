@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getDocumentById, getDownloadUrl } from "../api/documentsApi";
+import { recordDocumentHistory } from "../../account/api/userInfoApi";
 import {
   STORAGE_KEYS,
   getUserItem,
@@ -34,6 +35,10 @@ export default function DocumentDetail() {
           const entry = { ...x, id: String(x.id ?? id), viewedAt: new Date().toISOString() };
           const next = [entry, ...(Array.isArray(current) ? current.filter((v) => String(v.id) !== String(entry.id)) : [])].slice(0, 20);
           setUserItem(STORAGE_KEYS.DOC_HISTORY, next, currentUserId);
+
+          if (currentUserId !== "guest" && (x.id || id)) {
+            recordDocumentHistory(x.id || id).catch(() => {});
+          }
         } catch {}
       })
       .catch((e) => { if (alive) { setItem(null); setError(e.message || "Không thể tải văn bản."); } })

@@ -6,6 +6,11 @@ import {
   requestChangeEmail,
   changeUserPassword,
   uploadAvatar as uploadAvatarApi,
+  getSavedNews as getSavedNewsApi,
+  unsaveNews as unsaveNewsApi,
+  getNewsHistory as getNewsHistoryApi,
+  clearNewsHistory as clearNewsHistoryApi,
+  getUserAppointments as getUserAppointmentsApi,
 } from "../api/userInfoApi";
 import { signout } from "../../auth/api/authApi";
 import { getNews } from "../../news/api/newsApi";
@@ -109,10 +114,46 @@ export default function UserInfo() {
           profile.avatarUrl || getUserItem(AVATAR_KEY, profileId, "") || "";
         setAvatar(userAvatar);
 
-        // Đọc và đồng bộ toàn bộ dữ liệu hoạt động theo đúng ID của user này
-        setSavedNews(getUserItem(SAVED_NEWS_KEY, profileId, []));
-        setNewsHistory(getUserItem(NEWS_HISTORY_KEY, profileId, []));
-        setAppointments(getUserItem(APPOINTMENT_HISTORY_KEY, profileId, []));
+        // 1. Tải danh sách bài viết đã lưu từ Database (kết hợp cache theo User ID)
+        getSavedNewsApi()
+          .then((res) => {
+            const list = res?.data || res || [];
+            if (Array.isArray(list)) {
+              setSavedNews(list);
+              setUserItem(SAVED_NEWS_KEY, list, profileId);
+            }
+          })
+          .catch(() => {
+            setSavedNews(getUserItem(SAVED_NEWS_KEY, profileId, []));
+          });
+
+        // 2. Tải lịch sử xem bài viết từ Database
+        getNewsHistoryApi()
+          .then((res) => {
+            const list = res?.data || res || [];
+            if (Array.isArray(list)) {
+              setNewsHistory(list);
+              setUserItem(NEWS_HISTORY_KEY, list, profileId);
+            }
+          })
+          .catch(() => {
+            setNewsHistory(getUserItem(NEWS_HISTORY_KEY, profileId, []));
+          });
+
+        // 3. Tải danh sách lịch hẹn tư vấn của tài khoản từ Database
+        getUserAppointmentsApi()
+          .then((res) => {
+            const list = res?.data || res || [];
+            if (Array.isArray(list)) {
+              setAppointments(list);
+              setUserItem(APPOINTMENT_HISTORY_KEY, list, profileId);
+            }
+          })
+          .catch(() => {
+            setAppointments(getUserItem(APPOINTMENT_HISTORY_KEY, profileId, []));
+          });
+
+        // 4. Lịch sử cuộc trò chuyện AI theo User ID
         setAiChats(getUserItem(AI_CHATS_KEY, profileId, []));
 
         localStorage.setItem("user", JSON.stringify(profile));
@@ -211,7 +252,7 @@ export default function UserInfo() {
         if (res?.data?.devCode || res?.devCode) {
           sessionStorage.setItem("auth_dev_code", res.data?.devCode || res.devCode);
         }
-      } catch {}
+      } catch { }
 
       // Chuyển hướng sang trang verify code đã tạo theo yêu cầu
       nav(
@@ -261,7 +302,7 @@ export default function UserInfo() {
           setUserItem(AVATAR_KEY, value, user?.id);
           try {
             await updateUserProfile({ avatarUrl: value });
-          } catch {}
+          } catch { }
           setMessage("Đã cập nhật ảnh đại diện.");
         };
         reader.readAsDataURL(file);
@@ -279,14 +320,17 @@ export default function UserInfo() {
     removeUserItem(AVATAR_KEY, user?.id);
     try {
       await updateUserProfile({ avatarUrl: null });
-    } catch {}
+    } catch { }
     setMessage("Đã gỡ ảnh đại diện.");
   };
 
-  const removeSavedNews = (id) => {
+  const removeSavedNews = async (id) => {
     const next = savedNews.filter((item) => newsId(item) !== String(id));
     setSavedNews(next);
     setUserItem(SAVED_NEWS_KEY, next, user?.id);
+    try {
+      await unsaveNewsApi(id);
+    } catch { }
   };
 
   const savedWithLinks = useMemo(
@@ -298,9 +342,12 @@ export default function UserInfo() {
     [savedNews, newsItems]
   );
 
-  const clearNewsHistory = () => {
+  const clearNewsHistory = async () => {
     setNewsHistory([]);
     removeUserItem(NEWS_HISTORY_KEY, user?.id);
+    try {
+      await clearNewsHistoryApi();
+    } catch { }
   };
   const clearAppointments = () => {
     setAppointments([]);
@@ -340,7 +387,7 @@ export default function UserInfo() {
   const logout = async () => {
     try {
       await signout();
-    } catch {}
+    } catch { }
     clearUserData();
     window.location.href = "/";
   };
@@ -774,7 +821,7 @@ export default function UserInfo() {
 
                 <div className="user-info-subsection">
                   <div className="user-info-list-head">
-                    <h4>Lịch hẹn tư vấn trên thiết bị</h4>
+                    <h4>Lịch hẹn tư vấn của bạn</h4>
                     <Link to="/appointments">Đặt lịch tư vấn</Link>
                     <button type="button" onClick={clearAppointments} disabled={!appointments.length}>
                       Xóa
@@ -788,10 +835,9 @@ export default function UserInfo() {
                             <Icon name="calendar" size={18} />
                           </span>
                           <div className="activity-main">
-                            <b>{item.fullName || "Yêu cầu tư vấn"}</b>
+                            <b>{item.clientName || item.fullName || "Yêu cầu tư vấn"}</b>
                             <small>
-                              {item.date || "Chưa rõ ngày"} · {item.time || "Chưa rõ giờ"} ·{" "}
-                              {item.requestCode || "Lưu cục bộ"}
+                              {item.appointmentDate ? dateLabel(item.appointmentDate) : item.date || "Chưa rõ ngày"} {item.time ? `· ${item.time}` : ""} · Trạng thái: {item.status || item.requestCode || "Đang chờ duyệt"}
                             </small>
                           </div>
                         </article>
@@ -799,7 +845,7 @@ export default function UserInfo() {
                     </div>
                   ) : (
                     <p className="user-info-muted">
-                      Chưa có lịch hẹn nào được ghi nhận trên thiết bị này.
+                      Chưa có lịch hẹn nào được ghi nhận cho tài khoản của bạn.
                     </p>
                   )}
                 </div>

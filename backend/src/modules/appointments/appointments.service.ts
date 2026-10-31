@@ -39,9 +39,19 @@ export class AppointmentsService {
   async create(dto: CreateAppointmentDto) {
     const { userId, clientName, clientEmail, clientPhone, lawyerId, appointmentDate, description } = dto;
 
-    const finalClientName = clientName || 'Anonymous Client';
-    const finalClientEmail = clientEmail || 'client@example.com';
-    const finalAppointmentDate = appointmentDate ? new Date(appointmentDate) : new Date();
+    const finalClientName = clientName || dto.fullName || 'Anonymous Client';
+    const finalClientEmail = clientEmail || dto.email || 'client@example.com';
+    const finalClientPhone = clientPhone || dto.phone || null;
+    const finalDescription = description || dto.content || '';
+
+    let finalAppointmentDate = appointmentDate ? new Date(appointmentDate) : new Date();
+    if (dto.date) {
+      const timeStr = dto.time ? `T${dto.time}:00` : 'T00:00:00';
+      const parsed = new Date(`${dto.date}${timeStr}`);
+      if (!isNaN(parsed.getTime())) {
+        finalAppointmentDate = parsed;
+      }
+    }
 
     const pool = await poolPromise;
     if (!pool) {
@@ -53,10 +63,10 @@ export class AppointmentsService {
       .input('userId', sql.Int, userId || null)
       .input('clientName', sql.NVarChar, finalClientName)
       .input('clientEmail', sql.NVarChar, finalClientEmail)
-      .input('clientPhone', sql.NVarChar, clientPhone || null)
+      .input('clientPhone', sql.NVarChar, finalClientPhone)
       .input('lawyerId', sql.Int, lawyerId || null)
       .input('appointmentDate', sql.DateTime, finalAppointmentDate)
-      .input('description', sql.NVarChar, description || '')
+      .input('description', sql.NVarChar, finalDescription)
       .query(`
         INSERT INTO Appointments (userId, clientName, clientEmail, clientPhone, lawyerId, appointmentDate, description, status, createdAt, updatedAt)
         OUTPUT INSERTED.*

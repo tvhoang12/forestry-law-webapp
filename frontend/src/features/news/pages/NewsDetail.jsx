@@ -3,6 +3,12 @@ import { Link, useParams } from "react-router-dom";
 import { getNews, getNewsById } from "../api/newsApi";
 import Icon from "../../../components/Icon";
 import {
+  saveNews as saveNewsApi,
+  unsaveNews as unsaveNewsApi,
+  recordNewsHistory as recordNewsHistoryApi,
+  getSavedNews as getSavedNewsApi,
+} from "../../account/api/userInfoApi";
+import {
   STORAGE_KEYS,
   getUserItem,
   setUserItem,
@@ -68,6 +74,20 @@ export default function NewsDetail() {
             const history = getUserItem(STORAGE_KEYS.NEWS_HISTORY, currentUserId, []);
             const next = [{ ...record, viewedAt: new Date().toISOString() }, ...(Array.isArray(history) ? history.filter((x) => String(x.id || x._id) !== recordId) : [])].slice(0, 30);
             setUserItem(STORAGE_KEYS.NEWS_HISTORY, next, currentUserId);
+
+            // Đồng bộ lịch sử xem bài viết lên Database nếu người dùng đã đăng nhập
+            if (currentUserId !== "guest" && record.id) {
+              recordNewsHistoryApi(record.id).catch(() => {});
+              getSavedNewsApi()
+                .then((res) => {
+                  const dbList = res?.data || res || [];
+                  if (Array.isArray(dbList)) {
+                    setUserItem(STORAGE_KEYS.SAVED_NEWS, dbList, currentUserId);
+                    setSaved(dbList.some((x) => String(x.id || x._id) === recordId));
+                  }
+                })
+                .catch(() => {});
+            }
           } catch {}
         }
         else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
@@ -92,6 +112,15 @@ export default function NewsDetail() {
       setSaved(!exists);
       setShareMessage(exists ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào hồ sơ cá nhân.");
       window.setTimeout(() => setShareMessage(""), 2200);
+
+      // Đồng bộ thao tác Lưu / Bỏ lưu lên Database nếu đã đăng nhập
+      if (currentUserId !== "guest" && item?.id) {
+        if (exists) {
+          unsaveNewsApi(item.id).catch(() => {});
+        } else {
+          saveNewsApi(item.id).catch(() => {});
+        }
+      }
     } catch { setShareMessage("Không thể lưu bài viết trên trình duyệt này."); }
   };
 

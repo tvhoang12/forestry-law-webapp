@@ -12,6 +12,13 @@ const PLAN_TIERS = {
   max: 3,
 };
 
+const PLAN_TIERS = {
+  free: 0,
+  plus: 1,
+  pro: 2,
+  max: 3,
+};
+
 function getUser() {
   try {
     return JSON.parse(localStorage.getItem("user") || "null");
@@ -92,18 +99,26 @@ export default function PricingPlans() {
 
     try {
       if (isFree) {
-        // Gói miễn phí nâng cấp trực tiếp
+        // Gói miễn phí (hoặc giá = 0): nâng cấp trực tiếp không cần quét mã qr
         const res = await upgradePlan(planCode);
         const successMsg =
           res?.message ||
-          `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
+          `Đăng ký thành công gói ${planCode.toUpperCase()}! Hạn mức token ngày đã được kích hoạt.`;
         setMsg(successMsg);
         await loadData();
         window.scrollTo({ top: 120, behavior: "smooth" });
       } else {
-        // Gói trả phí: Tạo phiên thanh toán SePay PG (VietQR) và hiển thị Popup thanh toán
+        // Gói trả phí: Tạo phiên thanh toán SePay PG (VietQR)
         const res = await createCheckout(planCode);
         const checkoutData = res?.data || res;
+
+        // Nếu máy chủ kích hoạt thành công luôn (trường hợp gói miễn phí hoặc admin)
+        if (checkoutData?.subscription && !checkoutData?.orderCode) {
+          setMsg(checkoutData.message || `Đăng ký thành công gói ${planCode.toUpperCase()}!`);
+          await loadData();
+          window.scrollTo({ top: 120, behavior: "smooth" });
+          return;
+        }
 
         if (!checkoutData?.orderCode) {
           throw new Error("Không nhận được dữ liệu đơn hàng thanh toán từ máy chủ.");
@@ -168,13 +183,23 @@ export default function PricingPlans() {
                   </strong>
                 </div>
               )}
+              {myPlan?.subscription?.expiresAt && (
+                <div style={{ marginTop: "6px", fontSize: "12.5px", color: "#64748b" }}>
+                  <span>Chu kỳ kết thúc: </span>
+                  <strong style={{ color: "#0f172a" }}>
+                    00:00:00 UTC ngày {new Date(myPlan.subscription.expiresAt).toLocaleDateString("vi-VN", { timeZone: "UTC" })}
+                  </strong>
+                </div>
+              )}
             </div>
             <div style={{ textAlign: "right" }}>
+              <h4>Số dư Token trong ngày</h4>
               <h4>Số dư Token trong ngày</h4>
               <div style={{ fontSize: "24px", fontWeight: "800", color: "#0284c7" }}>
                 {tokenBalance} <small style={{ fontSize: "14px", color: "#64748b" }}>Tokens</small>
               </div>
               <small style={{ color: "#64748b" }}>
+                Reset vào <strong>00:00:00 UTC</strong> mỗi ngày • Chặn dưới: <strong>{minTokenAsk} tokens/câu</strong>
                 Reset vào <strong>00:00:00 UTC</strong> mỗi ngày • Chặn dưới: <strong>{minTokenAsk} tokens/câu</strong>
               </small>
             </div>
@@ -186,14 +211,32 @@ export default function PricingPlans() {
           {displayPlans.map((plan) => {
             const planTier = PLAN_TIERS[plan.code?.toLowerCase()] ?? 0;
             const userTier = PLAN_TIERS[currentPlanCode] ?? 0;
+            const planTier = PLAN_TIERS[plan.code?.toLowerCase()] ?? 0;
+            const userTier = PLAN_TIERS[currentPlanCode] ?? 0;
             const isCurrent = currentPlanCode === plan.code?.toLowerCase();
             const isFeatured = plan.code?.toLowerCase() === "pro";
             const isLowerTier = userTier > 0 && planTier < userTier;
             const isHigherTier = planTier > userTier;
+            const isLowerTier = userTier > 0 && planTier < userTier;
+            const isHigherTier = planTier > userTier;
             const priceFormatted =
               Number(plan.price) === 0
-                ? "Miễn phí"
-                : `${Number(plan.price).toLocaleString("vi-VN")} đ`;
+            Number(plan.price) === 0
+              ? "Miễn phí"
+              : `${Number(plan.price).toLocaleString("vi-VN")} đ`;
+
+            let btnLabel = `Đăng ký ${plan.name}`;
+            let btnDisabled = submittingPlan === plan.code;
+
+            if (isCurrent) {
+              btnLabel = "Gói đang sử dụng";
+              btnDisabled = true;
+            } else if (isLowerTier) {
+              btnLabel = "Không thể hạ cấp";
+              btnDisabled = true;
+            } else if (isHigherTier && userTier > 0) {
+              btnLabel = `Nâng cấp lên ${plan.name}`;
+            }
 
             let btnLabel = `Đăng ký ${plan.name}`;
             let btnDisabled = submittingPlan === plan.code;
@@ -213,6 +256,8 @@ export default function PricingPlans() {
                 key={plan.code}
                 className={`pricing-card-v2 ${isFeatured ? "featured" : ""} ${isCurrent ? "current-user-plan" : ""
                   } ${isLowerTier ? "disabled-card" : ""}`}
+                className={`pricing-card-v2 ${isFeatured ? "featured" : ""} ${isCurrent ? "current-user-plan" : ""
+                  } ${isLowerTier ? "disabled-card" : ""}`}
               >
                 {isFeatured && <div className="featured-pill">GỢI Ý PHỔ BIẾN NHẤT</div>}
 
@@ -227,10 +272,13 @@ export default function PricingPlans() {
                 <div className="card-price-v2">
                   <span className="price-number-v2">{priceFormatted}</span>
                   {Number(plan.price) > 0 && <span className="price-cycle-v2">/ tháng</span>}
+                  {Number(plan.price) > 0 && <span className="price-cycle-v2">/ tháng</span>}
                 </div>
 
                 <div className="token-highlight-box">
                   <span>Hạn mức Token:</span>
+                  <strong>+{Number(plan.tokenQuota).toLocaleString("vi-VN")} Tokens / ngày</strong>
+                  <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>Reset vào 00:00:00 UTC mỗi ngày</div>
                   <strong>+{Number(plan.tokenQuota).toLocaleString("vi-VN")} Tokens / ngày</strong>
                   <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>Reset vào 00:00:00 UTC mỗi ngày</div>
                 </div>
@@ -251,9 +299,11 @@ export default function PricingPlans() {
 
                 <button
                   disabled={btnDisabled}
+                  disabled={btnDisabled}
                   className={`pricing-btn-v2 ${isFeatured ? "primary" : "secondary"}`}
                   onClick={() => handleSubscribe(plan.code)}
                 >
+                  {submittingPlan === plan.code ? "Đang xử lý..." : btnLabel}
                   {submittingPlan === plan.code ? "Đang xử lý..." : btnLabel}
                 </button>
               </div>
@@ -265,11 +315,13 @@ export default function PricingPlans() {
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
             <Icon name="shield" size={18} style={{ color: "#245c43" }} />
-            <span>Thanh toán an toàn qua Cổng SePay Payment Gateway (VietQR)</span>
+            <span>Chính sách sử dụng gói cước & Hạn mức Token mỗi ngày</span>
           </div>
           <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>
-            • Hệ thống kết nối trực tiếp cổng thanh toán SePay PG. Khi bấm đăng ký gói trả phí, hệ thống sẽ chuyển hướng bạn đến cổng thanh toán VietQR động kèm thông tin chuyển khoản chuẩn xác.<br />
-            • Sau khi chuyển khoản thành công, hệ thống tự động kích hoạt gói cước tức thì, cộng hạn mức Token và gửi email biên nhận về hòm thư của bạn.
+            • Mỗi người dùng chỉ được sử dụng 1 gói cước trong chu kỳ tháng. Khi nâng cấp gói, ưu đãi của gói cũ vẫn được bảo lưu đến hết chu kỳ và ưu đãi của gói mới có hiệu lực ngay từ thời điểm đăng ký.<br />
+            • Các gói sẽ kết thúc vào đúng <strong>00:00:00 UTC</strong> vào ngày cuối của chu kỳ bất kể thời gian đăng ký.<br />
+            • Hạn mức token được cấp theo ngày và tự động reset vào <strong>00:00:00 UTC</strong> mỗi ngày (không cộng dồn vượt quá hạn mức ngày).<br />
+            • Đối với gói có giá 0 đ, hệ thống kích hoạt trực tiếp ngay lập tức không qua mã QR.
           </p>
         </div>
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import Icon from "../../../components/Icon";
 import { getOrderDetails, simulatePaymentSuccess } from "../api/subscriptionApi";
 import "./PaymentModal.css";
 
@@ -135,14 +136,14 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
       <div className="payment-modal-card" onClick={(e) => e.stopPropagation()}>
         {/* Nút đóng */}
         <button className="payment-modal-close" onClick={onClose} aria-label="Đóng">
-          ×
+          <Icon name="close" size={20} />
         </button>
 
         {paymentStatus === "completed" ? (
           /* ================= GIAO DIỆN KHI THANH TOÁN THÀNH CÔNG ================= */
           <div className="payment-modal-success">
             <div className="payment-success-icon-wrap">
-              <span style={{ fontSize: "36px", fontWeight: "700", color: "#16a34a" }}>✓</span>
+              <Icon name="check" size={48} />
             </div>
 
             <span className="payment-success-badge">GIAO DỊCH HOÀN TẤT</span>
@@ -220,6 +221,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                     className="vietqr-image"
                   />
                   <div className="vietqr-footer">
+                    <Icon name="spark" size={14} style={{ color: "#245c43" }} />
                     <span>Quét mã VietQR trên mọi App Ngân hàng</span>
                   </div>
                 </div>
@@ -243,6 +245,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                       onClick={() => handleCopy(bankAccount, "acc")}
                       title="Sao chép số tài khoản"
                     >
+                      <Icon name="copy" size={14} />
                       {copiedField === "acc" ? "Đã chép" : "Chép"}
                     </button>
                   </div>
@@ -266,6 +269,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                       onClick={() => handleCopy(orderData.amount, "amount")}
                       title="Sao chép số tiền"
                     >
+                      <Icon name="copy" size={14} />
                       {copiedField === "amount" ? "Đã chép" : "Chép"}
                     </button>
                   </div>
@@ -280,6 +284,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                       onClick={() => handleCopy(orderCode, "memo")}
                       title="Sao chép nội dung chuyển khoản"
                     >
+                      <Icon name="copy" size={14} />
                       {copiedField === "memo" ? "Đã chép!" : "Chép mã"}
                     </button>
                   </div>
@@ -302,7 +307,8 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                 onClick={handleOpenSepayGateway}
                 title="Mở cổng SePay PG trong tab mới để thanh toán"
               >
-                Mở Cổng Thanh Toán SePay (Tab mới) →
+                <Icon name="shield" size={16} />
+                Mở Cổng Thanh Toán SePay (Tab mới)
               </button>
 
               <button
@@ -310,6 +316,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                 onClick={handleManualCheck}
                 disabled={checking}
               >
+                <Icon name="refresh" size={16} className={checking ? "rotating" : ""} />
                 {checking ? "Đang đối soát..." : "Tôi đã chuyển khoản"}
               </button>
             </div>

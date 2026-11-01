@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, Link, useNavigate } from "react-router-dom";
+import Icon from "../../../components/Icon";
 import { getOrderDetails } from "../api/subscriptionApi";
 import "./PricingPlans.css";
 
@@ -66,7 +67,7 @@ export default function PaymentResult() {
               margin: "0 auto 20px auto",
             }}
           >
-            <span style={{ fontSize: "36px", fontWeight: "700" }}>{isSuccess ? "✓" : "!"}</span>
+            <Icon name={isSuccess ? "check" : "alert"} size={40} />
           </div>
 
           <h2 style={{ fontSize: "24px", fontWeight: "700", color: "#0f172a", marginBottom: "8px" }}>

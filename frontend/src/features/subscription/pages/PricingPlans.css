@@ -273,3 +273,19 @@
   border-bottom: none;
 }
 
+.pricing-card-v2.disabled-card {
+  opacity: 0.72;
+}
+
+.pricing-card-v2.disabled-card:hover {
+  transform: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.pricing-card-v2.disabled-card button {
+  background: #f1f5f9 !important;
+  color: #94a3b8 !important;
+  cursor: not-allowed !important;
+  border: 1px solid #e2e8f0 !important;
+}
+

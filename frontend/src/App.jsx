@@ -7,6 +7,12 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminApiKeys from "./pages/AdminApiKeys";
 import AdminDocuments from "./pages/AdminDocuments";
+<<<<<<< HEAD
+=======
+import AdminReviews from "./pages/AdminReviews";
+import PricingPlans from "./features/subscription/pages/PricingPlans";
+import PaymentResult from "./features/subscription/pages/PaymentResult";
+>>>>>>> 6e76a34 (feat: add SePay payment module and checkout integration)
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -80,6 +86,12 @@ function AppShell() {
           <Route path="/library" element={<PersonalLibrary />} />
           <Route path="/guide" element={<ProblemGuide />} />
           <Route path="/quiz" element={<LegalQuiz />} />
+<<<<<<< HEAD
+=======
+          <Route path="/pricing" element={<PricingPlans />} />
+          <Route path="/subscription" element={<PricingPlans />} />
+          <Route path="/payment/result" element={<PaymentResult />} />
+>>>>>>> 6e76a34 (feat: add SePay payment module and checkout integration)
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />

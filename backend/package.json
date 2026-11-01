@@ -35,6 +35,7 @@
     "neo4j-driver": "^6.2.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sepay-pg-node": "^1.0.0",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {

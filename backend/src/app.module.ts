@@ -13,6 +13,8 @@ import { ApiKeyModule } from './modules/api-key/api-key.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { UserInfoModule } from './modules/user-info/user-info.module';
 import { AiExceptionFilter } from './common/filters/ai-exception.filter';
+import { PaymentModule } from './modules/payment/payment.module';
+
 
 @Module({
   imports: [
@@ -26,6 +28,7 @@ import { AiExceptionFilter } from './common/filters/ai-exception.filter';
     ChatbotModule,
     ApiKeyModule,
     SubscriptionModule,
+    PaymentModule,
   ],
   controllers: [AppController],
   providers: [
@@ -36,4 +39,4 @@ import { AiExceptionFilter } from './common/filters/ai-exception.filter';
     },
   ],
 })
-export class AppModule {}
+export class AppModule { }

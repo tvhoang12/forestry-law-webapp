@@ -26,14 +26,21 @@ async function bootstrap() {
   app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
   app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/' });
 
-  // Cấu hình giới hạn payload body parser lên 15MB
+  // Cấu hình giới hạn payload body parser lên 15MB kèm lưu rawBody để xác thực chữ ký HMAC SePay
   const express = require('express');
-  app.use(express.json({ limit: '15mb' }));
+  app.use(
+    express.json({
+      limit: '15mb',
+      verify: (req: any, _res: any, buf: Buffer) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
-  // Set global API prefix 'api', excluding root and healthcheck endpoints
+  // Set global API prefix 'api', excluding root, healthcheck and webhook endpoints
   app.setGlobalPrefix('api', {
-    exclude: ['/', 'health'],
+    exclude: ['/', 'health', 'hooks/(.*)'],
   });
 
   // Enable global validation pipe to filter & validate inputs
@@ -75,7 +82,7 @@ async function bootstrap() {
 
   const PORT = process.env.PORT || 3000;
   await app.listen(PORT, '0.0.0.0');
-  
+
   console.log('\n==================================================');
   console.log(`🚀 Server is running at:      \x1b[36mhttp://localhost:${PORT}\x1b[0m`);
   console.log(`📚 Swagger API Docs URL:     \x1b[32mhttp://localhost:${PORT}/api-docs\x1b[0m`);

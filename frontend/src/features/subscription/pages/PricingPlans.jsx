@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../../../components/Icon";
-import { getPlans, getMyPlan, upgradePlan, getMyOrders } from "../api/subscriptionApi";
+import { getPlans, getMyPlan, upgradePlan, getMyOrders, createCheckout } from "../api/subscriptionApi";
+import PaymentModal from "../components/PaymentModal";
 import "./PricingPlans.css";
 
 function getUser() {
@@ -22,6 +23,8 @@ export default function PricingPlans() {
   const [submittingPlan, setSubmittingPlan] = useState(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [activeOrder, setActiveOrder] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -56,24 +59,53 @@ export default function PricingPlans() {
     loadData();
   }, []);
 
-  const handleSubscribe = async (planCode) => {
+  const handlePaymentSuccess = async (completedOrder) => {
+    setMsg(
+      `Thanh toán thành công gói ${completedOrder?.planName || ""}! Tài khoản đã được kích hoạt và cộng +${Number(
+        completedOrder?.tokensGranted || 0
+      ).toLocaleString("vi-VN")} Tokens.`
+    );
+    await loadData();
+    window.scrollTo({ top: 120, behavior: "smooth" });
+  };
+
+  const handleSubscribe = async (plan) => {
     if (!user) {
       navigate("/login?redirect=/pricing");
       return;
     }
+
+    const planCode = typeof plan === "object" && plan !== null ? plan.code : plan;
+    const planObj = typeof plan === "object" && plan !== null ? plan : plans.find(p => p.code === planCode);
+    const isFree = planObj ? Number(planObj.price) <= 0 : planCode === "free";
 
     setSubmittingPlan(planCode);
     setMsg("");
     setError("");
 
     try {
-      const res = await upgradePlan(planCode);
-      const successMsg =
-        res?.message ||
-        `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
-      setMsg(successMsg);
-      await loadData();
-      window.scrollTo({ top: 120, behavior: "smooth" });
+      if (isFree) {
+        // Gói miễn phí nâng cấp trực tiếp
+        const res = await upgradePlan(planCode);
+        const successMsg =
+          res?.message ||
+          `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
+        setMsg(successMsg);
+        await loadData();
+        window.scrollTo({ top: 120, behavior: "smooth" });
+      } else {
+        // Gói trả phí: Tạo phiên thanh toán SePay PG (VietQR) và hiển thị Popup thanh toán
+        const res = await createCheckout(planCode);
+        const checkoutData = res?.data || res;
+
+        if (!checkoutData?.orderCode) {
+          throw new Error("Không nhận được dữ liệu đơn hàng thanh toán từ máy chủ.");
+        }
+
+        // Mở popup modal hiển thị VietQR và chờ nhận response từ SePay
+        setActiveOrder(checkoutData);
+        setIsModalOpen(true);
+      }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Lỗi khi đăng ký gói cước. Vui lòng thử lại.");
     } finally {
@@ -208,11 +240,11 @@ export default function PricingPlans() {
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
             <Icon name="shield" size={18} style={{ color: "#245c43" }} />
-            <span>Chính sách kích hoạt gói cước & thông báo email tự động</span>
+            <span>Thanh toán an toàn qua Cổng SePay Payment Gateway (VietQR)</span>
           </div>
           <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>
-            • Chức năng cổng thanh toán tự động đang trong quá trình tích hợp. Khi bạn bấm đăng ký, gói cước sẽ được kích hoạt thành công ngay lập tức và token được cộng trực tiếp vào tài khoản.<br />
-            • Sau khi đăng ký thành công, hệ thống gửi email xác nhận chi tiết về địa chỉ email đã đăng ký của bạn.
+            • Hệ thống kết nối trực tiếp cổng thanh toán SePay PG. Khi bấm đăng ký gói trả phí, hệ thống sẽ chuyển hướng bạn đến cổng thanh toán VietQR động kèm thông tin chuyển khoản chuẩn xác.<br />
+            • Sau khi chuyển khoản thành công, hệ thống tự động kích hoạt gói cước tức thì, cộng hạn mức Token và gửi email biên nhận về hòm thư của bạn.
           </p>
         </div>
 
@@ -257,6 +289,13 @@ export default function PricingPlans() {
             </table>
           </div>
         )}
+        {/* Payment Modal Popup */}
+        <PaymentModal
+          orderData={activeOrder}
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSuccess={handlePaymentSuccess}
+        />
       </div>
     </div>
   );

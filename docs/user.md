@@ -121,6 +121,13 @@ export class ChatbotController {
 * **Vấn đề**: Lưu JWT trong `localStorage` dễ bị tấn công đánh cắp token thông qua lỗ hổng XSS (Cross-Site Scripting).
 * **Giải pháp**: Gửi JWT qua Cookie với cờ `httpOnly: true`, `secure: true` (chỉ gửi qua HTTPS) và `sameSite: 'strict'`. Việc này khiến JavaScript phía client không thể đọc được cookie, triệt tiêu nguy cơ bị ăn cắp token qua XSS.
 
+### Trạng thái triển khai hiện tại
+
+- Backend đặt JWT vào cookie `fl_jwt` với `httpOnly: true`, `sameSite: 'lax'`, `secure` khi chạy production và `path=/`.
+- Frontend gửi request với `credentials: 'include'` và không lưu JWT trong `localStorage`.
+- Logout xóa cookie phía server và xóa thông tin hiển thị user phía client.
+- Khu vực admin chỉ chấp nhận một tài khoản có `id = ADMIN_USER_ID`, `role = 'admin'` và tồn tại trong MySQL. Tài khoản này phải được tạo trực tiếp trong database với mật khẩu PBKDF2 đã băm.
+
 ### 2. Triển khai Giới hạn Tần suất Yêu cầu (Rate Limiting với `@nestjs/throttler`)
 * **Vấn đề**: Kẻ tấn công có thể thực hiện dò quét mật khẩu hàng loạt (Brute-Force Attack) vào các API đăng nhập hoặc đăng ký.
 * **Giải pháp**: Sử dụng `@nestjs/throttler` để giới hạn số lượng request từ một địa chỉ IP (ví dụ: tối đa 5 lần đăng nhập sai trong 15 phút).

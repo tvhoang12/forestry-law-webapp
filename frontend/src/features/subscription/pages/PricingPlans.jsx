@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { getPlans, getMyPlan, upgradePlan, getMyOrders, createCheckout } from "../api/subscriptionApi";
-import PaymentModal from "../components/PaymentModal";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import Icon from "../../../components/Icon";
+import { getPlans, getMyPlan, upgradePlan, getMyOrders, createSepayCheckout } from "../api/subscriptionApi";
 import "./PricingPlans.css";
 
 const PLAN_TIERS = {
@@ -28,6 +28,7 @@ function getUser() {
 
 export default function PricingPlans() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [user, setUser] = useState(getUser());
   const [plans, setPlans] = useState([]);
   const [myPlan, setMyPlan] = useState(null);
@@ -70,7 +71,14 @@ export default function PricingPlans() {
 
   useEffect(() => {
     loadData();
-  }, []);
+
+    // Thông báo nếu người dùng quay lại từ cổng thanh toán
+    if (searchParams.get("payment") === "success") {
+      setMsg("🎉 Thanh toán thành công! Gói cước của bạn đã được kích hoạt và token đã được cộng vào tài khoản.");
+    } else if (searchParams.get("payment") === "cancel") {
+      setError("Giao dịch thanh toán đã được hủy bỏ.");
+    }
+  }, [searchParams]);
 
   const handlePaymentSuccess = async (completedOrder) => {
     setMsg(
@@ -97,39 +105,54 @@ export default function PricingPlans() {
     setError("");
 
     try {
-      if (isFree) {
-        // Gói miễn phí (hoặc giá = 0): nâng cấp trực tiếp không cần quét mã qr
+      if (planCode === "free") {
         const res = await upgradePlan(planCode);
         const successMsg =
           res?.message ||
-          `Đăng ký thành công gói ${planCode.toUpperCase()}! Hạn mức token ngày đã được kích hoạt.`;
+          `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
         setMsg(successMsg);
         await loadData();
         window.scrollTo({ top: 120, behavior: "smooth" });
-      } else {
-        // Gói trả phí: Tạo phiên thanh toán SePay PG (VietQR)
-        const res = await createCheckout(planCode);
-        const checkoutData = res?.data || res;
-
-        // Nếu máy chủ kích hoạt thành công luôn (trường hợp gói miễn phí hoặc admin)
-        if (checkoutData?.subscription && !checkoutData?.orderCode) {
-          setMsg(checkoutData.message || `Đăng ký thành công gói ${planCode.toUpperCase()}!`);
-          await loadData();
-          window.scrollTo({ top: 120, behavior: "smooth" });
-          return;
-        }
-
-        if (!checkoutData?.orderCode) {
-          throw new Error("Không nhận được dữ liệu đơn hàng thanh toán từ máy chủ.");
-        }
-
-        // Mở popup modal hiển thị VietQR và chờ nhận response từ SePay
-        setActiveOrder(checkoutData);
-        setIsModalOpen(true);
+        return;
       }
+
+      // Khởi tạo phiên thanh toán SePay PG
+      const checkoutRes = await createSepayCheckout(planCode);
+      const data = checkoutRes?.data || checkoutRes;
+
+      if (data?.isFree) {
+        setMsg(data?.message || "Đăng ký gói cước thành công!");
+        await loadData();
+        return;
+      }
+
+      const { checkoutUrl, checkoutFormfields } = data;
+      if (!checkoutUrl || !checkoutFormfields) {
+        throw new Error("Không thể tạo liên kết thanh toán SePay. Vui lòng thử lại sau.");
+      }
+
+      // Tự động tạo và submit form POST sang cổng thanh toán SePay hiển thị mã VietQR
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = checkoutUrl;
+      form.style.display = "none";
+
+      Object.entries(checkoutFormfields).forEach(([key, value]) => {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = key;
+        input.value = value != null ? String(value) : "";
+        form.appendChild(input);
+      });
+
+      document.body.appendChild(form);
+      form.submit();
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || "Lỗi khi đăng ký gói cước. Vui lòng thử lại.");
-    } finally {
+      setError(
+        err?.response?.data?.message ||
+        err?.message ||
+        "Lỗi khi khởi tạo cổng thanh toán SePay. Vui lòng thử lại.",
+      );
       setSubmittingPlan(null);
     }
   };
@@ -313,13 +336,12 @@ export default function PricingPlans() {
         {/* Payment & Security Notice */}
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
-            <span>Chính sách sử dụng gói cước & Hạn mức Token mỗi ngày</span>
+            <Icon name="shield" size={18} style={{ color: "#245c43" }} />
+            <span>Thanh toán an toàn qua Cổng SePay Payment Gateway (VietQR)</span>
           </div>
           <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>
-            • Mỗi người dùng chỉ được sử dụng 1 gói cước trong chu kỳ tháng. Khi nâng cấp gói, ưu đãi của gói cũ vẫn được bảo lưu đến hết chu kỳ và ưu đãi của gói mới có hiệu lực ngay từ thời điểm đăng ký.<br />
-            • Các gói sẽ kết thúc vào đúng <strong>00:00:00 UTC</strong> vào ngày cuối của chu kỳ bất kể thời gian đăng ký.<br />
-            • Hạn mức token được cấp theo ngày và tự động reset vào <strong>00:00:00 UTC</strong> mỗi ngày (không cộng dồn vượt quá hạn mức ngày).<br />
-            • Đối với gói có giá 0 đ, hệ thống kích hoạt trực tiếp ngay lập tức không qua mã QR.
+            • Hệ thống hỗ trợ thanh toán tự động qua cổng <b>SePay PG</b> bằng hình thức quét mã <b>VietQR</b>. Bạn sẽ được chuyển hướng tới giao diện thanh toán an toàn của SePay.<br />
+            • Sau khi hoàn tất chuyển khoản, hệ thống sẽ tự động kích hoạt gói cước, cộng hạn mức Token AI vào tài khoản và gửi email hóa đơn xác nhận ngay lập tức.
           </p>
         </div>
 

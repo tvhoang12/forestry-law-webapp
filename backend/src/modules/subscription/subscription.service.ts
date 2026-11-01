@@ -867,6 +867,211 @@ export class SubscriptionService {
   }
 
   /**
+   * Tạo đơn hàng ở trạng thái 'pending' trước khi chuyển hướng sang SePay Payment Gateway
+   */
+  async createPendingOrder(
+    userId: number,
+    planCode: string,
+    paymentMethod = 'sepay_bank_transfer',
+  ): Promise<{ orderCode: string; order: any; plan: PlanConfigRecord }> {
+    const plan = await this.getPlanByCode(planCode);
+    if (!plan) {
+      throw new BadRequestException(`Gói cước '${planCode}' không tồn tại. Vui lòng chọn gói hợp lệ.`);
+    }
+
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để tạo đơn hàng.');
+    }
+
+    // 1. Fetch user email
+    const userRes = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, username, email, firstName, lastName FROM `Users` WHERE `id` = @id LIMIT 1');
+    const user = userRes.recordset?.[0];
+    const userEmail = user?.email || null;
+
+    // 2. Generate unique order code
+    const orderCode = `ORD-${Date.now()}-${userId}`;
+    const tokensGranted = plan.tokenQuota;
+
+    // 3. Insert pending order into SubscriptionOrders
+    await pool
+      .request()
+      .input('orderCode', sql.VarChar, orderCode)
+      .input('userId', sql.Int, userId)
+      .input('planCode', sql.VarChar, plan.code)
+      .input('planName', sql.NVarChar, plan.name)
+      .input('amount', sql.Decimal(12, 2), plan.price)
+      .input('tokensGranted', sql.Int, tokensGranted)
+      .input('paymentStatus', sql.VarChar, 'pending')
+      .input('paymentMethod', sql.VarChar, paymentMethod)
+      .input('userEmail', sql.VarChar, userEmail)
+      .input('notes', sql.NVarChar, `Đăng ký gói ${plan.name} qua SePay PG`)
+      .query(`
+        INSERT INTO \`SubscriptionOrders\` 
+          (\`orderCode\`, \`userId\`, \`planCode\`, \`planName\`, \`amount\`, \`tokensGranted\`, \`paymentStatus\`, \`paymentMethod\`, \`userEmail\`, \`notes\`, \`createdAt\`)
+        VALUES 
+          (@orderCode, @userId, @planCode, @planName, @amount, @tokensGranted, @paymentStatus, @paymentMethod, @userEmail, @notes, NOW())
+      `);
+
+    return {
+      orderCode,
+      order: {
+        orderCode,
+        userId,
+        planCode: plan.code,
+        planName: plan.name,
+        amount: plan.price,
+        tokensGranted,
+        paymentStatus: 'pending',
+        paymentMethod,
+        userEmail,
+      },
+      plan,
+    };
+  }
+
+  /**
+   * Kích hoạt đơn hàng sau khi nhận xác nhận thanh toán thành công từ Webhook SePay PG (Idempotent)
+   */
+  async completePaidOrder(
+    orderCode: string,
+    paymentDetails?: { transactionId?: string; notes?: string },
+  ): Promise<{ success: boolean; message: string; order?: any }> {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    }
+
+    // 1. Fetch existing order
+    const orderRes = await pool
+      .request()
+      .input('orderCode', sql.VarChar, orderCode)
+      .query('SELECT * FROM `SubscriptionOrders` WHERE `orderCode` = @orderCode LIMIT 1');
+
+    const order = orderRes.recordset?.[0];
+    if (!order) {
+      throw new NotFoundException(`Đơn hàng '${orderCode}' không tồn tại.`);
+    }
+
+    // Idempotency: if already completed, do not double-grant tokens!
+    if (order.paymentStatus === 'completed') {
+      this.logger.log(`Đơn hàng ${orderCode} đã được kích hoạt trước đó.`);
+      return { success: true, message: 'Đơn hàng đã được kích hoạt.', order };
+    }
+
+    const plan = await this.getPlanByCode(order.planCode);
+    const startDate = new Date();
+    const expiresAt = (plan?.price || order.amount) > 0 ? new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
+    const tokensGranted = Number(order.tokensGranted || plan?.tokenQuota || 0);
+
+    // 2. Update order status to completed
+    const updatedNotes = [
+      order.notes,
+      paymentDetails?.transactionId ? `Mã GD SePay: ${paymentDetails.transactionId}` : null,
+      paymentDetails?.notes,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    await pool
+      .request()
+      .input('orderCode', sql.VarChar, orderCode)
+      .input('paymentStatus', sql.VarChar, 'completed')
+      .input('notes', sql.NVarChar, updatedNotes)
+      .query(`
+        UPDATE \`SubscriptionOrders\`
+        SET \`paymentStatus\` = @paymentStatus, \`notes\` = @notes
+        WHERE \`orderCode\` = @orderCode
+      `);
+
+    // 3. Upsert UserSubscriptions with plan and tokens
+    await pool
+      .request()
+      .input('userId', sql.Int, order.userId)
+      .input('plan', sql.VarChar, order.planCode)
+      .input('planType', sql.VarChar, order.planCode === 'max' ? 'enterprise' : 'personal')
+      .input('monthlyPrice', sql.Decimal(12, 2), order.amount)
+      .input('tokensGranted', sql.Int, tokensGranted)
+      .input('minTokenAsk', sql.Int, plan?.minTokenAsk || 50)
+      .input('canProposeContent', sql.Bit, plan?.canProposeContent ? 1 : 0)
+      .input('startDate', sql.DateTime, startDate)
+      .input('expiresAt', sql.DateTime, expiresAt)
+      .query(`
+        INSERT INTO \`UserSubscriptions\` 
+          (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
+        VALUES 
+          (@userId, @plan, @planType, @monthlyPrice, @tokensGranted, 0, @minTokenAsk, @canProposeContent, 'active', @startDate, @expiresAt, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+          \`plan\` = VALUES(\`plan\`),
+          \`planType\` = VALUES(\`planType\`),
+          \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
+          \`tokenBalance\` = \`tokenBalance\` + VALUES(\`tokenBalance\`),
+          \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
+          \`canProposeContent\` = VALUES(\`canProposeContent\`),
+          \`status\` = 'active',
+          \`startDate\` = VALUES(\`startDate\`),
+          \`expiresAt\` = VALUES(\`expiresAt\`),
+          \`updatedAt\` = NOW()
+      `);
+
+    // 4. Send Confirmation Email
+    if (order.userEmail && plan) {
+      const userRes = await pool
+        .request()
+        .input('id', sql.Int, order.userId)
+        .query('SELECT firstName, lastName, username FROM `Users` WHERE `id` = @id LIMIT 1');
+      const user = userRes.recordset?.[0];
+      const userName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'Quý khách';
+
+      MailService.getInstance()
+        .sendSubscriptionEmail({
+          to: order.userEmail,
+          userName,
+          planName: plan.name,
+          planCode: plan.code,
+          price: plan.price,
+          tokensGranted,
+          minTokenAsk: plan.minTokenAsk,
+          canProposeContent: plan.canProposeContent,
+          orderCode,
+        })
+        .catch((err) => {
+          this.logger.warn(`Lỗi gửi mail sau khi nhận webhook: ${err.message}`);
+        });
+    }
+
+    return {
+      success: true,
+      message: 'Kích hoạt đơn hàng thành công.',
+      order: { ...order, paymentStatus: 'completed' },
+    };
+  }
+
+  /**
+   * Lấy chi tiết đơn hàng (Bill) theo mã đơn hàng
+   */
+  async getOrderByCode(orderCode: string): Promise<any> {
+    const pool = await poolPromise;
+    if (!pool) return null;
+
+    const res = await pool
+      .request()
+      .input('orderCode', sql.VarChar, orderCode)
+      .query(`
+        SELECT o.*, u.username, u.email as userAccountEmail
+        FROM \`SubscriptionOrders\` o
+        LEFT JOIN \`Users\` u ON o.userId = u.id
+        WHERE o.\`orderCode\` = @orderCode
+        LIMIT 1
+      `);
+
+    return res.recordset?.[0] || null;
+  }
+
+  /**
    * Check if user is allowed to ask a question based on token balance & minTokenAsk.
    * Admin accounts are unrestricted (unlimited).
    */

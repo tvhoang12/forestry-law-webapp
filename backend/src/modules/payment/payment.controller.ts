@@ -3,92 +3,95 @@ import {
   Post,
   Get,
   Body,
-  Param,
   Req,
   Headers,
+  Param,
   UseGuards,
   HttpCode,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiHeader,
+} from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
 import { CreateCheckoutDto } from './dto/create-checkout.dto';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 
-@ApiTags('Payment (SePay PG)')
-@Controller()
+@ApiTags('Payment & SePay PG')
+@Controller('payment')
 export class PaymentController {
-  constructor(private readonly paymentService: PaymentService) {}
+  private readonly logger = new Logger(PaymentController.name);
 
-  /**
-   * Tạo phiên thanh toán cho gói cước (VietQR SePay)
-   */
-  @Post('payment/checkout')
+  constructor(private readonly paymentService: PaymentService) { }
+
+  @Post('checkout')
   @UseGuards(UserAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Tạo phiên thanh toán SePay PG (VietQR) cho gói cước',
-    description: 'Tạo đơn hàng trạng thái pending và sinh các trường form cùng URL cổng thanh toán SePay.',
+    summary: 'Tạo phiên thanh toán SePay PG cho gói cước AI',
+    description:
+      'Tạo đơn hàng trạng thái pending và sinh các trường form (payment_method: BANK_TRANSFER) để chuyển hướng sang cổng thanh toán SePay hiển thị VietQR.',
   })
   @ApiResponse({ status: 201, description: 'Khởi tạo form thanh toán thành công' })
-  async createCheckout(@Body() dto: CreateCheckoutDto, @Req() req: any) {
+  @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
+  async checkout(@Body() dto: CreateCheckoutDto, @Req() req: any) {
     const userId = req.user?.id || 1;
-    return this.paymentService.createCheckout(userId, dto.planCode);
+    const clientOrigin = dto.clientOrigin || req.headers?.origin || req.headers?.referer;
+    return this.paymentService.createCheckout(userId, dto.planCode, clientOrigin);
   }
 
-  /**
-   * Webhook IPN nhận kết quả thanh toán từ SePay
-   * Đường dẫn: POST /hooks/sepay-payment (không có tiền tố /api do nằm trong exclude)
-   */
-  @Post('hooks/sepay-payment')
+  @Get('order/:orderCode')
+  @ApiOperation({
+    summary: 'Lấy thông tin chi tiết đơn hàng (Bill thanh toán)',
+    description: 'Trả về thông tin hóa đơn, trạng thái thanh toán và số token nhận được.',
+  })
+  @ApiParam({ name: 'orderCode', description: 'Mã đơn hàng (ví dụ: ORD-171890123-1)' })
+  @ApiResponse({ status: 200, description: 'Thông tin hóa đơn đơn hàng' })
+  @ApiResponse({ status: 404, description: 'Không tìm thấy đơn hàng' })
+  async getOrder(@Param('orderCode') orderCode: string) {
+    return this.paymentService.getOrderDetails(orderCode);
+  }
+}
+
+@ApiTags('Payment Webhooks')
+@Controller('hooks')
+export class SepayWebhookController {
+  private readonly logger = new Logger(SepayWebhookController.name);
+
+  constructor(private readonly paymentService: PaymentService) { }
+
+  @Post('sepay-payment')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Webhook SePay nhận thông báo thanh toán thành công',
-    description: 'Xác thực chữ ký số HMAC-SHA256, đối soát đơn hàng, cộng token và gửi email hóa đơn.',
+    summary: 'Nhận Webhook thông báo thanh toán từ SePay PG',
+    description:
+      'Xác thực chữ ký HMAC-SHA256 với whsec_..., chống replay attack và tự động kích hoạt gói cước.',
   })
-  async handleWebhook(
-    @Headers() headers: Record<string, any>,
+  @ApiHeader({
+    name: 'X-SePay-Signature',
+    description: 'Chữ ký HMAC-SHA256 từ SePay (sha256=...)',
+    required: true,
+  })
+  @ApiHeader({
+    name: 'X-SePay-Timestamp',
+    description: 'Timestamp Unix từ SePay',
+    required: true,
+  })
+  @ApiResponse({ status: 200, description: 'Xác thực thành công và đã xử lý' })
+  @ApiResponse({ status: 401, description: 'Chữ ký số không hợp lệ' })
+  async handleSepayWebhook(
     @Req() req: any,
-    @Body() payload: any,
+    @Headers('x-sepay-signature') signature?: string,
+    @Headers('x-sepay-timestamp') timestamp?: string,
   ) {
-    const rawBody = req.rawBody || JSON.stringify(payload);
-    return this.paymentService.handleWebhook(headers, rawBody, payload);
-  }
-
-  /**
-   * Lấy chi tiết hóa đơn (Bill) theo mã đơn hàng
-   */
-  @Get('payment/order/:orderCode')
-  @UseGuards(UserAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Xem chi tiết hóa đơn thanh toán',
-    description: 'Lấy thông tin đơn hàng, số tiền, token được cấp và trạng thái để hiển thị Bill thanh toán.',
-  })
-  async getOrderDetails(@Param('orderCode') orderCode: string, @Req() req: any) {
-    const userId = req.user?.id || 1;
-    const order = await this.paymentService.getOrderByCode(orderCode, userId);
-    return {
-      message: 'Thông tin hóa đơn thanh toán',
-      order,
-    };
-  }
-
-  /**
-   * Mô phỏng thanh toán SePay thành công (Chỉ dùng trong Sandbox / Test)
-   */
-  @Post('payment/simulate-success/:orderCode')
-  @UseGuards(UserAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Mô phỏng thanh toán thành công (Chế độ Sandbox / Thử nghiệm)',
-    description: 'Kích hoạt ngay đơn hàng pending để kiểm tra phản hồi tức thì của popup thanh toán.',
-  })
-  async simulateSuccess(@Param('orderCode') orderCode: string) {
-    return this.paymentService.activateOrderAndGrantTokens(
-      orderCode,
-      'Mô phỏng thanh toán SePay thành công (Sandbox Mode)',
-    );
+    const rawBody = req.rawBody || JSON.stringify(req.body);
+    return this.paymentService.processWebhook(rawBody, signature, timestamp);
   }
 }
 

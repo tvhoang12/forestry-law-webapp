@@ -1,0 +1,217 @@
+.payment-result-page {
+  min-height: calc(100vh - 160px);
+  padding: 48px 16px;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.payment-result-container {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.payment-bill-card {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+  position: relative;
+}
+
+.bill-header {
+  padding: 36px 32px 24px;
+  text-align: center;
+  border-bottom: 1px dashed #e2e8f0;
+  position: relative;
+}
+
+.bill-status-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 18px;
+  font-size: 36px;
+  box-shadow: 0 8px 20px -4px rgba(22, 163, 74, 0.25);
+}
+
+.bill-status-icon.success {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #ffffff;
+}
+
+.bill-status-icon.pending {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -4px rgba(245, 158, 11, 0.25);
+}
+
+.bill-status-icon.cancel,
+.bill-status-icon.error {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -4px rgba(239, 68, 68, 0.25);
+}
+
+.bill-header h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 8px;
+}
+
+.bill-header p {
+  color: #64748b;
+  font-size: 14.5px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Success notification message directly on bill */
+.bill-success-banner {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.bill-success-banner.success {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.bill-success-banner.pending {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+
+.bill-success-banner.error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.bill-details {
+  padding: 28px 32px;
+}
+
+.bill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 0;
+  font-size: 14.5px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.bill-row:last-child {
+  border-bottom: none;
+}
+
+.bill-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.bill-value {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+}
+
+.bill-value.highlight-price {
+  color: #16a34a;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.bill-value.highlight-token {
+  color: #0284c7;
+  font-weight: 700;
+}
+
+.bill-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.bill-badge.success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.bill-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.bill-footer-actions {
+  padding: 20px 32px 32px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.btn-bill-primary {
+  width: 100%;
+  padding: 13px 20px;
+  background: #245c43;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-bill-primary:hover {
+  background: #1b4733;
+  box-shadow: 0 4px 12px rgba(36, 92, 67, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-bill-secondary {
+  width: 100%;
+  padding: 12px 20px;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-bill-secondary:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+

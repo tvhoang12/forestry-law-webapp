@@ -1,12 +1,22 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateCheckoutDto {
   @ApiProperty({
-    description: 'Mã gói cước muốn đăng ký (plus, pro, max)',
     example: 'plus',
+    description: 'Mã gói cước cần đăng ký (plus, pro, max)',
   })
   @IsNotEmpty({ message: 'Mã gói cước không được để trống' })
-  @IsString({ message: 'Mã gói cước phải là chuỗi ký tự' })
+  @IsString()
   planCode: string;
+
+  @ApiProperty({
+    example: 'https://forestrylaw.app',
+    required: false,
+    description: 'URL của Frontend để cấu hình success_url redirect sau thanh toán',
+  })
+  @IsOptional()
+  @IsString()
+  clientOrigin?: string;
 }
+

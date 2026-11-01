@@ -8,7 +8,12 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { sql, poolPromise } from '../../core/database/database.provider';
-import { SubscriptionService } from '../subscription/subscription.service';
+import {
+  SubscriptionService,
+  calculateCycleEndUtc,
+  getUtcDateString,
+  formatUtcDate,
+} from '../subscription/subscription.service';
 import { MailService } from '../../core/mail/mail.service';
 
 const { SePayPgClient } = require('sepay-pg-node');
@@ -67,9 +72,14 @@ export class PaymentService {
       );
     }
 
-    if (plan.price <= 0) {
-      // Gói miễn phí: nâng cấp trực tiếp
-      return this.subscriptionService.upgradeSubscription(userId, planCode);
+    // 1. Kiểm tra chính sách: Chặn đăng ký nhiều gói trong 1 tháng / Kiểm tra Nâng cấp gói
+    const currentSub = await this.subscriptionService.getUserSubscription(userId);
+    this.subscriptionService.validateSubscriptionRequest(currentSub, planCode);
+
+    // 2. Config giá = 0: cho user đăng ký luôn không cần quét mã qr nhằm tránh gặp lỗi khi chuyển tiền
+    if (Number(plan.price) <= 0) {
+      this.logger.log(`Plan ${planCode} price is 0. Upgrading directly without QR code.`);
+      return await this.subscriptionService.upgradeSubscription(userId, planCode);
     }
 
     const pool = await poolPromise;
@@ -339,40 +349,61 @@ export class PaymentService {
       return { success: true, message: 'Đơn hàng đã được kích hoạt trước đó.', orderCode: orderInvoiceNumber };
     }
 
-    // 3. Kích hoạt gói cước & cộng token
+    // 3. Kích hoạt gói cước: tính chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ
     const userId = Number(order.userId);
     const plan = await this.subscriptionService.getPlanByCode(order.planCode);
     const tokensGranted = plan ? plan.tokenQuota : Number(order.tokensGranted || 0);
-    const startDate = new Date();
-    const expiresAt = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const currentSub = await this.subscriptionService.getUserSubscription(userId);
 
-    // Cập nhật UserSubscriptions
+    const expiresAt = calculateCycleEndUtc(30);
+    const todayUtc = getUtcDateString();
+
+    let upgradedFromPlan: string | null = null;
+    let oldPlanExpiresAt: Date | null = null;
+    let newDailyBalance = tokensGranted;
+
+    if (currentSub.plan !== 'free' && currentSub.expiresAt && new Date() < new Date(currentSub.expiresAt)) {
+      upgradedFromPlan = currentSub.plan;
+      oldPlanExpiresAt = currentSub.expiresAt;
+      const usedToday = currentSub.dailyTokensUsed || 0;
+      newDailyBalance = Math.max(currentSub.tokenBalance, tokensGranted - usedToday);
+    }
+
+    const canPropose = Boolean(plan?.canProposeContent || ['pro', 'max'].includes(order.planCode));
+
+    // Cập nhật UserSubscriptions với ưu đãi gói mới tính từ thời điểm đăng ký, ưu đãi gói cũ bảo lưu đến oldPlanExpiresAt
     await pool
       .request()
       .input('userId', sql.Int, userId)
       .input('plan', sql.VarChar, order.planCode)
       .input('planType', sql.VarChar, order.planCode === 'max' ? 'enterprise' : 'personal')
       .input('monthlyPrice', sql.Decimal(12, 2), order.amount)
-      .input('tokensGranted', sql.Int, tokensGranted)
+      .input('tokenBalance', sql.Int, newDailyBalance)
+      .input('dailyTokensUsed', sql.Int, currentSub.dailyTokensUsed || 0)
+      .input('lastResetDate', sql.VarChar, todayUtc)
       .input('minTokenAsk', sql.Int, plan?.minTokenAsk || 50)
-      .input('canProposeContent', sql.Bit, plan?.canProposeContent ? 1 : 0)
-      .input('startDate', sql.DateTime, startDate)
+      .input('canProposeContent', sql.Bit, canPropose ? 1 : 0)
       .input('expiresAt', sql.DateTime, expiresAt)
+      .input('upgradedFromPlan', sql.VarChar, upgradedFromPlan)
+      .input('oldPlanExpiresAt', oldPlanExpiresAt ? sql.DateTime : sql.DateTime, oldPlanExpiresAt)
       .query(`
         INSERT INTO \`UserSubscriptions\` 
-          (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
+          (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`dailyTokensUsed\`, \`lastResetDate\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`upgradedFromPlan\`, \`oldPlanExpiresAt\`, \`createdAt\`, \`updatedAt\`)
         VALUES 
-          (@userId, @plan, @planType, @monthlyPrice, @tokensGranted, 0, @minTokenAsk, @canProposeContent, 'active', @startDate, @expiresAt, NOW(), NOW())
+          (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @dailyTokensUsed, @lastResetDate, 0, @minTokenAsk, @canProposeContent, 'active', NOW(), @expiresAt, @upgradedFromPlan, @oldPlanExpiresAt, NOW(), NOW())
         ON DUPLICATE KEY UPDATE
           \`plan\` = VALUES(\`plan\`),
           \`planType\` = VALUES(\`planType\`),
           \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
-          \`tokenBalance\` = \`tokenBalance\` + VALUES(\`tokenBalance\`),
+          \`tokenBalance\` = VALUES(\`tokenBalance\`),
+          \`lastResetDate\` = VALUES(\`lastResetDate\`),
           \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
           \`canProposeContent\` = VALUES(\`canProposeContent\`),
           \`status\` = 'active',
-          \`startDate\` = VALUES(\`startDate\`),
+          \`startDate\` = NOW(),
           \`expiresAt\` = VALUES(\`expiresAt\`),
+          \`upgradedFromPlan\` = IF(VALUES(\`upgradedFromPlan\`) IS NOT NULL, VALUES(\`upgradedFromPlan\`), \`upgradedFromPlan\`),
+          \`oldPlanExpiresAt\` = IF(VALUES(\`oldPlanExpiresAt\`) IS NOT NULL, VALUES(\`oldPlanExpiresAt\`), \`oldPlanExpiresAt\`),
           \`updatedAt\` = NOW()
       `);
 

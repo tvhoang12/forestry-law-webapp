@@ -37,8 +37,8 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # Copy compiled output from build stage
 COPY --from=build /app/dist ./dist
-# Include the optional startup seed used when the News table is empty.
-COPY src/data/news-seed.json ./data/news-seed.json
+# Include data directory (news-seed.json and optional legal dataset)
+COPY src/data/ ./data/
 
 # Expose backend port
 EXPOSE 3001

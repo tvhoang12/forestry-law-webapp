@@ -80,6 +80,12 @@ PROJECT_RULES.md
 # Docker
 # ============================================================
 docker-compose.override.yml
+dist-docker/
+*.tar.gz
+*.tar
+scripts/build-and-package.sh
+scripts/push-images.sh
+backend/src/data/luatlamnghiep_2026.json
 
 # ============================================================
 # Anthropic MCP + Copilot agent local setup

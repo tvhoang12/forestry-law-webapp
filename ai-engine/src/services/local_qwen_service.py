@@ -86,6 +86,7 @@ class LocalQwenService:
                     model_path=model_path,
                     n_threads=settings.LOCAL_MODEL_THREADS,
                     n_ctx=settings.LOCAL_MODEL_CTX_SIZE,
+                    n_gpu_layers=settings.LOCAL_MODEL_GPU_LAYERS,
                     verbose=False,
                 )
                 self._ready_event.set()

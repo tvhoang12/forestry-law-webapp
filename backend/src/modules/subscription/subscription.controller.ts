@@ -3,64 +3,103 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiHeader } from '@n
 import { SubscriptionService } from './subscription.service';
 import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
+import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
+import { sql, poolPromise } from '../../core/database/database.provider';
 
 @ApiTags('Subscription & Tokens')
 @Controller('subscription')
-@UseGuards(UserAuthGuard)
 export class SubscriptionController {
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
   @Get('plans')
   @ApiOperation({
-    summary: 'Danh sách các gói cước AI và giới hạn truy vấn',
-    description: 'Trả về bảng thông tin các gói cá nhân (Free, Pro $3/tháng, Premium $8/tháng) và gói doanh nghiệp ($20/tháng, unlimited).',
+    summary: 'Danh sách các gói cước AI (Plus, Pro, Max) lưu từ Database',
+    description: 'Trả về bảng cấu hình các gói cước bao gồm hạn mức token, minTokenAsk và quyền đề xuất xét duyệt.',
   })
   @ApiResponse({ status: 200, description: 'Danh sách các gói cước' })
-  getPlans() {
+  async getPlans() {
+    const plans = await this.subscriptionService.getPlans();
     return {
       message: 'Danh sách các gói cước AI',
-      plans: Object.values(SubscriptionService.PLANS),
+      plans,
     };
   }
 
   @Get('my-plan')
-  @ApiOperation({
-    summary: 'Thông tin gói cước và giới hạn lượt hỏi còn lại của tôi',
-    description: 'Kiểm tra gói cước hiện tại, số câu hỏi đã dùng hôm nay và lượt còn lại.',
-  })
+  @UseGuards(UserAuthGuard)
   @ApiBearerAuth()
-  @ApiHeader({ name: 'X-API-Key', required: false, description: 'Optional flapikey-...' })
-  @ApiHeader({ name: 'x-user-id', required: false, description: 'Optional User ID for testing' })
+  @ApiOperation({
+    summary: 'Thông tin gói cước và số dư token của tôi',
+    description: 'Kiểm tra gói cước hiện tại, số token còn lại, minTokenAsk, quyền đề xuất tin tức/tài liệu.',
+  })
   @ApiResponse({ status: 200, description: 'Thông tin gói cước của người dùng' })
   async getMyPlan(@Req() req: any) {
     const userId = req.user?.id || 1;
-    const subscription = await this.subscriptionService.getUserSubscription(userId);
-    const usedToday = await this.subscriptionService.getTodayUsage(userId);
-    const remaining = subscription.dailyQueryLimit === -1 ? 'unlimited' : Math.max(0, subscription.dailyQueryLimit - usedToday);
+    const isAdmin = req.user?.role === 'admin' || userId === 1 || userId === 999999;
+    const subscription = await this.subscriptionService.getUserSubscription(userId, isAdmin);
+    const orders = await this.subscriptionService.getUserOrders(userId);
 
     return {
       userId,
       subscription,
+      tokenBalance: subscription.tokenBalance,
+      totalTokensUsed: subscription.totalTokensUsed,
+      minTokenAsk: subscription.minTokenAsk,
+      canProposeContent: subscription.canProposeContent,
+      recentOrders: orders.slice(0, 5),
+      // Backwards-compatible fields for older UI widgets
       usageToday: {
-        used: usedToday,
-        dailyLimit: subscription.dailyQueryLimit === -1 ? 'Không giới hạn' : subscription.dailyQueryLimit,
-        remaining,
+        used: subscription.totalTokensUsed,
+        dailyLimit: subscription.isUnlimited ? 'Không giới hạn' : subscription.tokenBalance,
+        remaining: subscription.isUnlimited ? 'unlimited' : subscription.tokenBalance,
       },
     };
   }
 
   @Post('upgrade')
-  @ApiOperation({
-    summary: 'Đăng ký hoặc Nâng cấp gói cước AI',
-    description: 'Cho phép người dùng nâng cấp lên gói cá nhân (pro $3, premium $8) hoặc doanh nghiệp ($20 unlimited).',
-  })
+  @UseGuards(UserAuthGuard)
   @ApiBearerAuth()
-  @ApiHeader({ name: 'X-API-Key', required: false, description: 'Optional flapikey-...' })
-  @ApiHeader({ name: 'x-user-id', required: false, description: 'Optional User ID for testing' })
+  @ApiOperation({
+    summary: 'Đăng ký hoặc Nâng cấp gói cước AI (Plus, Pro, Max)',
+    description: 'Cấp token, kích hoạt gói cước, lưu log mua gói vào bảng SubscriptionOrders và gửi email thông báo xác nhận.',
+  })
   @ApiResponse({ status: 200, description: 'Nâng cấp gói cước thành công' })
   @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
   async upgrade(@Body() dto: UpgradeSubscriptionDto, @Req() req: any) {
     const userId = req.user?.id || 1;
     return this.subscriptionService.upgradeSubscription(userId, dto.plan);
+  }
+
+  @Get('orders')
+  @UseGuards(UserAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lịch sử log mua gói cước của người dùng' })
+  async getMyOrders(@Req() req: any) {
+    const userId = req.user?.id || 1;
+    const orders = await this.subscriptionService.getUserOrders(userId);
+    return {
+      message: 'Lịch sử mua gói cước',
+      orders,
+    };
+  }
+
+  @Get('admin/orders')
+  @UseGuards(AdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Toàn bộ log mua gói cước trong hệ thống (Dành cho Admin)' })
+  async getAllOrders() {
+    const pool = await poolPromise;
+    if (!pool) return { orders: [] };
+    const res = await pool.request().query(`
+      SELECT o.*, u.username, u.email as userAccountEmail
+      FROM \`SubscriptionOrders\` o
+      LEFT JOIN \`Users\` u ON o.userId = u.id
+      ORDER BY o.createdAt DESC
+      LIMIT 100
+    `);
+    return {
+      message: 'Danh sách log mua gói cước hệ thống',
+      orders: res.recordset || [],
+    };
   }
 }

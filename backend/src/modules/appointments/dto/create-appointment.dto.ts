@@ -36,5 +36,36 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsString({ message: 'description phải là chuỗi' })
   description?: string;
+
+  // Frontend alias fields
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
+  @IsOptional()
+  @IsString()
+  fullName?: string;
+
+  @ApiPropertyOptional({ example: 'client@example.com' })
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiPropertyOptional({ example: '0987654321' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({ example: '2026-08-01' })
+  @IsOptional()
+  @IsString()
+  date?: string;
+
+  @ApiPropertyOptional({ example: '10:00' })
+  @IsOptional()
+  @IsString()
+  time?: string;
+
+  @ApiPropertyOptional({ example: 'Nhu cầu tư vấn pháp lý' })
+  @IsOptional()
+  @IsString()
+  content?: string;
 }
 

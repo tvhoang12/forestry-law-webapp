@@ -413,6 +413,225 @@ export class UserInfoService {
     };
   }
 
+  // ============================================================
+  // USER SAVED NEWS & NEWS HISTORY (DATABASE PERSISTENCE)
+  // ============================================================
+
+  async getSavedNews(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query(`
+        SELECT COALESCE(n.id, sn.newsId) AS id, n.title, n.content, n.mediaUrl, n.mediaType, n.categoryName, n.createdAt, sn.createdAt AS savedAt
+        FROM UserSavedNews sn
+        LEFT JOIN News n ON sn.newsId = n.id
+        WHERE sn.userId = @userId
+        ORDER BY sn.createdAt DESC
+      `);
+    return {
+      success: true,
+      data: result.recordset || [],
+    };
+  }
+
+  async saveNews(userId: number, newsId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('newsId', sql.Int, newsId)
+      .query(`
+        INSERT IGNORE INTO UserSavedNews (userId, newsId, createdAt)
+        VALUES (@userId, @newsId, NOW())
+      `);
+    return { success: true, message: 'Đã lưu bài viết vào tài khoản thành công.' };
+  }
+
+  async unsaveNews(userId: number, newsId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('newsId', sql.Int, newsId)
+      .query('DELETE FROM UserSavedNews WHERE userId = @userId AND newsId = @newsId');
+    return { success: true, message: 'Đã bỏ lưu bài viết.' };
+  }
+
+  async getNewsHistory(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query(`
+        SELECT COALESCE(n.id, nh.newsId) AS id, n.title, n.content, n.mediaUrl, n.mediaType, n.categoryName, n.createdAt, nh.viewedAt
+        FROM UserNewsHistory nh
+        LEFT JOIN News n ON nh.newsId = n.id
+        WHERE nh.userId = @userId
+        ORDER BY nh.viewedAt DESC
+        LIMIT 30
+      `);
+    return {
+      success: true,
+      data: result.recordset || [],
+    };
+  }
+
+  async recordNewsHistory(userId: number, newsId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('newsId', sql.Int, newsId)
+      .query(`
+        INSERT INTO UserNewsHistory (userId, newsId, viewedAt)
+        VALUES (@userId, @newsId, NOW())
+        ON DUPLICATE KEY UPDATE viewedAt = NOW()
+      `);
+    return { success: true };
+  }
+
+  async clearNewsHistory(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query('DELETE FROM UserNewsHistory WHERE userId = @userId');
+    return { success: true, message: 'Đã xóa toàn bộ lịch sử xem bài viết.' };
+  }
+
+  // ============================================================
+  // USER SAVED DOCUMENTS & DOCUMENT HISTORY (DATABASE PERSISTENCE)
+  // ============================================================
+
+  async getSavedDocuments(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query(`
+        SELECT COALESCE(d.id, sd.documentId) AS id, d.title, d.description, d.documentNumber, d.issueDate, d.fileUrl, d.fileType, d.createdAt, sd.createdAt AS savedAt
+        FROM UserSavedDocuments sd
+        LEFT JOIN LegalDocuments d ON sd.documentId = d.id
+        WHERE sd.userId = @userId
+        ORDER BY sd.createdAt DESC
+      `);
+    return {
+      success: true,
+      data: result.recordset || [],
+    };
+  }
+
+  async saveDocument(userId: number, documentId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('documentId', sql.Int, documentId)
+      .query(`
+        INSERT IGNORE INTO UserSavedDocuments (userId, documentId, createdAt)
+        VALUES (@userId, @documentId, NOW())
+      `);
+    return { success: true, message: 'Đã lưu văn bản vào hồ sơ thành công.' };
+  }
+
+  async unsaveDocument(userId: number, documentId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('documentId', sql.Int, documentId)
+      .query('DELETE FROM UserSavedDocuments WHERE userId = @userId AND documentId = @documentId');
+    return { success: true, message: 'Đã bỏ lưu văn bản.' };
+  }
+
+  async getDocumentHistory(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query(`
+        SELECT COALESCE(d.id, dh.documentId) AS id, d.title, d.description, d.documentNumber, d.issueDate, d.fileUrl, d.fileType, d.createdAt, dh.viewedAt
+        FROM UserDocumentHistory dh
+        LEFT JOIN LegalDocuments d ON dh.documentId = d.id
+        WHERE dh.userId = @userId
+        ORDER BY dh.viewedAt DESC
+        LIMIT 30
+      `);
+    return {
+      success: true,
+      data: result.recordset || [],
+    };
+  }
+
+  async recordDocumentHistory(userId: number, documentId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('documentId', sql.Int, documentId)
+      .query(`
+        INSERT INTO UserDocumentHistory (userId, documentId, viewedAt)
+        VALUES (@userId, @documentId, NOW())
+        ON DUPLICATE KEY UPDATE viewedAt = NOW()
+      `);
+    return { success: true };
+  }
+
+  async clearDocumentHistory(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query('DELETE FROM UserDocumentHistory WHERE userId = @userId');
+    return { success: true, message: 'Đã xóa toàn bộ lịch sử xem văn bản.' };
+  }
+
+  // ============================================================
+  // USER APPOINTMENTS (DATABASE PERSISTENCE)
+  // ============================================================
+
+  async getUserAppointments(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query(`
+        SELECT id, userId, clientName, clientEmail, clientPhone, lawyerId, appointmentDate, description, status, createdAt, updatedAt
+        FROM Appointments
+        WHERE userId = @userId
+        ORDER BY appointmentDate DESC, createdAt DESC
+      `);
+    return {
+      success: true,
+      data: result.recordset || [],
+    };
+  }
+
+  async cancelUserAppointment(userId: number, appointmentId: number) {
+    const pool = await poolPromise;
+    if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('id', sql.Int, appointmentId)
+      .query("UPDATE Appointments SET status = 'Cancelled', updatedAt = NOW() WHERE id = @id AND userId = @userId");
+    return { success: true, message: 'Đã hủy lịch hẹn tư vấn.' };
+  }
+
   private async clearOtp(entry: EmailOtpEntry) {
     const oldEmailKey = `otp:change-email:${entry.oldEmail}`;
     const userKey = `otp:change-email:user:${entry.userId}`;

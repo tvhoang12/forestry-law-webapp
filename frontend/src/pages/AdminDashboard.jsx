@@ -1,8 +1,6 @@
-import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useState } from "react";
-import AdminSidebar from "../components/AdminSidebar";
-import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import TipTapEditor from "../components/TipTapEditor";
 import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
 import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
@@ -14,7 +12,6 @@ const emptyUser = { username: "", email: "", password: "", firstName: "", lastNa
 const getUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 
 export default function AdminDashboard({ mode = "news" }) {
-  const navigate = useNavigate();
   const me = getUser();
   const isAccounts = mode === "accounts";
   const [news, setNews] = useState([]);
@@ -74,7 +71,6 @@ export default function AdminDashboard({ mode = "news" }) {
     persistCategories(next); setMsg("Đã cập nhật trạng thái danh mục."); setError("");
   };
 
-  const logout = async () => { try { await signout(); } catch {} localStorage.removeItem("token"); localStorage.removeItem("user"); navigate("/admin/login", { replace: true }); };
   const resetNews = () => { setForm(emptyNews); setEditing(null); setPdfFile(null); setImageFiles([]); };
   const resetUser = () => { setUserForm(emptyUser); setEditingUser(null); };
 

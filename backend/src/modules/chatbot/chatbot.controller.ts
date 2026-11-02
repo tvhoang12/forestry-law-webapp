@@ -154,12 +154,13 @@ export class ChatbotController {
   @ApiResponse({ status: 429, description: 'Too Many Requests - Daily query quota exceeded (RESOURCE_EXHAUSTED)' })
   sendMessage(
     @Body() dto: SendMessageDto,
-    @Req() req: RequestWithApiKey & { user?: { id: number } },
+    @Req() req: RequestWithApiKey & { user?: { id: number; role?: string } },
   ) {
     return this.chatbotService.sendMessage(
       dto,
       req.apiKey, // Keeps the backdoor API-key flow
       req.user?.id,
+      req.user?.role,
     );
   }
 }

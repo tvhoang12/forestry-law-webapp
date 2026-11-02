@@ -18,6 +18,10 @@ RUN npm ci
 COPY index.html vite.config.js ./
 COPY src/ ./src/
 
+# Support configurable API Base URL at build time (defaults to /api behind reverse proxy)
+ARG VITE_API_BASE_URL=/api
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 # Build for production
 RUN npm run build
 

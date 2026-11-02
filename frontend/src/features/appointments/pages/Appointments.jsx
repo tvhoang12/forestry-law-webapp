@@ -2,6 +2,12 @@ import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
 import { createAppointment } from "../api/appointmentsApi";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  setUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 
 const emptyForm = {
   fullName: "",
@@ -74,25 +80,40 @@ export default function Appointments() {
   const submitAppointment = async () => {
     setSending(true);
     setSubmitError("");
+    const currentUserId = getCurrentUserId();
     try {
       const result = await createAppointment({
+        userId: currentUserId !== "guest" ? Number(currentUserId) : null,
+        clientName: form.fullName.trim(),
+        clientPhone: form.phone.trim(),
+        clientEmail: form.email.trim(),
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
         email: form.email.trim(),
         date: form.date,
         time: form.time,
         content: form.content.trim(),
+        description: form.content.trim(),
       });
       const data = result?.data || result || {};
       const code = data.code || data.requestCode || data.referenceCode || data.id || data._id || "";
       setRequestCode(String(code || "Đã được hệ thống tiếp nhận"));
-      // Keep a minimal device-local history only; no backend/database changes.
+      // Lưu lịch sử đặt lịch theo User ID
       try {
-        const key = "lamluat_appointment_history";
-        const old = JSON.parse(localStorage.getItem(key) || "[]");
+        const old = getUserItem(STORAGE_KEYS.APPOINTMENTS, currentUserId, []);
         const list = Array.isArray(old) ? old : [];
-        localStorage.setItem(key, JSON.stringify([{ id: String(code || Date.now()), requestCode: String(code || "Đã tiếp nhận"), date: form.date, time: form.time, createdAt: new Date().toISOString() }, ...list].slice(0, 20)));
-      } catch {}
+        const next = [
+          {
+            id: String(code || Date.now()),
+            requestCode: String(code || "Đã tiếp nhận"),
+            date: form.date,
+            time: form.time,
+            createdAt: new Date().toISOString(),
+          },
+          ...list,
+        ].slice(0, 20);
+        setUserItem(STORAGE_KEYS.APPOINTMENTS, next, currentUserId);
+      } catch { }
       setSubmittedForm({ ...form });
       setStep("success");
       setForm(emptyForm);

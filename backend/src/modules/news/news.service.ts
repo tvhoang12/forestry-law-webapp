@@ -1,14 +1,17 @@
-import { Injectable, InternalServerErrorException, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { sql, poolPromise } from '../../core/database/database.provider';
 import { CreateNewsDto, NewsMediaDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
+import { SubscriptionService } from '../subscription/subscription.service';
 
 @Injectable()
 export class NewsService implements OnModuleInit {
   private readonly logger = new Logger(NewsService.name);
   private tablesInitialized = false;
+
+  constructor(private readonly subscriptionService: SubscriptionService) {}
 
   async onModuleInit() { await this.ensureTablesAndSeed(); }
 
@@ -179,12 +182,147 @@ export class NewsService implements OnModuleInit {
     const pageSize = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.min(Math.floor(Number(limit)), 100) : 50;
     const pageNumber = Number.isFinite(Number(page)) && Number(page) > 0 ? Math.floor(Number(page)) : 1;
     const request = pool.request();
-    let query = 'SELECT * FROM `News`';
-    if (search?.trim()) { query += ' WHERE `title` LIKE @search OR `content` LIKE @search'; request.input('search', sql.NVarChar, `%${search.trim()}%`); }
+    // Only return approved news for public feed
+    let query = 'SELECT * FROM `News` WHERE (`status` = \'approved\' OR `status` IS NULL)';
+    if (search?.trim()) {
+      query += ' AND (`title` LIKE @search OR `content` LIKE @search)';
+      request.input('search', sql.NVarChar, `%${search.trim()}%`);
+    }
     query += ` ORDER BY \`createdAt\` DESC LIMIT ${pageSize} OFFSET ${(pageNumber - 1) * pageSize}`;
     const result = await request.query(query);
     const data = (result.recordset || []).map((row) => this.formatNewsRecord(row));
     return { message: 'Lấy danh sách tin tức thành công', data, page: pageNumber, limit: pageSize };
+  }
+
+  /**
+   * User proposal for News (Only for PRO / MAX subscription tiers or Admin)
+   */
+  async propose(dto: CreateNewsDto, userId: number, username: string) {
+    const canPropose = await this.subscriptionService.canUserProposeContent(userId);
+    if (!canPropose) {
+      throw new ForbiddenException(
+        'Tính năng đề xuất bài viết tin tức chỉ dành cho thành viên đăng ký gói PRO hoặc MAX trở lên. Vui lòng nâng cấp gói cước để tiếp tục.',
+      );
+    }
+
+    const pool = await this.getPool();
+    const { cleanContent, mediaList } = this.processBase64Media(dto.content, dto.media);
+
+    const primaryMedia = mediaList.find((m) => m.type === 'image') || mediaList[0];
+    const coverUrl = dto.mediaUrl || primaryMedia?.url || null;
+    const coverType = dto.mediaType || primaryMedia?.type || 'image';
+    const mediaJson = mediaList.length > 0 ? JSON.stringify(mediaList) : null;
+
+    const result = await pool
+      .request()
+      .input('title', sql.NVarChar, dto.title)
+      .input('content', sql.NVarChar, cleanContent)
+      .input('mediaUrl', sql.NVarChar, coverUrl)
+      .input('mediaType', sql.NVarChar, coverType)
+      .input('categoryName', sql.NVarChar, dto.categoryName || 'Đề xuất thành viên')
+      .input('media', sql.NVarChar, mediaJson)
+      .input('status', sql.VarChar, 'pending')
+      .input('submittedBy', sql.Int, userId)
+      .input('submittedByName', sql.NVarChar, username)
+      .query(`
+        INSERT INTO \`News\` 
+          (\`title\`, \`content\`, \`mediaUrl\`, \`mediaType\`, \`categoryName\`, \`media\`, \`status\`, \`submittedBy\`, \`submittedByName\`, \`createdAt\`, \`updatedAt\`) 
+        VALUES 
+          (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, @status, @submittedBy, @submittedByName, NOW(), NOW())
+      `);
+
+    const createdId = result.recordset?.[0]?.id;
+    return {
+      message: 'Đề xuất bài viết thành công! Bài viết của bạn đã được chuyển đến Ban biên tập và đang chờ Admin xét duyệt.',
+      data: {
+        id: createdId,
+        title: dto.title,
+        status: 'pending',
+        submittedBy: userId,
+        submittedByName: username,
+      },
+    };
+  }
+
+  /**
+   * Admin proposal review: list all proposals with status filter
+   */
+  async findProposals(status?: string, page = 1, limit = 50) {
+    const pool = await this.getPool();
+    const pageSize = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.min(Math.floor(Number(limit)), 100) : 50;
+    const pageNumber = Number.isFinite(Number(page)) && Number(page) > 0 ? Math.floor(Number(page)) : 1;
+    const request = pool.request();
+
+    let query = 'SELECT * FROM `News`';
+    if (status && status !== 'all') {
+      query += ' WHERE `status` = @status';
+      request.input('status', sql.VarChar, status);
+    }
+    query += ` ORDER BY \`createdAt\` DESC LIMIT ${pageSize} OFFSET ${(pageNumber - 1) * pageSize}`;
+
+    const result = await request.query(query);
+    const data = (result.recordset || []).map((row) => this.formatNewsRecord(row));
+
+    const countRes = await pool.request().query('SELECT status, COUNT(*) as count FROM `News` GROUP BY status');
+
+    return {
+      message: 'Danh sách đề xuất bài viết tin tức',
+      data,
+      page: pageNumber,
+      limit: pageSize,
+      countsByStatus: countRes.recordset || [],
+    };
+  }
+
+  /**
+   * Admin review action: Approve or Reject proposal
+   */
+  async reviewProposal(id: number | string, adminId: number, action: 'approve' | 'reject', reviewNote?: string) {
+    const pool = await this.getPool();
+    const current = await this.getById(id);
+
+    const newStatus = action === 'approve' ? 'approved' : 'rejected';
+    await pool
+      .request()
+      .input('id', sql.Int, Number(id))
+      .input('status', sql.VarChar, newStatus)
+      .input('reviewNote', sql.NVarChar, reviewNote || null)
+      .input('reviewedBy', sql.Int, adminId)
+      .query(`
+        UPDATE \`News\`
+        SET \`status\` = @status,
+            \`reviewNote\` = @reviewNote,
+            \`reviewedBy\` = @reviewedBy,
+            \`reviewedAt\` = NOW(),
+            \`updatedAt\` = NOW()
+        WHERE \`id\` = @id
+      `);
+
+    return {
+      message: action === 'approve' ? 'Đã duyệt xuất bản bài viết thành công.' : 'Đã từ chối bài viết đề xuất.',
+      data: {
+        id: Number(id),
+        status: newStatus,
+        reviewNote: reviewNote || null,
+      },
+    };
+  }
+
+  /**
+   * Get proposals submitted by a specific user
+   */
+  async getMyProposals(userId: number) {
+    const pool = await this.getPool();
+    const result = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query('SELECT * FROM `News` WHERE `submittedBy` = @userId ORDER BY `createdAt` DESC');
+
+    const data = (result.recordset || []).map((row) => this.formatNewsRecord(row));
+    return {
+      message: 'Danh sách bài viết bạn đã đề xuất',
+      data,
+    };
   }
 
   async findOne(id: number | string) {

@@ -1,8 +1,6 @@
-import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useMemo, useState } from "react";
-import AdminSidebar from "../components/AdminSidebar";
-import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import { generateApiKey, getDeveloperApiKeys, revokeApiKey, deleteApiKey, getApiKeyLogs } from "../features/user/api/apiKeysApi";
 
 const getMe = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
@@ -14,7 +12,6 @@ const unwrap = (r) => {
 };
 
 export default function AdminApiKeys() {
-  const navigate = useNavigate();
   const me = getMe();
   const developerId = String(me?.id || me?._id || me?.userId || "");
   const [keys, setKeys] = useState([]);

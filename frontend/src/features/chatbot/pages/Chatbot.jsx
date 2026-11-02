@@ -2,8 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { sendMessage, getChatSessions, createChatSession, getChatSession, deleteChatSession, updateChatSession } from "../api/chatbotApi";
 import Icon from "../../../components/Icon";
 import { useSearchParams } from "react-router-dom";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  setUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 
-const STORAGE_KEY = "lam-luat-ai-chats-v2";
+const STORAGE_KEY = STORAGE_KEYS.AI_CHATS;
 const THEME_KEY = "lam-luat-ai-theme";
 
 const suggestions = [
@@ -29,8 +35,14 @@ function extractSources(r) {
   const sources = r?.sources ?? r?.data?.sources ?? r?.context?.sources ?? r?.data?.context?.sources;
   return Array.isArray(sources) ? sources : [];
 }
-function loadChats() {
-  try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; }
+function loadChats(userId) {
+  try {
+    const effectiveUserId = userId || getCurrentUserId();
+    const saved = getUserItem(STORAGE_KEY, effectiveUserId, []);
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
 }
 
 function renderInline(text, keyPrefix = "inline") {
@@ -76,8 +88,9 @@ function MarkdownMessage({ text }) {
 export default function Chatbot() {
   const [searchParams, setSearchParams] = useSearchParams();
   const documentContext = searchParams.get("document") || "";
-  const [chats, setChats] = useState(loadChats);
-  const [activeId, setActiveId] = useState(() => loadChats()[0]?.id || null);
+  const currentUserId = getCurrentUserId();
+  const [chats, setChats] = useState(() => loadChats(currentUserId));
+  const [activeId, setActiveId] = useState(() => loadChats(currentUserId)[0]?.id || null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [mobileSidebar, setMobileSidebar] = useState(false);
@@ -93,7 +106,16 @@ export default function Chatbot() {
   const hasMessages = messages.length > 0;
   const visibleChats = useMemo(() => chats.filter((c) => c.title.toLowerCase().includes(search.toLowerCase())).slice(0, 20), [chats, search]);
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(chats)); }, [chats]);
+  useEffect(() => {
+    setUserItem(STORAGE_KEY, chats, currentUserId);
+  }, [chats, currentUserId]);
+
+  // Cập nhật lại danh sách chat khi đổi tài khoản
+  useEffect(() => {
+    const userChats = loadChats(currentUserId);
+    setChats(userChats);
+    setActiveId(userChats[0]?.id || null);
+  }, [currentUserId]);
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token || token.startsWith("demo-")) return;

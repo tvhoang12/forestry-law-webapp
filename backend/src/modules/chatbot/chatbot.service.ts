@@ -124,6 +124,9 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     rewrittenQuery?: string;
     model: string;
     agentOrchestrator: string;
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
   } | null> {
     try {
       const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
@@ -147,6 +150,10 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       if (response.ok) {
         const data: any = await response.json();
         if (data && data.success && data.answer) {
+          const usage = data.usage || {};
+          const promptTokens = usage.prompt_tokens || data.prompt_tokens || 0;
+          const completionTokens = usage.completion_tokens || data.completion_tokens || 0;
+          const totalTokens = usage.total_tokens || data.total_tokens || data.tokens_used || 0;
           return {
             answer: data.answer,
             context: data.context || '',
@@ -154,11 +161,83 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             rewrittenQuery: data.rewritten_query || message,
             model: data.model || 'Qwen/Qwen3.5-4B',
             agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
+            promptTokens,
+            completionTokens,
+            totalTokens,
           };
         }
       }
     } catch (err: any) {
       console.warn(`[ChatbotService] AI Microservice (/api/v1/rag/chat) notice: ${err.message}`);
+    }
+    return null;
+  }
+
+  /**
+   * Direct Cloudflare Tunnel call to remote vLLM model (e.g. hosted on Google Colab or GPU server)
+   */
+  private async callDirectTunnelVllm(
+    message: string,
+    history: Array<{ role: string; content: string }> = [],
+  ): Promise<{
+    answer: string;
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  } | null> {
+    const tunnelUrl = process.env.TUNNEL_API_URL;
+    if (!tunnelUrl || !tunnelUrl.startsWith('http')) return null;
+
+    try {
+      const messages = [
+        {
+          role: 'system',
+          content: 'Bạn là Cố vấn Pháp lý Trợ lý AI chuyên sâu về Luật Lâm nghiệp Việt Nam. Hãy trả lời câu hỏi bằng tiếng Việt rõ ràng, kèm trích dẫn căn cứ điều khoản cụ thể.',
+        },
+        ...history.slice(-6).map((h) => ({ role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content })),
+        { role: 'user', content: message },
+      ];
+
+      const modelName = process.env.TUNNEL_MODEL_NAME || 'Qwen/Qwen3.5-4B';
+      const controller = new AbortController();
+      const timeoutSec = parseInt(process.env.TUNNEL_TIMEOUT || '120', 10);
+      const timeoutId = setTimeout(() => controller.abort(), timeoutSec * 1000);
+
+      const resp = await fetch(tunnelUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(process.env.TUNNEL_API_KEY ? { Authorization: `Bearer ${process.env.TUNNEL_API_KEY}` } : {}),
+        },
+        body: JSON.stringify({
+          model: modelName,
+          messages,
+          max_tokens: 2048,
+          temperature: 0.3,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (resp.ok) {
+        const data: any = await resp.json();
+        const choice = data.choices?.[0];
+        const answer = choice?.message?.content || choice?.text || '';
+        const usage = data.usage || {};
+        const pTokens = Number(usage.prompt_tokens || 0);
+        const cTokens = Number(usage.completion_tokens || 0);
+        const tTokens = Number(usage.total_tokens || (pTokens + cTokens));
+        return {
+          answer,
+          model: data.model || modelName,
+          promptTokens: pTokens,
+          completionTokens: cTokens,
+          totalTokens: tTokens,
+        };
+      }
+    } catch (e: any) {
+      console.warn(`[ChatbotService] Direct Tunnel vLLM notice: ${e.message}`);
     }
     return null;
   }
@@ -191,11 +270,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             answer: data.answer,
             context: data.context || '',
             references: data.references || [],
-<<<<<<< HEAD
-            model: data.model || 'Qwen/Qwen3-4B-Local',
-=======
             model: data.model || 'Qwen/Qwen3.5-4B',
->>>>>>> new_login
           };
         }
       }
@@ -1047,14 +1122,14 @@ ${fullContext}`;
     };
   }
 
-  async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number) {
+  async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number, userRole?: string) {
     const { message } = dto;
 
     if (!message) {
       throw new BadRequestException('Message is required');
     }
 
-    // 1. Determine User ID (either from Website JWT session or API Key)
+    // 1. Determine User ID and Admin status
     let userId = webUserId || 1;
     if (authenticatedKey) {
       if (authenticatedKey.id === 999999 || authenticatedKey.developerId === 'dev_test_backdoor_user') {
@@ -1067,23 +1142,74 @@ ${fullContext}`;
       }
     }
 
-    // 2. Validate Subscription and Daily Limit
-    const usageInfo = await this.subscriptionService.checkAndIncrementUsage(userId);
-    const planName = (usageInfo.plan || 'Free').toLowerCase();
+    const isAdmin =
+      userRole === 'admin' ||
+      userId === 1 ||
+      userId === 999999 ||
+      (authenticatedKey && (authenticatedKey.id === 999999 || authenticatedKey.developerId === 'dev_test_backdoor_user'));
+
+    // 2. Validate Token Allowance & minTokenAsk (Admin has unlimited ask privilege)
+    const allowance = await this.subscriptionService.checkTokenAllowance(userId, isAdmin);
+    const sessionId = dto.sessionId || crypto.randomUUID();
+    const pool = await poolPromise;
+
+    if (!allowance.allowed) {
+      // User's remaining token < minTokenAsk: Return message directly from AI, DO NOT call model
+      const outOfTokenMsg = `User đã hết token, vui lòng nâng cấp thêm hoặc chờ reset limit. (Tài khoản hiện có ${allowance.balance.toLocaleString('vi-VN')} token, cần tối thiểu ${allowance.minTokenAsk} token để đặt câu hỏi).`;
+
+      if (pool) {
+        try {
+          await this.ensureChatTablesInMySQL();
+          await pool
+            .request()
+            .input('sessionId', sql.VarChar, sessionId)
+            .input('role', sql.VarChar, 'user')
+            .input('content', sql.NVarChar, message)
+            .query('INSERT INTO `ChatMessages` (sessionId, role, content, createdAt) VALUES (@sessionId, @role, @content, NOW())');
+
+          await pool
+            .request()
+            .input('sessionId', sql.VarChar, sessionId)
+            .input('role', sql.VarChar, 'assistant')
+            .input('content', sql.NVarChar, outOfTokenMsg)
+            .input('contextReferences', sql.NVarChar, JSON.stringify([]))
+            .input('retrievalMethod', sql.VarChar, 'TOKEN_LIMIT_REACHED')
+            .input('rewrittenQuery', sql.NVarChar, message)
+            .query(`
+              INSERT INTO \`ChatMessages\` (sessionId, role, content, contextReferences, retrievalMethod, rewrittenQuery, createdAt)
+              VALUES (@sessionId, @role, @content, @contextReferences, @retrievalMethod, @rewrittenQuery, NOW())
+            `);
+        } catch {}
+      }
+
+      return {
+        response: outOfTokenMsg,
+        sessionId,
+        userTier: 'free',
+        references: [],
+        outOfTokens: true,
+        quota: {
+          plan: allowance.plan,
+          balance: allowance.balance,
+          minTokenAsk: allowance.minTokenAsk,
+          isOutOfTokens: true,
+        },
+      };
+    }
+
+    const planName = (allowance.plan || 'Free').toLowerCase();
     const isPaidUser =
+      isAdmin ||
+      planName.includes('plus') ||
       planName.includes('pro') ||
+      planName.includes('max') ||
       planName.includes('enterprise') ||
       planName.includes('unlimited') ||
-      planName.includes('paid') ||
-      planName.includes('premium');
+      planName.includes('paid');
     const userTier: 'free' | 'paid' = isPaidUser ? 'paid' : 'free';
-
-    // 3. Determine or create Session ID
-    const sessionId = dto.sessionId || crypto.randomUUID();
 
     // 4. Persist the conversation for every authenticated user.
     let conversationHistory: Array<{ role: string; content: string }> = [];
-    const pool = await poolPromise;
 
     if (pool) {
       try {
@@ -1136,42 +1262,18 @@ ${fullContext}`;
       }));
     }
 
-    // 5. Check Redis Cache for identical queries on free accounts only when
-    // persistence is unavailable, so a cached response cannot skip history storage.
+    // 5. Check Redis Cache for identical queries on free accounts
     const msgHash = crypto.createHash('md5').update(`${sessionId}:${message.trim().toLowerCase()}`).digest('hex');
     const answerCacheKey = `cache:ai_answer:${msgHash}`;
-
-    if (this.redisService && !isPaidUser && !pool) {
-      try {
-        const cachedAnswer = await this.redisService.get<{ response: string; retrievalMethod: string; references: string[] }>(answerCacheKey);
-        if (cachedAnswer && cachedAnswer.response) {
-          console.log(`[ChatbotService] Returning cached AI response from Redis for query: "${message.substring(0, 40)}..."`);
-          return {
-            response: cachedAnswer.response,
-            sessionId,
-            userTier,
-            references: cachedAnswer.references || [],
-            apiKeyUsed: true,
-            retrievalMethod: (cachedAnswer.retrievalMethod as any) || 'LANGGRAPH_MULTI_AGENT',
-            authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
-            authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
-            quota: {
-              plan: usageInfo.plan,
-              dailyLimit: usageInfo.dailyLimit === -1 ? 'unlimited' : usageInfo.dailyLimit,
-              usedToday: usageInfo.usedToday,
-              remaining: usageInfo.remaining,
-            },
-          };
-        }
-      } catch (redisErr: any) {
-        console.warn(`[ChatbotService] Redis answer cache notice: ${redisErr.message}`);
-      }
-    }
 
     let reply = '';
     let references: string[] = [];
     let rewrittenQuery = message;
     let retrievalMethod: string = 'LANGGRAPH_MULTI_AGENT';
+    let measuredPromptTokens = 0;
+    let measuredCompletionTokens = 0;
+    let measuredTotalTokens = 0;
+    let usedModel = 'Qwen/Qwen3.5-4B';
 
     // 6. Primary Execution: Conversational Multi-Agent LangGraph via Python AI Microservice
     try {
@@ -1181,43 +1283,35 @@ ${fullContext}`;
         references = chatAgentResult.references || [];
         rewrittenQuery = chatAgentResult.rewrittenQuery || message;
         retrievalMethod = chatAgentResult.agentOrchestrator || 'LANGGRAPH_MULTI_AGENT';
-        console.log(`[ChatbotService] Handled query via Multi-Agent AI Microservice (Tier: ${userTier}).`);
-
-        // Save the assistant response for every authenticated user.
-        if (pool) {
-          try {
-            await pool
-              .request()
-              .input('sessionId', sql.VarChar, sessionId)
-              .input('role', sql.VarChar, 'assistant')
-              .input('content', sql.NVarChar, reply)
-              .input('contextReferences', sql.NVarChar, JSON.stringify(references))
-              .input('retrievalMethod', sql.VarChar, retrievalMethod)
-              .input('rewrittenQuery', sql.NVarChar, rewrittenQuery)
-              .query(`
-                INSERT INTO \`ChatMessages\` (sessionId, role, content, contextReferences, retrievalMethod, rewrittenQuery, createdAt)
-                VALUES (@sessionId, @role, @content, @contextReferences, @retrievalMethod, @rewrittenQuery, NOW())
-              `);
-
-            await pool
-              .request()
-              .input('id', sql.VarChar, sessionId)
-              .query('UPDATE `ChatSessions` SET updatedAt = NOW() WHERE id = @id');
-          } catch (dbErr: any) {
-            console.warn('[ChatbotService] Failed to save assistant message to MySQL:', dbErr.message);
-          }
-        }
-
-        if (this.redisService && !isPaidUser) {
-          // Cache in Redis for free users
-          this.redisService.set(answerCacheKey, { response: reply, retrievalMethod, references }, 86400).catch(() => { });
-        }
+        usedModel = chatAgentResult.model || usedModel;
+        measuredPromptTokens = chatAgentResult.promptTokens || 0;
+        measuredCompletionTokens = chatAgentResult.completionTokens || 0;
+        measuredTotalTokens = chatAgentResult.totalTokens || 0;
+        console.log(`[ChatbotService] Handled query via Multi-Agent AI Microservice (Tier: ${userTier}, Tokens: ${measuredTotalTokens}).`);
       }
     } catch (aiErr: any) {
       console.warn('[ChatbotService] Multi-Agent chat service notice:', aiErr.message);
     }
 
-    // 7. Fallback to standard RAG if chat endpoint did not return
+    // 7. Secondary Execution: Direct Cloudflare Tunnel to remote vLLM model (Colab)
+    if (!reply) {
+      try {
+        const tunnelResult = await this.callDirectTunnelVllm(message, conversationHistory);
+        if (tunnelResult && tunnelResult.answer) {
+          reply = tunnelResult.answer;
+          usedModel = tunnelResult.model || usedModel;
+          retrievalMethod = 'REMOTE_VLLM_TUNNEL';
+          measuredPromptTokens = tunnelResult.promptTokens || 0;
+          measuredCompletionTokens = tunnelResult.completionTokens || 0;
+          measuredTotalTokens = tunnelResult.totalTokens || 0;
+          console.log(`[ChatbotService] Handled query via Direct Cloudflare Tunnel (vLLM Qwen 3.5-4B, Tokens: ${measuredTotalTokens}).`);
+        }
+      } catch (err: any) {
+        console.warn('[ChatbotService] Direct Tunnel fallback notice:', err.message);
+      }
+    }
+
+    // 8. Fallback to standard RAG if needed
     if (!reply) {
       try {
         const ragResult = await this.callAiServiceRag(message);
@@ -1225,64 +1319,67 @@ ${fullContext}`;
           reply = ragResult.answer;
           references = ragResult.references || [];
           retrievalMethod = 'HYBRID_GRAPHRAG';
+          usedModel = ragResult.model || usedModel;
         }
       } catch (err: any) {
         console.warn('[ChatbotService] Standard RAG fallback notice:', err.message);
       }
     }
 
-    // 8. In-Process Node.js Fallback if Python AI Microservice is offline
+    // 9. In-Process Node.js Fallback if AI Microservice is offline
     if (!reply) {
-      // ============================================================
-      // BACKUP: GEMINI DIRECT REST API CALL (COMMENTED OUT TO PREVENT CALLING)
-      // ============================================================
-      /*
-      const geminiKey =
-        process.env.GEMINI_API_KEY ||
-        process.env.GOOGLE_API_KEY ||
-        apiKeys?.gemini;
-
-      if (geminiKey && geminiKey !== 'mock_gemini_api_key_value_from_credential_json') {
-        try {
-          let fullContext = '';
-          try {
-            const hybridPromise = this.retrieveRelevantContextHybrid(message);
-            const timeoutPromise = new Promise<string>((_, reject) =>
-              setTimeout(() => reject(new Error('Hybrid search timed out')), 3500),
-            );
-
-            fullContext = await Promise.race([hybridPromise, timeoutPromise]);
-            if (fullContext && fullContext.trim().length > 0) {
-              retrievalMethod = 'HYBRID_GRAPHRAG';
-            }
-          } catch {
-            // Fallback to MySQL DB
-          }
-
-          if (!fullContext || fullContext.trim().length === 0) {
-            try {
-              fullContext = await this.retrieveRelevantContextFromDb(message);
-              if (fullContext && fullContext.trim().length > 0) {
-                retrievalMethod = 'MYSQL_DATABASE';
-              }
-            } catch {
-              // Fallback to JSON
-            }
-          }
-
-          if (!fullContext || fullContext.trim().length === 0) {
-            fullContext = this.retrieveRelevantContext(message);
-            retrievalMethod = 'JSON_FALLBACK';
-          }
-
-          reply = await this.callGeminiApi(message, fullContext, geminiKey);
-        } catch (err: any) {
-          reply = `[Lỗi Lõi AI]: Không thể xử lý phản hồi từ Gemini. Chi tiết: ${err.message}`;
-        }
-      }
-      */
       reply =
-        '[Phản hồi hệ thống]: Dịch vụ AI Microservice cục bộ (Local Qwen Model) đang trong quá trình nạp hoặc bận. Vui lòng thử lại sau giây lát.';
+        '[Phản hồi hệ thống]: Dịch vụ AI Microservice (Mô hình Qwen 3.5-4B) đang kết nối hoặc bận. Vui lòng thử lại sau giây lát.';
+    }
+
+    // 10. Measure and record Token Usage
+    if (!measuredTotalTokens) {
+      measuredPromptTokens = Math.max(1, Math.ceil(message.length / 3.5));
+      measuredCompletionTokens = Math.max(1, Math.ceil((reply || '').length / 3.5));
+      measuredTotalTokens = measuredPromptTokens + measuredCompletionTokens;
+    }
+
+    const tokenRecord = await this.subscriptionService.recordTokenUsage(userId, {
+      promptTokens: measuredPromptTokens,
+      completionTokens: measuredCompletionTokens,
+      totalTokens: measuredTotalTokens,
+      sessionId,
+      model: usedModel,
+      userQuestion: message,
+      isAdmin,
+    });
+
+    let outOfTokens = false;
+    // Condition: If user had tokens >= minTokenAsk, but question consumed more than remaining or dropped balance < minTokenAsk:
+    // Still return the full AI answer and append the notice!
+    if (!isAdmin && tokenRecord.isOutOfTokens) {
+      outOfTokens = true;
+      reply += `\n\n---\n> ⚠️ **Thông báo:** User đã hết token, vui lòng nâng cấp thêm hoặc chờ reset limit. (Câu hỏi này đã tiêu tốn **${tokenRecord.tokensUsed.toLocaleString('vi-VN')}** token; số dư tài khoản hiện tại còn **${tokenRecord.tokensAfter.toLocaleString('vi-VN')}** token, không đủ mức tối thiểu **${allowance.minTokenAsk}** token để tiếp tục hỏi).`;
+    }
+
+    // Save assistant response to MySQL
+    if (pool) {
+      try {
+        await pool
+          .request()
+          .input('sessionId', sql.VarChar, sessionId)
+          .input('role', sql.VarChar, 'assistant')
+          .input('content', sql.NVarChar, reply)
+          .input('contextReferences', sql.NVarChar, JSON.stringify(references))
+          .input('retrievalMethod', sql.VarChar, retrievalMethod)
+          .input('rewrittenQuery', sql.NVarChar, rewrittenQuery)
+          .query(`
+            INSERT INTO \`ChatMessages\` (sessionId, role, content, contextReferences, retrievalMethod, rewrittenQuery, createdAt)
+            VALUES (@sessionId, @role, @content, @contextReferences, @retrievalMethod, @rewrittenQuery, NOW())
+          `);
+
+        await pool
+          .request()
+          .input('id', sql.VarChar, sessionId)
+          .query('UPDATE `ChatSessions` SET updatedAt = NOW() WHERE id = @id');
+      } catch (dbErr: any) {
+        console.warn('[ChatbotService] Failed to save assistant message to MySQL:', dbErr.message);
+      }
     }
 
     return {
@@ -1295,11 +1392,20 @@ ${fullContext}`;
       retrievalMethod,
       authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
       authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
+      outOfTokens,
+      tokenUsage: {
+        promptTokens: measuredPromptTokens,
+        completionTokens: measuredCompletionTokens,
+        totalTokens: measuredTotalTokens,
+        tokensBefore: tokenRecord.tokensBefore,
+        tokensAfter: tokenRecord.tokensAfter,
+      },
       quota: {
-        plan: usageInfo.plan,
-        dailyLimit: usageInfo.dailyLimit === -1 ? 'unlimited' : usageInfo.dailyLimit,
-        usedToday: usageInfo.usedToday,
-        remaining: usageInfo.remaining,
+        plan: allowance.plan,
+        balance: isAdmin ? 'unlimited' : tokenRecord.tokensAfter,
+        tokensUsed: tokenRecord.tokensUsed,
+        minTokenAsk: allowance.minTokenAsk,
+        isOutOfTokens: outOfTokens,
       },
     };
   }

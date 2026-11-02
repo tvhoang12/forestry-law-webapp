@@ -3,6 +3,9 @@ import {
   Get,
   Put,
   Post,
+  Delete,
+  Param,
+  ParseIntPipe,
   Body,
   Req,
   UseGuards,
@@ -159,6 +162,130 @@ export class UserInfoController {
         fileName: file.filename,
       },
     };
+  }
+
+  // ============================================================
+  // SAVED NEWS & NEWS HISTORY ENDPOINTS
+  // ============================================================
+
+  @Get('saved-news')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy danh sách bài viết tin tức đã lưu của người dùng từ database' })
+  getSavedNews(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.getSavedNews(req.user!.id);
+  }
+
+  @Post('saved-news/:newsId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lưu bài viết tin tức vào database' })
+  saveNews(@Req() req: AuthenticatedRequest, @Param('newsId', ParseIntPipe) newsId: number) {
+    return this.userInfoService.saveNews(req.user!.id, newsId);
+  }
+
+  @Delete('saved-news/:newsId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Bỏ lưu bài viết tin tức khỏi database' })
+  unsaveNews(@Req() req: AuthenticatedRequest, @Param('newsId', ParseIntPipe) newsId: number) {
+    return this.userInfoService.unsaveNews(req.user!.id, newsId);
+  }
+
+  @Get('news-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy lịch sử xem bài viết tin tức của người dùng từ database' })
+  getNewsHistory(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.getNewsHistory(req.user!.id);
+  }
+
+  @Post('news-history/:newsId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Ghi nhận lịch sử xem bài viết vào database' })
+  recordNewsHistory(@Req() req: AuthenticatedRequest, @Param('newsId', ParseIntPipe) newsId: number) {
+    return this.userInfoService.recordNewsHistory(req.user!.id, newsId);
+  }
+
+  @Delete('news-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xóa toàn bộ lịch sử xem bài viết của người dùng trong database' })
+  clearNewsHistory(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.clearNewsHistory(req.user!.id);
+  }
+
+  // ============================================================
+  // SAVED DOCUMENTS & DOCUMENT HISTORY ENDPOINTS
+  // ============================================================
+
+  @Get('saved-documents')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy danh sách văn bản pháp luật đã lưu của người dùng từ database' })
+  getSavedDocuments(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.getSavedDocuments(req.user!.id);
+  }
+
+  @Post('saved-documents/:documentId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lưu văn bản pháp luật vào database' })
+  saveDocument(@Req() req: AuthenticatedRequest, @Param('documentId', ParseIntPipe) documentId: number) {
+    return this.userInfoService.saveDocument(req.user!.id, documentId);
+  }
+
+  @Delete('saved-documents/:documentId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Bỏ lưu văn bản pháp luật khỏi database' })
+  unsaveDocument(@Req() req: AuthenticatedRequest, @Param('documentId', ParseIntPipe) documentId: number) {
+    return this.userInfoService.unsaveDocument(req.user!.id, documentId);
+  }
+
+  @Get('document-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy lịch sử xem văn bản pháp luật của người dùng từ database' })
+  getDocumentHistory(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.getDocumentHistory(req.user!.id);
+  }
+
+  @Post('document-history/:documentId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Ghi nhận lịch sử xem văn bản vào database' })
+  recordDocumentHistory(@Req() req: AuthenticatedRequest, @Param('documentId', ParseIntPipe) documentId: number) {
+    return this.userInfoService.recordDocumentHistory(req.user!.id, documentId);
+  }
+
+  @Delete('document-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xóa toàn bộ lịch sử xem văn bản của người dùng trong database' })
+  clearDocumentHistory(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.clearDocumentHistory(req.user!.id);
+  }
+
+  // ============================================================
+  // USER APPOINTMENTS ENDPOINTS
+  // ============================================================
+
+  @Get('appointments')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy danh sách lịch hẹn tư vấn của người dùng từ database' })
+  getUserAppointments(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.getUserAppointments(req.user!.id);
+  }
+
+  @Delete('appointments/:id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Hủy lịch hẹn tư vấn trong database' })
+  cancelUserAppointment(@Req() req: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
+    return this.userInfoService.cancelUserAppointment(req.user!.id, id);
   }
 }
 

@@ -5,15 +5,21 @@ import {
   upgradePlan,
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
+import {
+  STORAGE_KEYS,
+  getUserItem,
+  getCurrentUserId,
+} from "../../../utils/userStorage";
 export default function Account() {
   const [user, setUser] = useState(
     JSON.parse(localStorage.getItem("user") || "null"),
   );
+  const currentUserId = user?.id ?? getCurrentUserId();
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [form, setForm] = useState({});
-  const [savedDocs] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-saved-docs") || "[]"); } catch { return []; } });
-  const [chatCount] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-ai-chats-v2") || "[]").length; } catch { return 0; } });
+  const [savedDocs] = useState(() => getUserItem(STORAGE_KEYS.SAVED_DOCS, currentUserId, []));
+  const [chatCount] = useState(() => getUserItem(STORAGE_KEYS.AI_CHATS, currentUserId, []).length);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -127,52 +133,67 @@ export default function Account() {
             {plan && (
               <>
                 <p>
-                  Đã sử dụng: <b>{plan.usageToday?.used}</b> /{" "}
-                  {plan.usageToday?.dailyLimit}
+                  Số dư Token: <b>{Number(plan.tokenBalance ?? plan.subscription?.tokenBalance ?? 10000).toLocaleString('vi-VN')} Tokens</b>
                 </p>
-                <div className="usage">
-                  <span
-                    style={{
-                      width:
-                        plan.usageToday?.dailyLimit === "Không giới hạn"
-                          ? "20%"
-                          : `${Math.min(100, (Number(plan.usageToday?.used || 0) / Math.max(1, Number(plan.usageToday?.dailyLimit || 1))) * 100)}%`,
-                    }}
-                  />
+                <p>
+                  Tổng đã dùng: <b>{Number(plan.totalTokensUsed ?? plan.subscription?.totalTokensUsed ?? 0).toLocaleString('vi-VN')} Tokens</b>
+                </p>
+                <div style={{ margin: "12px 0" }}>
+                  <small style={{ color: "#64748b" }}>
+                    Chặn dưới mỗi câu hỏi: <strong>{plan.minTokenAsk ?? plan.subscription?.minTokenAsk ?? 50} tokens/câu</strong>
+                  </small>
                 </div>
-                <small>Còn lại: {plan.usageToday?.remaining}</small>
+                {plan.canProposeContent && (
+                  <div style={{ background: "#e0f2fe", color: "#0369a1", padding: "6px 10px", borderRadius: "8px", fontSize: "12px", fontWeight: "700", marginTop: "10px" }}>
+                    ⭐ ĐƯỢC ĐỀ XUẤT BÀI BÁO & TÀI LIỆU
+                  </div>
+                )}
+                <div style={{ marginTop: "16px" }}>
+                  <Link to="/pricing" className="btn btn-primary full" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+                    Nâng cấp gói cước mới
+                  </Link>
+                </div>
               </>
             )}
           </div>
         </div>
         <section className="plans">
-          <div className="section-head">
+          <div className="section-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
               <span className="eyebrow dark">NÂNG CẤP</span>
-              <h2>Các gói AI</h2>
+              <h2>Các gói AI & Token</h2>
             </div>
+            <Link to="/pricing" className="btn btn-secondary" style={{ textDecoration: "none" }}>
+              Xem bảng giá chi tiết →
+            </Link>
           </div>
           <div className="plan-grid">
-            {plans.map((p) => (
-              <div
-                className={`price-card ${p.plan === current ? "current" : ""}`}
-                key={p.plan}
-              >
-                <span>{p.plan === current ? "ĐANG SỬ DỤNG" : "GÓI AI"}</span>
-                <h3>{p.plan}</h3>
-                <strong>
-                  {p.price === 0 ? "Miễn phí" : `$${p.price}/tháng`}
-                </strong>
-                <p>{p.description}</p>
-                <button
-                  disabled={p.plan === current}
-                  className="btn btn-primary full"
-                  onClick={() => upgrade(p.plan)}
+            {plans.map((p) => {
+              const pCode = p.code || p.plan;
+              const pPrice = Number(p.price || 0);
+              const formattedP = pPrice === 0 ? "Miễn phí" : `${pPrice.toLocaleString('vi-VN')} đ/tháng`;
+              return (
+                <div
+                  className={`price-card ${pCode === current ? "current" : ""}`}
+                  key={pCode}
                 >
-                  {p.plan === current ? "Gói hiện tại" : "Chọn gói này"}
-                </button>
-              </div>
-            ))}
+                  <span>{pCode === current ? "ĐANG SỬ DỤNG" : "GÓI AI"}</span>
+                  <h3>{p.name || pCode}</h3>
+                  <strong>{formattedP}</strong>
+                  <div style={{ fontSize: "13px", color: "#0284c7", fontWeight: "700", margin: "6px 0" }}>
+                    +{Number(p.tokenQuota || 10000).toLocaleString('vi-VN')} Tokens
+                  </div>
+                  <p>{p.description}</p>
+                  <button
+                    disabled={pCode === current}
+                    className="btn btn-primary full"
+                    onClick={() => upgrade(pCode)}
+                  >
+                    {pCode === current ? "Gói hiện tại" : "Chọn gói này"}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>

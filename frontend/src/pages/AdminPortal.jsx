@@ -1,8 +1,6 @@
-import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useMemo, useState } from "react";
-import AdminSidebar from "../components/AdminSidebar";
-import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import { getNews } from "../features/news/api/newsApi";
 import { getUsers } from "../features/user/api/userApi";
 import { getSystemHealth } from "../services/appApi";
@@ -65,7 +63,6 @@ function getUser() {
 }
 
 export default function AdminPortal() {
-  const navigate = useNavigate();
   const [news, setNews] = useState([]);
   const [users, setUsers] = useState([]);
   const [visits, setVisits] = useState(readVisits());
@@ -97,12 +94,7 @@ export default function AdminPortal() {
   const areaPath = points.length ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} 228 L ${points[0].x.toFixed(1)} 228 Z` : "";
   const visibleLabels = chart.length <= 8 ? chart : chart.filter((_, i) => i % Math.ceil(chart.length / 7) === 0 || i === chart.length - 1);
 
-  const logout = async () => {
-    try { await signout(); } catch { /* Clear the local session even if the API is unavailable. */ }
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/admin/login", { replace: true });
-  };
+
 
   return (
     <div className="admin-portal admin-dashboard-page">

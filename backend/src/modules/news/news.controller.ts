@@ -3,10 +3,12 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -26,10 +28,12 @@ import { diskStorage } from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
+import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 import { NewsService } from './news.service';
 import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
 import { BulkCreateNewsDto } from './dto/bulk-create-news.dto';
+import { ReviewProposalDto } from '../../common/dto/review-proposal.dto';
 
 @ApiTags('News')
 @Controller('news')
@@ -37,7 +41,7 @@ export class NewsController {
   constructor(private readonly newsService: NewsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách tin tức (hỗ trợ tìm kiếm, phân trang)' })
+  @ApiOperation({ summary: 'Lấy danh sách tin tức đã duyệt (hỗ trợ tìm kiếm, phân trang)' })
   @ApiQuery({ name: 'search', required: false, description: 'Từ khóa tìm kiếm tiêu đề hoặc nội dung' })
   @ApiQuery({ name: 'limit', required: false, description: 'Số lượng bản ghi trên một trang (mặc định 50)' })
   @ApiQuery({ name: 'page', required: false, description: 'Số thứ tự trang (bắt đầu từ 1)' })
@@ -48,6 +52,53 @@ export class NewsController {
     @Query('page') page?: number,
   ) {
     return this.newsService.findAll(search, limit, page);
+  }
+
+  @Post('propose')
+  @UseGuards(UserAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Đề xuất bài viết tin tức (Dành riêng cho gói Pro và Max trở lên)' })
+  @ApiResponse({ status: 201, description: 'Đề xuất thành công, chờ Admin phê duyệt' })
+  @ApiResponse({ status: 403, description: 'Gói cước không đủ điều kiện (yêu cầu gói Pro trở lên)' })
+  proposeNews(@Body() dto: CreateNewsDto, @Req() req: any) {
+    const userId = req.user?.id || 1;
+    const username = req.user?.username || 'Thành viên';
+    return this.newsService.propose(dto, userId, username);
+  }
+
+  @Get('my-proposals')
+  @UseGuards(UserAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xem các bài viết tin tức tôi đã đề xuất và trạng thái phê duyệt' })
+  getMyProposals(@Req() req: any) {
+    const userId = req.user?.id || 1;
+    return this.newsService.getMyProposals(userId);
+  }
+
+  @Get('admin/proposals')
+  @UseGuards(AdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Danh sách bài viết tin tức chờ duyệt hoặc đã duyệt (Dành cho Admin)' })
+  @ApiQuery({ name: 'status', required: false, enum: ['pending', 'approved', 'rejected', 'all'] })
+  findAdminProposals(
+    @Query('status') status?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.newsService.findProposals(status || 'pending', page, limit);
+  }
+
+  @Patch('admin/proposals/:id/review')
+  @UseGuards(AdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Xét duyệt bài viết tin tức đề xuất (Duyệt hoặc Từ chối)' })
+  reviewProposal(
+    @Param('id') id: string,
+    @Body() dto: ReviewProposalDto,
+    @Req() req: any,
+  ) {
+    const adminId = req.user?.id || 1;
+    return this.newsService.reviewProposal(id, adminId, dto.action, dto.reviewNote);
   }
 
   @Get(':id')

@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from "react";
-import AdminSidebar from "../components/AdminSidebar";
-import { Link, useNavigate } from "react-router-dom";
-import Icon from "../components/Icon";
-import { createDocument, deleteDocument, getDocuments, updateDocument } from "../features/documents/api/documentsApi";
-import { signout } from "../features/auth/api/authApi";
+import AdminSidebar from "../components/admin/AdminSidebar";
+import { createDocument, deleteDocument, getDocuments, unwrapDocuments, updateDocument } from "../features/documents/api/documentsApi";
 
 const emptyDocument = { title: "", description: "", fileUrl: "", fileType: "pdf" };
-const list = (response) => (Array.isArray(response) ? response : response?.data || response?.items || []);
 
 function getUser() {
   try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
 }
 
 export default function AdminDocuments() {
-  const navigate = useNavigate();
   const [documents, setDocuments] = useState([]);
   const [form, setForm] = useState(emptyDocument);
   const [editing, setEditing] = useState(null);
@@ -22,17 +17,12 @@ export default function AdminDocuments() {
   const me = getUser();
 
   const load = async () => {
-    try { setDocuments(list(await getDocuments())); } catch (requestError) { setError(requestError.message); }
+    try { setDocuments(unwrapDocuments(await getDocuments())); } catch (requestError) { setError(requestError.message); }
   };
   useEffect(() => { load(); }, []);
 
   const reset = () => { setForm(emptyDocument); setEditing(null); };
-  const logout = async () => {
-    try { await signout(); } catch {}
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/admin/login", { replace: true });
-  };
+
   const submit = async (event) => {
     event.preventDefault(); setMessage(""); setError("");
     try {
@@ -53,7 +43,7 @@ export default function AdminDocuments() {
   return <div className="admin-portal">
     <AdminSidebar />
     <main className="admin-main">
-      <div className="admin-topbar"><div><span className="eyebrow dark">LEGAL DOCUMENTS</span><h1>Quản lý văn bản</h1><p>Thêm, chỉnh sửa hoặc xóa tài liệu pháp luật trong kho dữ liệu.</p></div><div className="admin-profile"><Icon name="user" size={18} /> {me?.username}</div></div>
+      <div className="admin-topbar"><div><span className="eyebrow dark">LEGAL DOCUMENTS</span><h1>Quản lý tài liệu</h1><p>Thêm, chỉnh sửa hoặc xóa tài liệu pháp luật trong kho dữ liệu.</p></div><div className="admin-profile">{me?.username || "Admin"}</div></div>
       {(message || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || message}</div>}
       <div className="admin-management-grid">
         <form className="form-card" onSubmit={submit}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa văn bản" : "Thêm văn bản"}</h2>

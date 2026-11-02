@@ -234,7 +234,7 @@ export default function VerifyCode() {
                   autoFocus
                   autoComplete="one-time-code"
                   maxLength={12}
-                  placeholder="778966"
+                  placeholder="verify code"
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   className="forestry-field-input forestry-password-input"

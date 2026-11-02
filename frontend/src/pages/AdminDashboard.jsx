@@ -1,5 +1,6 @@
 import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useState } from "react";
+import AdminSidebar from "../components/AdminSidebar";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import TipTapEditor from "../components/TipTapEditor";
@@ -119,17 +120,7 @@ export default function AdminDashboard({ mode = "news" }) {
 
   return (
     <div className="admin-portal">
-      <aside className="admin-sidebar">
-        <div className="admin-side-brand"><span className="admin-side-mark"><Icon name="scale" size={23} /></span><span><b>LÂM LUẬT</b><small>ADMIN CENTER</small></span></div>
-        <div className="admin-side-label">QUẢN LÝ</div>
-        {me?.role === "admin" && <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>}
-        <Link className={`admin-side-link ${!isAccounts ? "active" : ""}`} to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
-        {me?.role === "admin" && <Link className={`admin-side-link ${isAccounts ? "active" : ""}`} to="/admin/accounts"><Icon name="user" size={17} /> Tài khoản</Link>}
-        {me?.role === "admin" && <Link className="admin-side-link" to="/admin/api-keys"><Icon name="key" size={17} /> Quản lý API key</Link>}
-        <div className="admin-side-label">TÀI KHOẢN</div>
-        <div className="admin-side-user"><Icon name="shield" size={16} /><div><b>{me?.role === "admin" ? "Admin" : "Luật sư"}</b><small>{me?.username}</small></div></div>
-        <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={17} /> Đăng xuất</button>
-      </aside>
+      <AdminSidebar />
 
       <main className="admin-main">
         <div className="admin-topbar">

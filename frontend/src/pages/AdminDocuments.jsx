@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import AdminSidebar from "../components/AdminSidebar";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { createDocument, deleteDocument, getDocuments, updateDocument } from "../features/documents/api/documentsApi";
@@ -50,16 +51,7 @@ export default function AdminDocuments() {
   };
 
   return <div className="admin-portal">
-    <aside className="admin-sidebar">
-      <div className="admin-side-brand"><span className="admin-side-mark"><Icon name="scale" size={23} /></span><span><b>LÂM LUẬT</b><small>ADMIN CENTER</small></span></div>
-      <div className="admin-side-label">QUẢN LÝ</div>
-      <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>
-      <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
-      <Link className="admin-side-link active" to="/admin/documents"><Icon name="document" size={17} /> Văn bản pháp luật</Link>
-      <div className="admin-side-label">TÀI KHOẢN</div>
-      <div className="admin-side-user"><Icon name="shield" size={16} /><div><b>Admin</b><small>{me?.username}</small></div></div>
-      <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={17} /> Đăng xuất</button>
-    </aside>
+    <AdminSidebar />
     <main className="admin-main">
       <div className="admin-topbar"><div><span className="eyebrow dark">LEGAL DOCUMENTS</span><h1>Quản lý văn bản</h1><p>Thêm, chỉnh sửa hoặc xóa tài liệu pháp luật trong kho dữ liệu.</p></div><div className="admin-profile"><Icon name="user" size={18} /> {me?.username}</div></div>
       {(message || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || message}</div>}

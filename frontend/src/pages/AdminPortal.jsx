@@ -1,5 +1,6 @@
 import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useMemo, useState } from "react";
+import AdminSidebar from "../components/AdminSidebar";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { getNews } from "../features/news/api/newsApi";
@@ -105,26 +106,7 @@ export default function AdminPortal() {
 
   return (
     <div className="admin-portal admin-dashboard-page">
-      <aside className="admin-sidebar">
-        <div className="admin-side-brand">
-          <span className="admin-side-mark"><Icon name="scale" size={25} /></span>
-          <span><b>LÂM LUẬT</b><small>ADMIN CENTER</small></span>
-        </div>
-
-        <div className="admin-side-user admin-side-user-top">
-          <span className="admin-avatar"><Icon name="user" size={21} /></span>
-          <div><small>Xin chào,</small><b>{me?.username || "Admin"}</b><em>Quản trị viên</em></div>
-        </div>
-
-        <div className="admin-side-label">QUẢN LÝ</div>
-        <Link className="admin-side-link active" to="/admin"><Icon name="home" size={18} /> <span>Tổng quan</span></Link>
-        <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={18} /> <span>Quản lý bài báo</span><Icon name="chevron" size={14} /></Link>
-        <Link className="admin-side-link" to="/admin/accounts"><Icon name="user" size={18} /> <span>Tài khoản</span><Icon name="chevron" size={14} /></Link>
-        <Link className="admin-side-link" to="/admin/api-keys"><Icon name="key" size={18} /> <span>Quản lý API key</span><Icon name="chevron" size={14} /></Link>
-
-        <div className="admin-sidebar-spacer" />
-        <button className="admin-side-link admin-logout" onClick={logout}><Icon name="logout" size={19} /> <span>Đăng xuất</span></button>
-      </aside>
+      <AdminSidebar />
 
       <main className="admin-main">
         <header className="admin-topbar admin-dashboard-topbar">

@@ -1,5 +1,6 @@
 import { signout } from "../features/auth/api/authApi";
 import React, { useEffect, useMemo, useState } from "react";
+import AdminSidebar from "../components/AdminSidebar";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "../components/Icon";
 import { generateApiKey, getDeveloperApiKeys, revokeApiKey, deleteApiKey, getApiKeyLogs } from "../features/user/api/apiKeysApi";
@@ -67,16 +68,7 @@ export default function AdminApiKeys() {
   };
 
   return <div className="admin-portal">
-    <aside className="admin-sidebar">
-      <div className="admin-side-brand"><span className="admin-side-mark"><Icon name="scale" size={23} /></span><span><b>LÂM LUẬT</b><small>ADMIN CENTER</small></span></div>
-      <div className="admin-side-label">QUẢN LÝ</div>
-      <Link className="admin-side-link" to="/admin"><Icon name="home" size={17} /> Tổng quan</Link>
-      <Link className="admin-side-link" to="/admin/news"><Icon name="newspaper" size={17} /> Quản lý bài báo</Link>
-      <Link className="admin-side-link" to="/admin/accounts"><Icon name="user" size={17} /> Tài khoản</Link>
-      <Link className="admin-side-link active" to="/admin/api-keys"><Icon name="key" size={17} /> Quản lý API key</Link>
-      <div className="admin-sidebar-spacer" />
-      <button className="admin-side-link admin-logout" onClick={async () => { try { await signout(); } catch {} localStorage.removeItem("token"); localStorage.removeItem("user"); navigate("/admin/login", { replace: true }); }}><Icon name="logout" size={17} /> Đăng xuất</button>
-    </aside>
+    <AdminSidebar />
     <main className="admin-main">
       <header className="admin-topbar"><div><span className="eyebrow dark">DEVELOPER API</span><h1>Quản lý API key</h1><p>Tạo, xem, thu hồi key và kiểm tra nhật ký sử dụng theo API backend hiện có.</p></div><button className="btn btn-secondary" onClick={load} disabled={loading}>{loading ? "Đang tải…" : "Làm mới"}</button></header>
       {error && <div className="alert error">{error}</div>}{message && <div className="alert success">{message}</div>}

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { signin } from "../api/authApi";
-import clearUserData from "../../../utils/clearUserData";
 import SocialLoginButtons from "../components/SocialLoginButtons";
 import Icon from "../../../components/Icon";
 import loginSecurityImg from "../../../assets/login-security-3d.jpg";
@@ -45,9 +44,6 @@ export default function Login() {
         throw new Error(
           "API đăng nhập không trả về token. Kiểm tra response của endpoint /api/user/login."
         );
-
-      // Xóa dữ liệu của phiên đăng nhập cũ trước khi lưu phiên mới
-      clearUserData();
 
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));

@@ -36,9 +36,3 @@ export const uploadNewsImage = (imageFile) => {
 };
 
 export const createNewsWithPdf = (payload, pdfFile) => createNewsWithFiles(payload, { pdfFile });
-
-export const proposeNews = (payload) => api.post("/news/propose", payload);
-export const getMyNewsProposals = () => api.get("/news/my-proposals");
-export const getAdminNewsProposals = (params) => api.get(`/news/admin/proposals${queryString(params)}`);
-export const reviewNewsProposal = (id, payload) =>
-  api.patch(`/news/admin/proposals/${encodeURIComponent(id)}/review`, payload);

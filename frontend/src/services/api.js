@@ -3,8 +3,6 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
   "",
 );
 
-import clearUserData from "../utils/clearUserData";
-
 function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("user") || "null");
@@ -44,7 +42,8 @@ async function request(path, options = {}) {
       path !== "/user/login" &&
       path !== "/auth/signin"
     ) {
-      clearUserData();
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
     }
     const nested =
       data?.error?.message ||

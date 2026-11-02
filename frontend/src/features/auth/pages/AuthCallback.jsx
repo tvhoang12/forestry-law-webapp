@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import clearUserData from "../../../utils/clearUserData";
 
 export default function AuthCallback() {
   const [params] = useSearchParams();
@@ -21,9 +20,6 @@ export default function AuthCallback() {
 
     if (token) {
       try {
-        // Xóa dữ liệu của phiên đăng nhập cũ trước khi lưu phiên mới (OAuth)
-        clearUserData();
-
         localStorage.setItem("token", token);
         if (rawUser) {
           try {

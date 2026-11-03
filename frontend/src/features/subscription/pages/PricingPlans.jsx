@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Icon from "../../../components/Icon";
 import { getPlans, getMyPlan, upgradePlan, getMyOrders, createCheckout } from "../api/subscriptionApi";
 import PaymentModal from "../components/PaymentModal";
 import "./PricingPlans.css";
@@ -314,7 +313,6 @@ export default function PricingPlans() {
         {/* Payment & Security Notice */}
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
-            <Icon name="shield" size={18} style={{ color: "#245c43" }} />
             <span>Chính sách sử dụng gói cước & Hạn mức Token mỗi ngày</span>
           </div>
           <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>

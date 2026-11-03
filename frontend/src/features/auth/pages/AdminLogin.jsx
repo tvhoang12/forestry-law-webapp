@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import Icon from "../../../components/Icon";
 import { signin, signout } from "../api/authApi";
 
 const DEMO_ACCOUNTS = [
@@ -55,7 +54,6 @@ export default function AdminLogin() {
     <div className="admin-login-page">
       <div className="admin-login-shell">
         <div className="admin-login-card">
-          <div className="admin-login-mark"><Icon name="scale" size={30} /></div>
           <span className="eyebrow dark">ADMINISTRATION</span>
           <h1>Đăng nhập quản trị</h1>
           <p className="muted">Khu vực riêng cho tài khoản nội bộ của Lâm Luật.</p>

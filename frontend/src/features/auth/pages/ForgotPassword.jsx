@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forgotPassword } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
-import Icon from "../../../components/Icon";
 import forgotPasswordVisualImg from "../../../assets/forgot-password-3d.jpg";
 
 export default function ForgotPassword() {
@@ -55,9 +54,6 @@ export default function ForgotPassword() {
               className="forestry-brand-logo"
               title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
             >
-              <span className="forestry-brand-mark">
-                <Icon name="scale" size={24} />
-              </span>
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
                 <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
@@ -67,8 +63,7 @@ export default function ForgotPassword() {
 
           {/* Back to Login link */}
           <Link to="/login" className="forestry-back-link">
-            <Icon name="arrow-left" size={16} />
-            <span>Quay lại đăng nhập</span>
+            <span>← Quay lại đăng nhập</span>
           </Link>
 
           <div className="forestry-title-group">

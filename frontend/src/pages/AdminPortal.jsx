@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import Icon from "../components/Icon";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { getNews } from "../features/news/api/newsApi";
 import { getUsers } from "../features/user/api/userApi";
@@ -107,28 +106,28 @@ export default function AdminPortal() {
             <h1>Bảng điều khiển</h1>
             <p>Cập nhật số liệu và hoạt động của hệ thống theo thời gian thực.</p>
           </div>
-          <div className="admin-profile"><span className="admin-profile-dot"><Icon name="user" size={15} /></span>{me?.username || "admin"}<Icon name="chevron" size={13} /></div>
+          <div className="admin-profile">{me?.username || "admin"}</div>
         </header>
 
         <section className="admin-dashboard-head">
-          <div><span className="admin-section-icon"><Icon name="shield" size={20} /></span><div><h2>Trạng thái backend</h2><p>{healthError ? `Chưa kiểm tra được: ${healthError}` : systemHealth ? "API health đã phản hồi" : "Đang kiểm tra kết nối API…"}</p></div></div>
+          <div><div><h2>Trạng thái backend</h2><p>{healthError ? `Chưa kiểm tra được: ${healthError}` : systemHealth ? "API health đã phản hồi" : "Đang kiểm tra kết nối API…"}</p></div></div>
           <span className="admin-demo-badge">{healthError ? "Chưa xác minh" : systemHealth ? "Đã phản hồi" : "Đang kiểm tra"}</span>
         </section>
         <section className="admin-dashboard-head">
-          <div><span className="admin-section-icon"><Icon name="panel" size={20} /></span><div><h2>Tổng quan hệ thống</h2><p>Cập nhật số liệu theo thời gian thực</p></div></div>
-          <div className="admin-period-control"><Icon name="calendar" size={16} /><span>Tháng này (01/{String(new Date().getMonth() + 1).padStart(2, "0")} - {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()}/{String(new Date().getMonth() + 1).padStart(2, "0")})</span><Icon name="chevron" size={13} /></div>
+          <div><div><h2>Tổng quan hệ thống</h2><p>Cập nhật số liệu theo thời gian thực</p></div></div>
+          <div className="admin-period-control"><span>Tháng này (01/{String(new Date().getMonth() + 1).padStart(2, "0")} - {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()}/{String(new Date().getMonth() + 1).padStart(2, "0")})</span></div>
         </section>
 
         <section className="admin-stats admin-stats-three">
-          <div className="admin-stat-card stat-green"><span className="admin-stat-icon"><Icon name="user" size={21} /></span><div><small>SỐ LƯỢNG NGƯỜI DÙNG</small><strong>{userCount.toLocaleString("vi-VN")}</strong><span>Tổng tài khoản trong hệ thống</span></div><Icon name="user" size={38} /></div>
-          <div className="admin-stat-card stat-blue"><span className="admin-stat-icon"><Icon name="newspaper" size={21} /></span><div><small>TỔNG BÀI BÁO</small><strong>{news.length.toLocaleString("vi-VN")}</strong><span>Nội dung đang có trên cổng tin</span></div><Icon name="newspaper" size={38} /></div>
-          <div className="admin-stat-card stat-purple"><span className="admin-stat-icon"><Icon name="panel" size={21} /></span><div><small>LƯỢT XEM</small><strong>{visits.total.toLocaleString("vi-VN")}</strong><span>Dữ liệu demo phía FE</span></div><Icon name="panel" size={38} /></div>
+          <div className="admin-stat-card stat-green"><div><small>SỐ LƯỢNG NGƯỜI DÙNG</small><strong>{userCount.toLocaleString("vi-VN")}</strong><span>Tổng tài khoản trong hệ thống</span></div></div>
+          <div className="admin-stat-card stat-blue"><div><small>TỔNG BÀI BÁO</small><strong>{news.length.toLocaleString("vi-VN")}</strong><span>Nội dung đang có trên cổng tin</span></div></div>
+          <div className="admin-stat-card stat-purple"><div><small>LƯỢT XEM</small><strong>{visits.total.toLocaleString("vi-VN")}</strong><span>Dữ liệu demo phía FE</span></div></div>
         </section>
 
         <section className="admin-dashboard-grid-main">
           <div className="admin-panel chart-panel">
             <div className="admin-panel-head">
-              <div className="panel-title"><span className="mini-icon"><Icon name="panel" size={16} /></span><div><span className="eyebrow dark">TRAFFIC</span><h2>Lượt xem</h2></div></div>
+              <div className="panel-title"><div><span className="eyebrow dark">TRAFFIC</span><h2>Lượt xem</h2></div></div>
               <div className="traffic-controls"><select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="today">Hôm nay</option><option value="7days">7 ngày</option><option value="month">Tháng này</option></select><span className="admin-demo-badge">{periodLabel}</span></div>
             </div>
             <p className="admin-muted">Thống kê theo khoảng thời gian bạn chọn. “Tháng này” luôn tính từ ngày 01 đến ngày cuối cùng của tháng hiện tại.</p>
@@ -146,7 +145,7 @@ export default function AdminPortal() {
           </div>
 
           <div className="admin-panel bar-panel">
-            <div className="admin-panel-head"><div className="panel-title"><span className="mini-icon"><Icon name="arrow-up" size={16} /></span><div><span className="eyebrow dark">TRAFFIC</span><h2>Lượt xem theo thời gian</h2></div></div></div>
+            <div className="admin-panel-head"><div className="panel-title"><div><span className="eyebrow dark">TRAFFIC</span><h2>Lượt xem theo thời gian</h2></div></div></div>
             <div className="bar-controls"><select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="today">Hôm nay</option><option value="7days">7 ngày</option><option value="month">Tháng này</option></select></div>
             <div className="bar-chart">
               {chart.map((item, i) => <div className="bar-col" key={item.key}><span style={{ opacity: item.value ? 1 : 0 }}>{item.value}</span><i style={{ height: `${Math.max((item.value / max) * 100, item.value ? 8 : 2)}%` }} /><small>{chart.length <= 10 || i % Math.ceil(chart.length / 6) === 0 ? item.label : ""}</small></div>)}
@@ -156,7 +155,7 @@ export default function AdminPortal() {
 
         <section className="admin-dashboard-grid-bottom">
           <div className="admin-panel distribution-panel">
-            <div className="admin-panel-head"><div className="panel-title"><span className="mini-icon"><Icon name="user" size={16} /></span><div><span className="eyebrow dark">NGƯỜI DÙNG</span><h2>Phân bố người dùng</h2></div></div></div>
+            <div className="admin-panel-head"><div className="panel-title"><div><span className="eyebrow dark">NGƯỜI DÙNG</span><h2>Phân bố người dùng</h2></div></div></div>
             <div className="donut-area">
               <div className="donut" style={{ "--customer": `${customerCount}`, "--lawyer": `${lawyerCount}`, "--admin": `${adminCount}`, "--total": `${Math.max(userCount, 1)}` }}><div><strong>{userCount.toLocaleString("vi-VN")}</strong><span>người dùng</span></div></div>
               <div className="donut-legend">
@@ -168,7 +167,7 @@ export default function AdminPortal() {
           </div>
 
           <div className="admin-panel activity-panel">
-            <div className="admin-panel-head"><div className="panel-title"><span className="mini-icon"><Icon name="clock" size={16} /></span><div><span className="eyebrow dark">HOẠT ĐỘNG</span><h2>Hoạt động gần đây</h2></div></div></div>
+            <div className="admin-panel-head"><div className="panel-title"><div><span className="eyebrow dark">HOẠT ĐỘNG</span><h2>Hoạt động gần đây</h2></div></div></div>
             <div className="activity-table">
               <div className="activity-row activity-head"><span>Thời gian</span><span>Hành động</span><span>Tài khoản</span><span>Chi tiết</span></div>
               <div className="activity-row"><span>Hôm nay</span><span>Đăng nhập</span><b className="activity-pill admin-pill">admin</b><span>Đăng nhập thành công</span></div>

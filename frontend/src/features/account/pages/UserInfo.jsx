@@ -9,7 +9,6 @@ import {
 } from "../api/userInfoApi";
 import { signout } from "../../auth/api/authApi";
 import { getNews } from "../../news/api/newsApi";
-import Icon from "../../../components/Icon";
 import "./UserInfo.css";
 
 const AVATAR_KEY = "lamluat_user_avatar";
@@ -348,27 +347,25 @@ export default function UserInfo() {
         <div className="user-info-card">
           <div className="user-info-profile">
             <div className="user-info-avatar">
-              {avatar ? <img src={avatar} alt="Ảnh đại diện" /> : initials || <Icon name="user" size={30} />}
+              {avatar ? <img src={avatar} alt="Ảnh đại diện" /> : initials || "U"}
             </div>
             <div className="user-info-identity">
               <h2>{displayName}</h2>
-              <p>
-                <Icon name="user" size={15} /> @{user.username || "user"}
-              </p>
+              <p>@{user.username || "user"}</p>
               <small>Thành viên từ {dateLabel(joined)}</small>
             </div>
             <span className="user-info-badge">
-              <Icon name="shield" size={14} /> {String(role)}
+              {String(role)}
             </span>
           </div>
 
           <div className="user-info-tabs" role="tablist" aria-label="Các mục tài khoản">
             {[
-              ["profile", "user", "Hồ sơ"],
-              ["security", "shield", "Bảo mật"],
-              ["saved", "bookmark", "Bài viết đã lưu"],
-              ["activity", "clock", "Lịch sử hoạt động"],
-            ].map(([key, icon, label]) => (
+              ["profile", "Hồ sơ"],
+              ["security", "Bảo mật"],
+              ["saved", "Bài viết đã lưu"],
+              ["activity", "Lịch sử hoạt động"],
+            ].map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -381,7 +378,6 @@ export default function UserInfo() {
                   setError("");
                 }}
               >
-                <Icon name={icon} size={16} />
                 <span>{label}</span>
               </button>
             ))}
@@ -391,7 +387,6 @@ export default function UserInfo() {
             {tab === "profile" && (
               <>
                 <div className="user-info-section-title">
-                  <Icon name="user" size={18} />
                   <div>
                     <h3>Hồ sơ cá nhân</h3>
                     <p>Chỉnh sửa thông tin liên hệ và ảnh đại diện.</p>
@@ -403,7 +398,7 @@ export default function UserInfo() {
 
                 <div className="user-info-avatar-tools">
                   <label className="user-avatar-upload">
-                    <Icon name="image" size={16} /> Tải ảnh đại diện
+                    Tải ảnh đại diện
                     <input type="file" accept="image/*" onChange={uploadAvatar} hidden />
                   </label>
                   {avatar && (
@@ -439,7 +434,7 @@ export default function UserInfo() {
                       <div className="user-email-row">
                         <label style={{ margin: 0 }}>Địa chỉ Email</label>
                         <span className="user-email-badge">
-                          <Icon name="check" size={12} /> Đã xác thực
+                          Đã xác thực
                         </span>
                       </div>
                       <input
@@ -459,7 +454,7 @@ export default function UserInfo() {
                             setEmailError("");
                           }}
                         >
-                          <Icon name="edit" size={13} /> {showChangeEmail ? "Đóng form đổi email" : "Thay đổi địa chỉ email"}
+                          {showChangeEmail ? "Đóng form đổi email" : "Thay đổi địa chỉ email"}
                         </button>
                       </div>
                     </div>
@@ -487,7 +482,7 @@ export default function UserInfo() {
 
                   <div className="user-info-actions">
                     <button className="btn btn-primary" type="submit" disabled={busy}>
-                      {busy ? "Đang lưu…" : <><Icon name="check" size={17} /> Lưu thay đổi</>}
+                      {busy ? "Đang lưu…" : "Lưu thay đổi"}
                     </button>
                   </div>
                 </form>
@@ -496,7 +491,6 @@ export default function UserInfo() {
                 {showChangeEmail && (
                   <div className="change-email-card">
                     <div className="change-email-card-header">
-                      <Icon name="mail" size={20} />
                       <div>
                         <h4>Biểu mẫu thay đổi địa chỉ email</h4>
                         <p>
@@ -539,7 +533,7 @@ export default function UserInfo() {
                           className="btn btn-primary"
                           disabled={emailBusy}
                         >
-                          {emailBusy ? "Đang gửi mã…" : <><Icon name="arrow-right" size={16} /> Gửi mã về email cũ & Xác thực</>}
+                          {emailBusy ? "Đang gửi mã…" : "Gửi mã về email cũ & Xác thực →"}
                         </button>
                       </div>
                     </form>
@@ -551,7 +545,6 @@ export default function UserInfo() {
             {tab === "security" && (
               <>
                 <div className="user-info-section-title">
-                  <Icon name="shield" size={18} />
                   <div>
                     <h3>Bảo mật tài khoản</h3>
                     <p>Quản lý mật khẩu và phiên đăng nhập hiện tại.</p>
@@ -624,7 +617,6 @@ export default function UserInfo() {
             {tab === "saved" && (
               <>
                 <div className="user-info-section-title">
-                  <Icon name="bookmark" size={18} />
                   <div>
                     <h3>Bài viết đã lưu</h3>
                     <p>Danh sách tin tức và tài liệu bạn đã đánh dấu để đọc lại.</p>
@@ -633,16 +625,13 @@ export default function UserInfo() {
                 <div className="user-info-list-head">
                   <b>{savedWithLinks.length} bài viết</b>
                   <Link to="/news">
-                    Khám phá tin tức <Icon name="arrow" size={14} />
+                    Khám phá tin tức →
                   </Link>
                 </div>
                 {savedWithLinks.length ? (
                   <div className="user-info-activity-list">
                     {savedWithLinks.map((item, i) => (
                       <article key={newsId(item) || i}>
-                        <span className="activity-icon">
-                          <Icon name="newspaper" size={18} />
-                        </span>
                         <div className="activity-main">
                           <b>{newsTitle(item)}</b>
                           <small>
@@ -661,11 +650,10 @@ export default function UserInfo() {
                   </div>
                 ) : (
                   <div className="user-info-empty">
-                    <Icon name="bookmark" size={25} />
                     <b>Bạn chưa lưu bài viết nào</b>
                     <p>Mở trang tin tức và chọn “Lưu bài viết” để xem lại tại đây.</p>
                     <Link className="btn btn-primary" to="/news">
-                      Xem tin tức
+                      Xem tin tức →
                     </Link>
                   </div>
                 )}
@@ -675,7 +663,6 @@ export default function UserInfo() {
             {tab === "activity" && (
               <>
                 <div className="user-info-section-title">
-                  <Icon name="clock" size={18} />
                   <div>
                     <h3>Lịch sử hoạt động</h3>
                     <p>Tổng hợp các hoạt động tra cứu, hỏi đáp pháp luật và đặt lịch tư vấn.</p>
@@ -683,17 +670,14 @@ export default function UserInfo() {
                 </div>
                 <div className="activity-summary">
                   <div>
-                    <Icon name="newspaper" size={18} />
                     <b>{newsHistory.length}</b>
                     <small>Bài báo đã xem</small>
                   </div>
                   <div>
-                    <Icon name="spark" size={18} />
                     <b>{aiChats.length}</b>
                     <small>Cuộc trò chuyện AI</small>
                   </div>
                   <div>
-                    <Icon name="calendar" size={18} />
                     <b>{appointments.length}</b>
                     <small>Lịch hẹn tư vấn</small>
                   </div>
@@ -710,9 +694,6 @@ export default function UserInfo() {
                     <div className="user-info-activity-list">
                       {newsHistory.slice(0, 8).map((item, i) => (
                         <article key={newsId(item) || i}>
-                          <span className="activity-icon">
-                            <Icon name="newspaper" size={18} />
-                          </span>
                           <div className="activity-main">
                             <b>{newsTitle(item)}</b>
                             <small>Đã xem {dateLabel(item.viewedAt)}</small>
@@ -735,9 +716,6 @@ export default function UserInfo() {
                     <div className="user-info-activity-list">
                       {aiChats.slice(0, 6).map((chat, i) => (
                         <article key={chat.id || i}>
-                          <span className="activity-icon">
-                            <Icon name="spark" size={18} />
-                          </span>
                           <div className="activity-main">
                             <b>{chat.title || "Cuộc trò chuyện AI"}</b>
                             <small>
@@ -765,9 +743,6 @@ export default function UserInfo() {
                     <div className="user-info-activity-list">
                       {appointments.map((item, i) => (
                         <article key={item.id || i}>
-                          <span className="activity-icon">
-                            <Icon name="calendar" size={18} />
-                          </span>
                           <div className="activity-main">
                             <b>{item.fullName || "Yêu cầu tư vấn"}</b>
                             <small>
@@ -779,9 +754,7 @@ export default function UserInfo() {
                       ))}
                     </div>
                   ) : (
-                    <p className="user-info-muted">
-                      Chưa có lịch hẹn nào được ghi nhận trên thiết bị này.
-                    </p>
+                    <p className="user-info-muted">Chưa có lịch hẹn tư vấn nào được ghi nhận.</p>
                   )}
                 </div>
               </>

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { signin } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
-import Icon from "../../../components/Icon";
 import loginSecurityImg from "../../../assets/login-security-3d.jpg";
 
 export default function Login() {
@@ -74,9 +73,6 @@ export default function Login() {
               className="forestry-brand-logo"
               title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
             >
-              <span className="forestry-brand-mark">
-                <Icon name="scale" size={24} />
-              </span>
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
                 <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
@@ -149,7 +145,7 @@ export default function Login() {
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
-                  <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showPassword ? "ẨN" : "HIỆN"}</span>
                 </button>
               </div>
             </div>
@@ -225,9 +221,6 @@ export default function Login() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="forestry-modal-header">
-              <div className="forestry-modal-badge">
-                <Icon name="shield" size={24} />
-              </div>
               <h3>Khôi phục mật khẩu tài khoản</h3>
             </div>
             <p className="forestry-modal-desc">

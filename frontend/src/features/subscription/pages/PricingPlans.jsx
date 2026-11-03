@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Icon from "../../../components/Icon";
 import { getPlans, getMyPlan, upgradePlan, getMyOrders, createCheckout } from "../api/subscriptionApi";
 import PaymentModal from "../components/PaymentModal";
 import "./PricingPlans.css";
@@ -160,12 +159,11 @@ export default function PricingPlans() {
             <div className="pricing-balance-info">
               <h4>Gói cước hiện tại của bạn</h4>
               <div className="pricing-balance-stat">
-                <Icon name="shield" size={26} />
                 <span>{(myPlan?.subscription?.plan || "free").toUpperCase()}</span>
                 <span className="pricing-badge active-plan">ĐANG KÍCH HOẠT</span>
                 {canPropose && (
                   <span className="pricing-badge perk-allowed">
-                    ⭐ ĐƯỢC ĐỀ XUẤT TIN TỨC & TÀI LIỆU
+                    ĐƯỢC ĐỀ XUẤT TIN TỨC & TÀI LIỆU
                   </span>
                 )}
               </div>
@@ -248,15 +246,13 @@ export default function PricingPlans() {
                 <ul className="feature-list-v2">
                   {plan.canProposeContent && (
                     <li className="feature-item-v2 highlight-perk">
-                      <Icon name="spark" size={16} />
-                      <span>Được quyền đề xuất bài viết tin tức & tài liệu cho Admin xét duyệt</span>
+                      <span>✓ Được quyền đề xuất bài viết tin tức & tài liệu cho Admin xét duyệt</span>
                     </li>
                   )}
                   {Array.isArray(plan.features) &&
                     plan.features.map((feat, idx) => (
                       <li key={idx} className="feature-item-v2">
-                        <Icon name="check" size={15} style={{ color: "#16a34a", minWidth: "15px" }} />
-                        <span>{feat}</span>
+                        <span>✓ {feat}</span>
                       </li>
                     ))}
                 </ul>
@@ -276,7 +272,6 @@ export default function PricingPlans() {
         {/* Payment & Security Notice */}
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "12px", padding: "18px 24px", marginBottom: "40px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "#1e293b", fontWeight: "600", fontSize: "14.5px" }}>
-            <Icon name="shield" size={18} style={{ color: "#245c43" }} />
             <span>Chính sách sử dụng gói cước & Hạn mức Token mỗi ngày</span>
           </div>
           <p style={{ margin: "8px 0 0 28px", color: "#64748b", fontSize: "13.5px", lineHeight: "1.6" }}>

@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Icon from "../../../components/Icon";
 import { createAppointment } from "../api/appointmentsApi";
 
 const emptyForm = {
@@ -110,7 +109,7 @@ export default function Appointments() {
       <div className="page appointment-page">
         <div className="container">
           <div className="appointment-success">
-            <div className="success-icon"><Icon name="shield" size={30} /></div>
+            <div className="success-icon"><span style={{ fontSize: "28px", fontWeight: "700", color: "#16a34a" }}>✓</span></div>
             <span className="eyebrow dark">YÊU CẦU ĐÃ ĐƯỢC TIẾP NHẬN</span>
             <h1>Đặt lịch thành công</h1>
             <p>Hệ thống đã phản hồi thành công với yêu cầu tư vấn của bạn. Hãy lưu lại mã yêu cầu để tiện đối chiếu khi cần.</p>
@@ -119,11 +118,11 @@ export default function Appointments() {
               <b>{requestCode}</b>
             </div>
             <div className="success-meta">
-              <div><Icon name="calendar" size={17} /><span>{formatDate(submittedForm.date) || "Thông tin đã được lưu"}</span></div>
-              <div><Icon name="message" size={17} /><span>Người phụ trách sẽ liên hệ lại với bạn.</span></div>
+              <div><span>Ngày hẹn: {formatDate(submittedForm.date) || "Thông tin đã được lưu"}</span></div>
+              <div><span>Người phụ trách sẽ liên hệ lại với bạn.</span></div>
             </div>
             <div className="success-actions">
-              <button className="btn btn-primary" onClick={() => setStep("form")}>Đặt lịch khác <Icon name="arrow" size={15} /></button>
+              <button className="btn btn-primary" onClick={() => setStep("form")}>Đặt lịch khác →</button>
               <Link className="btn btn-secondary" to="/">Về trang chủ</Link>
             </div>
           </div>
@@ -137,12 +136,11 @@ export default function Appointments() {
       <div className="container">
         <div className="appointment-hero">
           <div>
-            <span className="eyebrow dark">TƯ VẤN CHUYÊN GIA</span><div className="appointment-public-badge"><Icon name="shield" size={13} /> Không cần đăng nhập để đặt lịch</div>
+            <span className="eyebrow dark">TƯ VẤN CHUYÊN GIA</span><div className="appointment-public-badge">Không cần đăng nhập để đặt lịch</div>
             <h1>Đặt lịch tư vấn<br /><em>pháp luật</em></h1>
             <p>Gửi câu hỏi và chọn thời gian phù hợp. Bạn có thể gửi yêu cầu trực tiếp mà không cần đăng nhập; người phụ trách pháp luật sẽ tiếp nhận và liên hệ lại với bạn.</p>
           </div>
           <div className="appointment-hero-note">
-            <div className="appointment-note-icon"><Icon name="calendar" size={22} /></div>
             <b>Quy trình đơn giản</b>
             <span>Điền thông tin → Xác nhận → Tiếp nhận</span>
           </div>
@@ -163,27 +161,27 @@ export default function Appointments() {
               <div className="appointment-fields">
                 <label className={fieldClass("fullName")}>
                   <span>Họ và tên <b>*</b></span>
-                  <div className="input-shell"><Icon name="user" size={17} /><input value={form.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder="Nguyễn Văn A" autoComplete="name" /></div>
+                  <div className="input-shell"><input value={form.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder="Nguyễn Văn A" autoComplete="name" /></div>
                   {errors.fullName && <small>{errors.fullName}</small>}
                 </label>
                 <label className={fieldClass("phone")}>
                   <span>Số điện thoại <b>*</b></span>
-                  <div className="input-shell"><Icon name="message" size={17} /><input value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="090 123 4567" inputMode="tel" autoComplete="tel" /></div>
+                  <div className="input-shell"><input value={form.phone} onChange={(e) => update("phone", e.target.value)} placeholder="090 123 4567" inputMode="tel" autoComplete="tel" /></div>
                   {errors.phone && <small>{errors.phone}</small>}
                 </label>
                 <label className={`${fieldClass("email")} appointment-field-wide`}>
                   <span>Email <b>*</b></span>
-                  <div className="input-shell"><Icon name="message" size={17} /><input value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="tenban@gmail.com" type="email" autoComplete="email" /></div>
+                  <div className="input-shell"><input value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="tenban@gmail.com" type="email" autoComplete="email" /></div>
                   {errors.email && <small>{errors.email}</small>}
                 </label>
                 <label className={fieldClass("date")}>
                   <span>Ngày mong muốn <b>*</b></span>
-                  <div className="input-shell"><Icon name="calendar" size={17} /><input min={minDate} value={form.date} onChange={(e) => update("date", e.target.value)} type="date" /></div>
+                  <div className="input-shell"><input min={minDate} value={form.date} onChange={(e) => update("date", e.target.value)} type="date" /></div>
                   {errors.date && <small>{errors.date}</small>}
                 </label>
                 <label className={fieldClass("time")}>
                   <span>Khung giờ <b>*</b></span>
-                  <div className="input-shell"><Icon name="calendar" size={17} /><select value={form.time} onChange={(e) => update("time", e.target.value)}><option value="">Chọn khung giờ</option><option value="08:30 - 09:30">08:30 - 09:30</option><option value="09:30 - 10:30">09:30 - 10:30</option><option value="14:00 - 15:00">14:00 - 15:00</option><option value="15:00 - 16:00">15:00 - 16:00</option></select></div>
+                  <div className="input-shell"><select value={form.time} onChange={(e) => update("time", e.target.value)}><option value="">Chọn khung giờ</option><option value="08:30 - 09:30">08:30 - 09:30</option><option value="09:30 - 10:30">09:30 - 10:30</option><option value="14:00 - 15:00">14:00 - 15:00</option><option value="15:00 - 16:00">15:00 - 16:00</option></select></div>
                   {errors.time && <small>{errors.time}</small>}
                 </label>
                 <label className={`${fieldClass("content")} appointment-field-wide`}>
@@ -194,8 +192,8 @@ export default function Appointments() {
               </div>
 
               <div className="appointment-form-footer">
-                <span><Icon name="shield" size={15} /> Thông tin chỉ được sử dụng cho mục đích tư vấn.</span>
-                <button className="btn btn-primary appointment-submit" type="submit">Kiểm tra thông tin <Icon name="arrow" size={16} /></button>
+                <span>Thông tin chỉ được sử dụng cho mục đích tư vấn pháp luật.</span>
+                <button className="btn btn-primary appointment-submit" type="submit">Kiểm tra thông tin →</button>
               </div>
             </form>
           </section>
@@ -206,9 +204,9 @@ export default function Appointments() {
               <h2>Bạn chưa biết<br />bắt đầu từ đâu?</h2>
               <p>Hãy mô tả vấn đề bằng ngôn ngữ dễ hiểu. Người phụ trách sẽ xem xét yêu cầu và trao đổi với bạn.</p>
               <div className="aside-points">
-                <div><Icon name="check" size={18} /><span>Thông tin liên hệ rõ ràng</span></div>
-                <div><Icon name="check" size={18} /><span>Chủ động chọn thời gian</span></div>
-                <div><Icon name="check" size={18} /><span>Gửi yêu cầu nhanh chóng</span></div>
+                <div>✓ <span>Thông tin liên hệ rõ ràng</span></div>
+                <div>✓ <span>Chủ động chọn thời gian</span></div>
+                <div>✓ <span>Gửi yêu cầu nhanh chóng</span></div>
               </div>
             </div>
             <div className="appointment-aside-contact">
@@ -222,8 +220,7 @@ export default function Appointments() {
         {step === "confirm" && (
           <div className="appointment-modal-backdrop" role="dialog" aria-modal="true">
             <div className="appointment-modal">
-              <button className="modal-close" onClick={() => setStep("form")} aria-label="Đóng"><Icon name="close" size={20} /></button>
-              <div className="modal-icon"><Icon name="shield" size={22} /></div>
+              <button className="modal-close" onClick={() => setStep("form")} aria-label="Đóng">×</button>
               <span className="eyebrow dark">BƯỚC 02 / 02</span>
               <h2>Xác nhận thông tin</h2>
               <p className="modal-subtitle">Hãy kiểm tra lại thông tin trước khi gửi yêu cầu tư vấn.</p>
@@ -234,11 +231,11 @@ export default function Appointments() {
                 <div><span>Lịch mong muốn</span><b>{formatDate(form.date)} · {form.time}</b></div>
                 <div className="confirm-content"><span>Nội dung</span><p>{form.content}</p></div>
               </div>
-              <div className="confirm-notice"><Icon name="message" size={16} /><span>Yêu cầu chỉ được xác nhận sau khi hệ thống phản hồi thành công. Email thông báo phụ thuộc cấu hình phía máy chủ.</span></div>
+              <div className="confirm-notice"><span>Yêu cầu chỉ được xác nhận sau khi hệ thống phản hồi thành công. Email thông báo phụ thuộc cấu hình phía máy chủ.</span></div>
               <div className="modal-actions">
                 {submitError && <div className="alert error" role="alert">{submitError}</div>}
                 <button className="btn btn-secondary" onClick={() => setStep("form")} disabled={sending}>Chỉnh sửa</button>
-                <button className="btn btn-primary" onClick={submitAppointment} disabled={sending}>{sending ? "Đang tiếp nhận..." : "Xác nhận gửi"} {!sending && <Icon name="arrow" size={16} />}</button>
+                <button className="btn btn-primary" onClick={submitAppointment} disabled={sending}>{sending ? "Đang tiếp nhận..." : "Xác nhận gửi →"}</button>
               </div>
             </div>
           </div>

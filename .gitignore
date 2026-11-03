@@ -72,6 +72,7 @@ Thumbs.db
 # ============================================================
 .agents/
 .agent/
+.hallmark/
 docs/
 AGENTS.md
 PROJECT_RULES.md
@@ -99,3 +100,4 @@ tools/anthropic-mcp/node_modules/
 ai-engine/models/Qwen3-4B-Q4_K_M.gguf
 create-admin.sh
 deploy.sh
+skills-lock.json

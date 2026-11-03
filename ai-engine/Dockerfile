@@ -13,11 +13,12 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Install curl for container healthcheck & build dependencies for llama-cpp-python CPU AVX2
+# Install curl for container healthcheck
+# [Host Model]: Tạm thời comment out build-essential & cmake (chỉ cần khi compile llama-cpp-python CPU AVX2 để host model cục bộ)
+# build-essential \
+# cmake \
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    build-essential \
-    cmake \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies first for efficient layer caching

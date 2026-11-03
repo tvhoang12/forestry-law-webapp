@@ -197,7 +197,7 @@ services:
     container_name: forestry-ai-service
     restart: unless-stopped
     init: true
-    cpus: 3.50
+    cpus: 1.00
     mem_limit: 8192m
     pids_limit: 1024
     ports:

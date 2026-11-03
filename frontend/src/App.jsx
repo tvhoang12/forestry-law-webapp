@@ -86,12 +86,13 @@ function AppShell() {
           <Route path="/library" element={<PersonalLibrary />} />
           <Route path="/guide" element={<ProblemGuide />} />
           <Route path="/quiz" element={<LegalQuiz />} />
-<<<<<<< HEAD
-=======
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/payment/result" element={<PaymentResult />} />
+<<<<<<< HEAD
 >>>>>>> 6e76a34 (feat: add SePay payment module and checkout integration)
+=======
+>>>>>>> 4c4f759 (refactor: remove redundant documentation files and clean up repository structure)
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -99,12 +100,22 @@ function AppShell() {
           <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
           <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
           <Route path="/admin/documents" element={<AdminGuard roles={["admin"]}><AdminDocuments /></AdminGuard>} />
+          <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
+          <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
+<<<<<<< HEAD
         </Routes>
       </main>
       {!isAdminArea && <Footer />}
     </div>
+=======
+        </Routes >
+      </main >
+      {!isAdminArea && <Footer />
+      }
+    </div >
+>>>>>>> 4c4f759 (refactor: remove redundant documentation files and clean up repository structure)
   );
 }

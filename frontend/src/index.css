@@ -1,18 +1,29 @@
-@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap");
+/* Hallmark · shape: Field Guide · genre: editorial · theme: Garden (by request) · redesign: restyle
+ * hero: Stage · nav: edge-aligned · footer: mast · imagery: none · signature: real-time legal reference and search
+ * axes: light/roman-serif/chromatic-green · posture: committed · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, dense regulatory content; structured via hair-rules and field guide sections */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Vollkorn:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap");
 
 :root {
-  --ink: #17231c;
-  --muted: #66736b;
-  --green: #245c43;
-  --green2: #174632;
-  --cream: #f5f3eb;
-  --line: #dfe4dc;
-  --white: #fff;
-  --shadow: 0 18px 50px rgba(23, 35, 28, 0.09);
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --green: var(--color-accent);
+  --green2: var(--color-ink-2);
+  --cream: var(--color-paper-2);
+  --line: var(--color-rule);
+  --white: var(--color-paper);
+  --shadow: 0 4px 16px color-mix(in oklab, var(--color-ink) 6%, transparent);
 }
 
 * {
   box-sizing: border-box;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 html {
@@ -21,9 +32,14 @@ html {
 
 body {
   margin: 0;
-  font-family: "Be Vietnam Pro", Arial, sans-serif;
-  color: var(--ink);
-  background: #fff;
+  font-family: var(--font-body), "Be Vietnam Pro", Arial, sans-serif;
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 a {
@@ -87,14 +103,14 @@ button {
 
 .brand b {
   display: block;
-  letter-spacing: 2px;
+  letter-spacing: 0.02em;
   font-size: 18px;
 }
 
 .brand small {
   display: block;
-  font-size: 8px;
-  letter-spacing: 2px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 
@@ -166,27 +182,30 @@ button {
 }
 
 .eyebrow {
-  font-size: 11px;
-  letter-spacing: 2px;
-  font-weight: 800;
-  opacity: 0.85;
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+  font-weight: 600;
+  color: var(--color-muted);
 }
 
 .eyebrow.dark {
-  color: var(--green);
-  opacity: 1;
+  color: var(--color-accent);
 }
 
 .hero h1 {
-  font:
-    700 clamp(42px, 6vw, 72px)/1.06 "Playfair Display",
-    serif;
-  margin: 18px 0;
+  font-family: var(--font-display), "Vollkorn", "Playfair Display", serif;
+  font-weight: var(--display-weight, 600);
+  font-size: var(--text-display);
+  line-height: 1.05;
+  margin: var(--space-md) 0;
+  text-wrap: balance;
 }
 
-.hero h1 em {
-  font-style: normal;
-  color: #dcebd7;
+.hero h1 span {
+  display: block;
+  font-size: var(--text-section);
+  font-weight: 500;
+  color: var(--color-accent-2);
 }
 
 .hero p {

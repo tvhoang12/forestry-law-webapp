@@ -25,9 +25,6 @@ import DocumentDetail from "./features/documents/pages/DocumentDetail";
 import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
 import UserInfo from "./features/account/pages/UserInfo";
-import PersonalLibrary from "./features/documents/pages/PersonalLibrary";
-import ProblemGuide from "./features/guide/pages/ProblemGuide";
-import LegalQuiz from "./features/quiz/pages/LegalQuiz";
 import "./index.css";
 import "./theme-editorial.css";
 
@@ -62,10 +59,23 @@ export default function App() {
 function AppShell() {
   const { pathname } = useLocation();
   const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isChatbot = pathname === "/chatbot";
+
+  React.useEffect(() => {
+    if (isChatbot) {
+      document.body.classList.add("chatbot-body-lock");
+    } else {
+      document.body.classList.remove("chatbot-body-lock");
+    }
+    return () => {
+      document.body.classList.remove("chatbot-body-lock");
+    };
+  }, [isChatbot]);
+
   return (
-    <div className="app-container">
+    <div className={`app-container ${isChatbot ? "app-chatbot-mode" : ""}`}>
       {!isAdminArea && <Navbar />}
-      <main>
+      <main className={isChatbot ? "main-chatbot-viewport" : ""}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -81,9 +91,9 @@ function AppShell() {
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
           <Route path="/appointments" element={<Appointments />} />
-          <Route path="/library" element={<PersonalLibrary />} />
-          <Route path="/guide" element={<ProblemGuide />} />
-          <Route path="/quiz" element={<LegalQuiz />} />
+          <Route path="/library" element={<Navigate to="/documents" replace />} />
+          <Route path="/guide" element={<Navigate to="/" replace />} />
+          <Route path="/quiz" element={<Navigate to="/" replace />} />
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/payment/result" element={<PaymentResult />} />
@@ -99,10 +109,9 @@ function AppShell() {
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes >
-      </main >
-      {!isAdminArea && <Footer />
-      }
-    </div >
+        </Routes>
+      </main>
+      {!isAdminArea && !isChatbot && <Footer />}
+    </div>
   );
 }

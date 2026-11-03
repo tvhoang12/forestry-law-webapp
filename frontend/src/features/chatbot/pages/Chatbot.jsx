@@ -218,7 +218,6 @@ export default function Chatbot() {
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mode, setMode] = useState("Tra cứu pháp luật");
-  const [showModes, setShowModes] = useState(false);
   const [copied, setCopied] = useState(null);
   const [search, setSearch] = useState("");
   const endRef = useRef(null);
@@ -234,13 +233,19 @@ export default function Chatbot() {
     () =>
       chats
         .filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
-        .slice(0, 25),
+        .slice(0, 30),
     [chats, search]
   );
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
   }, [chats]);
+
+  useEffect(() => {
+    if (hasMessages) {
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages.length, loading, hasMessages]);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -265,7 +270,7 @@ export default function Chatbot() {
                 String(message.role || message.sender || "user")
                   .toLowerCase()
                   .includes("assistant") ||
-                String(message.role || message.sender || "").toLowerCase().includes("bot")
+                  String(message.role || message.sender || "").toLowerCase().includes("bot")
                   ? "assistant"
                   : "user",
               text: message.text || message.content || message.message || "",
@@ -337,7 +342,7 @@ export default function Chatbot() {
                 String(message.role || message.sender || "user")
                   .toLowerCase()
                   .includes("assistant") ||
-                String(message.role || message.sender || "").toLowerCase().includes("bot")
+                  String(message.role || message.sender || "").toLowerCase().includes("bot")
                   ? "assistant"
                   : "user",
               text: message.text || message.content || message.message || "",
@@ -502,6 +507,7 @@ export default function Chatbot() {
             </div>
             <div className="chat-sidebar-actions">
               <button
+                type="button"
                 className="chat-btn-ghost"
                 onClick={() => setSidebarCollapsed((v) => !v)}
                 title={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
@@ -510,6 +516,7 @@ export default function Chatbot() {
                 {sidebarCollapsed ? "→" : "←"}
               </button>
               <button
+                type="button"
                 className="chat-btn-ghost mobile-only"
                 onClick={() => setMobileSidebar(false)}
                 aria-label="Đóng"
@@ -520,9 +527,29 @@ export default function Chatbot() {
           </div>
 
           <div className="chat-sidebar-new">
-            <button className="new-session-btn" onClick={createChat}>
+            <button type="button" className="new-session-btn" onClick={createChat}>
               <span>+ Cuộc trò chuyện mới</span>
             </button>
+          </div>
+
+          <div className="chat-sidebar-mode">
+            <label className="sidebar-section-label" htmlFor="sidebar-mode-select">
+              Chế độ tham vấn
+            </label>
+            <div className="sidebar-mode-wrap">
+              <select
+                id="sidebar-mode-select"
+                value={mode}
+                onChange={(e) => setMode(e.target.value)}
+                className="sidebar-mode-select"
+              >
+                {modes.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="chat-sidebar-filter">
@@ -536,7 +563,12 @@ export default function Chatbot() {
           </div>
 
           <div className="chat-history-container">
-            <span className="chat-history-header">LỊCH SỬ THAM VẤN</span>
+            <div className="chat-history-header-row">
+              <span className="chat-history-header">Lịch sử tham vấn</span>
+              {visibleChats.length > 0 && (
+                <span className="chat-history-count num">{visibleChats.length}</span>
+              )}
+            </div>
             <div className="chat-sessions-list">
               {visibleChats.length ? (
                 visibleChats.map((chat) => (
@@ -545,6 +577,7 @@ export default function Chatbot() {
                     className={`session-item ${chat.id === activeId ? "active" : ""}`}
                   >
                     <button
+                      type="button"
                       className="session-select-btn"
                       onClick={() => selectChat(chat.id)}
                       title={chat.title}
@@ -552,6 +585,7 @@ export default function Chatbot() {
                       <span className="session-title">{chat.title}</span>
                     </button>
                     <button
+                      type="button"
                       className="session-del-btn"
                       onClick={() => deleteChat(chat.id)}
                       title="Xóa phiên này"
@@ -576,63 +610,35 @@ export default function Chatbot() {
 
         {/* Main Conversation Canvas */}
         <section className="chat-canvas">
-          {/* Top Control Bar */}
-          <header className="chat-top-header">
-            <div className="top-left-controls">
-              <button
-                className="mobile-menu-trigger"
-                onClick={() => setMobileSidebar(true)}
-                aria-label="Mở danh sách trò chuyện"
-              >
-                ☰
-              </button>
-              <div className="current-mode-indicator">
-                <span className="mode-dot" />
-                <span className="mode-status">Hệ thống sẵn sàng</span>
-              </div>
-            </div>
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              className="expand-sidebar-pill"
+              onClick={() => setSidebarCollapsed(false)}
+              title="Mở thanh bên"
+              aria-label="Mở thanh bên"
+            >
+              → Lịch sử phiên
+            </button>
+          )}
 
-            <div className="top-right-controls">
-              <div className="mode-dropdown-wrap">
-                <button
-                  className="mode-dropdown-trigger"
-                  onClick={() => setShowModes((v) => !v)}
-                  aria-expanded={showModes}
-                >
-                  <span>Chế độ: <b>{mode}</b></span>
-                  <span className="dropdown-caret">▾</span>
-                </button>
-
-                {showModes && (
-                  <div className="mode-menu-list">
-                    {modes.map((m) => (
-                      <button
-                        key={m}
-                        className={m === mode ? "mode-option active" : "mode-option"}
-                        onClick={() => {
-                          setMode(m);
-                          setShowModes(false);
-                        }}
-                      >
-                        <span>{m}</span>
-                        {m === mode && <span className="check-mark">✓</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </header>
+          <button
+            type="button"
+            className="mobile-sidebar-toggle-btn mobile-only"
+            onClick={() => setMobileSidebar(true)}
+            aria-label="Mở danh sách trò chuyện"
+          >
+            ☰ Lịch sử phiên
+          </button>
 
           {/* Conversation Scroll Space */}
           <div className="chat-scroll-space">
             <div className="chat-thread-container">
               {!hasMessages && (
                 <div className="chat-welcome-box">
-                  <div className="welcome-kicker">CỔNG DỮ LIỆU & TRỢ LÝ PHÁP LUẬT LÂM NGHIỆP</div>
-                  <h1 className="welcome-title">Xin chào, tôi có thể giải đáp gì cho bạn?</h1>
+                  <h1 className="welcome-title">Trợ lý Pháp luật Lâm nghiệp</h1>
                   <p className="welcome-subtitle">
-                    Đặt câu hỏi về các điều khoản, thủ tục khai thác, chuyển đổi mục đích sử dụng hoặc trách nhiệm bảo vệ rừng.
+                    Tra cứu điều khoản và giải đáp pháp luật chuẩn xác.
                   </p>
 
                   <div className="welcome-pillars">
@@ -650,7 +656,7 @@ export default function Chatbot() {
                     </div>
                   </div>
 
-                  <div className="suggestions-headline">Gợi ý câu hỏi phổ biến:</div>
+                  <div className="suggestions-headline">Gợi ý câu hỏi phổ biến</div>
                   <div className="suggestions-grid">
                     {suggestions.map((s) => (
                       <button
@@ -675,7 +681,7 @@ export default function Chatbot() {
                   <div className="bubble-card">
                     <div className="bubble-header">
                       <span className="bubble-author">
-                        {m.role === "assistant" ? "LÂM LUẬT AI" : "BẠN"}
+                        {m.role === "assistant" ? "Lâm Luật AI" : "Bạn"}
                       </span>
                       {m.role === "assistant" && (
                         <span className="bubble-role">Trợ lý Pháp lý</span>
@@ -771,12 +777,12 @@ export default function Chatbot() {
                 <div className="chat-bubble-row assistant loading-row">
                   <div className="bubble-card">
                     <div className="bubble-header">
-                      <span className="bubble-author">LÂM LUẬT AI</span>
+                      <span className="bubble-author">Lâm Luật AI</span>
                       <span className="bubble-role">Đang xử lý</span>
                     </div>
                     <div className="ai-analysing-notice">
                       <span className="pulse-indicator" />
-                      <span>Đang tra cứu dữ liệu văn bản pháp luật và phân tích...</span>
+                      <span>Đang tra cứu dữ liệu văn bản pháp luật và phân tích…</span>
                     </div>
                   </div>
                 </div>
@@ -816,7 +822,7 @@ export default function Chatbot() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={`Nhập câu hỏi pháp luật lâm nghiệp (chế độ: ${mode})...`}
+                placeholder={`Nhập câu hỏi pháp luật lâm nghiệp (chế độ: ${mode})…`}
                 disabled={loading}
               />
               <div className="composer-bar-bottom">
@@ -835,7 +841,7 @@ export default function Chatbot() {
 
             <div className="composer-disclaimer">
               <span>
-                * Thông tin do AI cung cấp nhằm mục đích tham khảo và hỗ trợ tra cứu. Vui lòng đối chiếu với văn bản pháp quy hiện hành khi giải quyết tranh chấp pháp lý.
+                *Thông tin do AI cung cấp nhằm mục đích tham khảo và hỗ trợ tra cứu. Vui lòng đối chiếu với văn bản pháp quy hiện hành trước các vấn đề pháp luật.
               </span>
             </div>
           </div>

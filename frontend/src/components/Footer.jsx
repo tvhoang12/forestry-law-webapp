@@ -21,13 +21,6 @@ export default function Footer() {
           <Link to="/news">Bản tin chính sách</Link>
           <Link to="/chatbot">Trợ lý pháp lý AI</Link>
           <Link to="/appointments">Đặt lịch tư vấn</Link>
-        </div>
-
-        <div className="footer-col">
-          <h4 className="footer-col-title">Tiện ích tra cứu</h4>
-          <Link to="/library">Tủ pháp luật cá nhân</Link>
-          <Link to="/guide">Định hướng tình huống</Link>
-          <Link to="/quiz">Trắc nghiệm kiến thức</Link>
           <Link to="/pricing">Gói nâng cấp dịch vụ</Link>
         </div>
 

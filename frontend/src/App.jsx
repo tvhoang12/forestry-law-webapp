@@ -28,9 +28,6 @@ import DocumentDetail from "./features/documents/pages/DocumentDetail";
 import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
 import UserInfo from "./features/account/pages/UserInfo";
-import PersonalLibrary from "./features/documents/pages/PersonalLibrary";
-import ProblemGuide from "./features/guide/pages/ProblemGuide";
-import LegalQuiz from "./features/quiz/pages/LegalQuiz";
 import "./index.css";
 import "./theme-editorial.css";
 
@@ -54,7 +51,7 @@ export default function App() {
     const today = new Date().toISOString().slice(0, 10);
     const total = Number(localStorage.getItem("portal_visit_count") || 0) + 1;
     let daily = {};
-    try { daily = JSON.parse(localStorage.getItem("portal_daily_visits") || "{}"); } catch {}
+    try { daily = JSON.parse(localStorage.getItem("portal_daily_visits") || "{}"); } catch { }
     daily[today] = Number(daily[today] || 0) + 1;
     localStorage.setItem("portal_visit_count", String(total));
     localStorage.setItem("portal_daily_visits", JSON.stringify(daily));
@@ -65,10 +62,23 @@ export default function App() {
 function AppShell() {
   const { pathname } = useLocation();
   const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isChatbot = pathname === "/chatbot";
+
+  React.useEffect(() => {
+    if (isChatbot) {
+      document.body.classList.add("chatbot-body-lock");
+    } else {
+      document.body.classList.remove("chatbot-body-lock");
+    }
+    return () => {
+      document.body.classList.remove("chatbot-body-lock");
+    };
+  }, [isChatbot]);
+
   return (
-    <div className="app-container">
+    <div className={`app-container ${isChatbot ? "app-chatbot-mode" : ""}`}>
       {!isAdminArea && <Navbar />}
-      <main>
+      <main className={isChatbot ? "main-chatbot-viewport" : ""}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -84,9 +94,9 @@ function AppShell() {
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
           <Route path="/appointments" element={<Appointments />} />
-          <Route path="/library" element={<PersonalLibrary />} />
-          <Route path="/guide" element={<ProblemGuide />} />
-          <Route path="/quiz" element={<LegalQuiz />} />
+          <Route path="/library" element={<Navigate to="/documents" replace />} />
+          <Route path="/guide" element={<Navigate to="/" replace />} />
+          <Route path="/quiz" element={<Navigate to="/" replace />} />
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/payment/result" element={<PaymentResult />} />
@@ -106,17 +116,10 @@ function AppShell() {
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-<<<<<<< HEAD
-        </Routes>
-      </main>
-      {!isAdminArea && <Footer />}
-    </div>
-=======
         </Routes >
       </main >
-      {!isAdminArea && <Footer />
-      }
+    {!isAdminArea && !isChatbot && <Footer />
+}
     </div >
->>>>>>> 4c4f759 (refactor: remove redundant documentation files and clean up repository structure)
   );
 }

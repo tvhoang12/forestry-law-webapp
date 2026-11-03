@@ -387,7 +387,6 @@ export default function Chatbot() {
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mode, setMode] = useState("Tra cứu pháp luật");
-  const [showModes, setShowModes] = useState(false);
   const [copied, setCopied] = useState(null);
   const [search, setSearch] = useState("");
   const endRef = useRef(null);
@@ -410,13 +409,19 @@ export default function Chatbot() {
     () =>
       chats
         .filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
-        .slice(0, 25),
+        .slice(0, 30),
     [chats, search]
   );
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
   }, [chats]);
+
+  useEffect(() => {
+    if (hasMessages) {
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages.length, loading, hasMessages]);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -441,55 +446,48 @@ export default function Chatbot() {
                 String(message.role || message.sender || "user")
                   .toLowerCase()
                   .includes("assistant") ||
+                String(message.role || message.sender || "").toLowerCase().includes("bot")
                   String(message.role || message.sender || "").toLowerCase().includes("bot")
-                  ? "assistant"
-                  : "user",
+              ? "assistant"
+              : "user",
               text: message.text || message.content || message.message || "",
               sources: message.sources || [],
             })),
-            remote: true,
-          }))
-          .filter((chat) => chat.id);
-        if (remoteChats.length) {
-          setChats((localChats) => {
-            const localOnly = localChats.filter(
-              (chat) => !remoteChats.some((remote) => remote.id === chat.id)
-            );
-            return [...remoteChats, ...localOnly];
-          });
-          setActiveId((current) => current || remoteChats[0].id);
-        }
-      })
-      .catch(() => { });
-    return () => {
-      alive = false;
-    };
+          remote: true,
+      }))
+    .filter((chat) => chat.id);
+  if (remoteChats.length) {
+    setChats((localChats) => {
+      const localOnly = localChats.filter(
+        (chat) => !remoteChats.some((remote) => remote.id === chat.id)
+      );
+      return [...remoteChats, ...localOnly];
+    });
+    setActiveId((current) => current || remoteChats[0].id);
+  }
+})
+      .catch (() => { });
+return () => {
+  alive = false;
+};
   }, []);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+useEffect(() => {
+  endRef.current?.scrollIntoView({ behavior: "smooth" });
+}, [messages, loading]);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+useEffect(() => {
+  endRef.current?.scrollIntoView({ behavior: "smooth" });
+}, [messages, loading]);
 
-  const createChat = async () => {
-    const token = localStorage.getItem("token");
-    let chat = makeChat();
-    if (token && !token.startsWith("demo-")) {
-      try {
-        const response = await createChatSession({ title: chat.title });
-        const session = response?.data || response?.session || response;
-        const remoteId = session?.id || session?._id || session?.sessionId;
-        if (remoteId)
-          chat = {
-            ...chat,
-            id: String(remoteId),
-            title: session.title || chat.title,
-            remote: true,
-          };
-      } catch { }
+const createChat = async () => {
+  const token = localStorage.getItem("token");
+  let chat = makeChat();
+  if (token && !token.startsWith("demo-")) {
+    try {
+      const response = await createChatSession({ title: chat.title });
+      const session = response?.data || response?.session || response;
+      const remoteId = session?.id || session?._id || session?.sessionId;
       if (remoteId)
         chat = {
           ...chat,
@@ -498,24 +496,29 @@ export default function Chatbot() {
           remote: true,
         };
     } catch { }
-  }
-  setChats((prev) => [chat, ...prev]);
-  setActiveId(chat.id);
-  setInput("");
-  setMobileSidebar(false);
-  setTimeout(() => textareaRef.current?.focus(), 50);
-  setChats((prev) => [chat, ...prev]);
-  setActiveId(chat.id);
-  setInput("");
-  setMobileSidebar(false);
-  setTimeout(() => textareaRef.current?.focus(), 50);
+    if (remoteId)
+      chat = {
+        ...chat,
+        id: String(remoteId),
+        title: session.title || chat.title,
+        remote: true,
+      };
+  } catch { }
+}
+setChats((prev) => [chat, ...prev]);
+setActiveId(chat.id);
+setInput("");
+setMobileSidebar(false);
+setTimeout(() => textareaRef.current?.focus(), 50);
+setChats((prev) => [chat, ...prev]);
+setActiveId(chat.id);
+setInput("");
+setMobileSidebar(false);
+setTimeout(() => textareaRef.current?.focus(), 50);
 };
 
 
 const selectChat = async (id) => {
-  setActiveId(id);
-  setMobileSidebar(false);
-  setInput("");
   setActiveId(id);
   setMobileSidebar(false);
   setInput("");
@@ -545,7 +548,6 @@ const selectChat = async (id) => {
     } catch { }
   }
 };
-
 
 const deleteChat = async (id) => {
   const chat = chats.find((item) => item.id === id);
@@ -821,6 +823,7 @@ return (
                 </div>
                 <div className="chat-sidebar-actions">
                   <button
+                    type="button"
                     className="chat-btn-ghost"
                     onClick={() => setSidebarCollapsed((v) => !v)}
                     title={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
@@ -829,6 +832,7 @@ return (
                     {sidebarCollapsed ? "→" : "←"}
                   </button>
                   <button
+                    type="button"
                     className="chat-btn-ghost mobile-only"
                     onClick={() => setMobileSidebar(false)}
                     aria-label="Đóng"
@@ -839,9 +843,29 @@ return (
               </div>
 
               <div className="chat-sidebar-new">
-                <button className="new-session-btn" onClick={createChat}>
+                <button type="button" className="new-session-btn" onClick={createChat}>
                   <span>+ Cuộc trò chuyện mới</span>
                 </button>
+              </div>
+
+              <div className="chat-sidebar-mode">
+                <label className="sidebar-section-label" htmlFor="sidebar-mode-select">
+                  Chế độ tham vấn
+                </label>
+                <div className="sidebar-mode-wrap">
+                  <select
+                    id="sidebar-mode-select"
+                    value={mode}
+                    onChange={(e) => setMode(e.target.value)}
+                    className="sidebar-mode-select"
+                  >
+                    {modes.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="chat-sidebar-filter">
@@ -855,7 +879,12 @@ return (
               </div>
 
               <div className="chat-history-container">
-                <span className="chat-history-header">LỊCH SỬ THAM VẤN</span>
+                <div className="chat-history-header-row">
+                  <span className="chat-history-header">Lịch sử tham vấn</span>
+                  {visibleChats.length > 0 && (
+                    <span className="chat-history-count num">{visibleChats.length}</span>
+                  )}
+                </div>
                 <div className="chat-sessions-list">
                   {visibleChats.length ? (
                     visibleChats.map((chat) => (
@@ -864,6 +893,7 @@ return (
                         className={`session-item ${chat.id === activeId ? "active" : ""}`}
                       >
                         <button
+                          type="button"
                           className="session-select-btn"
                           onClick={() => selectChat(chat.id)}
                           title={chat.title}
@@ -871,6 +901,7 @@ return (
                           <span className="session-title">{chat.title}</span>
                         </button>
                         <button
+                          type="button"
                           className="session-del-btn"
                           onClick={() => deleteChat(chat.id)}
                           title="Xóa phiên này"
@@ -895,63 +926,35 @@ return (
 
             {/* Main Conversation Canvas */}
             <section className="chat-canvas">
-              {/* Top Control Bar */}
-              <header className="chat-top-header">
-                <div className="top-left-controls">
-                  <button
-                    className="mobile-menu-trigger"
-                    onClick={() => setMobileSidebar(true)}
-                    aria-label="Mở danh sách trò chuyện"
-                  >
-                    ☰
-                  </button>
-                  <div className="current-mode-indicator">
-                    <span className="mode-dot" />
-                    <span className="mode-status">Hệ thống sẵn sàng</span>
-                  </div>
-                </div>
+              {sidebarCollapsed && (
+                <button
+                  type="button"
+                  className="expand-sidebar-pill"
+                  onClick={() => setSidebarCollapsed(false)}
+                  title="Mở thanh bên"
+                  aria-label="Mở thanh bên"
+                >
+                  → Lịch sử phiên
+                </button>
+              )}
 
-                <div className="top-right-controls">
-                  <div className="mode-dropdown-wrap">
-                    <button
-                      className="mode-dropdown-trigger"
-                      onClick={() => setShowModes((v) => !v)}
-                      aria-expanded={showModes}
-                    >
-                      <span>Chế độ: <b>{mode}</b></span>
-                      <span className="dropdown-caret">▾</span>
-                    </button>
-
-                    {showModes && (
-                      <div className="mode-menu-list">
-                        {modes.map((m) => (
-                          <button
-                            key={m}
-                            className={m === mode ? "mode-option active" : "mode-option"}
-                            onClick={() => {
-                              setMode(m);
-                              setShowModes(false);
-                            }}
-                          >
-                            <span>{m}</span>
-                            {m === mode && <span className="check-mark">✓</span>}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </header>
+              <button
+                type="button"
+                className="mobile-sidebar-toggle-btn mobile-only"
+                onClick={() => setMobileSidebar(true)}
+                aria-label="Mở danh sách trò chuyện"
+              >
+                ☰ Lịch sử phiên
+              </button>
 
               {/* Conversation Scroll Space */}
               <div className="chat-scroll-space">
                 <div className="chat-thread-container">
                   {!hasMessages && (
                     <div className="chat-welcome-box">
-                      <div className="welcome-kicker">CỔNG DỮ LIỆU & TRỢ LÝ PHÁP LUẬT LÂM NGHIỆP</div>
-                      <h1 className="welcome-title">Xin chào, tôi có thể giải đáp gì cho bạn?</h1>
+                      <h1 className="welcome-title">Trợ lý Pháp luật Lâm nghiệp</h1>
                       <p className="welcome-subtitle">
-                        Đặt câu hỏi về các điều khoản, thủ tục khai thác, chuyển đổi mục đích sử dụng hoặc trách nhiệm bảo vệ rừng.
+                        Tra cứu điều khoản và giải đáp pháp luật chuẩn xác.
                       </p>
 
                       <div className="welcome-pillars">
@@ -969,7 +972,7 @@ return (
                         </div>
                       </div>
 
-                      <div className="suggestions-headline">Gợi ý câu hỏi phổ biến:</div>
+                      <div className="suggestions-headline">Gợi ý câu hỏi phổ biến</div>
                       <div className="suggestions-grid">
                         {suggestions.map((s) => (
                           <button
@@ -994,7 +997,7 @@ return (
                       <div className="bubble-card">
                         <div className="bubble-header">
                           <span className="bubble-author">
-                            {m.role === "assistant" ? "LÂM LUẬT AI" : "BẠN"}
+                            {m.role === "assistant" ? "Lâm Luật AI" : "Bạn"}
                           </span>
                           {m.role === "assistant" && (
                             <span className="bubble-role">Trợ lý Pháp lý</span>
@@ -1090,79 +1093,78 @@ return (
                     <div className="chat-bubble-row assistant loading-row">
                       <div className="bubble-card">
                         <div className="bubble-header">
-                          <span className="bubble-author">LÂM LUẬT AI</span>
+                          <span className="bubble-author">Lâm Luật AI</span>
                           <span className="bubble-role">Đang xử lý</span>
                         </div>
                         <div className="ai-analysing-notice">
                           <span className="pulse-indicator" />
-                          <span>Đang tra cứu dữ liệu văn bản pháp luật và phân tích...</span>
+                          <span>Đang tra cứu dữ liệu văn bản pháp luật và phân tích…</span>
                         </div>
                       </div>
                     </div>
+                  )}
+
+              )}
+
+                  <div ref={endRef} />
                 </div>
-              )}
-
-              )}
-
-                <div ref={endRef} />
               </div>
+
+              {/* Composer Input Area */}
+              <div className="chat-composer-box">
+                {documentContext && (
+                  <div className="composer-context-bar">
+                    <span>
+                      Ngữ cảnh văn bản đang mở: <b>{documentContext}</b>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSearchParams((current) => {
+                          const next = new URLSearchParams(current);
+                          next.delete("document");
+                          return next;
+                        })
+                      }
+                      aria-label="Xóa ngữ cảnh"
+                    >
+                      Bỏ ngữ cảnh ×
+                    </button>
+                  </div>
+                )}
+
+                <form className="composer-form" onSubmit={submit}>
+                  <textarea
+                    ref={textareaRef}
+                    rows={2}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={`Nhập câu hỏi pháp luật lâm nghiệp (chế độ: ${mode})…`}
+                    disabled={loading}
+                  />
+                  <div className="composer-bar-bottom">
+                    <span className="composer-hint">
+                      Nhấn Enter để gửi · Shift + Enter để xuống dòng
+                    </span>
+                    <button
+                      type="submit"
+                      className="send-query-btn"
+                      disabled={!input.trim() || loading}
+                    >
+                      {loading ? "Đang phản hồi..." : "Gửi câu hỏi →"}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="composer-disclaimer">
+                  <span>
+                    *Thông tin do AI cung cấp nhằm mục đích tham khảo và hỗ trợ tra cứu. Vui lòng đối chiếu với văn bản pháp quy hiện hành trước các vấn đề pháp luật.
+                  </span>
+                </div>
+              </div>
+            </section>
           </div>
-
-          {/* Composer Input Area */}
-          <div className="chat-composer-box">
-            {documentContext && (
-              <div className="composer-context-bar">
-                <span>
-                  Ngữ cảnh văn bản đang mở: <b>{documentContext}</b>
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSearchParams((current) => {
-                      const next = new URLSearchParams(current);
-                      next.delete("document");
-                      return next;
-                    })
-                  }
-                  aria-label="Xóa ngữ cảnh"
-                >
-                  Bỏ ngữ cảnh ×
-                </button>
-              </div>
-            )}
-
-            <form className="composer-form" onSubmit={submit}>
-              <textarea
-                ref={textareaRef}
-                rows={2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={`Nhập câu hỏi pháp luật lâm nghiệp (chế độ: ${mode})...`}
-                disabled={loading}
-              />
-              <div className="composer-bar-bottom">
-                <span className="composer-hint">
-                  Nhấn Enter để gửi · Shift + Enter để xuống dòng
-                </span>
-                <button
-                  type="submit"
-                  className="send-query-btn"
-                  disabled={!input.trim() || loading}
-                >
-                  {loading ? "Đang phản hồi..." : "Gửi câu hỏi →"}
-                </button>
-              </div>
-            </form>
-
-            <div className="composer-disclaimer">
-              <span>
-                * Thông tin do AI cung cấp nhằm mục đích tham khảo và hỗ trợ tra cứu. Vui lòng đối chiếu với văn bản pháp quy hiện hành khi giải quyết tranh chấp pháp lý.
-              </span>
-            </div>
-          </div>
-        </section>
-    </div>
-  </div>
-);
+        </div>
+        );
 }

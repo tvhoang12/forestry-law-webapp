@@ -698,31 +698,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      {/* 6. Practical Navigation & Self-Help Tools */}
-      <section className="practical-tools-section">
-        <div className="container">
-          <div className="practical-grid">
-            <Link to="/guide" className="practical-card">
-              <span className="practical-category">HƯỚNG DẪN TÌNH HUỐNG</span>
-              <h3 className="practical-heading">Tôi đang gặp vấn đề pháp lý gì?</h3>
-              <p className="practical-text">
-                Chọn tình huống cụ thể (tranh chấp ranh giới rừng, thủ tục xin khai thác, chuyển mục đích sử dụng) để nhận lộ trình pháp lý chuẩn xác.
-              </p>
-              <span className="practical-action">Xem hướng dẫn từng bước →</span>
-            </Link>
-
-            <Link to="/quiz" className="practical-card">
-              <span className="practical-category">TỰ ĐÁNH GIÁ KIẾN THỨC</span>
-              <h3 className="practical-heading">Trắc nghiệm Pháp luật Lâm nghiệp</h3>
-              <p className="practical-text">
-                Bộ 7 câu hỏi tình huống thực tế giúp chủ rừng, cán bộ lâm nghiệp và doanh nghiệp kiểm tra mức độ nắm vững quy định hiện hành.
-              </p>
-              <span className="practical-action">Bắt đầu làm bài trắc nghiệm →</span>
-            </Link>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

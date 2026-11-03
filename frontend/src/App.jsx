@@ -7,12 +7,9 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminApiKeys from "./pages/AdminApiKeys";
 import AdminDocuments from "./pages/AdminDocuments";
-<<<<<<< HEAD
-=======
 import AdminReviews from "./pages/AdminReviews";
 import PricingPlans from "./features/subscription/pages/PricingPlans";
 import PaymentResult from "./features/subscription/pages/PaymentResult";
->>>>>>> 6e76a34 (feat: add SePay payment module and checkout integration)
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -100,10 +97,6 @@ function AppShell() {
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/payment/result" element={<PaymentResult />} />
-<<<<<<< HEAD
->>>>>>> 6e76a34 (feat: add SePay payment module and checkout integration)
-=======
->>>>>>> 4c4f759 (refactor: remove redundant documentation files and clean up repository structure)
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -118,8 +111,8 @@ function AppShell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes >
       </main >
-    {!isAdminArea && !isChatbot && <Footer />
-}
+      {!isAdminArea && !isChatbot && <Footer />
+      }
     </div >
   );
 }

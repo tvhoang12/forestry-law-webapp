@@ -12,11 +12,15 @@ export interface UserSubscriptionRecord {
   monthlyPrice: number;
   tokenBalance: number;
   totalTokensUsed: number;
+  dailyTokensUsed?: number;
+  lastResetDate?: string | null;
   minTokenAsk: number;
   canProposeContent: boolean;
   status: 'active' | 'expired' | 'cancelled';
   startDate: Date;
   expiresAt: Date | null;
+  upgradedFromPlan?: string | null;
+  oldPlanExpiresAt?: Date | null;
   isAdmin?: boolean;
   isUnlimited?: boolean;
 }
@@ -37,6 +41,53 @@ export interface PlanConfigRecord {
   displayOrder?: number;
 }
 
+/**
+ * Thứ bậc các gói cước để kiểm soát nâng cấp / hạ cấp
+ */
+export const PLAN_TIERS: Record<string, number> = {
+  free: 0,
+  plus: 1,
+  pro: 2,
+  max: 3,
+};
+
+/**
+ * Tính ngày kết thúc chu kỳ (mặc định 30 ngày) kết thúc chuẩn xác vào 00:00:00 UTC của ngày cuối chu kỳ
+ */
+export function calculateCycleEndUtc(cycleDays = 30): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + cycleDays,
+      0,
+      0,
+      0,
+      0,
+    ),
+  );
+}
+
+/**
+ * Lấy chuỗi ngày UTC hiện tại (định dạng 'YYYY-MM-DD')
+ */
+export function getUtcDateString(d = new Date()): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Định dạng ngày UTC sang chuỗi DD/MM/YYYY
+ */
+export function formatUtcDate(d: Date | string | null): string {
+  if (!d) return '';
+  const dateObj = new Date(d);
+  const day = String(dateObj.getUTCDate()).padStart(2, '0');
+  const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+  const year = dateObj.getUTCFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
@@ -52,9 +103,9 @@ export class SubscriptionService {
       tokenQuota: 10000,
       minTokenAsk: 50,
       canProposeContent: false,
-      description: 'Trải nghiệm trợ lý pháp luật AI với hạn mức cơ bản ban đầu',
+      description: 'Trải nghiệm trợ lý pháp luật AI với 10.000 tokens mỗi ngày (reset lúc 00:00:00 UTC)',
       features: [
-        '10.000 Token AI tra cứu ban đầu',
+        '10.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)',
         'Tra cứu điều khoản Luật Lâm nghiệp',
         'Trợ lý AI hỏi đáp tiêu chuẩn',
         'Chặn dưới câu hỏi: 50 token/lượt',
@@ -69,9 +120,9 @@ export class SubscriptionService {
       tokenQuota: 100000,
       minTokenAsk: 50,
       canProposeContent: false,
-      description: 'Dành cho cá nhân có nhu cầu tra cứu thường xuyên với dung lượng token dồi dào',
+      description: 'Dành cho cá nhân với 100.000 tokens mỗi ngày (reset lúc 00:00:00 UTC)',
       features: [
-        '100.000 Token AI / tháng',
+        '100.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)',
         'Trợ lý chuyên gia Qwen 3.5-4B tốc độ cao',
         'Tra cứu căn cứ pháp lý & trích dẫn văn bản',
         'Lưu trữ lịch sử chat & văn bản không giới hạn',
@@ -87,9 +138,9 @@ export class SubscriptionService {
       tokenQuota: 500000,
       minTokenAsk: 50,
       canProposeContent: true,
-      description: 'Dành cho chuyên viên pháp lý, thẩm tra viên và người làm công tác lâm nghiệp',
+      description: 'Dành cho chuyên viên pháp lý với 500.000 tokens mỗi ngày (reset lúc 00:00:00 UTC)',
       features: [
-        '500.000 Token AI / tháng',
+        '500.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)',
         '⭐ ĐẶC QUYỀN: Được đề xuất xét duyệt tin tức & tài liệu cho Admin',
         'Ưu tiên phân tích sâu hồ sơ & quy chuẩn xử phạt',
         'Phản hồi AI tốc độ cao & hỗ trợ 24/7',
@@ -105,9 +156,9 @@ export class SubscriptionService {
       tokenQuota: 2000000,
       minTokenAsk: 50,
       canProposeContent: true,
-      description: 'Dành cho doanh nghiệp lâm nghiệp, tổ chức và đoàn luật sư chuyên nghiệp',
+      description: 'Dành cho doanh nghiệp lâm nghiệp với 2.000.000 tokens mỗi ngày (reset lúc 00:00:00 UTC)',
       features: [
-        '2.000.000 Token AI / tháng',
+        '2.000.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)',
         '⭐ ĐẶC QUYỀN: Được đề xuất xét duyệt tin tức & tài liệu cho Admin',
         'Phân tích GraphRAG đa tác tử chuyên sâu',
         'Tải trích xuất tài liệu pháp lý định dạng cao cấp',
@@ -235,6 +286,8 @@ export class SubscriptionService {
           \`planType\` VARCHAR(50) NOT NULL DEFAULT 'personal',
           \`monthlyPrice\` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
           \`tokenBalance\` INT NOT NULL DEFAULT 10000,
+          \`dailyTokensUsed\` INT NOT NULL DEFAULT 0,
+          \`lastResetDate\` VARCHAR(10) NULL,
           \`totalTokensUsed\` INT NOT NULL DEFAULT 0,
           \`minTokenAsk\` INT NOT NULL DEFAULT 50,
           \`canProposeContent\` BOOLEAN NOT NULL DEFAULT FALSE,
@@ -242,11 +295,26 @@ export class SubscriptionService {
           \`status\` VARCHAR(20) NOT NULL DEFAULT 'active',
           \`startDate\` DATETIME DEFAULT CURRENT_TIMESTAMP,
           \`expiresAt\` DATETIME NULL,
+          \`upgradedFromPlan\` VARCHAR(50) NULL,
+          \`oldPlanExpiresAt\` DATETIME NULL,
           \`createdAt\` DATETIME DEFAULT CURRENT_TIMESTAMP,
           \`updatedAt\` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           INDEX \`IX_UserSubscriptions_userId\` (\`userId\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
+
+      // Add missing columns if migrating from earlier schema
+      try {
+        await pool.request().query(`
+          ALTER TABLE \`UserSubscriptions\` 
+          ADD COLUMN \`lastResetDate\` VARCHAR(10) NULL,
+          ADD COLUMN \`dailyTokensUsed\` INT NOT NULL DEFAULT 0,
+          ADD COLUMN \`upgradedFromPlan\` VARCHAR(50) NULL,
+          ADD COLUMN \`oldPlanExpiresAt\` DATETIME NULL;
+        `);
+      } catch {
+        // Columns already exist
+      }
 
       // 5. Seed default plans if empty
       const plansCount = await pool.request().query('SELECT COUNT(*) as total FROM `SubscriptionPlans`');
@@ -345,7 +413,102 @@ export class SubscriptionService {
   }
 
   /**
+   * Chặn 1 user đăng ký nhiều gói trong 1 tháng.
+   * - Không được mua trùng gói hiện tại khi gói vẫn còn chu kỳ hiệu lực.
+   * - Không được hạ cấp gói khi gói hiện tại vẫn còn chu kỳ hiệu lực.
+   * - Chỉ cho phép NÂNG CẤP lên gói cao hơn (free -> plus/pro/max, plus -> pro/max, pro -> max).
+   * - Gói Max là gói cao cấp nhất, không thể nâng cấp thêm trong chu kỳ.
+   */
+  validateSubscriptionRequest(
+    currentSub: UserSubscriptionRecord,
+    targetPlanCode: string,
+  ): { isUpgrade: boolean; message?: string } {
+    const currentPlan = (currentSub.plan || 'free').toLowerCase();
+    const targetPlan = (targetPlanCode || '').toLowerCase().trim();
+
+    if (currentSub.isAdmin) {
+      return { isUpgrade: false };
+    }
+
+    const now = new Date();
+    const hasActiveCycle =
+      currentPlan !== 'free' &&
+      currentSub.expiresAt &&
+      now < new Date(currentSub.expiresAt);
+
+    if (!hasActiveCycle) {
+      // Đang dùng Free hoặc gói cũ đã hết hạn chu kỳ: được phép đăng ký bất kỳ gói nào
+      return { isUpgrade: targetPlan !== 'free' };
+    }
+
+    const currentTier = PLAN_TIERS[currentPlan] ?? 0;
+    const targetTier = PLAN_TIERS[targetPlan] ?? 0;
+    const expiryStr = formatUtcDate(currentSub.expiresAt);
+
+    if (currentTier === 3) {
+      // Đang ở gói MAX (cấp cao nhất)
+      throw new BadRequestException(
+        `Bạn đang sử dụng gói MAX - gói cước cao cấp nhất với đầy đủ quyền lợi tối đa trong chu kỳ hiện tại (kết thúc lúc 00:00:00 UTC ngày ${expiryStr}). Bạn không thể đăng ký thêm gói cước trong chu kỳ tháng này.`,
+      );
+    }
+
+    if (targetTier === currentTier) {
+      throw new BadRequestException(
+        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} có hiệu lực đến 00:00:00 UTC ngày ${expiryStr}. Mỗi người dùng chỉ được đăng ký 1 gói trong chu kỳ 1 tháng. Bạn chỉ có thể nâng cấp lên gói cao hơn hoặc chờ hết chu kỳ để gia hạn.`,
+      );
+    }
+
+    if (targetTier < currentTier) {
+      throw new BadRequestException(
+        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} (cấp cao hơn) có hiệu lực đến 00:00:00 UTC ngày ${expiryStr}. Không thể hạ cấp gói cước khi chu kỳ hiện tại vẫn còn hiệu lực.`,
+      );
+    }
+
+    // targetTier > currentTier -> NÂNG CẤP HỢP LỆ
+    return { isUpgrade: true };
+  }
+
+  /**
+   * Tạo thông báo hết token khi chặn câu hỏi trước khi gọi AI.
+   * Gói cấp thấp: đề xuất nâng cấp gói cao hơn hoặc chờ 00:00:00 UTC.
+   * Gói Max: chỉ thông báo hết token ngày và mời quay lại vào ngày mai (00:00:00 UTC), KHÔNG đề xuất nâng cấp.
+   */
+  buildOutOfTokensMessage(planCode: string, balance: number, minTokenAsk: number): string {
+    const plan = (planCode || 'free').toLowerCase();
+    if (plan === 'max') {
+      return `User đã hết token trong ngày. Hạn mức token của gói Max sẽ được tự động reset vào 00:00:00 UTC ngày mai. Vui lòng quay lại sau. (Tài khoản hiện có ${balance.toLocaleString('vi-VN')} token, cần tối thiểu ${minTokenAsk} token để đặt câu hỏi).`;
+    }
+    if (plan === 'pro') {
+      return `User đã hết token trong ngày của gói Pro. Vui lòng nâng cấp lên gói Max để nhận hạn mức 2.000.000 token/ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC ngày mai. (Tài khoản hiện có ${balance.toLocaleString('vi-VN')} token, cần tối thiểu ${minTokenAsk} token để đặt câu hỏi).`;
+    }
+    if (plan === 'plus') {
+      return `User đã hết token trong ngày của gói Plus. Vui lòng nâng cấp lên gói Pro hoặc Max để nhận thêm token mỗi ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC ngày mai. (Tài khoản hiện có ${balance.toLocaleString('vi-VN')} token, cần tối thiểu ${minTokenAsk} token để đặt câu hỏi).`;
+    }
+    return `User đã hết token trong ngày. Vui lòng nâng cấp lên gói Plus, Pro hoặc Max để nhận thêm token mỗi ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC ngày mai. (Tài khoản hiện có ${balance.toLocaleString('vi-VN')} token, cần tối thiểu ${minTokenAsk} token để đặt câu hỏi).`;
+  }
+
+  /**
+   * Tạo thông báo đính kèm vào câu trả lời AI khi câu hỏi tiêu tốn hết token còn lại.
+   * Gói cấp thấp: đề xuất nâng cấp gói cao hơn.
+   * Gói Max: chỉ thông báo hết token ngày và chờ 00:00:00 UTC ngày mai.
+   */
+  buildAppendedOutOfTokensNotice(planCode: string, tokensUsed: number, tokensAfter: number, minTokenAsk: number): string {
+    const plan = (planCode || 'free').toLowerCase();
+    if (plan === 'max') {
+      return `\n\n---\n> ⚠️ **Thông báo:** User đã hết token trong ngày của gói Max (Câu hỏi này đã tiêu tốn **${tokensUsed.toLocaleString('vi-VN')}** token; số dư tài khoản hiện tại còn **${tokensAfter.toLocaleString('vi-VN')}** token, không đủ mức tối thiểu **${minTokenAsk}** token để tiếp tục hỏi). Hạn mức token sẽ được tự động reset vào 00:00:00 UTC ngày mai.`;
+    }
+    if (plan === 'pro') {
+      return `\n\n---\n> ⚠️ **Thông báo:** User đã hết token trong ngày của gói Pro (Câu hỏi này đã tiêu tốn **${tokensUsed.toLocaleString('vi-VN')}** token; số dư còn **${tokensAfter.toLocaleString('vi-VN')}** token). Vui lòng nâng cấp lên gói Max để nhận 2.000.000 token mỗi ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC.`;
+    }
+    if (plan === 'plus') {
+      return `\n\n---\n> ⚠️ **Thông báo:** User đã hết token trong ngày của gói Plus (Câu hỏi này đã tiêu tốn **${tokensUsed.toLocaleString('vi-VN')}** token; số dư còn **${tokensAfter.toLocaleString('vi-VN')}** token). Vui lòng nâng cấp lên gói Pro hoặc Max để nhận thêm token mỗi ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC.`;
+    }
+    return `\n\n---\n> ⚠️ **Thông báo:** User đã hết token trong ngày (Câu hỏi này đã tiêu tốn **${tokensUsed.toLocaleString('vi-VN')}** token; số dư còn **${tokensAfter.toLocaleString('vi-VN')}** token). Vui lòng nâng cấp lên gói Plus, Pro hoặc Max để tiếp tục sử dụng hoặc chờ hệ thống reset limit vào 00:00:00 UTC.`;
+  }
+
+  /**
    * Fetch user subscription and token balance
+   * Tự động kiểm tra reset token ngày vào 00:00:00 UTC và kết thúc chu kỳ vào 00:00:00 UTC
    */
   async getUserSubscription(userId: number, isAdmin = false): Promise<UserSubscriptionRecord> {
     // Admin check: unlimited token allocation and privileges
@@ -358,6 +521,7 @@ export class SubscriptionService {
         monthlyPrice: 0,
         tokenBalance: 999999999,
         totalTokensUsed: 0,
+        dailyTokensUsed: 0,
         minTokenAsk: 0,
         canProposeContent: true,
         status: 'active',
@@ -371,6 +535,7 @@ export class SubscriptionService {
     await this.ensureTablesExist();
     const pool = await poolPromise;
 
+    const todayUtc = getUtcDateString();
     const defaultRecord: UserSubscriptionRecord = {
       id: Date.now(),
       userId,
@@ -379,6 +544,8 @@ export class SubscriptionService {
       monthlyPrice: 0,
       tokenBalance: 10000,
       totalTokensUsed: 0,
+      dailyTokensUsed: 0,
+      lastResetDate: todayUtc,
       minTokenAsk: 50,
       canProposeContent: false,
       status: 'active',
@@ -403,15 +570,17 @@ export class SubscriptionService {
           .input('planType', sql.VarChar, 'personal')
           .input('monthlyPrice', sql.Decimal(12, 2), 0)
           .input('tokenBalance', sql.Int, 10000)
+          .input('dailyTokensUsed', sql.Int, 0)
+          .input('lastResetDate', sql.VarChar, todayUtc)
           .input('totalTokensUsed', sql.Int, 0)
           .input('minTokenAsk', sql.Int, 50)
           .input('canProposeContent', sql.Bit, 0)
           .input('status', sql.VarChar, 'active')
           .query(`
             INSERT INTO \`UserSubscriptions\` 
-              (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
+              (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`dailyTokensUsed\`, \`lastResetDate\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
             VALUES 
-              (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @totalTokensUsed, @minTokenAsk, @canProposeContent, @status, NOW(), NULL, NOW(), NOW())
+              (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @dailyTokensUsed, @lastResetDate, @totalTokensUsed, @minTokenAsk, @canProposeContent, @status, NOW(), NULL, NOW(), NOW())
           `);
 
         const createdRes = await pool
@@ -428,6 +597,8 @@ export class SubscriptionService {
           monthlyPrice: Number(row.monthlyPrice || 0),
           tokenBalance: Number(row.tokenBalance || 10000),
           totalTokensUsed: Number(row.totalTokensUsed || 0),
+          dailyTokensUsed: Number(row.dailyTokensUsed || 0),
+          lastResetDate: row.lastResetDate || todayUtc,
           minTokenAsk: Number(row.minTokenAsk || 50),
           canProposeContent: Boolean(row.canProposeContent),
           status: row.status,
@@ -437,19 +608,98 @@ export class SubscriptionService {
       }
 
       const row = res.recordset[0];
+      const now = new Date();
+      let activePlanCode = (row.plan || 'free').toLowerCase();
+      let expiresAt: Date | null = row.expiresAt ? new Date(row.expiresAt) : null;
+      let upgradedFromPlan = row.upgradedFromPlan;
+      let oldPlanExpiresAt: Date | null = row.oldPlanExpiresAt ? new Date(row.oldPlanExpiresAt) : null;
+
+      // 1. Kiểm tra hết hạn chu kỳ vào 00:00:00 UTC
+      if (activePlanCode !== 'free' && expiresAt && now >= expiresAt) {
+        // Chu kỳ gói mới đã hết: kiểm tra xem gói cũ được bảo lưu còn hạn chu kỳ không
+        if (upgradedFromPlan && oldPlanExpiresAt && now < oldPlanExpiresAt) {
+          activePlanCode = upgradedFromPlan;
+          expiresAt = oldPlanExpiresAt;
+          upgradedFromPlan = null;
+          oldPlanExpiresAt = null;
+        } else {
+          // Hết hạn chu kỳ hoàn toàn -> trở về Free
+          activePlanCode = 'free';
+          expiresAt = null;
+          upgradedFromPlan = null;
+          oldPlanExpiresAt = null;
+        }
+      }
+
+      // Lấy cấu hình của gói active
+      const planConfig =
+        (await this.getPlanByCode(activePlanCode)) ||
+        SubscriptionService.DEFAULT_PLANS[activePlanCode] ||
+        SubscriptionService.DEFAULT_PLANS.free;
+
+      const dailyQuota = Number(planConfig.tokenQuota || 10000);
+      const minTokenAsk = Number(planConfig.minTokenAsk || 50);
+      const canPropose = Boolean(planConfig.canProposeContent || ['pro', 'max'].includes(activePlanCode));
+
+      // 2. Cơ chế Reset Token mỗi ngày vào 00:00:00 UTC (không cộng dồn vượt quota)
+      let currentTokenBalance = Number(row.tokenBalance ?? dailyQuota);
+      let dailyTokensUsed = Number(row.dailyTokensUsed || 0);
+      const lastResetDate = row.lastResetDate;
+
+      // Nếu đã sang ngày UTC mới (00:00:00 UTC) hoặc vừa thay đổi trạng thái gói
+      if (lastResetDate !== todayUtc || activePlanCode !== (row.plan || '').toLowerCase()) {
+        currentTokenBalance = dailyQuota;
+        dailyTokensUsed = 0;
+
+        await pool
+          .request()
+          .input('userId', sql.Int, userId)
+          .input('plan', sql.VarChar, activePlanCode)
+          .input('planType', sql.VarChar, activePlanCode === 'max' ? 'enterprise' : 'personal')
+          .input('monthlyPrice', sql.Decimal(12, 2), planConfig.price)
+          .input('tokenBalance', sql.Int, currentTokenBalance)
+          .input('dailyTokensUsed', sql.Int, 0)
+          .input('lastResetDate', sql.VarChar, todayUtc)
+          .input('minTokenAsk', sql.Int, minTokenAsk)
+          .input('canProposeContent', sql.Bit, canPropose ? 1 : 0)
+          .input('expiresAt', expiresAt ? sql.DateTime : sql.DateTime, expiresAt)
+          .input('upgradedFromPlan', sql.VarChar, upgradedFromPlan || null)
+          .input('oldPlanExpiresAt', oldPlanExpiresAt ? sql.DateTime : sql.DateTime, oldPlanExpiresAt)
+          .query(`
+            UPDATE \`UserSubscriptions\`
+            SET \`plan\` = @plan,
+                \`planType\` = @planType,
+                \`monthlyPrice\` = @monthlyPrice,
+                \`tokenBalance\` = @tokenBalance,
+                \`dailyTokensUsed\` = @dailyTokensUsed,
+                \`lastResetDate\` = @lastResetDate,
+                \`minTokenAsk\` = @minTokenAsk,
+                \`canProposeContent\` = @canProposeContent,
+                \`expiresAt\` = @expiresAt,
+                \`upgradedFromPlan\` = @upgradedFromPlan,
+                \`oldPlanExpiresAt\` = @oldPlanExpiresAt,
+                \`updatedAt\` = NOW()
+            WHERE \`userId\` = @userId
+          `);
+      }
+
       return {
         id: row.id,
         userId: row.userId,
-        plan: row.plan,
+        plan: activePlanCode,
         planType: row.planType,
-        monthlyPrice: Number(row.monthlyPrice || 0),
-        tokenBalance: Number(row.tokenBalance ?? 10000),
+        monthlyPrice: Number(row.monthlyPrice || planConfig.price || 0),
+        tokenBalance: currentTokenBalance,
         totalTokensUsed: Number(row.totalTokensUsed || 0),
-        minTokenAsk: Number(row.minTokenAsk || 50),
-        canProposeContent: Boolean(row.canProposeContent || ['pro', 'max'].includes(String(row.plan).toLowerCase())),
-        status: row.status,
+        dailyTokensUsed,
+        lastResetDate: todayUtc,
+        minTokenAsk,
+        canProposeContent: canPropose,
+        status: row.status || 'active',
         startDate: row.startDate,
-        expiresAt: row.expiresAt,
+        expiresAt,
+        upgradedFromPlan,
+        oldPlanExpiresAt,
       };
     } catch (err: any) {
       this.logger.warn(`Error fetching user subscription: ${err.message}`);
@@ -458,7 +708,11 @@ export class SubscriptionService {
   }
 
   /**
-   * Subscribe/Upgrade user plan, record purchase order log in database, and dispatch confirmation email
+   * Đăng ký hoặc Nâng cấp gói cước:
+   * - Chặn đăng ký trùng hoặc hạ cấp gói trong chu kỳ tháng.
+   * - Cho phép nâng cấp lên gói cao hơn: ưu đãi gói cũ vẫn được bảo lưu đến hết chu kỳ, ưu đãi gói mới tính từ thời điểm đăng ký.
+   * - Hạn chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ bất kể thời gian đăng ký.
+   * - Nếu giá = 0: kích hoạt trực tiếp không cần thanh toán.
    */
   async upgradeSubscription(
     userId: number,
@@ -474,7 +728,11 @@ export class SubscriptionService {
       throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để nâng cấp gói cước.');
     }
 
-    // 1. Fetch User details for email notification
+    // 1. Kiểm tra chính sách chặn nhiều gói / Nâng cấp gói
+    const currentSub = await this.getUserSubscription(userId);
+    const { isUpgrade } = this.validateSubscriptionRequest(currentSub, planCode);
+
+    // 2. Fetch User details for email notification
     const userRes = await pool
       .request()
       .input('id', sql.Int, userId)
@@ -484,45 +742,69 @@ export class SubscriptionService {
     const userEmail = user?.email || null;
     const userName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'Quý khách';
 
-    // 2. Generate unique Order Code
-    const orderCode = `ORD-${Date.now()}-${userId}`;
-    const tokensGranted = plan.tokenQuota;
-    const startDate = new Date();
-    // 30 days validity for paid plans
-    const expiresAt = plan.price > 0 ? new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
+    // 3. Tính toán chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ
+    const newExpiresAt = plan.price > 0 ? calculateCycleEndUtc(30) : null;
+    const todayUtc = getUtcDateString();
+
+    // 4. Xử lý bảo lưu ưu đãi gói cũ nếu nâng cấp
+    let upgradedFromPlan: string | null = null;
+    let oldPlanExpiresAt: Date | null = null;
+    let newDailyBalance = plan.tokenQuota;
+
+    if (isUpgrade && currentSub.plan !== 'free' && currentSub.expiresAt) {
+      upgradedFromPlan = currentSub.plan;
+      oldPlanExpiresAt = currentSub.expiresAt;
+      // Ưu đãi gói mới được tính từ thời điểm đăng ký:
+      const usedToday = currentSub.dailyTokensUsed || 0;
+      newDailyBalance = Math.max(currentSub.tokenBalance, plan.tokenQuota - usedToday);
+    }
+
+    const orderPrefix = process.env.SEPAY_ORDER_PREFIX || 'HGHGI';
+    const orderCode = `${orderPrefix}${Date.now().toString().slice(-6)}${userId}`;
+    const canPropose = Boolean(plan.canProposeContent || ['pro', 'max'].includes(plan.code));
 
     try {
-      // 3. Upsert UserSubscriptions with new plan and tokens
+      // 5. Upsert UserSubscriptions with new plan and tokens
       await pool
         .request()
         .input('userId', sql.Int, userId)
         .input('plan', sql.VarChar, plan.code)
         .input('planType', sql.VarChar, plan.code === 'max' ? 'enterprise' : 'personal')
         .input('monthlyPrice', sql.Decimal(12, 2), plan.price)
-        .input('tokensGranted', sql.Int, tokensGranted)
+        .input('tokenBalance', sql.Int, newDailyBalance)
+        .input('lastResetDate', sql.VarChar, todayUtc)
+        .input('dailyTokensUsed', sql.Int, currentSub.dailyTokensUsed || 0)
         .input('minTokenAsk', sql.Int, plan.minTokenAsk)
-        .input('canProposeContent', sql.Bit, plan.canProposeContent ? 1 : 0)
-        .input('startDate', sql.DateTime, startDate)
-        .input('expiresAt', sql.DateTime, expiresAt)
+        .input('canProposeContent', sql.Bit, canPropose ? 1 : 0)
+        .input('expiresAt', newExpiresAt ? sql.DateTime : sql.DateTime, newExpiresAt)
+        .input('upgradedFromPlan', sql.VarChar, upgradedFromPlan)
+        .input('oldPlanExpiresAt', oldPlanExpiresAt ? sql.DateTime : sql.DateTime, oldPlanExpiresAt)
         .query(`
           INSERT INTO \`UserSubscriptions\` 
-            (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
+            (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`dailyTokensUsed\`, \`lastResetDate\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`upgradedFromPlan\`, \`oldPlanExpiresAt\`, \`createdAt\`, \`updatedAt\`)
           VALUES 
-            (@userId, @plan, @planType, @monthlyPrice, @tokensGranted, 0, @minTokenAsk, @canProposeContent, 'active', @startDate, @expiresAt, NOW(), NOW())
+            (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @dailyTokensUsed, @lastResetDate, 0, @minTokenAsk, @canProposeContent, 'active', NOW(), @expiresAt, @upgradedFromPlan, @oldPlanExpiresAt, NOW(), NOW())
           ON DUPLICATE KEY UPDATE
             \`plan\` = VALUES(\`plan\`),
             \`planType\` = VALUES(\`planType\`),
             \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
-            \`tokenBalance\` = \`tokenBalance\` + VALUES(\`tokenBalance\`),
+            \`tokenBalance\` = VALUES(\`tokenBalance\`),
+            \`lastResetDate\` = VALUES(\`lastResetDate\`),
             \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
             \`canProposeContent\` = VALUES(\`canProposeContent\`),
             \`status\` = 'active',
-            \`startDate\` = VALUES(\`startDate\`),
+            \`startDate\` = NOW(),
             \`expiresAt\` = VALUES(\`expiresAt\`),
+            \`upgradedFromPlan\` = IF(VALUES(\`upgradedFromPlan\`) IS NOT NULL, VALUES(\`upgradedFromPlan\`), \`upgradedFromPlan\`),
+            \`oldPlanExpiresAt\` = IF(VALUES(\`oldPlanExpiresAt\`) IS NOT NULL, VALUES(\`oldPlanExpiresAt\`), \`oldPlanExpiresAt\`),
             \`updatedAt\` = NOW()
         `);
 
-      // 4. Record purchase order log in SubscriptionOrders table
+      // 6. Record purchase order log in SubscriptionOrders table
+      const orderNotes = isUpgrade
+        ? `Nâng cấp từ gói ${currentSub.plan.toUpperCase()} lên gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`
+        : `Đăng ký gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`;
+
       await pool
         .request()
         .input('orderCode', sql.VarChar, orderCode)
@@ -530,11 +812,11 @@ export class SubscriptionService {
         .input('planCode', sql.VarChar, plan.code)
         .input('planName', sql.NVarChar, plan.name)
         .input('amount', sql.Decimal(12, 2), plan.price)
-        .input('tokensGranted', sql.Int, tokensGranted)
+        .input('tokensGranted', sql.Int, plan.tokenQuota)
         .input('paymentStatus', sql.VarChar, 'completed')
-        .input('paymentMethod', sql.VarChar, 'direct_activation')
+        .input('paymentMethod', sql.VarChar, plan.price <= 0 ? 'free_activation' : 'direct_activation')
         .input('userEmail', sql.VarChar, userEmail)
-        .input('notes', sql.NVarChar, `Đăng ký kích hoạt gói ${plan.name} (+${tokensGranted.toLocaleString('vi-VN')} tokens)`)
+        .input('notes', sql.NVarChar, orderNotes)
         .query(`
           INSERT INTO \`SubscriptionOrders\` 
             (\`orderCode\`, \`userId\`, \`planCode\`, \`planName\`, \`amount\`, \`tokensGranted\`, \`paymentStatus\`, \`paymentMethod\`, \`userEmail\`, \`notes\`, \`createdAt\`)
@@ -542,10 +824,10 @@ export class SubscriptionService {
             (@orderCode, @userId, @planCode, @planName, @amount, @tokensGranted, @paymentStatus, @paymentMethod, @userEmail, @notes, NOW())
         `);
 
-      // 5. Fetch updated subscription
+      // 7. Fetch updated subscription
       const updatedSub = await this.getUserSubscription(userId);
 
-      // 6. Send Email notification to user's registered email
+      // 8. Send Email notification to user's registered email
       if (userEmail) {
         MailService.getInstance()
           .sendSubscriptionEmail({
@@ -554,9 +836,9 @@ export class SubscriptionService {
             planName: plan.name,
             planCode: plan.code,
             price: plan.price,
-            tokensGranted,
+            tokensGranted: plan.tokenQuota,
             minTokenAsk: plan.minTokenAsk,
-            canProposeContent: plan.canProposeContent,
+            canProposeContent: canPropose,
             orderCode,
           })
           .catch((mailErr) => {
@@ -565,19 +847,20 @@ export class SubscriptionService {
       }
 
       return {
-        message: `Đăng ký thành công ${plan.name}! Tài khoản được cộng +${tokensGranted.toLocaleString('vi-VN')} tokens. Email xác nhận đã được gửi về ${userEmail || 'email của bạn'}.`,
+        message: `${isUpgrade ? 'Nâng cấp' : 'Đăng ký'} thành công gói ${plan.name}! Bạn nhận được ${plan.tokenQuota.toLocaleString('vi-VN')} tokens mỗi ngày (reset lúc 00:00:00 UTC). Chu kỳ kết thúc lúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)}.`,
         subscription: updatedSub,
         order: {
           orderCode,
           plan: plan.name,
           planCode: plan.code,
-          tokensGranted,
+          tokensGranted: plan.tokenQuota,
           amount: plan.price,
           status: 'completed',
-          date: startDate,
+          date: new Date(),
         },
       };
     } catch (err: any) {
+      if (err instanceof BadRequestException) throw err;
       this.logger.error(`Error in upgradeSubscription: ${err.message}`);
       throw new InternalServerErrorException(`Lỗi khi nâng cấp gói cước: ${err.message}`);
     }
@@ -615,7 +898,7 @@ export class SubscriptionService {
         balance: sub.tokenBalance,
         minTokenAsk,
         plan: sub.plan,
-        message: `Tài khoản của bạn hiện có ${sub.tokenBalance} token (cần tối thiểu ${minTokenAsk} token để gửi câu hỏi). User đã hết token, vui lòng nâng cấp thêm gói cước hoặc chờ reset limit để tiếp tục sử dụng.`,
+        message: this.buildOutOfTokensMessage(sub.plan, sub.tokenBalance, minTokenAsk),
       };
     }
 
@@ -647,6 +930,8 @@ export class SubscriptionService {
     tokensBefore: number;
     tokensAfter: number;
     isOutOfTokens: boolean;
+    plan: string;
+    minTokenAsk: number;
   }> {
     const totalTokens = Math.max(1, data.totalTokens || (data.promptTokens + data.completionTokens) || 100);
 
@@ -679,6 +964,8 @@ export class SubscriptionService {
         tokensBefore: 999999999,
         tokensAfter: 999999999,
         isOutOfTokens: false,
+        plan: 'admin',
+        minTokenAsk: 0,
       };
     }
 
@@ -701,6 +988,7 @@ export class SubscriptionService {
           .query(`
             UPDATE \`UserSubscriptions\` 
             SET \`tokenBalance\` = @tokensAfter, 
+                \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensUsed,
                 \`totalTokensUsed\` = \`totalTokensUsed\` + @tokensUsed,
                 \`updatedAt\` = NOW()
             WHERE \`userId\` = @userId
@@ -733,6 +1021,8 @@ export class SubscriptionService {
       tokensBefore,
       tokensAfter,
       isOutOfTokens,
+      plan: sub.plan,
+      minTokenAsk,
     };
   }
 

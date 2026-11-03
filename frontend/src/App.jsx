@@ -7,6 +7,9 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminApiKeys from "./pages/AdminApiKeys";
 import AdminDocuments from "./pages/AdminDocuments";
+import AdminReviews from "./pages/AdminReviews";
+import PricingPlans from "./features/subscription/pages/PricingPlans";
+import PaymentResult from "./features/subscription/pages/PaymentResult";
 import Login from "./features/auth/pages/Login";
 import AdminLogin from "./features/auth/pages/AdminLogin";
 import Register from "./features/auth/pages/Register";
@@ -47,7 +50,7 @@ export default function App() {
     const today = new Date().toISOString().slice(0, 10);
     const total = Number(localStorage.getItem("portal_visit_count") || 0) + 1;
     let daily = {};
-    try { daily = JSON.parse(localStorage.getItem("portal_daily_visits") || "{}"); } catch {}
+    try { daily = JSON.parse(localStorage.getItem("portal_daily_visits") || "{}"); } catch { }
     daily[today] = Number(daily[today] || 0) + 1;
     localStorage.setItem("portal_visit_count", String(total));
     localStorage.setItem("portal_daily_visits", JSON.stringify(daily));
@@ -80,6 +83,12 @@ function AppShell() {
           <Route path="/library" element={<PersonalLibrary />} />
           <Route path="/guide" element={<ProblemGuide />} />
           <Route path="/quiz" element={<LegalQuiz />} />
+<<<<<<< HEAD
+=======
+          <Route path="/pricing" element={<PricingPlans />} />
+          <Route path="/subscription" element={<PricingPlans />} />
+          <Route path="/payment/result" element={<PaymentResult />} />
+>>>>>>> 6a23e26e8b72d378b4902741f98c308586bfd765
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -90,9 +99,10 @@ function AppShell() {
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-      {!isAdminArea && <Footer />}
-    </div>
+        </Routes >
+      </main >
+    {!isAdminArea && <Footer />
+}
+    </div >
   );
 }

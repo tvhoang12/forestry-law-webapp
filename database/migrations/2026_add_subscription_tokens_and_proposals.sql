@@ -105,6 +105,22 @@ SET @col_canProposeContent = (SELECT COUNT(*) FROM information_schema.COLUMNS WH
 SET @query = IF(@col_canProposeContent = 0, 'ALTER TABLE `UserSubscriptions` ADD COLUMN `canProposeContent` BOOLEAN NOT NULL DEFAULT FALSE', 'SELECT 1');
 PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+SET @col_lastResetDate = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'ForestryLawDB' AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = 'lastResetDate');
+SET @query = IF(@col_lastResetDate = 0, 'ALTER TABLE `UserSubscriptions` ADD COLUMN `lastResetDate` VARCHAR(10) NULL DEFAULT NULL', 'SELECT 1');
+PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @col_dailyTokensUsed = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'ForestryLawDB' AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = 'dailyTokensUsed');
+SET @query = IF(@col_dailyTokensUsed = 0, 'ALTER TABLE `UserSubscriptions` ADD COLUMN `dailyTokensUsed` INT NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @col_upgradedFromPlan = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'ForestryLawDB' AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = 'upgradedFromPlan');
+SET @query = IF(@col_upgradedFromPlan = 0, 'ALTER TABLE `UserSubscriptions` ADD COLUMN `upgradedFromPlan` VARCHAR(50) NULL DEFAULT NULL', 'SELECT 1');
+PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @col_oldPlanExpiresAt = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'ForestryLawDB' AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = 'oldPlanExpiresAt');
+SET @query = IF(@col_oldPlanExpiresAt = 0, 'ALTER TABLE `UserSubscriptions` ADD COLUMN `oldPlanExpiresAt` DATETIME NULL DEFAULT NULL', 'SELECT 1');
+PREPARE stmt FROM @query; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 5. Bổ sung các cột Xét Duyệt (Review / Proposal) vào bảng News
 SET @col_news_status = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = 'ForestryLawDB' AND TABLE_NAME = 'News' AND COLUMN_NAME = 'status');
 SET @query = IF(@col_news_status = 0, 'ALTER TABLE `News` ADD COLUMN `status` VARCHAR(50) NOT NULL DEFAULT \'approved\'', 'SELECT 1');

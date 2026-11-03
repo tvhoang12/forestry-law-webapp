@@ -1155,7 +1155,13 @@ ${fullContext}`;
 
     if (!allowance.allowed) {
       // User's remaining token < minTokenAsk: Return message directly from AI, DO NOT call model
-      const outOfTokenMsg = `User đã hết token, vui lòng nâng cấp thêm hoặc chờ reset limit. (Tài khoản hiện có ${allowance.balance.toLocaleString('vi-VN')} token, cần tối thiểu ${allowance.minTokenAsk} token để đặt câu hỏi).`;
+      const outOfTokenMsg =
+        allowance.message ||
+        this.subscriptionService.buildOutOfTokensMessage(
+          allowance.plan,
+          allowance.balance,
+          allowance.minTokenAsk,
+        );
 
       if (pool) {
         try {
@@ -1354,7 +1360,12 @@ ${fullContext}`;
     // Still return the full AI answer and append the notice!
     if (!isAdmin && tokenRecord.isOutOfTokens) {
       outOfTokens = true;
-      reply += `\n\n---\n> ⚠️ **Thông báo:** User đã hết token, vui lòng nâng cấp thêm hoặc chờ reset limit. (Câu hỏi này đã tiêu tốn **${tokenRecord.tokensUsed.toLocaleString('vi-VN')}** token; số dư tài khoản hiện tại còn **${tokenRecord.tokensAfter.toLocaleString('vi-VN')}** token, không đủ mức tối thiểu **${allowance.minTokenAsk}** token để tiếp tục hỏi).`;
+      reply += this.subscriptionService.buildAppendedOutOfTokensNotice(
+        allowance.plan,
+        tokenRecord.tokensUsed,
+        tokenRecord.tokensAfter,
+        allowance.minTokenAsk,
+      );
     }
 
     // Save assistant response to MySQL

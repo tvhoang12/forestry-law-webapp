@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getNews, getNewsById } from "../api/newsApi";
-import Icon from "../../../components/Icon";
 
 const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
@@ -124,29 +123,29 @@ export default function NewsDetail() {
   return (
     <div className="page article-page">
       <div className="container article-wrap">
-        <Link to="/news" className="back-link print-hide"><Icon name="arrow" size={14} className="back-arrow" /> Tất cả tin tức</Link>
+        <Link to="/news" className="back-link print-hide">← Tất cả tin tức</Link>
         <article className="article" id="printable-article">
           <div className="article-kicker">
             <span className="eyebrow dark">TIN TỨC LÂM NGHIỆP</span>
-            <span className="article-date"><Icon name="calendar" size={14} /> {dateOf(item)}</span>
+            <span className="article-date">{dateOf(item)}</span>
           </div>
           <h1>{title(item)}</h1>
           <div className="article-actions print-hide">
             <button type="button" className="article-action primary" onClick={downloadArticle} title="Mở hộp thoại in để lưu bài viết thành PDF">
-              <Icon name="download" size={17} /> Tải bài viết PDF
+              Tải bài viết PDF
             </button>
             <button type="button" className="article-action" onClick={printArticle}>
-              <Icon name="printer" size={17} /> In bài viết
+              In bài viết
             </button>
             <button type="button" className="article-action" onClick={toggleSaved}>
-              <Icon name={saved ? "check" : "book"} size={17} /> {saved ? "Đã lưu bài viết" : "Lưu bài viết"}
+              {saved ? "✓ Đã lưu bài viết" : "+ Lưu bài viết"}
             </button>
             <button type="button" className="article-action" onClick={shareArticle}>
-              <Icon name="share" size={17} /> Chia sẻ
+              Chia sẻ liên kết
             </button>
             {shareMessage && <span className="share-feedback">{shareMessage}</span>}
           </div>
-          <div className="pdf-hint print-hide"><Icon name="download" size={14} /> Khi chọn “Tải PDF”, hãy chọn <b>Save as PDF / Lưu dưới dạng PDF</b> trong hộp thoại in.</div>
+          <div className="pdf-hint print-hide">Khi chọn “Tải PDF”, hãy chọn <b>Save as PDF / Lưu dưới dạng PDF</b> trong hộp thoại in.</div>
           {image && <img className="article-cover" src={image} alt={title(item)} />}
           <div className="article-content">
             {articleContent.html ? <div className="article-rich-content" dangerouslySetInnerHTML={{ __html: articleContent.html }} /> : articleContent.paragraphs.map((p, i) => <p key={i}>{p}</p>)}

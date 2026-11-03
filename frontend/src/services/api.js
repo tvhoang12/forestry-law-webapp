@@ -23,11 +23,22 @@ async function request(path, options = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   if (user?.id) headers.set("x-user-id", String(user.id));
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: options.credentials || "include",
-    ...options,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), options.timeout || 3500);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      credentials: options.credentials || "include",
+      signal: options.signal || controller.signal,
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
+  }
+  clearTimeout(timeoutId);
   const text = await response.text();
   let data = null;
   try {

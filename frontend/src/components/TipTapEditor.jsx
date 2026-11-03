@@ -473,7 +473,7 @@ export default function TipTapEditor({
         <div className="rte-paper-label">
           <span>BẢN THẢO BÀI BÁO (TIPTAP ENGINE)</span>
           <span className="rte-paste-hint">
-            <Icon name="spark" size={12} /> Hỗ trợ <b>Ctrl+V</b> dán ảnh trực tiếp từ Clipboard / Word
+            Hỗ trợ <b>Ctrl+V</b> dán ảnh trực tiếp từ Clipboard / Word
           </span>
         </div>
         <div className="rte-tiptap-container">
@@ -484,7 +484,7 @@ export default function TipTapEditor({
       {/* Status Bar */}
       <div className="rte-footer">
         <div className="rte-footer-left">
-          <span><Icon name="file-text" size={13} /> {wordCount} từ</span>
+          <span>{wordCount} từ</span>
           <span>•</span>
           <span>{editor.storage?.characterCount ? `${editor.storage.characterCount.characters()} ký tự` : "Soạn thảo chuẩn WYSIWYG"}</span>
         </div>

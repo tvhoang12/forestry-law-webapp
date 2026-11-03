@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
-import Icon from "../../../components/Icon";
 import verifyCodeVisualImg from "../../../assets/verify-code-3d.jpg";
 
 export default function VerifyCode() {
@@ -141,9 +140,6 @@ export default function VerifyCode() {
               className="forestry-brand-logo"
               title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
             >
-              <span className="forestry-brand-mark">
-                <Icon name="scale" size={24} />
-              </span>
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
                 <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
@@ -153,8 +149,7 @@ export default function VerifyCode() {
 
           {/* Back link */}
           <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link">
-            <Icon name="arrow-left" size={16} />
-            <span>{flow === "change-email" ? "Quay lại Thông tin cá nhân" : "Quay lại đăng nhập"}</span>
+            <span>← {flow === "change-email" ? "Quay lại Thông tin cá nhân" : "Quay lại đăng nhập"}</span>
           </Link>
 
           <div className="forestry-title-group">
@@ -247,7 +242,7 @@ export default function VerifyCode() {
                   aria-label={showCode ? "Ẩn mã" : "Hiện mã"}
                   title={showCode ? "Ẩn mã" : "Hiện mã"}
                 >
-                  <Icon name={showCode ? "eye-off" : "eye"} size={18} />
+                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showCode ? "ẨN" : "HIỆN"}</span>
                 </button>
               </div>
             </div>

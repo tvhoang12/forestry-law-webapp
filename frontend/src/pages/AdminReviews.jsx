@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Icon from "../components/Icon";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import { signout } from "../features/auth/api/authApi";
 import { getAdminNewsProposals, reviewNewsProposal } from "../features/news/api/newsApi";
 import { getAdminDocumentProposals, reviewDocumentProposal } from "../features/documents/api/documentsApi";
@@ -116,54 +116,7 @@ export default function AdminReviews() {
 
   return (
     <div className="admin-portal">
-      {/* Sidebar */}
-      <aside className="admin-sidebar">
-        <div className="admin-side-brand">
-          <span className="admin-side-mark">
-            <Icon name="scale" size={23} />
-          </span>
-          <span>
-            <b>LÂM LUẬT</b>
-            <small>ADMIN CENTER</small>
-          </span>
-        </div>
-        <div className="admin-side-label">QUẢN LÝ HỆ THỐNG</div>
-        <Link className="admin-side-link" to="/admin">
-          <Icon name="home" size={17} /> Tổng quan
-        </Link>
-        <Link className="admin-side-link" to="/admin/news">
-          <Icon name="newspaper" size={17} /> Quản lý bài báo
-        </Link>
-        <Link className="admin-side-link" to="/admin/documents">
-          <Icon name="document" size={17} /> Văn bản pháp luật
-        </Link>
-        <Link className="admin-side-link active" to="/admin/reviews">
-          <Icon name="spark" size={17} />
-          <span>Xét duyệt đề xuất</span>
-          {totalPending > 0 && (
-            <span style={{ marginLeft: "auto", background: "#ef4444", color: "#fff", fontSize: "11px", fontWeight: "700", padding: "2px 7px", borderRadius: "10px" }}>
-              {totalPending}
-            </span>
-          )}
-        </Link>
-        <Link className="admin-side-link" to="/admin/api-keys">
-          <Icon name="key" size={17} /> Quản lý API Key
-        </Link>
-        <Link className="admin-side-link" to="/admin/accounts">
-          <Icon name="users" size={17} /> Quản lý tài khoản
-        </Link>
-        <div className="admin-side-label">TÀI KHOẢN</div>
-        <div className="admin-side-user">
-          <Icon name="shield" size={16} />
-          <div>
-            <b>Admin</b>
-            <small>{me?.username || "admin"}</small>
-          </div>
-        </div>
-        <button className="admin-side-link admin-logout" onClick={logout}>
-          <Icon name="logout" size={17} /> Đăng xuất
-        </button>
-      </aside>
+      <AdminSidebar />
 
       {/* Main Content Area */}
       <main className="admin-main">
@@ -176,7 +129,7 @@ export default function AdminReviews() {
             </p>
           </div>
           <div className="admin-profile">
-            <Icon name="user" size={18} /> {me?.username || "Admin"}
+            {me?.username || "Admin"}
           </div>
         </div>
 
@@ -202,7 +155,6 @@ export default function AdminReviews() {
                 gap: "8px",
               }}
             >
-              <Icon name="newspaper" size={16} />
               <span>Đề xuất Tin tức</span>
               {pendingNewsCount > 0 && (
                 <span style={{ background: "#ef4444", color: "#fff", fontSize: "11px", padding: "1px 6px", borderRadius: "8px" }}>
@@ -226,7 +178,6 @@ export default function AdminReviews() {
                 gap: "8px",
               }}
             >
-              <Icon name="document" size={16} />
               <span>Đề xuất Tài liệu Pháp luật</span>
               {pendingDocCount > 0 && (
                 <span style={{ background: "#ef4444", color: "#fff", fontSize: "11px", padding: "1px 6px", borderRadius: "8px" }}>
@@ -254,7 +205,7 @@ export default function AdminReviews() {
               title="Tải lại danh sách"
               style={{ padding: "8px 12px" }}
             >
-              <Icon name="refresh" size={14} />
+              Tải lại
             </button>
           </div>
         </div>
@@ -264,7 +215,6 @@ export default function AdminReviews() {
           <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>Đang tải danh sách đề xuất...</div>
         ) : currentList.length === 0 ? (
           <div style={{ padding: "60px 20px", textAlign: "center", background: "#fff", borderRadius: "14px", border: "1px solid #e5e7eb" }}>
-            <Icon name="spark" size={32} style={{ color: "#94a3b8", marginBottom: "12px" }} />
             <h3 style={{ margin: "0 0 8px 0", color: "#334155" }}>Không có đề xuất nào</h3>
             <p style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>
               Hiện không có mục nào ở trạng thái <strong>{filterStatus}</strong>.
@@ -341,7 +291,7 @@ export default function AdminReviews() {
                               gap: "6px",
                             }}
                           >
-                            <Icon name="check" size={14} /> Duyệt xuất bản
+                            Duyệt xuất bản
                           </button>
                           <button
                             onClick={() => handleOpenAction(item, "reject")}
@@ -359,7 +309,7 @@ export default function AdminReviews() {
                               gap: "6px",
                             }}
                           >
-                            <Icon name="close" size={14} /> Từ chối
+                            Từ chối
                           </button>
                         </>
                       ) : (
@@ -449,9 +399,9 @@ export default function AdminReviews() {
                 </h3>
                 <button
                   onClick={() => setActionItem(null)}
-                  style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}
+                  style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b", fontSize: "18px" }}
                 >
-                  <Icon name="close" size={18} />
+                  ×
                 </button>
               </div>
 

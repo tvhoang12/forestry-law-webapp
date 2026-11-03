@@ -32,6 +32,7 @@ import PersonalLibrary from "./features/documents/pages/PersonalLibrary";
 import ProblemGuide from "./features/guide/pages/ProblemGuide";
 import LegalQuiz from "./features/quiz/pages/LegalQuiz";
 import "./index.css";
+import "./theme-editorial.css";
 
 function Guard({ children }) {
   return localStorage.getItem("token") && localStorage.getItem("user") ? children : <Navigate to="/login" replace />;

@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import Icon from "../components/Icon";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { generateApiKey, getDeveloperApiKeys, revokeApiKey, deleteApiKey, getApiKeyLogs } from "../features/user/api/apiKeysApi";
 

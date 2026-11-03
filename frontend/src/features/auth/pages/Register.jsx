@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signup, requestRegisterCode } from "../api/authApi";
-import Icon from "../../../components/Icon";
 import SocialLoginButtons from "../components/SocialLoginButtons";
 import signupVisualImg from "../../../assets/signup-hands-3d.jpg";
 
@@ -124,9 +123,6 @@ export default function Register() {
               className="forestry-brand-logo"
               title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
             >
-              <span className="forestry-brand-mark">
-                <Icon name="scale" size={24} />
-              </span>
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
                 <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
@@ -242,7 +238,7 @@ export default function Register() {
                   aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
-                  <Icon name={showPassword ? "eye-off" : "eye"} size={18} />
+                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showPassword ? "ẨN" : "HIỆN"}</span>
                 </button>
               </div>
             </div>
@@ -269,7 +265,7 @@ export default function Register() {
                   aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   title={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
-                  <Icon name={showConfirmPassword ? "eye-off" : "eye"} size={18} />
+                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showConfirmPassword ? "ẨN" : "HIỆN"}</span>
                 </button>
               </div>
             </div>
@@ -361,9 +357,6 @@ export default function Register() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="forestry-modal-header">
-              <div className="forestry-modal-badge">
-                <Icon name="shield" size={24} />
-              </div>
               <h3>Điều khoản & Chính sách bảo mật</h3>
             </div>
             <div className="forestry-modal-scroll-content">

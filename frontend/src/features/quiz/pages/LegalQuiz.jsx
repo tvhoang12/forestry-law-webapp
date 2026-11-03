@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Icon from "../../../components/Icon";
 
 const QUESTIONS = [
   { q: "Theo pháp luật lâm nghiệp, rừng được phân thành bao nhiêu loại theo mục đích sử dụng chủ yếu?", a: ["2 loại", "3 loại", "4 loại", "5 loại"], correct: 1, explain: "Ba loại cơ bản là rừng đặc dụng, rừng phòng hộ và rừng sản xuất." },
@@ -34,8 +33,8 @@ export default function LegalQuiz() {
   const board = useMemo(() => {
     const savedName = localStorage.getItem("lam-luat-quiz-name");
     const savedScore = Number(localStorage.getItem("lam-luat-quiz-best") || 0);
-    const custom = savedScore ? [{ name: savedName || "Bạn", score: savedScore, avatar: (savedName || "B").slice(0,2).toUpperCase() }] : [];
-    return [...DEMO_LEADERBOARD, ...custom].sort((a,b)=>b.score-a.score).slice(0,6);
+    const custom = savedScore ? [{ name: savedName || "Bạn", score: savedScore, avatar: (savedName || "B").slice(0, 2).toUpperCase() }] : [];
+    return [...DEMO_LEADERBOARD, ...custom].sort((a, b) => b.score - a.score).slice(0, 6);
   }, [finished, submittedName]);
 
   const start = () => { setStarted(true); setFinished(false); setIndex(0); setAnswers([]); setSelected(null); };
@@ -50,16 +49,129 @@ export default function LegalQuiz() {
   };
   const saveName = () => { const clean = name.trim() || "Bạn"; setName(clean); localStorage.setItem("lam-luat-quiz-name", clean); setSubmittedName(true); };
 
-  return <div className="quiz-page">
-    <section className="quiz-hero"><div className="container quiz-hero-inner"><div><span className="eyebrow dark">LÂM LUẬT CHALLENGE</span><h1>Quiz pháp luật<br/><em>7 câu để thử sức.</em></h1><p>Kiểm tra nhanh kiến thức nền tảng về pháp luật lâm nghiệp. Mỗi câu đúng được 100 điểm.</p></div><div className="quiz-trophy"><Icon name="shield" size={43}/><b>700</b><small>ĐIỂM TỐI ĐA</small></div></div></section>
-    <main className="container quiz-main">
-      {!started && !finished && <div className="quiz-start-layout"><section className="quiz-start-card"><span className="quiz-number">07</span><span className="eyebrow dark">DEMO QUIZ</span><h2>Bạn hiểu pháp luật lâm nghiệp đến đâu?</h2><p>7 câu hỏi · khoảng 3 phút · không cần đăng nhập. Kết quả được lưu trên trình duyệt để bạn theo dõi thành tích.</p><div className="quiz-rules"><div><Icon name="check" size={16}/><span><b>100 điểm</b><small>Mỗi câu trả lời đúng</small></span></div><div><Icon name="clock" size={16}/><span><b>7 câu</b><small>Không giới hạn thời gian</small></span></div><div><Icon name="book" size={16}/><span><b>Có giải thích</b><small>Xem lại sau khi hoàn thành</small></span></div></div><button className="btn btn-primary quiz-start" onClick={start}>Bắt đầu thử sức <Icon name="arrow" size={16}/></button></section><Leaderboard board={board}/></div>}
+  return (
+    <div className="quiz-page">
+      <section className="quiz-hero">
+        <div className="container quiz-hero-inner">
+          <div>
+            <span className="eyebrow dark">LÂM LUẬT CHALLENGE</span>
+            <h1>Quiz pháp luật<br /><em>7 câu hỏi thử sức.</em></h1>
+            <p>Kiểm tra nhanh kiến thức nền tảng về pháp luật lâm nghiệp. Mỗi câu trả lời đúng nhận 100 điểm.</p>
+          </div>
+          <div className="quiz-trophy">
+            <b>700</b>
+            <small>ĐIỂM TỐI ĐA</small>
+          </div>
+        </div>
+      </section>
 
-      {started && !finished && <section className="quiz-question-card"><div className="quiz-topline"><span>CÂU {index+1} / {QUESTIONS.length}</span><b>{score} điểm</b></div><div className="quiz-progress"><span style={{width:`${((index+1)/QUESTIONS.length)*100}%`}}/></div><h2>{QUESTIONS[index].q}</h2><div className="quiz-answers">{QUESTIONS[index].a.map((text,i)=><button key={text} className={selected===i ? (i===QUESTIONS[index].correct ? "correct" : "wrong") : ""} onClick={()=>answer(i)}><span>{String.fromCharCode(65+i)}</span>{text}{selected!==null && i===QUESTIONS[index].correct && <Icon name="check" size={16}/>}</button>)}</div>{selected!==null && <div className={`quiz-feedback ${selected===QUESTIONS[index].correct?"ok":"bad"}`}><Icon name={selected===QUESTIONS[index].correct?"check":"message"} size={17}/><div><b>{selected===QUESTIONS[index].correct?"Chính xác!":"Chưa đúng."}</b><p>{QUESTIONS[index].explain}</p></div></div>}<div className="quiz-footer"><span>Chọn đáp án để tiếp tục</span><button className="btn btn-primary" disabled={selected===null} onClick={next}>{index===QUESTIONS.length-1?"Xem kết quả":"Câu tiếp theo"} <Icon name="arrow" size={15}/></button></div></section>}
+      <main className="container quiz-main">
+        {!started && !finished && (
+          <div className="quiz-start-layout">
+            <section className="quiz-start-card">
+              <span className="quiz-number">07 CÂU</span>
+              <span className="eyebrow dark">BỘ CÂU HỎI NHANH</span>
+              <h2>Bạn hiểu pháp luật lâm nghiệp đến đâu?</h2>
+              <p>7 câu hỏi · khoảng 3 phút · không cần đăng nhập. Kết quả được lưu trên trình duyệt để bạn theo dõi thành tích.</p>
+              <div className="quiz-rules">
+                <div><span><b>100 điểm</b><small>Mỗi câu trả lời đúng</small></span></div>
+                <div><span><b>7 câu</b><small>Không giới hạn thời gian</small></span></div>
+                <div><span><b>Có giải thích</b><small>Xem căn cứ sau mỗi câu</small></span></div>
+              </div>
+              <button className="btn btn-primary quiz-start" onClick={start}>Bắt đầu làm bài →</button>
+            </section>
+            <Leaderboard board={board} />
+          </div>
+        )}
 
-      {finished && <section className="quiz-result-layout"><div className="quiz-result-card"><span className="eyebrow dark">KẾT QUẢ CỦA BẠN</span><div className="score-circle"><b>{score}</b><small>/ 700</small></div><h2>{score>=600?"Xuất sắc!":score>=400?"Rất tốt!":score>=200?"Có nền tảng!":"Hãy thử lại nhé!"}</h2><p>Bạn trả lời đúng <b>{score/100}/7</b> câu. Đây là bài demo nhằm giúp luyện kiến thức tra cứu, không thay thế việc đọc văn bản gốc.</p><div className="name-save"><input value={name} onChange={e=>setName(e.target.value)} placeholder="Tên hiển thị"/><button onClick={saveName}>Lưu BXH</button></div><div className="result-actions"><button className="btn btn-primary" onClick={start}>Làm lại</button><Link to="/documents" className="btn btn-outline">Tra cứu văn bản</Link></div></div><Leaderboard board={board}/></section>}
-    </main>
-  </div>;
+        {started && !finished && (
+          <section className="quiz-question-card">
+            <div className="quiz-topline">
+              <span>CÂU {index + 1} / {QUESTIONS.length}</span>
+              <b>{score} điểm</b>
+            </div>
+            <div className="quiz-progress">
+              <span style={{ width: `${((index + 1) / QUESTIONS.length) * 100}%` }} />
+            </div>
+            <h2>{QUESTIONS[index].q}</h2>
+            <div className="quiz-answers">
+              {QUESTIONS[index].a.map((text, i) => (
+                <button
+                  key={text}
+                  className={selected === i ? (i === QUESTIONS[index].correct ? "correct" : "wrong") : ""}
+                  onClick={() => answer(i)}
+                >
+                  <span className="ans-letter">{String.fromCharCode(65 + i)}</span>
+                  <span className="ans-text">{text}</span>
+                  {selected !== null && i === QUESTIONS[index].correct && <span className="ans-status">✓ Đúng</span>}
+                </button>
+              ))}
+            </div>
+            {selected !== null && (
+              <div className={`quiz-feedback ${selected === QUESTIONS[index].correct ? "ok" : "bad"}`}>
+                <div>
+                  <b>{selected === QUESTIONS[index].correct ? "✓ Chính xác!" : "✗ Chưa đúng."}</b>
+                  <p>{QUESTIONS[index].explain}</p>
+                </div>
+              </div>
+            )}
+            <div className="quiz-footer">
+              <span>Chọn đáp án để tiếp tục</span>
+              <button className="btn btn-primary" disabled={selected === null} onClick={next}>
+                {index === QUESTIONS.length - 1 ? "Xem kết quả →" : "Câu tiếp theo →"}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {finished && (
+          <section className="quiz-result-layout">
+            <div className="quiz-result-card">
+              <span className="eyebrow dark">KẾT QUẢ CỦA BẠN</span>
+              <div className="score-circle">
+                <b>{score}</b>
+                <small>/ 700</small>
+              </div>
+              <h2>{score >= 600 ? "Xuất sắc!" : score >= 400 ? "Rất tốt!" : score >= 200 ? "Có nền tảng!" : "Hãy thử lại nhé!"}</h2>
+              <p>Bạn trả lời đúng <b>{score / 100}/7</b> câu. Hãy đối chiếu với kho văn bản để củng cố kiến thức thực tiễn.</p>
+              <div className="name-save">
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên hiển thị" />
+                <button onClick={saveName}>Lưu bảng vàng</button>
+              </div>
+              <div className="result-actions">
+                <button className="btn btn-primary" onClick={start}>Làm lại bài</button>
+                <Link to="/documents" className="btn btn-outline">Tra cứu văn bản →</Link>
+              </div>
+            </div>
+            <Leaderboard board={board} />
+          </section>
+        )}
+      </main>
+    </div>
+  );
 }
 
-function Leaderboard({board}) { return <aside className="leaderboard-card"><div className="leaderboard-head"><div><span className="eyebrow dark">HALL OF FAME</span><h2>Bảng xếp hạng</h2></div><span className="leaderboard-badge"><Icon name="shield" size={14}/> TOP</span></div><p>Thành tích demo trên trình duyệt của bạn sẽ được thêm vào bảng.</p><div className="leaderboard-list">{board.map((item,i)=><div className={`leader-row rank-${i+1}`} key={`${item.name}-${i}`}><b className="rank">{i+1}</b><span className="rank-avatar">{item.avatar}</span><span className="rank-name">{item.name}</span><strong>{item.score}</strong></div>)}</div><small className="leader-note">BXH demo · điểm cao hơn xếp trước</small></aside> }
+function Leaderboard({ board }) {
+  return (
+    <aside className="leaderboard-card">
+      <div className="leaderboard-head">
+        <div>
+          <span className="eyebrow dark">BẢNG THÀNH TÍCH</span>
+          <h2>Bảng xếp hạng</h2>
+        </div>
+      </div>
+      <p>Thành tích của bạn được lưu và hiển thị trực tiếp tại đây.</p>
+      <div className="leaderboard-list">
+        {board.map((item, i) => (
+          <div className={`leader-row rank-${i + 1}`} key={`${item.name}-${i}`}>
+            <b className="rank">{i + 1}</b>
+            <span className="rank-avatar">{item.avatar}</span>
+            <span className="rank-name">{item.name}</span>
+            <strong>{item.score}</strong>
+          </div>
+        ))}
+      </div>
+      <small className="leader-note">Điểm số cao hơn được xếp ưu tiên</small>
+    </aside>
+  );
+}

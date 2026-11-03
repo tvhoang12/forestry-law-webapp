@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import Icon from "../components/Icon";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import TipTapEditor from "../components/TipTapEditor";
 import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
@@ -121,7 +120,7 @@ export default function AdminDashboard({ mode = "news" }) {
       <main className="admin-main">
         <div className="admin-topbar">
           <div><span className="eyebrow dark">{isAccounts ? "ACCOUNT MANAGEMENT" : "NEWS MANAGEMENT"}</span><h1>{isAccounts ? "Quản lý tài khoản" : "Quản lý bài báo"}</h1><p>{isAccounts ? "Tạo và quản lý các tài khoản nội bộ của hệ thống." : "Thêm, chỉnh sửa hoặc xóa các bài báo trên cổng thông tin."}</p></div>
-          <div className="admin-profile"><Icon name="user" size={18} /> {me?.username}</div>
+          <div className="admin-profile">{me?.username}</div>
         </div>
         {(msg || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || msg}</div>}
 
@@ -152,14 +151,6 @@ export default function AdminDashboard({ mode = "news" }) {
           <div className="admin-news-management-grid">
             <form className="form-card admin-news-editor-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
               <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-              {/* PHẦN TẢI FILE PDF BÀI BÁO — TẠM ẨN, SẼ DÙNG CHO PHẦN ĐĂNG VĂN BẢN (DOCUMENTS) SAU NÀY
-              <div className="admin-pdf-upload">
-                <label htmlFor="news-pdf">Tải file PDF bài báo</label>
-                <input id="news-pdf" type="file" accept="application/pdf,.pdf" disabled={pdfBusy} onChange={(e) => { const file = e.target.files?.[0] || null; setPdfFile(file); setError(""); if (file && file.size > 25 * 1024 * 1024) { setError("File PDF vượt quá 25 MB. Vui lòng chọn file nhỏ hơn."); setPdfFile(null); e.target.value = ""; return; } if (file && file.type && file.type !== "application/pdf") { setError("Vui lòng chọn file PDF hợp lệ."); setPdfFile(null); e.target.value = ""; } }} />
-                {pdfFile && <div className="admin-pdf-selected"><Icon name="file-text" size={19} /><div><b>{pdfFile.name}</b><small>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB · PDF gốc sẽ được gửi kèm bài báo</small></div><button type="button" onClick={() => setPdfFile(null)}>Bỏ file</button></div>}
-                <p className="muted admin-form-note">Chọn PDF để đính kèm. Nội dung trích xuất tự động cần thư viện đọc PDF và API backend hỗ trợ lưu file; nếu backend chưa hỗ trợ, hệ thống sẽ báo rõ thay vì giả lập tải thành công.</p>
-              </div>
-              */}
               <div className="admin-editor-field">
                 <label>Nội dung bài báo</label>
                 <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />

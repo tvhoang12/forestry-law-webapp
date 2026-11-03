@@ -73,20 +73,18 @@ export default function Home() {
       <section className="hero">
         <div className="hero-overlay">
           <div className="container hero-content">
-            <span className="eyebrow">CỔNG THÔNG TIN PHÁP LUẬT LÂM NGHIỆP</span>
             <h1>
-              Tra cứu pháp luật.
+              Luật lâm nghiệp
               <br />
-              <em>Hiểu đúng để hành động đúng.</em>
+              <span>Tra cứu chuẩn xác</span>
             </h1>
-            <p>
-              Một không gian tra cứu pháp luật lâm nghiệp — tìm văn bản, đọc tin tức
-              và hỏi trợ lý AI ngay trong một quy trình liền mạch.
+            <p className="lead">
+              Hệ thống văn bản pháp luật và trợ lý AI lâm nghiệp.
             </p>
             <form className="hero-search" onSubmit={goSearch}>
               <Icon name="search" size={20}/>
               <input value={heroQuery} onChange={(e)=>setHeroQuery(e.target.value)} placeholder="Bạn muốn tra cứu điều gì? Ví dụ: điều kiện khai thác rừng..." />
-              <button type="submit">Tra cứu <Icon name="arrow" size={16}/></button>
+              <button type="submit">Tra cứu</button>
             </form>
             <div className="hero-shortcuts"><span>Gợi ý:</span><Link to="/documents">Khai thác rừng</Link><Link to="/documents">Bảo vệ rừng</Link><Link to="/chatbot">Hỏi AI</Link></div>
           </div>
@@ -102,19 +100,18 @@ export default function Home() {
         <div><span className="stat-mark"><Icon name="document" size={18}/></span><b>{docs.length || "—"}</b><small>Văn bản trong hệ thống</small></div>
         <div><span className="stat-mark"><Icon name="newspaper" size={18}/></span><b>{news.length || "—"}</b><small>Tin tức & sự kiện</small></div>
         <div><span className="stat-mark"><Icon name="spark" size={18}/></span><b>24/7</b><small>Trợ lý AI hỗ trợ tra cứu</small></div>
-        <div><span className="stat-mark"><Icon name="shield" size={18}/></span><b>1 nơi</b><small>Tra cứu · đọc · hỏi · lưu</small></div>
+        <div><span className="stat-mark"><Icon name="shield" size={18}/></span><b>Toàn diện</b><small>Tra cứu, tham vấn và lưu trữ</small></div>
       </section>
       <section className="new-tools-section section container">
-        <div className="section-head"><div><span className="eyebrow dark">KHÁM PHÁ THÊM</span><h2>Đừng chỉ tra cứu — hãy thử ngay</h2></div></div>
+        <div className="section-head"><div><h2>Công cụ hỗ trợ pháp lý</h2></div></div>
         <div className="new-tools-grid">
           <Link to="/guide" className="new-tool-card guide-tool"><span className="new-tool-icon"><Icon name="search" size={22}/></span><div><small>ĐỊNH HƯỚNG</small><h3>Tôi đang gặp vấn đề gì?</h3><p>Chọn tình huống đời thực để nhận lộ trình tra cứu pháp luật phù hợp.</p></div><Icon name="arrow" size={17}/></Link>
-          <Link to="/quiz" className="new-tool-card quiz-tool"><span className="new-tool-icon"><Icon name="shield" size={22}/></span><div><small>LUYỆN KIẾN THỨC</small><h3>Quiz pháp luật · 7 câu</h3><p>Trả lời nhanh, xem giải thích và ghi tên mình lên bảng xếp hạng.</p></div><Icon name="arrow" size={17}/></Link>
+          <Link to="/quiz" className="new-tool-card quiz-tool"><span className="new-tool-icon"><Icon name="shield" size={22}/></span><div><small>LUYỆN KIẾN THỨC</small><h3>Trắc nghiệm pháp luật 7 câu</h3><p>Trả lời nhanh, xem giải thích và ghi tên mình lên bảng xếp hạng.</p></div><Icon name="arrow" size={17}/></Link>
         </div>
       </section>
       <section className="personalization-section section container">
         <div className="personalization-head">
           <div>
-            <span className="eyebrow dark">CÁ NHÂN HÓA</span>
             <h2>Tin tức dành cho bạn</h2>
             <p>Chọn những chủ đề bạn quan tâm. Lâm Luật sẽ ưu tiên các nội dung liên quan ở trang chủ.</p>
           </div>
@@ -125,7 +122,7 @@ export default function Home() {
         </div>
         <div className="personalized-news-grid">
           {personalizedNews.slice(0, 3).map((n, i) => <Link className="personalized-news-card" to={`/news/${n.id}`} key={n.id || i}>
-            <span className="personalized-index">0{i + 1}</span>
+            <span className="personalized-index num" aria-hidden="true">0{i + 1}</span>
             <div><small>{n.createdAt ? new Date(n.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật"}</small><h3>{titleOf(n)}</h3><p>{descOf(n).slice(0, 110)}</p></div>
             <Icon name="arrow" size={16}/>
           </Link>)}
@@ -133,22 +130,21 @@ export default function Home() {
         {!loading && !personalizedNews.length && <div className="empty">Chưa có nội dung để cá nhân hóa.</div>}
       </section>
       <section className="home-news-section section container">
-        <div className="section-head"><div><span className="eyebrow dark">TIN TỨC & SỰ KIỆN</span><h2>Cập nhật mới nhất</h2></div><Link to="/news" className="text-link">Xem tất cả <Icon name="arrow" size={15}/></Link></div>
+        <div className="section-head"><div><h2>Cập nhật mới nhất</h2></div><Link to="/news" className="text-link">Xem tất cả <Icon name="arrow" size={15}/></Link></div>
         {loading?<div className="home-news-layout"><div className="home-news-column"><div className="card skeleton"/></div><article className="featured-news skeleton"/><div className="home-news-column"><div className="card skeleton"/></div></div>:news.length?<div className="home-news-layout">
-          <div className="home-news-column"><div className="side-heading"><span>TIN MỚI NHẤT</span><span className="side-line"/></div>{news.slice(1,4).map((n,i)=><article className="side-news" key={n.id||`l-${i}`}><span className="side-number">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}</div>
-          {news[0]&&<article className="featured-news"><Link to={`/news/${news[0].id}`} className="featured-image" style={{backgroundImage:`url(${news[0].mediaUrl||news[0].imageUrl||news[0].image||"https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1200&q=85"})`}}><span className="featured-tag">TIN NỔI BẬT</span></Link><div className="featured-body"><small>{news[0].createdAt?new Date(news[0].createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><h3><Link to={`/news/${news[0].id}`}>{titleOf(news[0])}</Link></h3><p>{descOf(news[0]).slice(0,210)}</p><Link className="featured-read" to={`/news/${news[0].id}`}>Đọc toàn bộ bài viết <Icon name="arrow" size={16}/></Link></div></article>}
-          <div className="home-news-column"><div className="side-heading"><span>ĐÁNG CHÚ Ý</span><span className="side-line"/></div>{news.slice(4,7).map((n,i)=><article className="side-news" key={n.id||`r-${i}`}><span className="side-number">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}{!news.slice(4,7).length&&news.slice(1,4).map((n,i)=><article className="side-news" key={`r2-${i}`}><span className="side-number">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}</div>
+          <div className="home-news-column"><div className="side-heading"><span>Tin mới nhất</span><span className="side-line"/></div>{news.slice(1,4).map((n,i)=><article className="side-news" key={n.id||`l-${i}`}><span className="side-number num" aria-hidden="true">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}</div>
+          {news[0]&&<article className="featured-news"><Link to={`/news/${news[0].id}`} className="featured-image" style={{backgroundImage:`url(${news[0].mediaUrl||news[0].imageUrl||news[0].image||"https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1200&q=85"})`}}><span className="featured-tag" role="status">Tin nổi bật</span></Link><div className="featured-body"><small>{news[0].createdAt?new Date(news[0].createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><h3><Link to={`/news/${news[0].id}`}>{titleOf(news[0])}</Link></h3><p>{descOf(news[0]).slice(0,210)}</p><Link className="featured-read" to={`/news/${news[0].id}`}>Đọc toàn bộ bài viết <Icon name="arrow" size={16}/></Link></div></article>}
+          <div className="home-news-column"><div className="side-heading"><span>Đáng chú ý</span><span className="side-line"/></div>{news.slice(4,7).map((n,i)=><article className="side-news" key={n.id||`r-${i}`}><span className="side-number num" aria-hidden="true">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}{!news.slice(4,7).length&&news.slice(1,4).map((n,i)=><article className="side-news" key={`r2-${i}`}><span className="side-number num" aria-hidden="true">0{i+1}</span><div><small>{n.createdAt?new Date(n.createdAt).toLocaleDateString("vi-VN"):"Mới cập nhật"}</small><Link to={`/news/${n.id}`}><h3>{titleOf(n)}</h3></Link></div></article>)}</div>
         </div>:<div className="empty">Chưa có dữ liệu tin tức từ API.</div>}
       </section>
       <section className="section section-alt">
         <div className="container">
           <div className="section-head">
             <div>
-              <span className="eyebrow dark">TRA CỨU</span>
               <h2>Văn bản pháp luật</h2>
             </div>
             <Link to="/documents" className="text-link">
-              Xem kho văn bản →
+              Xem kho văn bản
             </Link>
           </div>
           <div className="document-list">
@@ -159,7 +155,7 @@ export default function Home() {
                   <h3>{titleOf(d)}</h3>
                   <p>{descOf(d).slice(0, 100)}</p>
                 </div>
-                <span className="arrow">→</span>
+                <span className="arrow"><Icon name="arrow" size={14}/></span>
               </Link>
             ))}
             {!docs.length && !loading && (
@@ -171,18 +167,16 @@ export default function Home() {
       <section className="ai-bridge section container">
         <div className="ai-bridge-glow"/>
         <div className="ai-bridge-copy">
-          <span className="eyebrow dark">TỪ VĂN BẢN ĐẾN CÂU TRẢ LỜI</span>
-          <h2>Không chỉ tìm thấy luật.<br/><em>Hiểu được luật.</em></h2>
+          <h2>Không chỉ tìm thấy luật<br/><span>Hiểu đúng và áp dụng đúng</span></h2>
           <p>Mở một văn bản bất kỳ, sau đó chuyển thẳng sang Lâm Luật AI để hỏi về nội dung bạn đang đọc.</p>
           <div className="ai-bridge-actions"><Link to="/chatbot" className="btn btn-primary"><Icon name="spark" size={16}/> Hỏi Lâm Luật AI</Link><Link to="/documents" className="text-link">Khám phá kho văn bản <Icon name="arrow" size={15}/></Link></div>
         </div>
-        <div className="ai-bridge-card"><div className="ai-card-top"><span className="top-ai-mark"><Icon name="spark" size={15}/></span><span>Lâm Luật AI</span><i>● Đang sẵn sàng</i></div><div className="fake-user">Điều kiện để khai thác rừng tự nhiên là gì?</div><div className="fake-ai"><div className="fake-avatar"><Icon name="scale" size={14}/></div><div><b>Trợ lý pháp luật</b><p>Dưới đây là các nhóm điều kiện chính và căn cứ pháp lý liên quan...</p><span>📚 3 nguồn tham khảo</span></div></div></div>
+        <div className="ai-bridge-card"><div className="ai-card-top"><span className="top-ai-mark"><Icon name="spark" size={15}/></span><span>Lâm Luật AI</span><span className="status-live">Sẵn sàng phản hồi</span></div><div className="fake-user">Điều kiện để khai thác rừng tự nhiên là gì?</div><div className="fake-ai"><div className="fake-avatar"><Icon name="scale" size={14}/></div><div><b>Trợ lý pháp luật</b><p>Dưới đây là các nhóm điều kiện chính và căn cứ pháp lý liên quan…</p><span><Icon name="book" size={14}/> 3 nguồn tham khảo</span></div></div></div>
       </section>
       <section className="ai-banner">
         <div className="container ai-inner">
           <div className="ai-icon"><Icon name="bot" size={44}/></div>
           <div>
-            <span className="eyebrow">TRỢ LÝ PHÁP LUẬT AI</span>
             <h2>Không chắc quy định áp dụng thế nào?</h2>
             <p>
               Đặt câu hỏi bằng ngôn ngữ tự nhiên và nhận câu trả lời hỗ trợ tra
@@ -190,7 +184,7 @@ export default function Home() {
             </p>
           </div>
           <Link to="/chatbot" className="btn btn-light">
-            Bắt đầu hỏi →
+            Bắt đầu hỏi
           </Link>
         </div>
       </section>

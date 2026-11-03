@@ -1,17 +1,19 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import Icon from "./Icon";
 
 export default function Footer() {
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
-        <div className="footer-brand-col">
-          <div className="footer-wordmark">
-            <b>LÂM LUẬT</b>
-            <small>CỔNG THÔNG TIN & TRỢ LÝ PHÁP LUẬT LÂM NGHIỆP</small>
+        <div>
+          <div className="footer-brand" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Icon name="trees" size={22} />
+            <span>LÂM LUẬT</span>
           </div>
-          <p className="footer-mission">
-            Hệ sinh thái số phục vụ tra cứu văn bản quy phạm pháp luật, cập nhật chính sách lâm nghiệp và tham vấn trợ lý AI hỗ trợ người dân, cơ quan, doanh nghiệp.
+          <p>
+            Nền tảng tra cứu văn bản, cập nhật tin tức và hỗ trợ tư vấn pháp
+            luật trong lĩnh vực lâm nghiệp.
           </p>
         </div>
 
@@ -23,12 +25,11 @@ export default function Footer() {
           <Link to="/appointments">Đặt lịch tư vấn</Link>
           <Link to="/pricing">Gói nâng cấp dịch vụ</Link>
         </div>
-
-        <div className="footer-col">
-          <h4 className="footer-col-title">Thông tin hỗ trợ</h4>
-          <p>Email: banbientap@lamluat.vn</p>
-          <p>Tổng đài tư vấn: 1900 6868</p>
-          <p>Địa chỉ: Hà Nội, Việt Nam</p>
+        <div>
+          <h4>Liên hệ</h4>
+          <p>support@lamluat.vn</p>
+          <p>Hotline: 1900 0000</p>
+          <p>Hà Nội, Việt Nam</p>
         </div>
       </div>
 

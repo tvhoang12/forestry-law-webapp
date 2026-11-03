@@ -91,9 +91,9 @@ function AppShell() {
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
           <Route path="/appointments" element={<Appointments />} />
-          <Route path="/library" element={<Navigate to="/documents" replace />} />
-          <Route path="/guide" element={<Navigate to="/" replace />} />
-          <Route path="/quiz" element={<Navigate to="/" replace />} />
+          <Route path="/library" element={<PersonalLibrary />} />
+          <Route path="/guide" element={<ProblemGuide />} />
+          <Route path="/quiz" element={<LegalQuiz />} />
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
           <Route path="/payment/result" element={<PaymentResult />} />
@@ -106,12 +106,14 @@ function AppShell() {
           <Route path="/admin/documents" element={<AdminGuard roles={["admin"]}><AdminDocuments /></AdminGuard>} />
           <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
+          <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
+          <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes >
       </main >
-      {!isAdminArea && !isChatbot && <Footer />
+      {!isAdminArea && <Footer />
       }
     </div >
   );

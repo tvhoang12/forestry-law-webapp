@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { signin } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
-import loginSecurityImg from "../../../assets/login-security-3d.jpg";
+
+const HALLMARK_FOREST_PHOTO = "https://upload.wikimedia.org/wikipedia/commons/5/56/Wooden_staircase_steps_in_the_forest_of_Hallasan_Park_Eorimok_Trail_at_dusk_on_Jeju_Island_in_South_Korea.jpg";
 
 export default function Login() {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -63,10 +64,10 @@ export default function Login() {
 
   return (
     <div className="forestry-auth-page">
-      <div className="forestry-auth-container">
-        {/* Left Column: Login Form */}
+      <div className="forestry-auth-container forestry-archival-pass">
+        {/* Left Column: Passcard & Form */}
         <div className="forestry-form-column">
-          {/* Top Left: Website Logo (replacing 'Your Logo') */}
+          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -75,43 +76,52 @@ export default function Login() {
             >
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
-                <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
+                <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
+            <div className="forestry-doc-badge font-mono">MẪU: LL-AUTH/2026</div>
           </div>
 
-          <div className="forestry-title-group">
-            <h1 className="forestry-page-title">Đăng nhập</h1>
+          <div className="forestry-pass-banner">
+            <span className="forestry-pass-kicker font-mono">THẺ CẤP QUYỀN TRUY CẬP HỆ THỐNG LƯU TRỮ PHÁP LÝ</span>
+            <h1 className="forestry-page-title">Xác thực đăng nhập</h1>
             <p className="forestry-page-subtitle">
-              Đăng nhập để truy cập tài khoản Cổng Pháp Luật Lâm Nghiệp của bạn
+              Định danh thành viên để truy cập hồ sơ pháp luật, văn bản quy phạm và không gian trợ lý AI.
             </p>
           </div>
 
           {params.get("registered") && (
-            <div className="alert success forestry-alert">
-              Đăng ký và xác thực tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.
+            <div className="forestry-alert-admin success font-mono">
+              <span className="alert-code">XÁC MINH THÀNH CÔNG</span>
+              <span className="alert-text">Tài khoản đã được đăng ký và kích hoạt. Bạn có thể đăng nhập ngay bây giờ.</span>
             </div>
           )}
 
           {params.get("reset") && (
-            <div className="alert success forestry-alert">
-              Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới vừa tạo.
+            <div className="forestry-alert-admin success font-mono">
+              <span className="alert-code">CẬP NHẬT THÀNH CÔNG</span>
+              <span className="alert-text">Mật mã truy cập đã được đặt lại. Vui lòng đăng nhập bằng mật mã mới.</span>
             </div>
           )}
 
-          {error && <div className="alert error forestry-alert">{error}</div>}
+          {error && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ LỖI: 401 UNAUTHORIZED / TỪ CHỐI TRUY CẬP</span>
+              <span className="alert-text">{error}</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Input 1: Cutout outline label for Username / Email */}
+            {/* Input 1: Identity */}
             <div className="forestry-field-box">
-              <label htmlFor="login-identity" className="forestry-field-tag">
-                Email hoặc Tên đăng nhập
+              <label htmlFor="login-identity" className="forestry-field-tag font-mono">
+                TÊN ĐĂNG NHẬP HOẶC EMAIL
               </label>
               <input
                 id="login-identity"
                 required
                 autoComplete="username"
-                placeholder="forestrylawadmin hoặc email..."
+                placeholder="forestrylawadmin hoặc email cán bộ..."
                 value={form.username}
                 onChange={(e) =>
                   setForm({ ...form, username: e.target.value })
@@ -120,11 +130,21 @@ export default function Login() {
               />
             </div>
 
-            {/* Input 2: Cutout outline label for Password with Eye Toggle */}
+            {/* Input 2: Password with Text Toggle */}
             <div className="forestry-field-box">
-              <label htmlFor="login-password" className="forestry-field-tag">
-                Mật khẩu
-              </label>
+              <div className="forestry-field-label-row">
+                <label htmlFor="login-password" className="forestry-field-tag font-mono">
+                  MẬT MÃ TRUY CẬP
+                </label>
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? "ẨN" : "HIỆN"}
+                </button>
+              </div>
               <div className="forestry-password-wrapper">
                 <input
                   id="login-password"
@@ -138,20 +158,11 @@ export default function Login() {
                   }
                   className="forestry-field-input forestry-password-input"
                 />
-                <button
-                  type="button"
-                  className="forestry-eye-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showPassword ? "ẨN" : "HIỆN"}</span>
-                </button>
               </div>
             </div>
 
             {/* Row: Remember me + Forgot Password */}
-            <div className="forestry-meta-row">
+            <div className="forestry-meta-row font-mono">
               <label className="forestry-checkbox-label">
                 <input
                   type="checkbox"
@@ -159,36 +170,36 @@ export default function Login() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="forestry-checkbox-input"
                 />
-                <span>Ghi nhớ đăng nhập</span>
+                <span>GHI NHỚ PHIÊN ĐĂNG NHẬP</span>
               </label>
               <Link
                 to="/forgot-password"
                 className="forestry-forgot-password-link"
                 title="Khôi phục mật khẩu tài khoản"
               >
-                Quên mật khẩu?
+                QUÊN MẬT MÃ?
               </Link>
             </div>
 
-            {/* Main Login Button: Keeps the current deep forest green color */}
+            {/* Main Submit Button */}
             <button
               type="submit"
-              className="forestry-login-btn"
+              className="forestry-login-btn font-mono"
               disabled={loading}
             >
-              {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+              {loading ? "ĐANG XÁC THỰC PHIÊN..." : "XÁC THỰC VÀ TRUY CẬP CỔNG"}
             </button>
           </form>
 
           {/* Under Button: Sign up Link */}
-          <div className="forestry-signup-row">
-            <span>Chưa có tài khoản?</span>{" "}
+          <div className="forestry-signup-row font-mono">
+            <span>CHƯA CÓ HỒ SƠ ĐỊNH DANH?</span>{" "}
             <Link to="/register" className="forestry-signup-link">
-              Đăng ký ngay
+              ĐĂNG KÝ HỒ SƠ MỚI
             </Link>
           </div>
 
-          {/* Divider & Social OAuth Buttons: Google & GitHub replacing Facebook, Google, Apple */}
+          {/* OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng nhập"
             disabled={loading}
@@ -196,15 +207,29 @@ export default function Login() {
           />
         </div>
 
-        {/* Right Column: Visual Showcase Card (Static Image) */}
+        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
-          <div className="forestry-showcase-card">
-            <div className="forestry-showcase-visual">
+          <div className="forestry-archival-card">
+            <div className="forestry-archival-header font-mono">
+              <span className="archival-stamp">TƯ LIỆU THỰC ĐỊA: RỪNG NGUYÊN SINH</span>
+              <span className="archival-ref">REF-ID: HL-VN-FOR-01</span>
+            </div>
+            <div className="forestry-archival-visual">
               <img
-                src={loginSecurityImg}
-                alt="Bảo mật Cổng Pháp Luật Lâm Nghiệp"
+                src={HALLMARK_FOREST_PHOTO}
+                alt="Đường mòn kiểm lâm Vườn quốc gia Hallasan - Tư liệu thực địa Hallmark"
                 className="forestry-showcase-graphic"
               />
+            </div>
+            <div className="forestry-archival-caption font-mono">
+              <div className="caption-title">TƯ LIỆU HÌNH ẢNH: ĐƯỜNG MÒN KIỂM LÂM HALLASAN</div>
+              <div className="caption-sub">
+                HỆ SINH THÁI RỪNG ĐẶC DỤNG VÀ HÀNH LANG BẢO TỒN NGUỒN GEN TỰ NHIÊN
+              </div>
+              <div className="caption-meta">
+                <div>BẢN QUYỀN: BASILE MORIN</div>
+                <div>GIẤY PHÉP: CC BY-SA 4.0 / KHO LƯU TRỮ HALLMARK</div>
+              </div>
             </div>
           </div>
         </div>
@@ -221,14 +246,14 @@ export default function Login() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="forestry-modal-header">
-              <h3>Khôi phục mật khẩu tài khoản</h3>
+              <h3>Khôi phục mật mã tài khoản</h3>
             </div>
             <p className="forestry-modal-desc">
               Để bảo đảm an toàn dữ liệu và quyền riêng tư, vui lòng gửi yêu cầu
               cấp lại mật khẩu tới Ban Quản Trị Cổng Pháp Luật Lâm Nghiệp:
             </p>
-            <div className="forestry-modal-box">
-              <span className="forestry-modal-contact-label">Email hỗ trợ:</span>
+            <div className="forestry-modal-box font-mono">
+              <span className="forestry-modal-contact-label">HỘP THƯ HỖ TRỢ PHÁP LÝ</span>
               <span className="forestry-modal-email">support@luatlamnghiep.vn</span>
             </div>
             <p className="forestry-modal-note">
@@ -237,10 +262,10 @@ export default function Login() {
             </p>
             <button
               type="button"
-              className="forestry-modal-close-btn"
+              className="forestry-modal-close-btn font-mono"
               onClick={() => setForgotModal(false)}
             >
-              Đã hiểu và Đóng
+              ĐÓNG HỘP THOẠI
             </button>
           </div>
         </div>

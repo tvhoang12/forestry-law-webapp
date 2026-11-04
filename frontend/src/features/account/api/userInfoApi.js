@@ -35,3 +35,8 @@ export const changeUserPassword = (payload) => api.post("/user-info/change-passw
  */
 export const uploadAvatar = (formData) => api.post("/user-info/avatar", formData);
 
+/**
+ * Gỡ ảnh đại diện và tự động tạo avatar tạm thời theo 2 ký tự đầu Họ và Tên
+ */
+export const deleteAvatar = () => api.delete("/user-info/avatar");
+

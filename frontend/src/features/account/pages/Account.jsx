@@ -72,13 +72,12 @@ export default function Account() {
     <div className="page">
       <div className="container">
         <div className="page-hero">
-          <span className="eyebrow dark">TÀI KHOẢN</span>
           <h1>Không gian cá nhân</h1>
           <p>Quản lý thông tin và quyền sử dụng trợ lý pháp luật AI.</p>
         </div>
-        {msg && <div className="alert success">{msg}</div>}
-        {error && <div className="alert error">{error}</div>}
-        <div className="account-stats">
+        {msg && <div className="alert success font-mono">{msg}</div>}
+        {error && <div className="alert error font-mono">{error}</div>}
+        <div className="account-stats font-mono">
           <div><span>01</span><b>{savedDocs.length}</b><small>Văn bản đã lưu</small></div>
           <div><span>02</span><b>{chatCount}</b><small>Cuộc trò chuyện AI</small></div>
           <div><span>03</span><b>{current === "free" ? "FREE" : current.toUpperCase()}</b><small>Gói hiện tại</small></div>
@@ -119,10 +118,10 @@ export default function Account() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </label>
-            <button className="btn btn-primary">Lưu thay đổi</button>
+            <button className="btn btn-primary font-mono">LƯU THAY ĐỔI</button>
           </form>
           <div className="plan-card">
-            <span className="eyebrow dark">GÓI HIỆN TẠI</span>
+            <div className="font-mono" style={{ fontSize: "11px", letterSpacing: "0.08em", fontWeight: 700, color: "var(--color-accent)" }}>GÓI HIỆN TẠI</div>
             <div className="plan-name">{current.toUpperCase()}</div>
             {plan && (
               <>
@@ -148,8 +147,7 @@ export default function Account() {
         <section className="plans">
           <div className="section-head">
             <div>
-              <span className="eyebrow dark">NÂNG CẤP</span>
-              <h2>Các gói AI</h2>
+              <h2>Các gói cước AI</h2>
             </div>
           </div>
           <div className="plan-grid">

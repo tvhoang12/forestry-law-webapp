@@ -4,6 +4,7 @@ import {
   NotFoundException,
   InternalServerErrorException,
   UnauthorizedException,
+  OnModuleInit,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { sql, poolPromise } from '../../core/database/database.provider';
@@ -13,6 +14,11 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { RequestChangeEmailDto } from './dto/request-change-email.dto';
 import { VerifyChangeEmailDto } from './dto/verify-change-email.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import {
+  generateDefaultAvatarSvg,
+  deletePhysicalAvatarFile,
+  isDefaultAvatarUrl,
+} from '../../common/utils/avatar-generator.util';
 
 interface EmailOtpEntry {
   code: string;
@@ -23,11 +29,47 @@ interface EmailOtpEntry {
 }
 
 @Injectable()
-export class UserInfoService {
+export class UserInfoService implements OnModuleInit {
   // In-memory fallback cache for OTP codes with 10-minute validity
   private emailOtpStore = new Map<string, EmailOtpEntry>();
 
-  constructor(private readonly redisService: RedisService) {}
+  constructor(private readonly redisService: RedisService) { }
+
+  async onModuleInit() {
+    try {
+      const pool = await poolPromise;
+      if (!pool) return;
+      const columnsToAdd = [
+        { name: 'gender', type: 'VARCHAR(20) NULL' },
+        { name: 'dateOfBirth', type: 'DATE NULL' },
+        { name: 'address', type: 'VARCHAR(255) NULL' },
+        { name: 'organization', type: 'VARCHAR(255) NULL' },
+        { name: 'citizenId', type: 'VARCHAR(50) NULL' },
+        { name: 'bio', type: 'TEXT NULL' },
+      ];
+      for (const col of columnsToAdd) {
+        try {
+          await pool.request().query(`
+            ALTER TABLE \`Users\` ADD COLUMN IF NOT EXISTS \`${col.name}\` ${col.type};
+          `);
+        } catch (e: any) {
+          if (!e.message?.includes('Duplicate column')) {
+            try {
+              const checkCol = await pool.request().query(`
+                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'users' AND COLUMN_NAME = '${col.name}'
+              `);
+              if (checkCol.recordset.length === 0) {
+                await pool.request().query(`ALTER TABLE \`Users\` ADD COLUMN \`${col.name}\` ${col.type}`);
+              }
+            } catch { }
+          }
+        }
+      }
+    } catch (err: any) {
+      console.warn('Notice: Migration of user-info columns:', err.message);
+    }
+  }
 
   private hashPassword(password: string): string {
     const salt = crypto.randomBytes(16).toString('hex');
@@ -74,7 +116,9 @@ export class UserInfoService {
       .request()
       .input('id', sql.Int, userId)
       .query(`
-        SELECT id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, authProvider, createdAt, updatedAt
+        SELECT id, username, email, role, firstName, lastName, phoneNumber, avatarUrl,
+               gender, dateOfBirth, address, organization, citizenId, bio,
+               authProvider, createdAt, updatedAt
         FROM Users
         WHERE id = @id
       `);
@@ -82,6 +126,38 @@ export class UserInfoService {
     const user = result.recordset?.[0];
     if (!user) {
       throw new NotFoundException('Không tìm thấy thông tin người dùng.');
+    }
+
+    let formattedDob = '';
+    if (user.dateOfBirth) {
+      try {
+        if (typeof user.dateOfBirth === 'string') {
+          formattedDob = user.dateOfBirth.slice(0, 10);
+        } else if (user.dateOfBirth instanceof Date && !isNaN(user.dateOfBirth.getTime())) {
+          formattedDob = user.dateOfBirth.toISOString().slice(0, 10);
+        } else {
+          formattedDob = String(user.dateOfBirth).slice(0, 10);
+        }
+      } catch {
+        formattedDob = '';
+      }
+    }
+
+    // Nếu người dùng chưa có ảnh đại diện, tự động sinh avatar SVG tạm thời dựa vào 2 ký tự đầu Họ & Tên
+    let effectiveAvatarUrl = user.avatarUrl || null;
+    if (!effectiveAvatarUrl) {
+      effectiveAvatarUrl = generateDefaultAvatarSvg(
+        user.id,
+        user.firstName,
+        user.lastName,
+        user.username,
+      );
+      pool
+        .request()
+        .input('id', sql.Int, user.id)
+        .input('avatarUrl', sql.NVarChar, effectiveAvatarUrl)
+        .query('UPDATE Users SET avatarUrl = @avatarUrl, updatedAt = NOW() WHERE id = @id')
+        .catch(() => { });
     }
 
     return {
@@ -96,7 +172,13 @@ export class UserInfoService {
         firstName: user.firstName || '',
         lastName: user.lastName || '',
         phoneNumber: user.phoneNumber || '',
-        avatarUrl: user.avatarUrl || null,
+        avatarUrl: effectiveAvatarUrl,
+        gender: user.gender || '',
+        dateOfBirth: formattedDob,
+        address: user.address || '',
+        organization: user.organization || '',
+        citizenId: user.citizenId || '',
+        bio: user.bio || '',
         authProvider: user.authProvider || 'local',
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
@@ -105,7 +187,7 @@ export class UserInfoService {
   }
 
   /**
-   * Cập nhật thông tin cá nhân (họ tên, số điện thoại, avatar)
+   * Cập nhật thông tin cá nhân (họ tên, số điện thoại, avatar và các trường mở rộng)
    */
   async updateProfile(userId: number, dto: UpdateProfileDto) {
     const pool = await poolPromise;
@@ -117,17 +199,61 @@ export class UserInfoService {
     const check = await pool
       .request()
       .input('id', sql.Int, userId)
-      .query('SELECT id, firstName, lastName, phoneNumber, avatarUrl FROM Users WHERE id = @id');
+      .query('SELECT id, username, firstName, lastName, phoneNumber, avatarUrl, gender, dateOfBirth, address, organization, citizenId, bio FROM Users WHERE id = @id');
 
     if (check.recordset.length === 0) {
       throw new NotFoundException('Người dùng không tồn tại.');
     }
 
     const current = check.recordset[0];
-    const finalFirstName = dto.firstName !== undefined ? dto.firstName.trim() : current.firstName;
-    const finalLastName = dto.lastName !== undefined ? dto.lastName.trim() : current.lastName;
-    const finalPhoneNumber = dto.phoneNumber !== undefined ? dto.phoneNumber.trim() : current.phoneNumber;
-    const finalAvatarUrl = dto.avatarUrl !== undefined ? dto.avatarUrl.trim() : current.avatarUrl;
+
+    const sanitizeField = (val: any): string | null => {
+      if (val === null || val === undefined) return null;
+      const str = typeof val === 'string' ? val.trim() : String(val).trim();
+      return str.length > 0 ? str : null;
+    };
+
+    const finalFirstName = dto.firstName !== undefined ? (sanitizeField(dto.firstName) || current.firstName) : current.firstName;
+    const finalLastName = dto.lastName !== undefined ? (sanitizeField(dto.lastName) || current.lastName) : current.lastName;
+    const finalPhoneNumber = dto.phoneNumber !== undefined ? (sanitizeField(dto.phoneNumber) || current.phoneNumber) : current.phoneNumber;
+    const finalGender = dto.gender !== undefined ? sanitizeField(dto.gender) : current.gender;
+    const finalDateOfBirth = dto.dateOfBirth !== undefined ? sanitizeField(dto.dateOfBirth) : current.dateOfBirth;
+    const finalAddress = dto.address !== undefined ? sanitizeField(dto.address) : current.address;
+    const finalOrganization = dto.organization !== undefined ? sanitizeField(dto.organization) : current.organization;
+    const finalCitizenId = dto.citizenId !== undefined ? sanitizeField(dto.citizenId) : current.citizenId;
+    const finalBio = dto.bio !== undefined ? sanitizeField(dto.bio) : current.bio;
+
+    // Xử lý logic avatarUrl:
+    let finalAvatarUrl: string = current.avatarUrl;
+    const isAvatarExplicitlyCleared =
+      dto.avatarUrl === null || (typeof dto.avatarUrl === 'string' && dto.avatarUrl.trim() === '');
+
+    if (isAvatarExplicitlyCleared) {
+      // Người dùng chủ động gỡ avatar: xóa ảnh cũ trên server và tự động sinh avatar SVG tạm từ Họ & Tên
+      deletePhysicalAvatarFile(current.avatarUrl);
+      finalAvatarUrl = generateDefaultAvatarSvg(userId, finalFirstName, finalLastName, current.username);
+    } else if (dto.avatarUrl !== undefined && typeof dto.avatarUrl === 'string' && dto.avatarUrl.trim().length > 0) {
+      const cleanAvatar = dto.avatarUrl.trim();
+      if (cleanAvatar !== current.avatarUrl) {
+        deletePhysicalAvatarFile(current.avatarUrl);
+      }
+      finalAvatarUrl = cleanAvatar;
+    } else {
+      // Trường avatarUrl không gửi lên: nếu người dùng đang dùng avatar tạm mà đổi họ tên, tự động cập nhật lại avatar tạm
+      if (isDefaultAvatarUrl(current.avatarUrl)) {
+        const nameChanged =
+          (dto.firstName !== undefined && finalFirstName !== current.firstName) ||
+          (dto.lastName !== undefined && finalLastName !== current.lastName);
+        if (nameChanged) {
+          deletePhysicalAvatarFile(current.avatarUrl);
+          finalAvatarUrl = generateDefaultAvatarSvg(userId, finalFirstName, finalLastName, current.username);
+        }
+      }
+    }
+
+    if (!finalAvatarUrl) {
+      finalAvatarUrl = generateDefaultAvatarSvg(userId, finalFirstName, finalLastName, current.username);
+    }
 
     if (finalPhoneNumber) {
       let isPhoneValid = false;
@@ -150,17 +276,76 @@ export class UserInfoService {
       .input('lastName', sql.NVarChar, finalLastName || null)
       .input('phoneNumber', sql.NVarChar, finalPhoneNumber || null)
       .input('avatarUrl', sql.NVarChar, finalAvatarUrl || null)
+      .input('gender', sql.NVarChar, finalGender || null)
+      .input('dateOfBirth', sql.NVarChar, finalDateOfBirth || null)
+      .input('address', sql.NVarChar, finalAddress || null)
+      .input('organization', sql.NVarChar, finalOrganization || null)
+      .input('citizenId', sql.NVarChar, finalCitizenId || null)
+      .input('bio', sql.NVarChar, finalBio || null)
       .query(`
         UPDATE Users
         SET firstName = @firstName,
             lastName = @lastName,
             phoneNumber = @phoneNumber,
             avatarUrl = @avatarUrl,
+            gender = @gender,
+            dateOfBirth = @dateOfBirth,
+            address = @address,
+            organization = @organization,
+            citizenId = @citizenId,
+            bio = @bio,
             updatedAt = NOW()
         WHERE id = @id
       `);
 
     return this.getProfile(userId);
+  }
+
+  /**
+   * Gỡ ảnh đại diện và tự động sinh avatar tạm thời dựa vào 2 ký tự đầu Họ và Tên
+   */
+  async deleteAvatar(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+
+    const check = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, username, firstName, lastName, avatarUrl FROM Users WHERE id = @id');
+
+    const user = check.recordset?.[0];
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại.');
+    }
+
+    // 1. Dọn dẹp file ảnh vật lý cũ trên server nếu có
+    deletePhysicalAvatarFile(user.avatarUrl);
+
+    // 2. Tự động sinh avatar SVG tạm mới dựa vào 2 ký tự đầu Họ & Tên
+    const newAvatarUrl = generateDefaultAvatarSvg(
+      userId,
+      user.firstName,
+      user.lastName,
+      user.username,
+    );
+
+    // 3. Cập nhật URL ảnh mới vào CSDL
+    await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .input('avatarUrl', sql.NVarChar, newAvatarUrl)
+      .query('UPDATE Users SET avatarUrl = @avatarUrl, updatedAt = NOW() WHERE id = @id');
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: 'Đã gỡ ảnh đại diện và tạo avatar mặc định từ họ tên thành công.',
+      data: {
+        avatarUrl: newAvatarUrl,
+      },
+    };
   }
 
   /**

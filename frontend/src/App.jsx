@@ -96,6 +96,7 @@ function AppShell() {
           <Route path="/quiz" element={<Navigate to="/" replace />} />
           <Route path="/pricing" element={<PricingPlans />} />
           <Route path="/subscription" element={<PricingPlans />} />
+          <Route path="/payment" element={<Navigate to="/pricing" replace />} />
           <Route path="/payment/result" element={<PaymentResult />} />
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />

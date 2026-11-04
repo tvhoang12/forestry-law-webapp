@@ -20,3 +20,9 @@ export const createSepayCheckout = (planCode, clientOrigin) =>
  */
 export const getOrderDetails = (orderCode) =>
   api.get(`/payment/order/${encodeURIComponent(orderCode)}`);
+
+/**
+ * Mô phỏng thanh toán thành công (Sandbox/Test Mode)
+ */
+export const simulatePaymentSuccess = (orderCode) =>
+  api.post("/payment/simulate", { orderCode });

@@ -25,3 +25,8 @@ button, input, select, textarea { font: inherit; }
 @media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 /* photographs: natural con=6 sat=-6 */
 [data-slot] > img { filter: contrast(1.06) saturate(0.94); }
+
+body.mobile-nav-lock {
+  overflow: hidden !important;
+  touch-action: none;
+}

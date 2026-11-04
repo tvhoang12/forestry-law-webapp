@@ -11,6 +11,7 @@ import { VerifyCodeDto } from './dto/verify-code.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendCodeDto } from './dto/resend-code.dto';
+import { generateDefaultAvatarSvg } from '../../common/utils/avatar-generator.util';
 
 interface OtpEntry {
   code: string;
@@ -200,9 +201,25 @@ export class UserService {
     // Clear OTP entry once successfully verified
     this.otpStore.delete(key);
 
+    const newUser = result.recordset[0];
+    if (newUser?.id) {
+      const defaultAvatar = generateDefaultAvatarSvg(
+        newUser.id,
+        newUser.firstName,
+        newUser.lastName,
+        newUser.username,
+      );
+      await pool
+        .request()
+        .input('id', sql.Int, newUser.id)
+        .input('avatarUrl', sql.NVarChar, defaultAvatar)
+        .query('UPDATE Users SET avatarUrl = @avatarUrl WHERE id = @id');
+      newUser.avatarUrl = defaultAvatar;
+    }
+
     return {
       message: 'Kích hoạt tài khoản thành công! Bạn có thể đăng nhập ngay.',
-      user: result.recordset[0],
+      user: newUser,
     };
   }
 
@@ -355,8 +372,8 @@ export class UserService {
       type === 'register'
         ? `reg:${cleanEmail}`
         : type === 'change-email'
-        ? `change-email:${cleanEmail}`
-        : `forgot:${cleanEmail}`;
+          ? `change-email:${cleanEmail}`
+          : `forgot:${cleanEmail}`;
     const existing = this.otpStore.get(key);
 
     const code = this.generateOtp();
@@ -371,8 +388,8 @@ export class UserService {
       type === 'register'
         ? 'Mã xác thực đăng ký tài khoản (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
         : type === 'change-email'
-        ? 'Mã xác thực thay đổi email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
-        : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
+          ? 'Mã xác thực thay đổi email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
+          : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
 
     await MailService.getInstance().sendVerificationCode({
       to: cleanEmail,
@@ -463,9 +480,25 @@ export class UserService {
         VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, GETDATE(), GETDATE())
       `);
 
+    const createdUser = result.recordset[0];
+    if (createdUser?.id) {
+      const defaultAvatar = generateDefaultAvatarSvg(
+        createdUser.id,
+        createdUser.firstName,
+        createdUser.lastName,
+        createdUser.username,
+      );
+      await pool
+        .request()
+        .input('id', sql.Int, createdUser.id)
+        .input('avatarUrl', sql.NVarChar, defaultAvatar)
+        .query('UPDATE Users SET avatarUrl = @avatarUrl WHERE id = @id');
+      createdUser.avatarUrl = defaultAvatar;
+    }
+
     return {
       message: 'Đăng ký tài khoản thành công.',
-      user: result.recordset[0],
+      user: createdUser,
     };
   }
 
@@ -532,6 +565,12 @@ export class UserService {
         lastName: user.lastName,
         phoneNumber: user.phoneNumber,
         avatarUrl: user.avatarUrl || null,
+        gender: user.gender || '',
+        dateOfBirth: user.dateOfBirth ? (typeof user.dateOfBirth === 'string' ? user.dateOfBirth.slice(0, 10) : user.dateOfBirth.toISOString?.().slice(0, 10) || String(user.dateOfBirth).slice(0, 10)) : '',
+        address: user.address || '',
+        organization: user.organization || '',
+        citizenId: user.citizenId || '',
+        bio: user.bio || '',
         authProvider: user.authProvider || 'local',
       },
     };
@@ -645,7 +684,23 @@ export class UserService {
         VALUES (@username, NULL, @email, @provider, @providerId, @role, @firstName, @lastName, NULL, @avatarUrl, NOW(), NOW())
       `);
 
-    return insertResult.recordset[0];
+    const newUser = insertResult.recordset[0];
+    if (newUser?.id && !newUser.avatarUrl) {
+      const defaultAvatar = generateDefaultAvatarSvg(
+        newUser.id,
+        newUser.firstName,
+        newUser.lastName,
+        newUser.username,
+      );
+      await pool
+        .request()
+        .input('id', sql.Int, newUser.id)
+        .input('avatarUrl', sql.NVarChar, defaultAvatar)
+        .query('UPDATE Users SET avatarUrl = @avatarUrl WHERE id = @id');
+      newUser.avatarUrl = defaultAvatar;
+    }
+
+    return newUser;
   }
 
   async logout() {
@@ -731,9 +786,25 @@ export class UserService {
         VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, GETDATE(), GETDATE())
       `);
 
+    const createdUser = result.recordset[0];
+    if (createdUser?.id) {
+      const defaultAvatar = generateDefaultAvatarSvg(
+        createdUser.id,
+        createdUser.firstName,
+        createdUser.lastName,
+        createdUser.username,
+      );
+      await pool
+        .request()
+        .input('id', sql.Int, createdUser.id)
+        .input('avatarUrl', sql.NVarChar, defaultAvatar)
+        .query('UPDATE Users SET avatarUrl = @avatarUrl WHERE id = @id');
+      createdUser.avatarUrl = defaultAvatar;
+    }
+
     return {
       message: 'Tạo tài khoản thành công (Admin).',
-      user: result.recordset[0],
+      user: createdUser,
     };
   }
 

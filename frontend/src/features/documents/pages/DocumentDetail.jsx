@@ -38,7 +38,7 @@ export default function DocumentDetail() {
     return (
       <div className="page">
         <div className="container">
-          <div className="loading-box">Đang tải văn bản...</div>
+          <div className="loading-box font-mono">ĐANG TẢI DỮ LIỆU VĂN BẢN…</div>
         </div>
       </div>
     );
@@ -46,7 +46,16 @@ export default function DocumentDetail() {
     return (
       <div className="page">
         <div className="container">
-          <div className="empty" role="alert"><b>Không thể tải văn bản.</b><p>{error || "Văn bản không tồn tại hoặc chưa được cung cấp."}</p><button className="btn btn-primary" onClick={() => setReloadKey((v) => v + 1)}>Thử lại</button> <Link to="/documents" className="text-link">Quay lại kho văn bản</Link></div>
+          <div className="empty font-mono" role="alert">
+            <b>KHÔNG THỂ TẢI VĂN BẢN</b>
+            <p>{error || "Văn bản không tồn tại hoặc chưa được cung cấp."}</p>
+            <button className="btn btn-primary font-mono" onClick={() => setReloadKey((v) => v + 1)}>
+              THỬ LẠI
+            </button>{" "}
+            <Link to="/documents" className="text-link font-mono">
+              TRỞ LẠI: KHO VĂN BẢN
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -55,18 +64,17 @@ export default function DocumentDetail() {
     <div className="page">
       <div className="container detail-grid">
         <main className="detail-card">
-          <Link to="/documents" className="back-link">
-            ← Kho văn bản
+          <Link to="/documents" className="back-link font-mono">
+            TRỞ LẠI: KHO VĂN BẢN
           </Link>
-          <span className="eyebrow dark">VĂN BẢN PHÁP LUẬT</span>
           <h1>{title(item)}</h1>
-          <div className="meta-grid">
+          <div className="meta-grid font-mono">
             <div>
-              <small>Loại văn bản</small>
+              <small>LOẠI VĂN BẢN</small>
               <b>{item.fileType || "Tài liệu"}</b>
             </div>
             <div>
-              <small>Mã / số hiệu</small>
+              <small>MÃ / SỐ HIỆU</small>
               <b>
                 {item.documentNumber ||
                   item.code ||
@@ -75,7 +83,7 @@ export default function DocumentDetail() {
               </b>
             </div>
             <div>
-              <small>Ngày ban hành</small>
+              <small>NGÀY BAN HÀNH</small>
               <b>
                 {item.issueDate
                   ? new Date(item.issueDate).toLocaleDateString("vi-VN")
@@ -87,26 +95,30 @@ export default function DocumentDetail() {
             <p>{desc(item)}</p>
           </div>
           <div className="document-ai-cta">
-            <div className="document-ai-icon">✦</div>
-            <div><span className="eyebrow dark">LÂM LUẬT AI</span><h3>Chưa rõ điều khoản này?</h3><p>Đưa câu hỏi sang trợ lý AI để được giải thích theo cách dễ hiểu.</p></div>
-            <Link to={`/chatbot?document=${encodeURIComponent(title(item))}`} className="btn btn-primary">Hỏi AI <span>→</span></Link>
+            <div className="document-ai-body">
+              <h3>Tra cứu và giải thích điều khoản cùng Trợ lý AI</h3>
+              <p>Đưa nội dung văn bản sang trợ lý AI để phân tích theo ngôn ngữ dễ hiểu và viện dẫn điều khoản áp dụng.</p>
+            </div>
+            <Link to={`/chatbot?document=${encodeURIComponent(title(item))}`} className="btn btn-primary font-mono">
+              TRA CỨU VỚI LÂM LUẬT AI
+            </Link>
           </div>
         </main>
         <aside className="side-card">
-          <div className="doc-big">PDF</div>
+          <div className="doc-big font-mono">PDF</div>
           <h3>Tra cứu tài liệu</h3>
           <p>Xem hoặc tải bản tài liệu được cung cấp bởi hệ thống.</p>
           {url ? (
             <a
-              className="btn btn-primary full"
+              className="btn btn-primary full font-mono whitespace-nowrap"
               href={url}
               target="_blank"
               rel="noreferrer"
             >
-              Mở / tải tài liệu
+              MỞ TÀI LIỆU PDF
             </a>
           ) : (
-            <span className="muted">Văn bản chưa có liên kết tài liệu.</span>
+            <span className="muted font-mono">VĂN BẢN CHƯA CÓ LIÊN KẾT TÀI LIỆU</span>
           )}
         </aside>
       </div>

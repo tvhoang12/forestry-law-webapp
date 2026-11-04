@@ -92,7 +92,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  transition: all 0.25s ease;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
 .pricing-card-v2:hover {
@@ -211,7 +211,7 @@
   border-radius: 10px;
   cursor: pointer;
   border: none;
-  transition: all 0.2s;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
   text-align: center;
 }
 
@@ -288,4 +288,52 @@
   cursor: not-allowed !important;
   border: 1px solid #e2e8f0 !important;
 }
+
+@media (max-width: 640px) {
+  .pricing-hero h1 {
+    font-size: 26px;
+    margin: 8px 0 12px 0;
+  }
+
+  .pricing-hero p {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  .pricing-balance-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 16px;
+  }
+
+  .pricing-balance-bar > div:last-child {
+    text-align: left !important;
+  }
+
+  .pricing-card-v2 {
+    padding: 24px 18px;
+  }
+
+  .price-number-v2 {
+    font-size: 26px;
+  }
+
+  .token-highlight-box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .pricing-orders-section {
+    padding: 18px 14px;
+    overflow-x: auto;
+  }
+
+  .pricing-orders-table {
+    min-width: 540px;
+    font-size: 12px;
+  }
+}
+
 

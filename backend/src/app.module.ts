@@ -11,7 +11,6 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { ChatbotModule } from './modules/chatbot/chatbot.module';
 import { ApiKeyModule } from './modules/api-key/api-key.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
-import { PaymentModule } from './modules/payment/payment.module';
 import { UserInfoModule } from './modules/user-info/user-info.module';
 import { AiExceptionFilter } from './common/filters/ai-exception.filter';
 import { PaymentModule } from './modules/payment/payment.module';

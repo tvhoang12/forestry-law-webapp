@@ -116,51 +116,50 @@ export default function NewsDetail() {
     return isHtml ? { html: sanitizeArticleHtml(raw), paragraphs: [] } : { html: "", paragraphs: raw.split(/\n+/).map((p) => p.trim()).filter(Boolean) };
   }, [item]);
 
-  if (loading) return <div className="page"><div className="container"><div className="loading-box">Đang tải bài viết...</div></div></div>;
-  if (error || !item) return <div className="page"><div className="container"><div className="empty"><b>Không thể tải bài viết.</b><p>{error}</p><div className="inline-actions"><button className="btn btn-primary" onClick={() => setReloadKey((v) => v + 1)}>Thử lại</button> <Link className="text-link" to="/news">← Quay lại tin tức</Link></div></div></div></div>;
+  if (loading) return <div className="page"><div className="container"><div className="loading-box font-mono">ĐANG TẢI BÀI VIẾT…</div></div></div>;
+  if (error || !item) return <div className="page"><div className="container"><div className="empty font-mono"><b>KHÔNG THỂ TẢI BÀI VIẾT</b><p>{error}</p><div className="inline-actions"><button className="btn btn-primary font-mono" onClick={() => setReloadKey((v) => v + 1)}>THỬ LẠI</button> <Link className="text-link font-mono" to="/news">TRỞ LẠI: TIN TỨC</Link></div></div></div></div>;
 
   const image = imageOf(item);
   return (
     <div className="page article-page">
       <div className="container article-wrap">
-        <Link to="/news" className="back-link print-hide">← Tất cả tin tức</Link>
+        <Link to="/news" className="back-link print-hide font-mono">TRỞ LẠI: TẤT CẢ TIN TỨC</Link>
         <article className="article" id="printable-article">
-          <div className="article-kicker">
-            <span className="eyebrow dark">TIN TỨC LÂM NGHIỆP</span>
+          <div className="article-kicker font-mono">
             <span className="article-date">{dateOf(item)}</span>
           </div>
           <h1>{title(item)}</h1>
-          <div className="article-actions print-hide">
-            <button type="button" className="article-action primary" onClick={downloadArticle} title="Mở hộp thoại in để lưu bài viết thành PDF">
-              Tải bài viết PDF
+          <div className="article-actions print-hide font-mono">
+            <button type="button" className="article-action primary font-mono" onClick={downloadArticle} title="Mở hộp thoại in để lưu bài viết thành PDF">
+              TẢI BÀI VIẾT PDF
             </button>
-            <button type="button" className="article-action" onClick={printArticle}>
-              In bài viết
+            <button type="button" className="article-action font-mono" onClick={printArticle}>
+              IN BÀI VIẾT
             </button>
-            <button type="button" className="article-action" onClick={toggleSaved}>
-              {saved ? "✓ Đã lưu bài viết" : "+ Lưu bài viết"}
+            <button type="button" className="article-action font-mono" onClick={toggleSaved}>
+              {saved ? "ĐÃ LƯU BÀI VIẾT" : "LƯU BÀI VIẾT"}
             </button>
-            <button type="button" className="article-action" onClick={shareArticle}>
-              Chia sẻ liên kết
+            <button type="button" className="article-action font-mono" onClick={shareArticle}>
+              CHIA SẺ LIÊN KẾT
             </button>
-            {shareMessage && <span className="share-feedback">{shareMessage}</span>}
+            {shareMessage && <span className="share-feedback font-mono">{shareMessage}</span>}
           </div>
           <div className="pdf-hint print-hide">Khi chọn “Tải PDF”, hãy chọn <b>Save as PDF / Lưu dưới dạng PDF</b> trong hộp thoại in.</div>
           {image && <img className="article-cover" src={image} alt={title(item)} />}
           <div className="article-content">
             {articleContent.html ? <div className="article-rich-content" dangerouslySetInnerHTML={{ __html: articleContent.html }} /> : articleContent.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
           </div>
-          <div className="article-source"><span>Nguồn:</span> Cổng thông tin pháp luật lâm nghiệp</div>
+          <div className="article-source font-mono"><span>NGUỒN:</span> CỔNG THÔNG TIN PHÁP LUẬT LÂM NGHIỆP</div>
         </article>
 
         {related.length > 0 && (
           <section className="related-news print-hide">
-            <div className="section-head"><div><span className="eyebrow dark">ĐỌC THÊM</span><h2>Tin tức liên quan</h2></div></div>
+            <div className="section-head"><div><h2>Tin tức liên quan</h2></div></div>
             <div className="news-grid">
               {related.map((n, i) => (
                 <Link className="news-card related-card" to={`/news/${n.id || n._id}`} key={n.id || n._id || i}>
                   {imageOf(n) && <div className="news-image" style={{ backgroundImage: `url(${imageOf(n)})` }} />}
-                  <div className="news-body"><small>{dateOf(n)}</small><h3>{title(n)}</h3><span>Đọc bài viết →</span></div>
+                  <div className="news-body"><small className="font-mono">{dateOf(n)}</small><h3>{title(n)}</h3><span className="font-mono">ĐỌC BÀI VIẾT</span></div>
                 </Link>
               ))}
             </div>

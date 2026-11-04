@@ -134,19 +134,15 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
     <div className="payment-modal-backdrop" onClick={onClose}>
       <div className="payment-modal-card" onClick={(e) => e.stopPropagation()}>
         {/* Nút đóng */}
-        <button className="payment-modal-close" onClick={onClose} aria-label="Đóng">
-          ×
+        <button className="payment-modal-close font-mono" onClick={onClose} aria-label="Đóng">
+          ĐÓNG
         </button>
 
         {paymentStatus === "completed" ? (
           /* ================= GIAO DIỆN KHI THANH TOÁN THÀNH CÔNG ================= */
           <div className="payment-modal-success">
-            <div className="payment-success-icon-wrap">
-              <span style={{ fontSize: "36px", fontWeight: "700", color: "#16a34a" }}>✓</span>
-            </div>
-
-            <span className="payment-success-badge">GIAO DỊCH HOÀN TẤT</span>
-            <h2>Thanh Toán Thành Công!</h2>
+            <h2>Thanh toán thành công</h2>
+            <span className="payment-success-badge font-mono">XÁC THỰC: GIAO DỊCH HOÀN TẤT</span>
             <p className="payment-success-sub">
               Hệ thống SePay đã xác nhận thanh toán. Gói cước của bạn đã được kích hoạt và cộng token tức thì.
             </p>
@@ -158,13 +154,13 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
               </div>
               <div className="receipt-row">
                 <span>Hạn mức Token nhận được:</span>
-                <strong style={{ color: "#0284c7" }}>
+                <strong className="receipt-token font-mono">
                   +{Number(orderData.tokensGranted).toLocaleString("vi-VN")} Tokens
                 </strong>
               </div>
               <div className="receipt-row">
                 <span>Số tiền thanh toán:</span>
-                <strong style={{ color: "#15803d", fontSize: "16px" }}>
+                <strong className="receipt-val font-mono">
                   {Number(orderData.amount).toLocaleString("vi-VN")} VNĐ
                 </strong>
               </div>
@@ -176,16 +172,16 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
 
             <div className="payment-success-actions">
               <button
-                className="btn-modal-primary"
+                className="btn-modal-primary font-mono whitespace-nowrap"
                 onClick={() => {
                   onClose();
                   navigate(`/payment/result?orderCode=${orderCode}&status=success`);
                 }}
               >
-                Xem Hóa Đơn & Biên Nhận
+                XEM HÓA ĐƠN & BIÊN NHẬN
               </button>
-              <button className="btn-modal-secondary" onClick={onClose}>
-                Hoàn tất & Bắt đầu sử dụng
+              <button className="btn-modal-secondary font-mono whitespace-nowrap" onClick={onClose}>
+                HOÀN TẤT & BẮT ĐẦU SỬ DỤNG
               </button>
             </div>
           </div>
@@ -298,19 +294,19 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
             {/* Các nút hành động */}
             <div className="payment-modal-footer">
               <button
-                className="btn-sepay-gateway"
+                className="btn-sepay-gateway font-mono whitespace-nowrap"
                 onClick={handleOpenSepayGateway}
                 title="Mở cổng SePay PG trong tab mới để thanh toán"
               >
-                Mở Cổng Thanh Toán SePay (Tab mới) →
+                MỞ CỔNG THANH TOÁN SEPAY
               </button>
 
               <button
-                className="btn-check-manual"
+                className="btn-check-manual font-mono whitespace-nowrap"
                 onClick={handleManualCheck}
                 disabled={checking}
               >
-                {checking ? "Đang đối soát..." : "Tôi đã chuyển khoản"}
+                {checking ? "ĐANG ĐỐI SOÁT…" : "TÔI ĐÃ CHUYỂN KHOẢN"}
               </button>
             </div>
 
@@ -321,7 +317,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                 onClick={handleSimulatePayment}
                 disabled={simulating}
               >
-                ⚡ {simulating ? "Đang xử lý mô phỏng..." : "Mô phỏng SePay đã nhận tiền (Sandbox Test)"}
+                MÔ PHỎNG: {simulating ? "Đang xử lý mô phỏng…" : "SePay đã nhận tiền (Sandbox Test)"}
               </button>
             </div>
           </div>

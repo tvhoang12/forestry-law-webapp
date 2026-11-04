@@ -41,17 +41,7 @@ export default function Footer() {
           <span className="colophon-sep">/</span>
           <Link to="/chatbot">Giới hạn trách nhiệm AI</Link>
         </div>
-
-        <div className="container footer-colophon">
-          <div className="colophon-left">
-            <span>© 2026 Lâm Luật. Mọi thông tin tra cứu đối chiếu với Công báo và văn bản hiện hành.</span>
-          </div>
-          <div className="colophon-right">
-            <Link to="/documents">Quy chế sử dụng</Link>
-            <span className="colophon-sep">/</span>
-            <Link to="/chatbot">Giới hạn trách nhiệm AI</Link>
-          </div>
-        </div>
+      </div>
     </footer>
   );
 }

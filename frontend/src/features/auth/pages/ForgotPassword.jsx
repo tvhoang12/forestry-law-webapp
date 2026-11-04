@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forgotPassword } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
-import forgotPasswordVisualImg from "../../../assets/forgot-password-3d.jpg";
+
+const HALLMARK_FOREST_PHOTO_3 = "https://upload.wikimedia.org/wikipedia/commons/2/2b/Fanal_%28Madeira%2C_Portugal%29%2C_Lorbeerwald_--_2025_--_1546.jpg";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -44,10 +45,10 @@ export default function ForgotPassword() {
 
   return (
     <div className="forestry-auth-page">
-      <div className="forestry-auth-container">
+      <div className="forestry-auth-container forestry-archival-pass">
         {/* Left Column: Forgot Password Form */}
         <div className="forestry-form-column">
-          {/* Brand Header */}
+          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -56,55 +57,67 @@ export default function ForgotPassword() {
             >
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
-                <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
+                <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
+            <div className="forestry-doc-badge font-mono">MẪU: LL-PWD-REC/2026</div>
           </div>
 
           {/* Back to Login link */}
-          <Link to="/login" className="forestry-back-link">
-            <span>← Quay lại đăng nhập</span>
+          <Link to="/login" className="forestry-back-link font-mono">
+            <span>TRỞ LẠI: QUAY LẠI ĐĂNG NHẬP</span>
           </Link>
 
-          <div className="forestry-title-group">
-            <h1 className="forestry-page-title">Quên mật khẩu?</h1>
+          <div className="forestry-pass-banner">
+            <span className="forestry-pass-kicker font-mono">PHIẾU YÊU CẦU KHÔI PHỤC MÃ TRUY CẬP</span>
+            <h1 className="forestry-page-title">Quên mật mã?</h1>
             <p className="forestry-page-subtitle">
-              Đừng lo lắng, hãy nhập địa chỉ email tài khoản của bạn bên dưới để nhận mã xác thực khôi phục mật khẩu.
+              Nhập địa chỉ hộp thư điện tử đã đăng ký để nhận mã số bảo mật xác thực (OTP) đặt lại mật mã.
             </p>
           </div>
 
-          {error && <div className="alert error forestry-alert">{error}</div>}
-          {info && <div className="alert success forestry-alert">{info}</div>}
+          {error && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ LỖI: 404 NOT FOUND / HỘP THƯ CHƯA TỒN TẠI</span>
+              <span className="alert-text">{error}</span>
+            </div>
+          )}
+          {info && (
+            <div className="forestry-alert-admin success font-mono">
+              <span className="alert-code">GỬI THÀNH CÔNG</span>
+              <span className="alert-text">{info}</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Outline box with floating label for Email */}
+            {/* Outline box with label for Email */}
             <div className="forestry-field-box">
-              <label htmlFor="forgot-email" className="forestry-field-tag">
-                Email
+              <label htmlFor="forgot-email" className="forestry-field-tag font-mono">
+                ĐỊA CHỈ HỘP THƯ EMAIL ĐĂNG KÝ
               </label>
               <input
                 id="forgot-email"
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="john.doe@gmail.com"
+                placeholder="canbo.kiemlam@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="forestry-field-input"
               />
             </div>
 
-            {/* Main Submit Button: Keeps exact same format and styling as Login/Register */}
+            {/* Main Submit Button */}
             <button
               type="submit"
-              className="forestry-login-btn"
+              className="forestry-login-btn font-mono"
               disabled={loading}
             >
-              {loading ? "Đang gửi mã..." : "Gửi mã xác thực"}
+              {loading ? "ĐANG PHÁT HÀNH MÃ XÁC THỰC..." : "GỬI MÃ XÁC THỰC OTP"}
             </button>
           </form>
 
-          {/* Social OAuth Buttons: Google & GitHub only, exactly matching Login/Register format */}
+          {/* Social OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng nhập"
             disabled={loading}
@@ -112,15 +125,29 @@ export default function ForgotPassword() {
           />
         </div>
 
-        {/* Right Column: Visual Showcase Card (Static 3D Image matching format of Login/Register) */}
+        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
-          <div className="forestry-showcase-card">
-            <div className="forestry-showcase-visual">
+          <div className="forestry-archival-card">
+            <div className="forestry-archival-header font-mono">
+              <span className="archival-stamp">TƯ LIỆU THỰC ĐỊA: RỪNG NGUYỆT QUẾ CỔ</span>
+              <span className="archival-ref">REF-ID: HL-VN-FOR-03</span>
+            </div>
+            <div className="forestry-archival-visual">
               <img
-                src={forgotPasswordVisualImg}
-                alt="Khôi phục mật khẩu an toàn - Cổng Pháp Luật Lâm Nghiệp"
+                src={HALLMARK_FOREST_PHOTO_3}
+                alt="Rừng nguyệt quế cổ Fanal trong sương mù - Tư liệu thực địa Hallmark"
                 className="forestry-showcase-graphic"
               />
+            </div>
+            <div className="forestry-archival-caption font-mono">
+              <div className="caption-title">TƯ LIỆU HÌNH ẢNH: QUẦN THỂ CÂY CỔ THỤ VÙNG CAO FANAL</div>
+              <div className="caption-sub">
+                ĐẶC TRƯNG HỆ THỰC VẬT RỪNG TỰ NHIÊN ĐƯỢC BẢO TỒN NGHIÊM NGẶT
+              </div>
+              <div className="caption-meta">
+                <div>BẢN QUYỀN: DIETMAR RABICH</div>
+                <div>GIẤY PHÉP: CC BY-SA 4.0 / KHO LƯU TRỮ HALLMARK</div>
+              </div>
             </div>
           </div>
         </div>

@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signup, requestRegisterCode } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
-import signupVisualImg from "../../../assets/signup-hands-3d.jpg";
+
+const HALLMARK_FOREST_PHOTO_2 = "https://upload.wikimedia.org/wikipedia/commons/4/4e/Beech_Forest_%28AU%29%2C_Great_Otway_National_Park%2C_Beauchamp_Falls_--_2019_--_1271.jpg";
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -113,10 +114,10 @@ export default function Register() {
 
   return (
     <div className="forestry-auth-page">
-      <div className="forestry-auth-container forestry-signup-container">
+      <div className="forestry-auth-container forestry-signup-container forestry-archival-pass">
         {/* Left Column: Register Form */}
         <div className="forestry-form-column">
-          {/* Top Left: Website Logo (replacing 'Your Logo') */}
+          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -125,26 +126,33 @@ export default function Register() {
             >
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
-                <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
+                <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
+            <div className="forestry-doc-badge font-mono">MẪU: LL-REG/2026</div>
           </div>
 
-          <div className="forestry-title-group">
-            <h1 className="forestry-page-title">Đăng ký</h1>
+          <div className="forestry-pass-banner">
+            <span className="forestry-pass-kicker font-mono">HỒ SƠ ĐĂNG KÝ HỘI VIÊN TRA CỨU PHÁP LUẬT</span>
+            <h1 className="forestry-page-title">Đăng ký hồ sơ</h1>
             <p className="forestry-page-subtitle">
-              Tạo tài khoản để truy cập đầy đủ các tính năng của Cổng Pháp Luật Lâm Nghiệp
+              Định danh thành viên cá nhân hoặc đại diện doanh nghiệp lâm nghiệp để mở khóa toàn bộ quyền tra cứu chuyên sâu.
             </p>
           </div>
 
-          {error && <div className="alert error forestry-alert">{error}</div>}
+          {error && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ LỖI: 400 BAD REQUEST · HỒ SƠ KHÔNG HỢP LỆ</span>
+              <span className="alert-text">{error}</span>
+            </div>
+          )}
 
           <form onSubmit={submit} className="forestry-login-form forestry-signup-form">
             {/* Row 1: First Name & Last Name */}
             <div className="forestry-field-row">
               <div className="forestry-field-box">
-                <label htmlFor="reg-firstName" className="forestry-field-tag">
-                  Họ
+                <label htmlFor="reg-firstName" className="forestry-field-tag font-mono">
+                  HỌ VÀ TÊN ĐỆM
                 </label>
                 <input
                   id="reg-firstName"
@@ -156,8 +164,8 @@ export default function Register() {
                 />
               </div>
               <div className="forestry-field-box">
-                <label htmlFor="reg-lastName" className="forestry-field-tag">
-                  Tên
+                <label htmlFor="reg-lastName" className="forestry-field-tag font-mono">
+                  TÊN GỌI
                 </label>
                 <input
                   id="reg-lastName"
@@ -173,8 +181,8 @@ export default function Register() {
             {/* Row 2: Email & Phone Number */}
             <div className="forestry-field-row">
               <div className="forestry-field-box">
-                <label htmlFor="reg-email" className="forestry-field-tag">
-                  Email
+                <label htmlFor="reg-email" className="forestry-field-tag font-mono">
+                  ĐỊA CHỈ HỘP THƯ EMAIL
                 </label>
                 <input
                   id="reg-email"
@@ -187,8 +195,8 @@ export default function Register() {
                 />
               </div>
               <div className="forestry-field-box">
-                <label htmlFor="reg-phone" className="forestry-field-tag">
-                  Số điện thoại
+                <label htmlFor="reg-phone" className="forestry-field-tag font-mono">
+                  SỐ ĐIỆN THOẠI LIÊN HỆ
                 </label>
                 <input
                   id="reg-phone"
@@ -203,8 +211,8 @@ export default function Register() {
 
             {/* Row 3: Username */}
             <div className="forestry-field-box">
-              <label htmlFor="reg-username" className="forestry-field-tag">
-                Tên đăng nhập
+              <label htmlFor="reg-username" className="forestry-field-tag font-mono">
+                TÊN ĐỊNH DANH HỒ SƠ (USERNAME)
               </label>
               <input
                 id="reg-username"
@@ -216,11 +224,21 @@ export default function Register() {
               />
             </div>
 
-            {/* Row 4: Password with Eye Toggle */}
+            {/* Row 4: Password with Text Toggle */}
             <div className="forestry-field-box">
-              <label htmlFor="reg-password" className="forestry-field-tag">
-                Mật khẩu
-              </label>
+              <div className="forestry-field-label-row">
+                <label htmlFor="reg-password" className="forestry-field-tag font-mono">
+                  MẬT MÃ TRUY CẬP
+                </label>
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? "ẨN" : "HIỆN"}
+                </button>
+              </div>
               <div className="forestry-password-wrapper">
                 <input
                   id="reg-password"
@@ -231,23 +249,24 @@ export default function Register() {
                   onChange={update("password")}
                   className="forestry-field-input forestry-password-input"
                 />
-                <button
-                  type="button"
-                  className="forestry-eye-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                  title={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showPassword ? "ẨN" : "HIỆN"}</span>
-                </button>
               </div>
             </div>
 
-            {/* Row 5: Confirm Password with Eye Toggle */}
+            {/* Row 5: Confirm Password with Text Toggle */}
             <div className="forestry-field-box">
-              <label htmlFor="reg-confirmPassword" className="forestry-field-tag">
-                Xác nhận mật khẩu
-              </label>
+              <div className="forestry-field-label-row">
+                <label htmlFor="reg-confirmPassword" className="forestry-field-tag font-mono">
+                  XÁC NHẬN MẬT MÃ TRUY CẬP
+                </label>
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showConfirmPassword ? "ẨN" : "HIỆN"}
+                </button>
+              </div>
               <div className="forestry-password-wrapper">
                 <input
                   id="reg-confirmPassword"
@@ -258,20 +277,11 @@ export default function Register() {
                   onChange={update("reCheckPassword")}
                   className="forestry-field-input forestry-password-input"
                 />
-                <button
-                  type="button"
-                  className="forestry-eye-toggle"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                  title={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showConfirmPassword ? "ẨN" : "HIỆN"}</span>
-                </button>
               </div>
             </div>
 
             {/* Row 6: Agreement Checkbox */}
-            <div className="forestry-terms-row">
+            <div className="forestry-terms-row font-mono">
               <label className="forestry-checkbox-label">
                 <input
                   type="checkbox"
@@ -280,51 +290,51 @@ export default function Register() {
                   className="forestry-checkbox-input"
                 />
                 <span className="forestry-terms-text">
-                  Tôi đồng ý với{" "}
+                  TÔI ĐÃ ĐỌC VÀ CHẤP THUẬN{" "}
                   <button
                     type="button"
-                    className="forestry-terms-link"
+                    className="forestry-terms-link font-mono"
                     onClick={(e) => {
                       e.preventDefault();
                       setTermsModal(true);
                     }}
                   >
-                    Điều khoản
+                    ĐIỀU KHOẢN DỊCH VỤ
                   </button>{" "}
-                  và{" "}
+                  VÀ{" "}
                   <button
                     type="button"
-                    className="forestry-terms-link"
+                    className="forestry-terms-link font-mono"
                     onClick={(e) => {
                       e.preventDefault();
                       setTermsModal(true);
                     }}
                   >
-                    Chính sách bảo mật
+                    QUY CHẾ BẢO MẬT
                   </button>
                 </span>
               </label>
             </div>
 
-            {/* Submit Register Button: Keeps the current deep green color */}
+            {/* Submit Register Button */}
             <button
               type="submit"
-              className="forestry-login-btn"
+              className="forestry-login-btn font-mono"
               disabled={loading}
             >
-              {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
+              {loading ? "ĐANG XỬ LÝ HỒ SƠ..." : "ĐĂNG KÝ HỒ SƠ THÀNH VIÊN"}
             </button>
           </form>
 
           {/* Under Button: Already have an account? Login */}
-          <div className="forestry-signup-row">
-            <span>Đã có tài khoản?</span>{" "}
+          <div className="forestry-signup-row font-mono">
+            <span>ĐÃ CÓ HỒ SƠ XÁC THỰC?</span>{" "}
             <Link to="/login" className="forestry-signup-link">
-              Đăng nhập
+              ĐĂNG NHẬP HỆ THỐNG
             </Link>
           </div>
 
-          {/* Divider & Social OAuth Buttons: Google & GitHub replacing Facebook, Google, Apple */}
+          {/* OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng ký"
             disabled={loading}
@@ -332,15 +342,29 @@ export default function Register() {
           />
         </div>
 
-        {/* Right Column: Visual Showcase Card (Static Image) */}
+        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
-          <div className="forestry-showcase-card">
-            <div className="forestry-showcase-visual">
+          <div className="forestry-archival-card">
+            <div className="forestry-archival-header font-mono">
+              <span className="archival-stamp">TƯ LIỆU THỰC ĐỊA: RỪNG SỒI NGUYÊN SINH</span>
+              <span className="archival-ref">REF-ID: HL-VN-FOR-02</span>
+            </div>
+            <div className="forestry-archival-visual">
               <img
-                src={signupVisualImg}
-                alt="Đăng ký tài khoản Cổng Pháp Luật Lâm Nghiệp"
+                src={HALLMARK_FOREST_PHOTO_2}
+                alt="Rừng sồi nguyên sinh Great Otway - Tư liệu thực địa Hallmark"
                 className="forestry-showcase-graphic"
               />
+            </div>
+            <div className="forestry-archival-caption font-mono">
+              <div className="caption-title">TƯ LIỆU HÌNH ẢNH: RỪNG SỒI VÀ THẢM DƯƠNG XỈ GREAT OTWAY</div>
+              <div className="caption-sub">
+                HỆ SINH THÁI RỪNG NGUYÊN SINH VÀ NGUỒN NƯỚC ĐẦU NGUỒN KHU VỰC BẢO TỒN
+              </div>
+              <div className="caption-meta">
+                <div>BẢN QUYỀN: DIETMAR RABICH</div>
+                <div>GIẤY PHÉP: CC BY-SA 4.0 / KHO LƯU TRỮ HALLMARK</div>
+              </div>
             </div>
           </div>
         </div>
@@ -357,7 +381,7 @@ export default function Register() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="forestry-modal-header">
-              <h3>Điều khoản & Chính sách bảo mật</h3>
+              <h3>Điều khoản &amp; Chính sách bảo mật</h3>
             </div>
             <div className="forestry-modal-scroll-content">
               <h4>1. Quyền và nghĩa vụ người dùng</h4>
@@ -375,10 +399,10 @@ export default function Register() {
             </div>
             <button
               type="button"
-              className="forestry-modal-close-btn"
+              className="forestry-modal-close-btn font-mono"
               onClick={() => setTermsModal(false)}
             >
-              Đã hiểu và Đóng
+              ĐÓNG HỘP THOẠI
             </button>
           </div>
         </div>

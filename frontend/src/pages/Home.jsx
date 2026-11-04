@@ -114,129 +114,10 @@ const DEMO_DOCS = [
     effectiveDate: "20/02/2019",
     type: "Thông tư",
   },
-  {
-    id: "demo-1",
-    title: "Cập nhật chính sách và quy định mới trong lĩnh vực lâm nghiệp",
-    summary: "Những nội dung đáng chú ý được cập nhật để hỗ trợ người dân và tổ chức tra cứu, áp dụng đúng quy chuẩn hiện hành.",
-    createdAt: new Date().toISOString(),
-    mediaUrl: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1200&q=85",
-    category: "Chính sách pháp luật",
-  },
-  {
-    id: "demo-2",
-    title: "Tăng cường bảo vệ và phát triển rừng bền vững giai đoạn mới",
-    summary: "Các định hướng mới về quản lý, bảo vệ và phát triển tài nguyên rừng theo tiêu chuẩn quản lý rừng bền vững.",
-    createdAt: new Date().toISOString(),
-    mediaUrl: "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=900&q=80",
-    category: "Bảo vệ rừng",
-  },
-  {
-    id: "demo-3",
-    title: "Hướng dẫn thực hiện hồ sơ nguồn gốc lâm sản hợp pháp",
-    summary: "Lưu ý quan trọng cho các cơ sở chế biến, kinh doanh lâm sản khi lập bảng kê và xác nhận lâm sản.",
-    createdAt: new Date().toISOString(),
-    category: "Hướng dẫn pháp luật",
-  },
-  {
-    id: "demo-4",
-    title: "Trách nhiệm quản lý và phòng cháy, chữa cháy rừng mùa khô",
-    summary: "Quy chuẩn an toàn và biện pháp kiểm soát nguy cơ cháy rừng tại các vùng trọng điểm lâm nghiệp.",
-    createdAt: new Date().toISOString(),
-    category: "Bảo vệ rừng",
-  },
-  {
-    id: "demo-5",
-    title: "Quy định về thẩm quyền phê duyệt phương án quản lý rừng bền vững",
-    summary: "Phân định rõ trách nhiệm giữa các cấp chính quyền và chủ rừng trong công tác lập và thẩm định hồ sơ.",
-    createdAt: new Date().toISOString(),
-    category: "Quản lý rừng",
-  },
-];
-
-const DEMO_DOCS = [
-  {
-    id: "16-2017-qh14",
-    code: "16/2017/QH14",
-    title: "Luật Lâm nghiệp",
-    description: "Quy định về quản lý, bảo vệ, phát triển, sử dụng rừng; chế biến và thương mại lâm sản trên toàn quốc.",
-    issuer: "Quốc hội",
-    issueDate: "15/11/2017",
-    effectiveDate: "01/01/2019",
-    type: "Luật",
-  },
-  {
-    id: "156-2018-nd-cp",
-    code: "156/2018/NĐ-CP",
-    title: "Nghị định quy định chi tiết thi hành một số điều của Luật Lâm nghiệp",
-    description: "Quy định phân loại rừng, quy chế quản lý bảo vệ rừng, giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng.",
-    issuer: "Chính phủ",
-    issueDate: "16/11/2018",
-    effectiveDate: "01/01/2019",
-    type: "Nghị định",
-  },
-  {
-    id: "91-2024-nd-cp",
-    code: "91/2024/NĐ-CP",
-    title: "Nghị định sửa đổi, bổ sung một số điều của Nghị định 156/2018/NĐ-CP",
-    description: "Tháo gỡ vướng mắc trong thủ tục chuyển mục đích sử dụng rừng sang mục đích khác và tạm sử dụng rừng.",
-    issuer: "Chính phủ",
-    issueDate: "18/07/2024",
-    effectiveDate: "18/07/2024",
-    type: "Nghị định",
-  },
-  {
-    id: "27-2018-tt-bnnptnt",
-    code: "27/2018/TT-BNNPTNT",
-    title: "Thông tư quy định về quản lý, truy xuất nguồn gốc lâm sản",
-    description: "Quy định hồ sơ lâm sản hợp pháp và kiểm tra nguồn gốc lâm sản trên phạm vi toàn quốc.",
-    issuer: "Bộ Nông nghiệp & PTNT",
-    issueDate: "16/11/2018",
-    effectiveDate: "01/01/2019",
-    type: "Thông tư",
-  },
-  {
-    id: "01-2019-tt-bnnptnt",
-    code: "01/2019/TT-BNNPTNT",
-    title: "Thông tư quy định chi tiết về phòng cháy và chữa cháy rừng",
-    description: "Quy chuẩn kỹ thuật, phương án chữa cháy và phân loại cấp dự báo cháy rừng.",
-    issuer: "Bộ Nông nghiệp & PTNT",
-    issueDate: "04/01/2019",
-    effectiveDate: "20/02/2019",
-    type: "Thông tư",
-  },
 ];
 
 
 export default function Home() {
-  const [news, setNews] = useState([]);
-  const [docs, setDocs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [heroQuery, setHeroQuery] = useState("");
-  const [interests, setInterests] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("lam-luat-interest-topics") || "[]");
-    } catch {
-      return [];
-    }
-  });
-
-  const topics = [
-    "Bảo vệ rừng",
-    "Khai thác lâm sản",
-    "Đất lâm nghiệp",
-    "Chính sách pháp luật",
-    "Xử phạt vi phạm",
-  ];
-
-  const toggleInterest = (topic) =>
-    setInterests((prev) => {
-      const next = prev.includes(topic)
-        ? prev.filter((x) => x !== topic)
-        : [...prev, topic];
-      localStorage.setItem("lam-luat-interest-topics", JSON.stringify(next));
-      return next;
-    });
-
   const [news, setNews] = useState([]);
   const [docs, setDocs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -274,24 +155,10 @@ export default function Home() {
       "Đất lâm nghiệp": ["đất", "giao rừng", "cho thuê", "chuyển mục đích"],
       "Chính sách pháp luật": ["luật", "nghị định", "thông tư", "chính sách"],
       "Xử phạt vi phạm": ["xử phạt", "vi phạm", "hành chính", "hình sự"],
-      "Bảo vệ rừng": ["bảo vệ", "phòng cháy", "chữa cháy", "phát triển rừng"],
-      "Khai thác lâm sản": ["khai thác", "lâm sản", "bảng kê", "truy xuất"],
-      "Đất lâm nghiệp": ["đất", "giao rừng", "cho thuê", "chuyển mục đích"],
-      "Chính sách pháp luật": ["luật", "nghị định", "thông tư", "chính sách"],
-      "Xử phạt vi phạm": ["xử phạt", "vi phạm", "hành chính", "hình sự"],
     };
     return [...news].sort((a, b) => {
       const score = (item) => {
         const text = `${titleOf(item)} ${descOf(item)}`.toLowerCase();
-        return interests.reduce(
-          (total, topic) =>
-            total +
-            (keywords[topic] || []).reduce(
-              (n, word) => n + (text.includes(word) ? 1 : 0),
-              0
-            ),
-          0
-        );
         return interests.reduce(
           (total, topic) =>
             total +
@@ -312,38 +179,9 @@ export default function Home() {
     window.location.href = q ? `/documents?q=${encodeURIComponent(q)}` : "/documents";
   };
 
-
-  const goSearch = (e) => {
-    e.preventDefault();
-    const q = heroQuery.trim();
-    window.location.href = q ? `/documents?q=${encodeURIComponent(q)}` : "/documents";
-  };
-
   useEffect(() => {
     Promise.allSettled([getNews(), getDocuments()])
       .then(([n, d]) => {
-        if (n.status === "fulfilled") {
-          const apiNews = unwrap(n.value);
-          setNews(
-            apiNews.length
-              ? [
-                ...apiNews,
-                ...DEMO_NEWS.filter(
-                  (d) => !apiNews.some((a) => String(a.id) === String(d.id))
-                ),
-              ].slice(0, 6)
-              : DEMO_NEWS
-          );
-        } else {
-          setNews(DEMO_NEWS);
-        }
-
-        if (d.status === "fulfilled") {
-          const apiDocs = unwrap(d.value);
-          setDocs(apiDocs.length ? apiDocs.slice(0, 5) : DEMO_DOCS);
-        } else {
-          setDocs(DEMO_DOCS);
-        }
         if (n.status === "fulfilled") {
           const apiNews = unwrap(n.value);
           setNews(
@@ -405,15 +243,6 @@ export default function Home() {
                 Tra cứu văn bản
               </button>
             </form>
-
-            <div className="gazette-quick-tags">
-              <span className="tag-label">Từ khóa trọng tâm:</span>
-              <Link to="/documents?q=16/2017/QH14">Luật Lâm nghiệp 2017</Link>
-              <Link to="/documents?q=156/2018">Nghị định 156/2018/NĐ-CP</Link>
-              <Link to="/documents?q=91/2024">Nghị định 91/2024/NĐ-CP</Link>
-              <Link to="/documents?q=27/2018">Truy xuất lâm sản</Link>
-              <Link to="/chatbot">Hỏi nhanh trợ lý AI</Link>
-            </div>
 
             <div className="gazette-quick-tags">
               <span className="tag-label">Từ khóa trọng tâm:</span>
@@ -577,17 +406,16 @@ export default function Home() {
       <section className="statutory-register-section">
         <div className="container">
           <div className="editorial-section-head">
-            <div className="editorial-section-head">
-              <div>
-                <span className="section-kicker">CÔNG BÁO QUY PHẠM</span>
-                <h2 className="section-title">Niên giám Văn bản Quy phạm Pháp luật</h2>
-              </div>
-              <Link to="/documents" className="editorial-view-all">
-                Mở kho văn bản đầy đủ →
-              </Link>
+            <div>
+              <span className="section-kicker">CÔNG BÁO QUY PHẠM</span>
+              <h2 className="section-title">Niên giám Văn bản Quy phạm Pháp luật</h2>
             </div>
+            <Link to="/documents" className="editorial-view-all">
+              Mở kho văn bản đầy đủ →
+            </Link>
+          </div>
 
-            <div className="register-table-wrap">
+          <div className="register-table-wrap">
               <table className="register-table">
                 <thead>
                   <tr>

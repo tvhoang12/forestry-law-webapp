@@ -53,26 +53,74 @@ export default function AdminLogin() {
   return (
     <div className="admin-login-page">
       <div className="admin-login-shell">
-        <div className="admin-login-card">
-          <span className="eyebrow dark">ADMINISTRATION</span>
-          <h1>Đăng nhập quản trị</h1>
-          <p className="muted">Khu vực riêng cho tài khoản nội bộ của Lâm Luật.</p>
-          {error && <div className="alert error">{error}</div>}
-          <form onSubmit={submit}>
-            <label>Tên đăng nhập
-              <input autoFocus required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="Nhập tên đăng nhập" />
-            </label>
-            <label>Mật khẩu
-              <input required type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Nhập mật khẩu" />
-            </label>
-            <button className="btn btn-primary full" disabled={loading}>{loading ? "Đang xác thực..." : "Đăng nhập"}</button>
+        <div className="admin-login-card forestry-archival-pass">
+          <div className="admin-login-card-head font-mono">
+            <span className="doc-type">CỔNG ĐIỀU HÀNH NỘI BỘ</span>
+            <span className="doc-id">MẪU: LL-ADM-AUTH/2026</span>
+          </div>
+
+          <h1 className="admin-login-title">Đăng nhập quản trị</h1>
+          <p className="admin-login-desc">
+            Phân hệ dành riêng cho cán bộ quản trị hệ thống và luật sư cố vấn Cổng Pháp Luật Lâm Nghiệp.
+          </p>
+
+          {error && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ LỖI: 403 FORBIDDEN · TRUY CẬP GIỚI HẠN</span>
+              <span className="alert-text">{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={submit} className="forestry-login-form">
+            <div className="forestry-field-box">
+              <label htmlFor="admin-username" className="forestry-field-tag font-mono">
+                TÊN ĐĂNG NHẬP NỘI BỘ
+              </label>
+              <input
+                id="admin-username"
+                autoFocus
+                required
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                placeholder="Nhập tên đăng nhập quản trị..."
+                className="forestry-field-input"
+              />
+            </div>
+
+            <div className="forestry-field-box">
+              <label htmlFor="admin-password" className="forestry-field-tag font-mono">
+                MẬT MÃ TRUY CẬP
+              </label>
+              <input
+                id="admin-password"
+                required
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="Nhập mật khẩu..."
+                className="forestry-field-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="forestry-login-btn font-mono"
+              disabled={loading}
+            >
+              {loading ? "ĐANG XÁC THỰC QUYỀN HẠN..." : "XÁC THỰC ĐĂNG NHẬP NỘI BỘ"}
+            </button>
           </form>
-          {demoEnabled && <div className="admin-demo-note">
-            <b>ĐANG BẬT CHẾ ĐỘ DEMO FE</b>
-            <span>Admin: admin / admin123</span>
-            <span>Luật sư: lawyer / lawyer123</span>
-            <small>Tài khoản demo chỉ kiểm tra giao diện, không phải xác thực bảo mật. Tắt chế độ này trước khi triển khai thật.</small>
-          </div>}
+
+          {demoEnabled && (
+            <div className="admin-demo-box font-mono">
+              <div className="demo-header">CHẾ ĐỘ MÔ PHỎNG KIỂM THỬ FE ĐANG BẬT</div>
+              <div className="demo-rows">
+                <span>Quản trị viên: admin / admin123</span>
+                <span>Luật sư tư vấn: lawyer / lawyer123</span>
+              </div>
+              <small>Chế độ demo chỉ phục vụ kiểm tra giao diện, tắt trước khi triển khai môi trường sản xuất.</small>
+            </div>
+          )}
         </div>
       </div>
     </div>

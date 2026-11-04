@@ -51,49 +51,68 @@ export default function AuthCallback() {
   }, [params, nav]);
 
   return (
-    <div className="auth-page">
-      <div className="auth-card auth-callback-card">
-        {status === "processing" && (
-          <div className="callback-state">
-            <div className="callback-spinner-ring">
-              <span className="callback-leaf">🌲</span>
-            </div>
-            <h2>Đang xác thực thông tin...</h2>
-            <p className="muted">Vui lòng chờ trong giây lát trong khi chúng tôi hoàn tất phiên đăng nhập.</p>
+    <div className="forestry-auth-page">
+      <div className="forestry-auth-container forestry-archival-pass" style={{ maxWidth: "600px", margin: "40px auto" }}>
+        <div className="forestry-form-column" style={{ width: "100%", maxWidth: "100%" }}>
+          {/* Header Brand */}
+          <div className="forestry-brand-header">
+            <Link to="/" className="forestry-brand-logo" title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp">
+              <div className="forestry-brand-info">
+                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
+              </div>
+            </Link>
+            <div className="forestry-doc-badge font-mono">MẪU: LL-AUTH-CALLBACK/2026</div>
           </div>
-        )}
 
-        {status === "success" && (
-          <div className="callback-state success">
-            <div className="callback-icon-badge success">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <h2>Đăng nhập thành công!</h2>
-            <p className="muted">Chào mừng bạn trở lại với Lâm Luật. Đang chuyển hướng về trang chủ...</p>
+          {/* Banner Status */}
+          <div className="forestry-pass-banner">
+            <span className="forestry-pass-kicker font-mono">TIẾP NHẬN PHẢN HỒI ỦY QUYỀN TRUY CẬP OAUTH</span>
+            <h1 className="forestry-page-title">
+              {status === "processing" && "Đang đối soát phiên đăng nhập"}
+              {status === "success" && "Xác thực phiên thành công"}
+              {status === "error" && "Không thể xác thực phiên"}
+            </h1>
+            <p className="forestry-page-subtitle">
+              {status === "processing" && "Hệ thống đang kiểm tra chữ ký token và nạp thông tin phân quyền thành viên."}
+              {status === "success" && "Phiên đăng nhập đã được ghi nhận vào hệ thống. Đang chuyển hướng về không gian làm việc…"}
+              {status === "error" && (errorMessage || "Đã xảy ra lỗi trong quá trình tiếp nhận token ủy quyền từ cổng xác thực.")}
+            </p>
           </div>
-        )}
 
-        {status === "error" && (
-          <div className="callback-state error">
-            <div className="callback-icon-badge error">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
+          {/* Administrative Status Box */}
+          {status === "processing" && (
+            <div className="forestry-alert-admin callback-processing font-mono">
+              <span className="alert-code">TRẠNG THÁI: ĐANG XỬ LÝ</span>
+              <span className="alert-text">Vui lòng không đóng trình duyệt trong khi hệ thống hoàn tất phiên làm việc.</span>
             </div>
-            <h2>Đăng nhập chưa thành công</h2>
-            <div className="alert error">{errorMessage}</div>
-            <p className="muted">Bạn có thể thử đăng nhập lại bằng phương thức khác hoặc liên hệ hỗ trợ.</p>
-            <div style={{ marginTop: "20px" }}>
-              <Link to="/login" className="btn btn-primary full">
-                Quay lại trang Đăng nhập
-              </Link>
+          )}
+
+          {status === "success" && (
+            <div className="forestry-alert-admin success font-mono">
+              <span className="alert-code">XÁC THỰC HỢP LỆ / TOKEN GHI NHẬN</span>
+              <span className="alert-text">Chào mừng bạn trở lại. Chuyển hướng tự động sau ít giây…</span>
             </div>
-          </div>
-        )}
+          )}
+
+          {status === "error" && (
+            <div>
+              <div className="forestry-alert-admin error font-mono">
+                <span className="alert-code">MÃ LỖI: 401 UNAUTHORIZED</span>
+                <span className="alert-text">{errorMessage || "Yêu cầu xác thực bị từ chối hoặc token đã hết hạn."}</span>
+              </div>
+              <div style={{ marginTop: "24px" }}>
+                <Link
+                  to="/login"
+                  className="forestry-login-btn font-mono"
+                  style={{ display: "block", textAlign: "center", textDecoration: "none" }}
+                >
+                  QUAY LẠI TRANG ĐĂNG NHẬP
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
-import verifyCodeVisualImg from "../../../assets/verify-code-3d.jpg";
+
+const HALLMARK_FOREST_PHOTO_4 = "https://upload.wikimedia.org/wikipedia/commons/3/3e/Herbert_Lake_beim_Icefields_Parkway.jpg";
 
 export default function VerifyCode() {
   const [params] = useSearchParams();
@@ -130,10 +131,10 @@ export default function VerifyCode() {
 
   return (
     <div className="forestry-auth-page">
-      <div className="forestry-auth-container">
+      <div className="forestry-auth-container forestry-archival-pass">
         {/* Left Column: Verification Form */}
         <div className="forestry-form-column">
-          {/* Brand Header */}
+          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -142,85 +143,82 @@ export default function VerifyCode() {
             >
               <div className="forestry-brand-info">
                 <span className="forestry-brand-name">LÂM LUẬT</span>
-                <span className="forestry-brand-sub">FORESTRY LAW PORTAL</span>
+                <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
+            <div className="forestry-doc-badge font-mono">MẪU: LL-OTP/2026</div>
           </div>
 
           {/* Back link */}
-          <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link">
-            <span>← {flow === "change-email" ? "Quay lại Thông tin cá nhân" : "Quay lại đăng nhập"}</span>
+          <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link font-mono">
+            <span>TRỞ LẠI: {flow === "change-email" ? "THÔNG TIN CÁ NHÂN" : "ĐĂNG NHẬP"}</span>
           </Link>
 
-          <div className="forestry-title-group">
+          <div className="forestry-pass-banner">
             <h1 className="forestry-page-title">
-              {flow === "change-email" ? "Xác nhận đổi email" : "Xác thực mã (Verify code)"}
+              {flow === "change-email" ? "Xác nhận đổi email" : "Xác thực mã bảo mật"}
             </h1>
             <p className="forestry-page-subtitle">
               {flow === "change-email" ? (
                 <>
-                  Mã xác thực 6 số đã gửi về email cũ:{" "}
-                  <strong style={{ color: "#111827" }}>{email}</strong> để xác nhận chuyển sang email mới:{" "}
-                  <strong style={{ color: "#176847" }}>{newEmail}</strong>.
+                  Mã xác thực đã được gửi về email cũ:{" "}
+                  <strong>{email}</strong> để xác nhận chuyển sang email mới:{" "}
+                  <strong>{newEmail}</strong>.
                 </>
               ) : (
                 <>
-                  Mã xác thực đã được gửi đến địa chỉ email:{" "}
-                  <strong style={{ color: "#111827" }}>{email || "email của bạn"}</strong>
+                  Mã xác thực một lần đã phát hành đến địa chỉ:{" "}
+                  <strong>{email || "hộp thư của bạn"}</strong>
                 </>
               )}
             </p>
           </div>
 
-          {error && <div className="alert error forestry-alert">{error}</div>}
-          {successMsg && <div className="alert success forestry-alert">{successMsg}</div>}
+          {error && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ LỖI: 403 FORBIDDEN / MÃ XÁC THỰC SAI HOẶC QUÁ HẠN</span>
+              <span className="alert-text">{error}</span>
+            </div>
+          )}
+          {successMsg && (
+            <div className="forestry-alert-admin success font-mono">
+              <span className="alert-code">PHÁT HÀNH THÀNH CÔNG</span>
+              <span className="alert-text">{successMsg}</span>
+            </div>
+          )}
 
           {/* Developer quick helper if devCode exists */}
           {devCode && (
-            <div
-              style={{
-                background: "#f0fdf4",
-                border: "1px dashed #86efac",
-                borderRadius: "8px",
-                padding: "10px 14px",
-                marginBottom: "16px",
-                fontSize: "12.5px",
-                color: "#166534",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
+            <div className="forestry-devcode-box font-mono">
               <span>
-                💡 <strong>Mã xác thực (Hộp thư/Log):</strong>{" "}
-                <code style={{ fontSize: "14px", fontWeight: "bold", letterSpacing: "2px" }}>
-                  {devCode}
-                </code>
+                MÃ KIỂM TRA MÔI TRƯỜNG DEV/HỘP THƯ: <strong>{devCode}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => setCode(devCode)}
-                style={{
-                  background: "#245c43",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "4px",
-                  padding: "4px 8px",
-                  fontSize: "11px",
-                  cursor: "pointer",
-                }}
+                className="forestry-btn-text-toggle font-mono"
               >
-                Tự động điền
+                TỰ ĐỘNG ĐIỀN
               </button>
             </div>
           )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Outline Box with Cutout Label for OTP Code */}
+            {/* Outline Box for OTP Code */}
             <div className="forestry-field-box">
-              <label htmlFor="verify-code-input" className="forestry-field-tag">
-                Nhập mã xác thực (Enter Code)
-              </label>
+              <div className="forestry-field-label-row">
+                <label htmlFor="verify-code-input" className="forestry-field-tag font-mono">
+                  NHẬP MÃ XÁC THỰC 6 KÝ TỰ
+                </label>
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowCode(!showCode)}
+                  aria-label={showCode ? "Ẩn mã" : "Hiện mã"}
+                >
+                  {showCode ? "ẨN" : "HIỆN"}
+                </button>
+              </div>
               <div className="forestry-password-wrapper">
                 <input
                   id="verify-code-input"
@@ -232,58 +230,63 @@ export default function VerifyCode() {
                   placeholder="778966"
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  className="forestry-field-input forestry-password-input"
-                  style={{ letterSpacing: "3px", fontWeight: "600", fontSize: "16px" }}
+                  className="forestry-field-input forestry-password-input font-mono"
+                  style={{ letterSpacing: "4px", fontWeight: "700", fontSize: "17px" }}
                 />
-                <button
-                  type="button"
-                  className="forestry-eye-toggle"
-                  onClick={() => setShowCode(!showCode)}
-                  aria-label={showCode ? "Ẩn mã" : "Hiện mã"}
-                  title={showCode ? "Ẩn mã" : "Hiện mã"}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: "700" }}>{showCode ? "ẨN" : "HIỆN"}</span>
-                </button>
               </div>
             </div>
 
             {/* Resend Code row */}
-            <div className="forestry-resend-row">
-              <span>Bạn chưa nhận được mã?</span>
+            <div className="forestry-resend-row font-mono">
+              <span>CHƯA NHẬN ĐƯỢC MÃ BẢO MẬT?</span>
               <button
                 type="button"
-                className="forestry-resend-btn"
+                className="forestry-resend-btn font-mono"
                 disabled={countdown > 0 || resending}
                 onClick={handleResend}
               >
                 {resending
-                  ? "Đang gửi..."
+                  ? "ĐANG GỬI..."
                   : countdown > 0
-                  ? `Gửi lại sau (${countdown}s)`
-                  : "Gửi lại mã"}
+                  ? `GỬI LẠI SAU ${countdown}S`
+                  : "GỬI LẠI MÃ MỚI"}
               </button>
             </div>
 
-            {/* Verify Button: Exactly matching format of Login/Register buttons */}
+            {/* Verify Button */}
             <button
               type="submit"
-              className="forestry-login-btn"
+              className="forestry-login-btn font-mono"
               disabled={loading}
             >
-              {loading ? "Đang xác thực..." : "Xác nhận (Verify)"}
+              {loading ? "ĐANG ĐỐI SOÁT MÃ..." : "XÁC NHẬN MÃ VÀ KÍCH HOẠT"}
             </button>
           </form>
         </div>
 
-        {/* Right Column: Visual Showcase Card (Static 3D Image matching format of Login/Register) */}
+        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
-          <div className="forestry-showcase-card">
-            <div className="forestry-showcase-visual">
+          <div className="forestry-archival-card">
+            <div className="forestry-archival-header font-mono">
+              <span className="archival-stamp">TƯ LIỆU THỰC ĐỊA: RỪNG THÔNG VÙNG ĐỆM</span>
+              <span className="archival-ref">REF-ID: HL-VN-FOR-04</span>
+            </div>
+            <div className="forestry-archival-visual">
               <img
-                src={verifyCodeVisualImg}
-                alt="Xác thực an toàn Cổng Pháp Luật Lâm Nghiệp"
+                src={HALLMARK_FOREST_PHOTO_4}
+                alt="Rừng thông vùng đệm bảo tồn Herbert - Tư liệu thực địa Hallmark"
                 className="forestry-showcase-graphic"
               />
+            </div>
+            <div className="forestry-archival-caption font-mono">
+              <div className="caption-title">TƯ LIỆU HÌNH ẢNH: VÙNG ĐỆM RỪNG THÔNG BẢO TỒN HERBERT</div>
+              <div className="caption-sub">
+                ĐỐI SOÁT CHỈ TIÊU BẢO VỆ NGUỒN TÀI NGUYÊN VÀ MÔI TRƯỜNG SINH THÁI
+              </div>
+              <div className="caption-meta">
+                <div>BẢN QUYỀN: FLORIAN FUCHS</div>
+                <div>GIẤY PHÉP: CC BY 3.0 / KHO LƯU TRỮ HALLMARK</div>
+              </div>
             </div>
           </div>
         </div>

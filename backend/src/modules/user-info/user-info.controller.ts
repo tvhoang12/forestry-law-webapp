@@ -164,6 +164,15 @@ export class UserInfoController {
     };
   }
 
+  @Delete('avatar')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Gỡ ảnh đại diện và tự động tạo avatar tạm thời theo 2 ký tự đầu Họ và Tên' })
+  @ApiResponse({ status: 200, description: 'Gỡ ảnh đại diện và sinh avatar mặc định thành công' })
+  deleteAvatar(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.deleteAvatar(req.user!.id);
+  }
+
   // ============================================================
   // SAVED NEWS & NEWS HISTORY ENDPOINTS
   // ============================================================

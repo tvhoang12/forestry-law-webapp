@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import Icon from "../../../components/Icon";
 import { getOrderDetails } from "../api/subscriptionApi";
 import "./PaymentResult.css";
 
@@ -75,38 +74,37 @@ export default function PaymentResult() {
           <div className="bill-header">
             {isCompleted ? (
               <>
-                <div className="bill-status-icon success">
-                  <Icon name="check" size={38} />
+                <h1>Thanh toán thành công</h1>
+                <div className="bill-status-badge success font-mono">
+                  XÁC THỰC GIAO DỊCH THÀNH CÔNG
                 </div>
-                <h1>Thanh Toán Thành Công!</h1>
                 <p>Giao dịch qua Cổng thanh toán SePay PG đã hoàn tất thành công.</p>
-                <div className="bill-success-banner success">
-                  <Icon name="spark" size={18} />
+                <div className="bill-success-banner success font-mono">
                   <span>
-                    🎉 Gói cước của bạn đã được kích hoạt và token đã được cộng trực tiếp vào tài khoản!
+                    GÓI CƯỚC ĐÃ ĐƯỢC KÍCH HOẠT VÀ TOKEN ĐÃ CỘNG VÀO TÀI KHOẢN
                   </span>
                 </div>
               </>
             ) : isCancelled ? (
               <>
-                <div className="bill-status-icon cancel">
-                  <Icon name="x" size={38} />
+                <h1>Giao dịch đã hủy</h1>
+                <div className="bill-status-badge cancel font-mono">
+                  GIAO DỊCH ĐÃ HỦY
                 </div>
-                <h1>Giao Dịch Đã Hủy</h1>
                 <p>Bạn đã hủy phiên thanh toán hoặc phiên thanh toán đã hết hạn.</p>
-                <div className="bill-success-banner error">
-                  <span>Giao dịch chưa được trừ tiền. Bạn có thể quay lại trang gói cước để thử lại bất cứ lúc nào.</span>
+                <div className="bill-success-banner error font-mono">
+                  <span>GIAO DỊCH CHƯA ĐƯỢC TRỪ TIỀN. BẠN CÓ THỂ THỬ LẠI BẤT CỨ LÚC NÀO</span>
                 </div>
               </>
             ) : (
               <>
-                <div className="bill-status-icon pending">
-                  <Icon name="clock" size={38} />
+                <h1>Đang xác nhận thanh toán…</h1>
+                <div className="bill-status-badge pending font-mono">
+                  ĐANG ĐỐI SOÁT THANH TOÁN
                 </div>
-                <h1>Đang Xác Nhận Thanh Toán...</h1>
                 <p>Hệ thống đang đồng bộ dữ liệu giao dịch từ SePay.</p>
-                <div className="bill-success-banner pending">
-                  <span>Vui lòng chờ trong giây lát hoặc kiểm tra lịch sử gói cước của bạn.</span>
+                <div className="bill-success-banner pending font-mono">
+                  <span>VUI LÒNG CHỜ TRONG GIÂY LÁT HOẶC KIỂM TRA LỊCH SỬ GÓI CƯỚC</span>
                 </div>
               </>
             )}
@@ -114,13 +112,13 @@ export default function PaymentResult() {
 
           {/* Bill Details */}
           <div className="bill-details">
-            <div style={{ marginBottom: "14px", fontWeight: "700", color: "#334155", fontSize: "15px" }}>
+            <div style={{ marginBottom: "14px", fontWeight: "700", color: "var(--color-ink)", fontSize: "15px" }}>
               Chi tiết hóa đơn thanh toán
             </div>
 
             <div className="bill-row">
               <span className="bill-label">Mã đơn hàng</span>
-              <span className="bill-value" style={{ fontFamily: "monospace" }}>
+              <span className="bill-value font-mono">
                 {order?.orderCode || orderCode || "N/A"}
               </span>
             </div>
@@ -132,14 +130,14 @@ export default function PaymentResult() {
 
             <div className="bill-row">
               <span className="bill-label">Số tiền thanh toán</span>
-              <span className="bill-value highlight-price">
+              <span className="bill-value highlight-price font-mono">
                 {order?.amount ? `${Number(order.amount).toLocaleString("vi-VN")} đ` : "Theo hóa đơn"}
               </span>
             </div>
 
             <div className="bill-row">
               <span className="bill-label">Token cấp vào tài khoản</span>
-              <span className="bill-value highlight-token">
+              <span className="bill-value highlight-token font-mono">
                 +{order?.tokensGranted ? Number(order.tokensGranted).toLocaleString("vi-VN") : "0"} Token
               </span>
             </div>
@@ -152,14 +150,14 @@ export default function PaymentResult() {
             <div className="bill-row">
               <span className="bill-label">Trạng thái đơn hàng</span>
               <span className="bill-value">
-                <span className={`bill-badge ${isCompleted ? "success" : "pending"}`}>
-                  {isCompleted ? "Thành công (Đã kích hoạt)" : isCancelled ? "Đã hủy" : "Đang xử lý"}
+                <span className={`bill-badge ${isCompleted ? "success" : "pending"} font-mono`}>
+                  {isCompleted ? "THÀNH CÔNG · ĐÃ KÍCH HOẠT" : isCancelled ? "ĐÃ HỦY" : "ĐANG XỬ LÝ"}
                 </span>
               </span>
             </div>
 
             {order?.createdAt && (
-              <div className="bill-row">
+              <div className="bill-row font-mono">
                 <span className="bill-label">Thời gian giao dịch</span>
                 <span className="bill-value">
                   {new Date(order.createdAt).toLocaleDateString("vi-VN")}{" "}
@@ -170,15 +168,13 @@ export default function PaymentResult() {
           </div>
 
           {/* Footer Actions */}
-          <div className="bill-footer-actions">
-            <button className="btn-bill-primary" onClick={() => navigate("/pricing")}>
-              <Icon name="arrow" size={16} style={{ transform: "rotate(180deg)" }} />
-              <span>Quay về trang gói cước</span>
+          <div className="bill-footer-actions font-mono">
+            <button className="btn-bill-primary font-mono whitespace-nowrap" onClick={() => navigate("/pricing")}>
+              <span>TRANG GÓI CƯỚC</span>
             </button>
 
-            <button className="btn-bill-secondary" onClick={() => navigate("/chatbot")}>
-              <Icon name="bot" size={16} />
-              <span>Bắt đầu hỏi đáp với Trợ lý AI</span>
+            <button className="btn-bill-secondary font-mono whitespace-nowrap" onClick={() => navigate("/chatbot")}>
+              <span>HỎI ĐÁP TRỢ LÝ AI</span>
             </button>
           </div>
         </div>

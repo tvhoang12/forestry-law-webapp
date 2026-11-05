@@ -255,12 +255,9 @@ export class MailService {
         : 'KHÔI PHỤC MẬT KHẨU';
 
     // 1. Always log visibly in server console for development and auditing
-    console.log('\n' + '═'.repeat(76));
-    console.log(` 📧 [EMAIL SERVICE] MÃ XÁC THỰC GỬI TỚI: ${options.to}`);
-    console.log(` 🔑 MÃ OTP:          [ ${options.code} ]`);
-    console.log(` 🏷️  LOẠI YÊU CẦU:     ${typeLabel}`);
-    console.log(` ⏳ THỜI GIAN HIỆU LỰC: 10 PHÚT`);
-    console.log('═'.repeat(76) + '\n');
+    console.log(
+      `Sent verify code to email: ${options.to}; verify code: [${options.code}]; time: 10 min; request type: [${options.type}]`,
+    );
 
     // 2. If SMTP is configured, attempt real email delivery
     if (host && user && pass) {

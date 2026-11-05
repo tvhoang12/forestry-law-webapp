@@ -30,7 +30,10 @@ export class UserAuthGuard implements CanActivate {
       // If backdoor key (id: 999999), preserve its master ID and unlimited flag
       const isBackdoor = validation.keyRecord.id === 999999 || validation.keyRecord.developerId === 'dev_test_backdoor_user';
       const parsedUserId = parseInt(validation.keyRecord.developerId, 10);
-      const userId = isBackdoor ? 999999 : (!isNaN(parsedUserId) ? parsedUserId : 1);
+      if (!isBackdoor && isNaN(parsedUserId)) {
+        throw AiQuotaException.unauthenticated('Invalid API key developer identifier.');
+      }
+      const userId = isBackdoor ? 999999 : parsedUserId;
       request.user = { id: userId, username: validation.keyRecord.developerId, isApiKey: true, isUnlimited: isBackdoor };
       return true;
     }

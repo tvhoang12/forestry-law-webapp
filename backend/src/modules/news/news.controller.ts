@@ -13,6 +13,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -61,7 +62,8 @@ export class NewsController {
   @ApiResponse({ status: 201, description: 'Đề xuất thành công, chờ Admin phê duyệt' })
   @ApiResponse({ status: 403, description: 'Gói cước không đủ điều kiện (yêu cầu gói Pro trở lên)' })
   proposeNews(@Body() dto: CreateNewsDto, @Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     const username = req.user?.username || 'Thành viên';
     return this.newsService.propose(dto, userId, username);
   }
@@ -71,7 +73,8 @@ export class NewsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Xem các bài viết tin tức tôi đã đề xuất và trạng thái phê duyệt' })
   getMyProposals(@Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.newsService.getMyProposals(userId);
   }
 

@@ -562,7 +562,7 @@ export class SubscriptionService {
         .query('SELECT * FROM `UserSubscriptions` WHERE `userId` = @userId LIMIT 1');
 
       if (!res.recordset || res.recordset.length === 0) {
-        // Auto-create initial Free subscription for new user
+        // Auto-create initial Free subscription for new user (using INSERT IGNORE to prevent ER_DUP_ENTRY race conditions)
         await pool
           .request()
           .input('userId', sql.Int, userId)
@@ -577,7 +577,7 @@ export class SubscriptionService {
           .input('canProposeContent', sql.Bit, 0)
           .input('status', sql.VarChar, 'active')
           .query(`
-            INSERT INTO \`UserSubscriptions\` 
+            INSERT IGNORE INTO \`UserSubscriptions\` 
               (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`dailyTokensUsed\`, \`lastResetDate\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
             VALUES 
               (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @dailyTokensUsed, @lastResetDate, @totalTokensUsed, @minTokenAsk, @canProposeContent, @status, NOW(), NULL, NOW(), NOW())
@@ -588,7 +588,7 @@ export class SubscriptionService {
           .input('userId', sql.Int, userId)
           .query('SELECT * FROM `UserSubscriptions` WHERE `userId` = @userId LIMIT 1');
 
-        const row = createdRes.recordset[0];
+        const row = createdRes.recordset?.[0] || defaultRecord;
         return {
           id: row.id,
           userId: row.userId,
@@ -967,7 +967,7 @@ export class SubscriptionService {
     const expiresAt = (plan?.price || order.amount) > 0 ? new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
     const tokensGranted = Number(order.tokensGranted || plan?.tokenQuota || 0);
 
-    // 2. Update order status to completed
+    // 2. Update order status to completed only if it is currently pending (Atomic Idempotency)
     const updatedNotes = [
       order.notes,
       paymentDetails?.transactionId ? `Mã GD SePay: ${paymentDetails.transactionId}` : null,
@@ -976,7 +976,7 @@ export class SubscriptionService {
       .filter(Boolean)
       .join(' | ');
 
-    await pool
+    const updateOrderRes = await pool
       .request()
       .input('orderCode', sql.VarChar, orderCode)
       .input('paymentStatus', sql.VarChar, 'completed')
@@ -984,8 +984,14 @@ export class SubscriptionService {
       .query(`
         UPDATE \`SubscriptionOrders\`
         SET \`paymentStatus\` = @paymentStatus, \`notes\` = @notes
-        WHERE \`orderCode\` = @orderCode
+        WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
       `);
+
+    const rowsAffected = updateOrderRes.rowsAffected?.[0] || 0;
+    if (rowsAffected === 0) {
+      this.logger.log(`Đơn hàng ${orderCode} đã được kích hoạt hoặc xử lý bởi luồng song song khác.`);
+      return { success: true, message: 'Đơn hàng đã được kích hoạt trước đó.', order };
+    }
 
     // 3. Upsert UserSubscriptions with plan and tokens
     await pool
@@ -1175,50 +1181,64 @@ export class SubscriptionService {
     }
 
     const sub = await this.getUserSubscription(userId);
-    const tokensBefore = sub.tokenBalance;
-    const tokensAfter = Math.max(0, tokensBefore - totalTokens);
     const minTokenAsk = sub.minTokenAsk || 50;
 
-    // Check condition: Question was difficult and consumed more tokens than user had, or balance drops below minTokenAsk
-    const isOutOfTokens = tokensBefore < totalTokens || tokensAfter < minTokenAsk;
-
     const pool = await poolPromise;
-    if (pool) {
-      try {
-        await pool
-          .request()
-          .input('userId', sql.Int, userId)
-          .input('tokensAfter', sql.Int, tokensAfter)
-          .input('tokensUsed', sql.Int, totalTokens)
-          .query(`
-            UPDATE \`UserSubscriptions\` 
-            SET \`tokenBalance\` = @tokensAfter, 
-                \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensUsed,
-                \`totalTokensUsed\` = \`totalTokensUsed\` + @tokensUsed,
-                \`updatedAt\` = NOW()
-            WHERE \`userId\` = @userId
-          `);
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để ghi nhận token.');
+    }
 
-        await pool
-          .request()
-          .input('userId', sql.Int, userId)
-          .input('sessionId', sql.VarChar, data.sessionId || null)
-          .input('promptTokens', sql.Int, data.promptTokens || 0)
-          .input('completionTokens', sql.Int, data.completionTokens || 0)
-          .input('totalTokens', sql.Int, totalTokens)
-          .input('tokensBefore', sql.Int, tokensBefore)
-          .input('tokensAfter', sql.Int, tokensAfter)
-          .input('model', sql.VarChar, data.model || 'Qwen/Qwen3.5-4B')
-          .input('userQuestion', sql.NVarChar, (data.userQuestion || '').substring(0, 990))
-          .query(`
-            INSERT INTO \`TokenUsageLogs\` 
-              (\`userId\`, \`sessionId\`, \`promptTokens\`, \`completionTokens\`, \`totalTokens\`, \`tokensBefore\`, \`tokensAfter\`, \`model\`, \`userQuestion\`, \`createdAt\`)
-            VALUES 
-              (@userId, @sessionId, @promptTokens, @completionTokens, @totalTokens, @tokensBefore, @tokensAfter, @model, @userQuestion, NOW())
-          `);
-      } catch (dbErr: any) {
-        this.logger.warn(`Failed to persist token usage log: ${dbErr.message}`);
-      }
+    // Atomic decrement in MySQL to eliminate race conditions under concurrent high load (1,000 req/s):
+    // Only subtract if user has enough balance (tokenBalance >= totalTokens)
+    const updateResult = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .input('tokensUsed', sql.Int, totalTokens)
+      .query(`
+        UPDATE \`UserSubscriptions\` 
+        SET \`tokenBalance\` = GREATEST(0, \`tokenBalance\` - @tokensUsed), 
+            \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensUsed,
+            \`totalTokensUsed\` = \`totalTokensUsed\` + @tokensUsed,
+            \`updatedAt\` = NOW()
+        WHERE \`userId\` = @userId AND \`tokenBalance\` >= @tokensUsed
+      `);
+
+    const affected = updateResult.rowsAffected?.[0] || 0;
+    if (affected === 0) {
+      const currentSub = await this.getUserSubscription(userId);
+      throw AiQuotaException.quotaExceeded(
+        this.buildOutOfTokensMessage(currentSub.plan, currentSub.tokenBalance, minTokenAsk),
+        currentSub.plan,
+        currentSub.tokenBalance,
+        currentSub.totalTokensUsed,
+      );
+    }
+
+    const updatedSub = await this.getUserSubscription(userId);
+    const tokensAfter = updatedSub.tokenBalance;
+    const tokensBefore = tokensAfter + totalTokens;
+    const isOutOfTokens = tokensAfter < minTokenAsk;
+
+    try {
+      await pool
+        .request()
+        .input('userId', sql.Int, userId)
+        .input('sessionId', sql.VarChar, data.sessionId || null)
+        .input('promptTokens', sql.Int, data.promptTokens || 0)
+        .input('completionTokens', sql.Int, data.completionTokens || 0)
+        .input('totalTokens', sql.Int, totalTokens)
+        .input('tokensBefore', sql.Int, tokensBefore)
+        .input('tokensAfter', sql.Int, tokensAfter)
+        .input('model', sql.VarChar, data.model || 'Qwen/Qwen3.5-4B')
+        .input('userQuestion', sql.NVarChar, (data.userQuestion || '').substring(0, 990))
+        .query(`
+          INSERT INTO \`TokenUsageLogs\` 
+            (\`userId\`, \`sessionId\`, \`promptTokens\`, \`completionTokens\`, \`totalTokens\`, \`tokensBefore\`, \`tokensAfter\`, \`model\`, \`userQuestion\`, \`createdAt\`)
+          VALUES 
+            (@userId, @sessionId, @promptTokens, @completionTokens, @totalTokens, @tokensBefore, @tokensAfter, @model, @userQuestion, NOW())
+        `);
+    } catch (dbErr: any) {
+      this.logger.warn(`Failed to persist token usage log: ${dbErr.message}`);
     }
 
     return {

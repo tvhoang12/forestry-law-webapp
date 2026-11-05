@@ -818,6 +818,7 @@ a:focus-visible {
   font-size: 0.95rem;
   line-height: 1.6;
   margin-bottom: 14px;
+  max-width: 65ch;
 }
 
 .story-read-link {
@@ -846,14 +847,19 @@ a:focus-visible {
 .dispatches-list {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 0;
 }
 
 .dispatch-item {
   display: flex;
   gap: 14px;
-  padding-bottom: 18px;
+  padding-top: 24px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--color-rule);
+}
+
+.dispatch-item:first-child {
+  padding-top: 6px;
 }
 
 .dispatch-item:last-child {
@@ -5208,6 +5214,12 @@ body.chatbot-body-lock {
   background: #14281e !important;
 }
 
+.forestry-divider span {
+  color: #374151 !important;
+  background: #fbf9f4 !important;
+  font-weight: 600 !important;
+}
+
 .forestry-social-btn {
   background: #fbf9f4 !important;
   border: 1px solid #c4bcab !important;
@@ -5260,8 +5272,9 @@ body.chatbot-body-lock {
 
 .forestry-archival-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
   color: #1e3a2f;

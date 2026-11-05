@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { DocumentsService } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
@@ -26,7 +26,8 @@ export class DocumentsController {
   @ApiResponse({ status: 201, description: 'Đề xuất thành công, chờ Admin phê duyệt' })
   @ApiResponse({ status: 403, description: 'Gói cước không đủ điều kiện (yêu cầu gói Pro trở lên)' })
   proposeDocument(@Body() dto: CreateDocumentDto, @Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     const username = req.user?.username || 'Thành viên';
     return this.documentsService.propose(dto, userId, username);
   }
@@ -36,7 +37,8 @@ export class DocumentsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Xem các tài liệu pháp luật tôi đã đề xuất' })
   getMyProposals(@Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.documentsService.getMyProposals(userId);
   }
 

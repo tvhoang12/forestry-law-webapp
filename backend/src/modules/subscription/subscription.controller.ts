@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { SubscriptionService } from './subscription.service';
 import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
@@ -34,7 +34,8 @@ export class SubscriptionController {
   })
   @ApiResponse({ status: 200, description: 'Thông tin gói cước của người dùng' })
   async getMyPlan(@Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     const isAdmin = req.user?.role === 'admin' || userId === 1 || userId === 999999;
     const subscription = await this.subscriptionService.getUserSubscription(userId, isAdmin);
     const orders = await this.subscriptionService.getUserOrders(userId);
@@ -66,7 +67,8 @@ export class SubscriptionController {
   @ApiResponse({ status: 200, description: 'Nâng cấp gói cước thành công' })
   @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
   async upgrade(@Body() dto: UpgradeSubscriptionDto, @Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.subscriptionService.upgradeSubscription(userId, dto.plan);
   }
 
@@ -75,7 +77,8 @@ export class SubscriptionController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Lịch sử log mua gói cước của người dùng' })
   async getMyOrders(@Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     const orders = await this.subscriptionService.getUserOrders(userId);
     return {
       message: 'Lịch sử mua gói cước',

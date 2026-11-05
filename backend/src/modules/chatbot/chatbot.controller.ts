@@ -1,10 +1,11 @@
-import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBody } from '@nestjs/swagger';
 import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { CreateSessionDto, UpdateSessionDto } from './dto/session.dto';
 import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
+import { OptionalUserAuthGuard } from '../../common/guards/optional-user-auth.guard';
 
 @ApiTags('Chatbot')
 @ApiHeader({
@@ -40,11 +41,14 @@ export class ChatbotController {
   }
 
   @Get('sessions')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(OptionalUserAuthGuard)
   @ApiOperation({ summary: 'Get all chat sessions for the logged-in user' })
   @ApiResponse({ status: 200, description: 'List of chat sessions' })
   getUserSessions(@Req() req: RequestWithApiKey & { user?: { id: number } }) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) {
+      return [];
+    }
+    const userId = Number(req.user.id);
     return this.chatbotService.getUserSessions(userId);
   }
 
@@ -56,7 +60,8 @@ export class ChatbotController {
     @Body() dto: CreateSessionDto,
     @Req() req: RequestWithApiKey & { user?: { id: number } },
   ) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.chatbotService.createSession(userId, dto.title || 'Cuộc trò chuyện mới');
   }
 
@@ -68,7 +73,8 @@ export class ChatbotController {
     @Param('id') sessionId: string,
     @Req() req: RequestWithApiKey & { user?: { id: number } },
   ) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.chatbotService.getSessionDetails(userId, sessionId);
   }
 
@@ -80,7 +86,8 @@ export class ChatbotController {
     @Param('id') sessionId: string,
     @Req() req: RequestWithApiKey & { user?: { id: number } },
   ) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.chatbotService.deleteSession(userId, sessionId);
   }
 
@@ -93,7 +100,8 @@ export class ChatbotController {
     @Body() dto: UpdateSessionDto,
     @Req() req: RequestWithApiKey & { user?: { id: number } },
   ) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const userId = Number(req.user.id);
     return this.chatbotService.updateSessionTitle(userId, sessionId, dto.title || 'Cuộc trò chuyện mới');
   }
 
@@ -156,10 +164,11 @@ export class ChatbotController {
     @Body() dto: SendMessageDto,
     @Req() req: RequestWithApiKey & { user?: { id: number; role?: string } },
   ) {
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     return this.chatbotService.sendMessage(
       dto,
       req.apiKey, // Keeps the backdoor API-key flow
-      req.user?.id,
+      Number(req.user.id),
       req.user?.role,
     );
   }

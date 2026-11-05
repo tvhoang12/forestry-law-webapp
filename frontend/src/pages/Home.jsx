@@ -22,6 +22,12 @@ const descOf = (x) =>
   x.content ||
   "Thông tin pháp luật được cập nhật trên cổng thông tin.";
 
+const stripHtml = (html) =>
+  String(html || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 
 const DEMO_NEWS = [
   {
@@ -283,7 +289,6 @@ export default function Home() {
         <div className="container">
           <div className="editorial-section-head">
             <div>
-              <span className="section-kicker">THỜI SỰ PHÁP LUẬT</span>
               <h2 className="section-title">Bản tin Chính sách & Pháp luật Lâm nghiệp</h2>
             </div>
             <Link to="/news" className="editorial-view-all">
@@ -352,7 +357,7 @@ export default function Home() {
                     </h3>
 
                     <p className="lead-story-excerpt">
-                      {descOf(personalizedNews[0]).slice(0, 260)}...
+                      {stripHtml(descOf(personalizedNews[0])).slice(0, 240)}...
                     </p>
 
                     <Link
@@ -407,7 +412,6 @@ export default function Home() {
         <div className="container">
           <div className="editorial-section-head">
             <div>
-              <span className="section-kicker">CÔNG BÁO QUY PHẠM</span>
               <h2 className="section-title">Niên giám Văn bản Quy phạm Pháp luật</h2>
             </div>
             <Link to="/documents" className="editorial-view-all">
@@ -437,7 +441,7 @@ export default function Home() {
                           {titleOf(doc)}
                         </Link>
                         <p className="register-doc-desc">
-                          {descOf(doc).slice(0, 140)}...
+                          {stripHtml(descOf(doc)).slice(0, 140)}...
                         </p>
                       </td>
                       <td className="register-issuer">
@@ -459,7 +463,6 @@ export default function Home() {
         <div className="container">
           <div className="ai-workbench-card">
             <div className="ai-workbench-copy">
-              <span className="workbench-kicker">TRÍ TUỆ NHÂN TẠO PHÁP LUẬT</span>
               <h2 className="workbench-title">
                 Hỏi đáp điều khoản chính xác theo ngữ cảnh thực tế
               </h2>

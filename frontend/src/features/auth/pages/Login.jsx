@@ -132,19 +132,9 @@ export default function Login() {
 
             {/* Input 2: Password with Text Toggle */}
             <div className="forestry-field-box">
-              <div className="forestry-field-label-row">
-                <label htmlFor="login-password" className="forestry-field-tag font-mono">
-                  MẬT MÃ TRUY CẬP
-                </label>
-                <button
-                  type="button"
-                  className="forestry-btn-text-toggle font-mono"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showPassword ? "ẨN" : "HIỆN"}
-                </button>
-              </div>
+              <label htmlFor="login-password" className="forestry-field-tag font-mono">
+                MẬT MÃ TRUY CẬP
+              </label>
               <div className="forestry-password-wrapper">
                 <input
                   id="login-password"
@@ -158,6 +148,14 @@ export default function Login() {
                   }
                   className="forestry-field-input forestry-password-input"
                 />
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? "ẨN" : "HIỆN"}
+                </button>
               </div>
             </div>
 

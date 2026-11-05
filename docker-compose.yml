@@ -289,6 +289,7 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL}
     volumes:
+      - ./backend/uploads:/app/uploads
       - ./ai-engine/data/processed/all_documents_5w1h.json:/app/data/luatlamnghiep_2026.json:ro
     networks:
       - forestry-network

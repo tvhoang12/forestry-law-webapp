@@ -5,7 +5,7 @@
 .pricing-hero {
   text-align: center;
   max-width: 800px;
-  margin: 0 auto 40px auto;
+  margin: 32px auto 44px auto;
 }
 
 .pricing-hero h1 {
@@ -86,8 +86,8 @@
 
 .pricing-card-v2 {
   background: #ffffff;
-  border: 2px solid var(--line, #e5e7eb);
-  border-radius: 18px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 14px;
   padding: 32px 28px;
   position: relative;
   display: flex;
@@ -96,13 +96,13 @@
 }
 
 .pricing-card-v2:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
 }
 
 .pricing-card-v2.featured {
-  border-color: #245c43;
-  box-shadow: 0 12px 32px rgba(36, 92, 67, 0.14);
+  border-color: var(--line, #e5e7eb);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .pricing-card-v2.current-user-plan {
@@ -215,22 +215,15 @@
   text-align: center;
 }
 
-.pricing-btn-v2.primary {
+.pricing-btn-v2.primary,
+.pricing-btn-v2.secondary {
   background: #245c43;
   color: #ffffff;
 }
 
-.pricing-btn-v2.primary:hover:not(:disabled) {
-  background: #1b4733;
-}
-
-.pricing-btn-v2.secondary {
-  background: #0284c7;
-  color: #ffffff;
-}
-
+.pricing-btn-v2.primary:hover:not(:disabled),
 .pricing-btn-v2.secondary:hover:not(:disabled) {
-  background: #0369a1;
+  background: #1b4733;
 }
 
 .pricing-btn-v2:disabled {

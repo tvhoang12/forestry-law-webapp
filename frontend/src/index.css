@@ -12051,42 +12051,43 @@ body {
   gap: 12px;
 }
 
-/* Floating / Cutout Outline Label Inputs */
+/* Form Field Inputs with Separate Label Block */
 .forestry-field-box {
-  position: relative;
-  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .forestry-field-tag {
-  position: absolute;
-  top: -9px;
-  left: 14px;
-  background: #ffffff;
-  padding: 0 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #4b5563;
-  z-index: 2;
-  transition: color 0.2s ease;
-  pointer-events: none;
+  position: static;
+  display: block;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #14281e;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
 }
 
 .forestry-field-input {
   width: 100%;
-  height: 50px;
-  border: 1.5px solid #d1d5db;
-  border-radius: 8px;
-  padding: 0 16px;
+  height: 48px;
+  border: 1.5px solid #c4bcab;
+  border-radius: 4px;
+  padding: 0 14px;
   font-size: 14px;
   color: #111827;
   background: #ffffff;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
 }
 
 .forestry-field-input:focus {
   border-color: var(--green, #245c43);
-  box-shadow: 0 0 0 3.5px rgba(36, 92, 67, 0.12);
+  box-shadow: 0 0 0 3px rgba(36, 92, 67, 0.12);
 }
 
 .forestry-field-box:focus-within .forestry-field-tag {
@@ -12101,7 +12102,30 @@ body {
 }
 
 .forestry-password-input {
-  padding-right: 48px;
+  padding-right: 58px !important;
+}
+
+.forestry-password-wrapper .forestry-btn-text-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #f1ede3;
+  border: 1px solid #c4bcab;
+  color: #1e3a2f;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  letter-spacing: 0.05em;
+  z-index: 3;
+  transition: all 120ms ease;
+}
+
+.forestry-password-wrapper .forestry-btn-text-toggle:hover {
+  background: #e8e3d5;
+  border-color: #1e3a2f;
 }
 
 .forestry-eye-toggle {
@@ -12278,9 +12302,9 @@ body {
   display: inline-block;
   padding: 0 14px;
   background: #ffffff;
-  color: #9ca3af;
+  color: #4b5563; /* High contrast >= 4.5:1 (ratio 7.0:1 on #ffffff) */
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .forestry-social-row {

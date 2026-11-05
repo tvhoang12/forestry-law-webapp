@@ -478,6 +478,10 @@ export class UserInfoService implements OnModuleInit {
       throw new BadRequestException('Địa chỉ email mới không khớp với yêu cầu thay đổi.');
     }
 
+    if (currentUserId && Number(entry.userId) !== Number(currentUserId)) {
+      throw new BadRequestException('Mã xác thực không thuộc về tài khoản hiện tại.');
+    }
+
     const targetUserId = currentUserId || entry.userId;
 
     const pool = await poolPromise;

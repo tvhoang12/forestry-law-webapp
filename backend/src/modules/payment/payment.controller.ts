@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -41,21 +42,27 @@ export class PaymentController {
   @ApiResponse({ status: 201, description: 'Khởi tạo form thanh toán thành công' })
   @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
   async checkout(@Body() dto: CreateCheckoutDto, @Req() req: any) {
-    const userId = req.user?.id || 1;
+    if (!req.user?.id) {
+      throw new UnauthorizedException('Yêu cầu đăng nhập để khởi tạo thanh toán.');
+    }
+    const userId = Number(req.user.id);
     const clientOrigin = dto.clientOrigin || req.headers?.origin || req.headers?.referer;
     return this.paymentService.createCheckout(userId, dto.planCode, clientOrigin);
   }
 
   @Get('order/:orderCode')
+  @UseGuards(UserAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Lấy thông tin chi tiết đơn hàng (Bill thanh toán)',
     description: 'Trả về thông tin hóa đơn, trạng thái thanh toán và số token nhận được.',
   })
   @ApiParam({ name: 'orderCode', description: 'Mã đơn hàng (ví dụ: ORD-171890123-1)' })
   @ApiResponse({ status: 200, description: 'Thông tin hóa đơn đơn hàng' })
+  @ApiResponse({ status: 403, description: 'Không có quyền truy cập đơn hàng này' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy đơn hàng' })
-  async getOrder(@Param('orderCode') orderCode: string) {
-    return this.paymentService.getOrderDetails(orderCode);
+  async getOrder(@Param('orderCode') orderCode: string, @Req() req: any) {
+    return this.paymentService.getOrderDetails(orderCode, req.user);
   }
 }
 

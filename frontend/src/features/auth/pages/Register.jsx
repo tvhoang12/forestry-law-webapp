@@ -226,19 +226,9 @@ export default function Register() {
 
             {/* Row 4: Password with Text Toggle */}
             <div className="forestry-field-box">
-              <div className="forestry-field-label-row">
-                <label htmlFor="reg-password" className="forestry-field-tag font-mono">
-                  MẬT MÃ TRUY CẬP
-                </label>
-                <button
-                  type="button"
-                  className="forestry-btn-text-toggle font-mono"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showPassword ? "ẨN" : "HIỆN"}
-                </button>
-              </div>
+              <label htmlFor="reg-password" className="forestry-field-tag font-mono">
+                MẬT MÃ TRUY CẬP
+              </label>
               <div className="forestry-password-wrapper">
                 <input
                   id="reg-password"
@@ -249,24 +239,22 @@ export default function Register() {
                   onChange={update("password")}
                   className="forestry-field-input forestry-password-input"
                 />
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? "ẨN" : "HIỆN"}
+                </button>
               </div>
             </div>
 
             {/* Row 5: Confirm Password with Text Toggle */}
             <div className="forestry-field-box">
-              <div className="forestry-field-label-row">
-                <label htmlFor="reg-confirmPassword" className="forestry-field-tag font-mono">
-                  XÁC NHẬN MẬT MÃ TRUY CẬP
-                </label>
-                <button
-                  type="button"
-                  className="forestry-btn-text-toggle font-mono"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                >
-                  {showConfirmPassword ? "ẨN" : "HIỆN"}
-                </button>
-              </div>
+              <label htmlFor="reg-confirmPassword" className="forestry-field-tag font-mono">
+                XÁC NHẬN MẬT MÃ TRUY CẬP
+              </label>
               <div className="forestry-password-wrapper">
                 <input
                   id="reg-confirmPassword"
@@ -277,6 +265,14 @@ export default function Register() {
                   onChange={update("reCheckPassword")}
                   className="forestry-field-input forestry-password-input"
                 />
+                <button
+                  type="button"
+                  className="forestry-btn-text-toggle font-mono"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showConfirmPassword ? "ẨN" : "HIỆN"}
+                </button>
               </div>
             </div>
 

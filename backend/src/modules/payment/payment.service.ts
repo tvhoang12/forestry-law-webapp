@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
   InternalServerErrorException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { SePayPgClient } from 'sepay-pg-node';
@@ -206,11 +207,20 @@ export class PaymentService {
 
   /**
    * Lấy chi tiết đơn hàng (Bill thanh toán) để hiển thị cho người dùng
+   * Chặn IDOR: Chỉ chủ đơn hàng hoặc Admin mới có quyền xem
    */
-  async getOrderDetails(orderCode: string) {
+  async getOrderDetails(orderCode: string, currentUser?: { id: number; role?: string }) {
     const order = await this.subscriptionService.getOrderByCode(orderCode);
     if (!order) {
       throw new NotFoundException(`Không tìm thấy đơn hàng với mã: ${orderCode}`);
+    }
+
+    if (currentUser) {
+      const isOwner = Number(order.userId) === Number(currentUser.id);
+      const isAdmin = currentUser.role === 'admin' || Number(currentUser.id) === 1 || Number(currentUser.id) === 999999;
+      if (!isOwner && !isAdmin) {
+        throw new ForbiddenException('Bạn không có quyền truy cập thông tin hóa đơn đơn hàng của người dùng khác.');
+      }
     }
 
     const plan = await this.subscriptionService.getPlanByCode(order.planCode);

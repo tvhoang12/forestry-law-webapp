@@ -167,8 +167,7 @@ export default function PricingPlans() {
         <div className="pricing-hero">
           <h1>Gói cước Trợ lý AI Lâm nghiệp</h1>
           <p>
-            Mỗi gói cước cung cấp định mức Token đo lường chuẩn xác từ mô hình <strong>Qwen 3.5-4B</strong>.
-            Đặc biệt, từ gói <strong>PRO</strong> trở lên, bạn được trao đặc quyền đề xuất bài viết và tài liệu cho Admin xét duyệt lên Cổng thông tin.
+            Hạn mức Token đo lường chuẩn xác từ mô hình Qwen 3.5-4B, hỗ trợ đặc quyền đề xuất bài viết và tra cứu chuyên sâu.
           </p>
         </div>
 
@@ -280,7 +279,7 @@ export default function PricingPlans() {
 
                 <button
                   disabled={btnDisabled}
-                  className={`pricing-btn-v2 ${isFeatured ? "primary" : "secondary"} font-mono`}
+                  className="pricing-btn-v2 primary font-mono"
                   onClick={() => handleSubscribe(plan.code)}
                 >
                   {submittingPlan === plan.code ? "ĐANG XỬ LÝ…" : btnLabel.toUpperCase()}
@@ -292,13 +291,9 @@ export default function PricingPlans() {
 
         {/* Payment & Security Notice */}
         <div style={{ background: "var(--color-surface)", border: "1px solid var(--color-rule)", borderRadius: "2px", padding: "18px 24px", marginBottom: "40px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--color-ink)", fontWeight: "700", fontSize: "14px" }} className="font-mono">
-            <span>BẢO MẬT THANH TOÁN</span>
-            <span>Thanh toán an toàn qua Cổng SePay Payment Gateway (VietQR)</span>
-          </div>
-          <p style={{ margin: "8px 0 0 0", color: "var(--color-muted)", fontSize: "13.5px", lineHeight: "1.6" }}>
-            Hệ thống hỗ trợ thanh toán tự động qua cổng <b>SePay PG</b> bằng hình thức quét mã <b>VietQR</b>. Bạn sẽ được chuyển hướng tới giao diện thanh toán an toàn của SePay.<br />
-            Sau khi hoàn tất chuyển khoản, hệ thống sẽ tự động kích hoạt gói cước, cộng hạn mức Token AI vào tài khoản và gửi email hóa đơn xác nhận ngay lập tức.
+          <p style={{ margin: 0, color: "var(--color-ink-2)", fontSize: "13.5px", lineHeight: "1.65" }}>
+            <strong className="font-mono" style={{ color: "var(--color-ink)", marginRight: "8px" }}>BẢO MẬT THANH TOÁN:</strong>
+            Thanh toán an toàn qua Cổng SePay Payment Gateway (VietQR). Hệ thống hỗ trợ thanh toán tự động bằng hình thức quét mã VietQR ngân hàng, sau khi hoàn tất giao dịch hệ thống sẽ tự động kích hoạt gói cước, cộng hạn mức Token AI vào tài khoản và gửi email hóa đơn xác nhận ngay lập tức.
           </p>
         </div>
 

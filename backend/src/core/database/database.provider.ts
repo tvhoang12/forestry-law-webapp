@@ -71,15 +71,21 @@ class MySQLRequest implements IDbRequest {
       convertedSql = convertedSql.replace(/OUTPUT\s+[^\n\r]+?(?=\s+VALUES|\s+SELECT|\s*$)/i, '');
     }
 
-    // Convert @paramName to ? and bind in order
-    const paramRegex = /@([a-zA-Z0-9_]+)/g;
-    convertedSql = convertedSql.replace(paramRegex, (match, paramName) => {
-      if (this.params.has(paramName)) {
-        values.push(this.params.get(paramName));
-        return '?';
+    // Convert @paramName to ? and bind in order (safely avoiding @ inside single-quoted string literals)
+    const parts = convertedSql.split(/('(?:[^'\\]|\\.)*')/g);
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        // Even indices are SQL code outside of string literals
+        parts[i] = parts[i].replace(/@([a-zA-Z0-9_]+)/g, (match, paramName) => {
+          if (this.params.has(paramName)) {
+            values.push(this.params.get(paramName));
+            return '?';
+          }
+          return match;
+        });
       }
-      return match;
-    });
+    }
+    convertedSql = parts.join('');
 
     const [results]: [any, any] = await this.pool.query(convertedSql, values);
 
@@ -166,8 +172,8 @@ export const poolPromise: Promise<IDbPool | null> = (async () => {
         password: dbPassword,
         database: dbName,
         waitForConnections: true,
-        connectionLimit: 10,
-        queueLimit: 0,
+        connectionLimit: 45,
+        queueLimit: 500,
       });
 
       const connection = await mysqlPool.getConnection();

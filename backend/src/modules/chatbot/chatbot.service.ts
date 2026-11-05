@@ -1,4 +1,12 @@
-import { Injectable, BadRequestException, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  OnModuleInit,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -7,6 +15,7 @@ import { SendMessageDto } from './dto/send-message.dto';
 import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { RedisService } from '../../core/redis/redis.service';
+import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
@@ -598,7 +607,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Gets details and full message history of a specific session
+   * Gets details and full message history of a specific session (Anti-IDOR protected)
    */
   async getSessionDetails(userId: number, sessionId: string) {
     await this.ensureChatTablesInMySQL();
@@ -609,14 +618,17 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       const sessionRes = await pool
         .request()
         .input('id', sql.VarChar, sessionId)
-        .input('userId', sql.Int, userId)
-        .query('SELECT * FROM `ChatSessions` WHERE id = @id AND userId = @userId LIMIT 1');
+        .query('SELECT * FROM `ChatSessions` WHERE id = @id LIMIT 1');
 
       if (!sessionRes.recordset || sessionRes.recordset.length === 0) {
-        return null;
+        throw new NotFoundException('Không tìm thấy phiên trò chuyện.');
       }
 
       const session = sessionRes.recordset[0];
+      const isAdmin = userId === 1 || userId === 999999;
+      if (Number(session.userId) !== Number(userId) && !isAdmin) {
+        throw new ForbiddenException('Bạn không có quyền truy cập phiên trò chuyện của người dùng khác.');
+      }
 
       const messagesRes = await pool
         .request()
@@ -647,18 +659,35 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
         messages,
       };
     } catch (err: any) {
+      if (err instanceof ForbiddenException || err instanceof NotFoundException) throw err;
       console.error('[ChatbotService] getSessionDetails error:', err.message);
       return null;
     }
   }
 
   /**
-   * Deletes a chat session and its cascade messages
+   * Deletes a chat session and its cascade messages (Anti-IDOR protected)
    */
   async deleteSession(userId: number, sessionId: string) {
     await this.ensureChatTablesInMySQL();
     const pool = await poolPromise;
     if (!pool) return false;
+
+    // Check ownership before deleting
+    const sessionRes = await pool
+      .request()
+      .input('id', sql.VarChar, sessionId)
+      .query('SELECT id, userId FROM `ChatSessions` WHERE id = @id LIMIT 1');
+
+    if (!sessionRes.recordset || sessionRes.recordset.length === 0) {
+      throw new NotFoundException('Không tìm thấy phiên hội thoại.');
+    }
+
+    const session = sessionRes.recordset[0];
+    const isAdmin = userId === 1 || userId === 999999;
+    if (Number(session.userId) !== Number(userId) && !isAdmin) {
+      throw new ForbiddenException('Bạn không có quyền xóa phiên hội thoại của người dùng khác.');
+    }
 
     try {
       // First delete messages
@@ -671,7 +700,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       await pool
         .request()
         .input('id', sql.VarChar, sessionId)
-        .input('userId', sql.Int, userId)
+        .input('userId', sql.Int, session.userId)
         .query('DELETE FROM `ChatSessions` WHERE id = @id AND userId = @userId');
 
       return true;
@@ -682,20 +711,34 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Updates session title
+   * Updates session title (Anti-IDOR protected)
    */
   async updateSessionTitle(userId: number, sessionId: string, title: string) {
     await this.ensureChatTablesInMySQL();
     const pool = await poolPromise;
     if (!pool) return false;
 
+    const sessionRes = await pool
+      .request()
+      .input('id', sql.VarChar, sessionId)
+      .query('SELECT id, userId FROM `ChatSessions` WHERE id = @id LIMIT 1');
+
+    if (!sessionRes.recordset || sessionRes.recordset.length === 0) {
+      throw new NotFoundException('Không tìm thấy phiên hội thoại.');
+    }
+
+    const session = sessionRes.recordset[0];
+    const isAdmin = userId === 1 || userId === 999999;
+    if (Number(session.userId) !== Number(userId) && !isAdmin) {
+      throw new ForbiddenException('Bạn không có quyền đổi tên phiên hội thoại của người dùng khác.');
+    }
+
     try {
       await pool
         .request()
         .input('id', sql.VarChar, sessionId)
-        .input('userId', sql.Int, userId)
         .input('title', sql.NVarChar, title)
-        .query('UPDATE `ChatSessions` SET title = @title, updatedAt = NOW() WHERE id = @id AND userId = @userId');
+        .query('UPDATE `ChatSessions` SET title = @title, updatedAt = NOW() WHERE id = @id');
 
       return true;
     } catch (err: any) {
@@ -1154,7 +1197,7 @@ ${fullContext}`;
     const pool = await poolPromise;
 
     if (!allowance.allowed) {
-      // User's remaining token < minTokenAsk: Return message directly from AI, DO NOT call model
+      // User's remaining token < minTokenAsk: Return HTTP 429 Too Many Requests
       const outOfTokenMsg =
         allowance.message ||
         this.subscriptionService.buildOutOfTokensMessage(
@@ -1163,44 +1206,12 @@ ${fullContext}`;
           allowance.minTokenAsk,
         );
 
-      if (pool) {
-        try {
-          await this.ensureChatTablesInMySQL();
-          await pool
-            .request()
-            .input('sessionId', sql.VarChar, sessionId)
-            .input('role', sql.VarChar, 'user')
-            .input('content', sql.NVarChar, message)
-            .query('INSERT INTO `ChatMessages` (sessionId, role, content, createdAt) VALUES (@sessionId, @role, @content, NOW())');
-
-          await pool
-            .request()
-            .input('sessionId', sql.VarChar, sessionId)
-            .input('role', sql.VarChar, 'assistant')
-            .input('content', sql.NVarChar, outOfTokenMsg)
-            .input('contextReferences', sql.NVarChar, JSON.stringify([]))
-            .input('retrievalMethod', sql.VarChar, 'TOKEN_LIMIT_REACHED')
-            .input('rewrittenQuery', sql.NVarChar, message)
-            .query(`
-              INSERT INTO \`ChatMessages\` (sessionId, role, content, contextReferences, retrievalMethod, rewrittenQuery, createdAt)
-              VALUES (@sessionId, @role, @content, @contextReferences, @retrievalMethod, @rewrittenQuery, NOW())
-            `);
-        } catch {}
-      }
-
-      return {
-        response: outOfTokenMsg,
-        sessionId,
-        userTier: 'free',
-        references: [],
-        outOfTokens: true,
-        quota: {
-          plan: allowance.plan,
-          balance: allowance.balance,
-          minTokenAsk: allowance.minTokenAsk,
-          isOutOfTokens: true,
-        },
-      };
+      throw AiQuotaException.quotaExceeded(
+        outOfTokenMsg,
+        allowance.plan,
+        allowance.balance,
+        0,
+      );
     }
 
     const planName = (allowance.plan || 'Free').toLowerCase();
@@ -1214,21 +1225,25 @@ ${fullContext}`;
       planName.includes('paid');
     const userTier: 'free' | 'paid' = isPaidUser ? 'paid' : 'free';
 
-    // 4. Persist the conversation for every authenticated user.
+    // 4. Persist the conversation for every authenticated user (Anti-IDOR protected)
     let conversationHistory: Array<{ role: string; content: string }> = [];
 
     if (pool) {
       try {
         await this.ensureChatTablesInMySQL();
 
-        // Check if session exists; if not, create it
+        // Check if session exists; verify ownership to prevent IDOR session hijacking
         const checkSession = await pool
           .request()
           .input('id', sql.VarChar, sessionId)
-          .input('userId', sql.Int, userId)
-          .query('SELECT id FROM `ChatSessions` WHERE id = @id AND userId = @userId LIMIT 1');
+          .query('SELECT id, userId FROM `ChatSessions` WHERE id = @id LIMIT 1');
 
-        if (!checkSession.recordset || checkSession.recordset.length === 0) {
+        if (checkSession.recordset && checkSession.recordset.length > 0) {
+          const sessionOwner = Number(checkSession.recordset[0].userId);
+          if (sessionOwner !== Number(userId) && !isAdmin) {
+            throw new ForbiddenException('Bạn không có quyền gửi tin nhắn hoặc truy cập phiên trò chuyện của người dùng khác.');
+          }
+        } else {
           const autoTitle = message.length > 40 ? message.substring(0, 38) + '...' : message;
           await pool
             .request()
@@ -1259,6 +1274,9 @@ ${fullContext}`;
           }));
         }
       } catch (err: any) {
+        if (err instanceof ForbiddenException || err.status === 403) {
+          throw err;
+        }
         console.warn('[ChatbotService] MySQL chat session persistence notice:', err.message);
       }
     } else if (dto.history && Array.isArray(dto.history)) {

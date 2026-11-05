@@ -234,9 +234,14 @@ export default function Navbar() {
                 )}
               </div>
             ) : (
-              <Link className="login-btn desktop-only-login" to="/login">
-                Đăng nhập
-              </Link>
+              <div className="nav-auth-group desktop-only-auth">
+                <Link className="login-btn desktop-only-login" to="/login">
+                  Đăng nhập
+                </Link>
+                <Link className="register-btn desktop-only-register" to="/register">
+                  Đăng ký
+                </Link>
+              </div>
             )}
           </nav>
 
@@ -352,6 +357,13 @@ export default function Navbar() {
                 ) : (
                   <div className="mobile-login-box">
                     <Link
+                      to="/register"
+                      className="mobile-register-action-btn"
+                      onClick={closeMenu}
+                    >
+                      Đăng ký tài khoản
+                    </Link>
+                    <Link
                       to="/login"
                       className="mobile-login-action-btn"
                       onClick={closeMenu}
@@ -359,7 +371,7 @@ export default function Navbar() {
                       Đăng nhập tài khoản
                     </Link>
                     <p className="mobile-login-hint">
-                      Đăng nhập để lưu văn bản, dùng Trợ lý AI và đặt lịch tư vấn.
+                      Đăng nhập hoặc đăng ký để lưu văn bản, dùng Trợ lý AI và đặt lịch tư vấn.
                     </p>
                   </div>
                 )}

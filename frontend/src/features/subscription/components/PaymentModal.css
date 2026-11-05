@@ -336,7 +336,8 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-top: 8px;
+  margin-bottom: 4px;
 }
 
 @media (max-width: 500px) {
@@ -345,11 +346,11 @@
   }
 }
 
-.btn-sepay-gateway {
+.btn-modal-recheck {
   padding: 11px 16px;
   background: #245c43;
   color: #ffffff;
-  border: none;
+  border: 1px solid #1b4733;
   border-radius: 10px;
   font-size: 13.5px;
   font-weight: 700;
@@ -358,17 +359,22 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.2s ease;
+  transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
-.btn-sepay-gateway:hover {
+.btn-modal-recheck:hover:not(:disabled) {
   background: #1b4733;
 }
 
-.btn-check-manual {
+.btn-modal-recheck:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-modal-cancel {
   padding: 11px 16px;
   background: #f8fafc;
-  color: #334155;
+  color: #475569;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   font-size: 13.5px;
@@ -381,33 +387,10 @@
   transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.btn-check-manual:hover:not(:disabled) {
-  background: #f1f5f9;
-  border-color: #94a3b8;
-}
-
-/* Test Helper */
-.payment-test-box {
-  text-align: center;
-  padding-top: 10px;
-  border-top: 1px dashed #e2e8f0;
-}
-
-.btn-test-simulate {
-  background: transparent;
-  border: 1px dashed #93c5fd;
-  color: #2563eb;
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.btn-test-simulate:hover:not(:disabled) {
-  background: #eff6ff;
-  border-color: #3b82f6;
+.btn-modal-cancel:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
 }
 
 /* ================= SUCCESS STATE ================= */

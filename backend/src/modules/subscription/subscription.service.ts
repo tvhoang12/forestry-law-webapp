@@ -93,6 +93,16 @@ export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
   private tablesInitialized = false;
 
+  /**
+   * Tạo mã đơn hàng chuẩn SePay: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date (YYYYMMDD)
+   */
+  public generateOrderCode(): string {
+    const orderPrefix = (process.env.SEPAY_ORDER_PREFIX || 'HGHGI').trim();
+    const dateStr = getUtcDateString().replace(/-/g, ''); // 8 số date (YYYYMMDD)
+    const timeStr = Date.now().toString().slice(-6); // 6 số timestamp
+    return `${orderPrefix}${timeStr}${dateStr}`;
+  }
+
   public static readonly DEFAULT_PLANS: Record<string, PlanConfigRecord> = {
     free: {
       code: 'free',
@@ -759,8 +769,7 @@ export class SubscriptionService {
       newDailyBalance = Math.max(currentSub.tokenBalance, plan.tokenQuota - usedToday);
     }
 
-    const orderPrefix = process.env.SEPAY_ORDER_PREFIX || 'HGHGI';
-    const orderCode = `${orderPrefix}${Date.now().toString().slice(-6)}${userId}`;
+    const orderCode = this.generateOrderCode();
     const canPropose = Boolean(plan.canProposeContent || ['pro', 'max'].includes(plan.code));
 
     try {
@@ -892,8 +901,8 @@ export class SubscriptionService {
     const user = userRes.recordset?.[0];
     const userEmail = user?.email || null;
 
-    // 2. Generate unique order code
-    const orderCode = `ORD-${Date.now()}-${userId}`;
+    // 2. Generate unique order code: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date
+    const orderCode = this.generateOrderCode();
     const tokensGranted = plan.tokenQuota;
 
     // 3. Insert pending order into SubscriptionOrders

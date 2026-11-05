@@ -1451,7 +1451,9 @@ button {
   }
 
   .desktop-only-user,
-  .desktop-only-login {
+  .desktop-only-login,
+  .desktop-only-register,
+  .desktop-only-auth {
     display: none !important;
   }
 
@@ -1662,11 +1664,11 @@ button {
   .mobile-login-box {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     padding: 2px 0;
   }
 
-  .mobile-login-action-btn {
+  .mobile-register-action-btn {
     background: var(--color-accent, #235c3e);
     color: var(--color-accent-ink, #faf8f2) !important;
     text-align: center;
@@ -1675,11 +1677,48 @@ button {
     font-weight: 700;
     font-size: 0.85rem;
     text-decoration: none;
-    transition: opacity 150ms ease;
+    border: 1px solid var(--color-accent, #235c3e);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 150ms ease, opacity 150ms ease;
+  }
+
+  .mobile-register-action-btn:hover {
+    background: #1b4733;
+    opacity: 0.95;
+  }
+
+  .mobile-register-action-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  .mobile-login-action-btn {
+    background: transparent;
+    color: var(--color-footer-heading, #faf8f2) !important;
+    border: 1px solid var(--color-footer-border, #233e2f);
+    text-align: center;
+    padding: 10px 16px;
+    border-radius: var(--radius-card, 4px);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
   .mobile-login-action-btn:hover {
-    opacity: 0.92;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--color-accent-2, #84a993);
+    color: #ffffff !important;
+  }
+
+  .mobile-login-action-btn:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   .mobile-login-hint {

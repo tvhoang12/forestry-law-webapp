@@ -11,6 +11,7 @@ import {
   HttpStatus,
   Logger,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -63,6 +64,21 @@ export class PaymentController {
   @ApiResponse({ status: 404, description: 'Không tìm thấy đơn hàng' })
   async getOrder(@Param('orderCode') orderCode: string, @Req() req: any) {
     return this.paymentService.getOrderDetails(orderCode, req.user);
+  }
+
+  @Post('simulate')
+  @UseGuards(UserAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Mô phỏng thanh toán thành công (Sandbox/Test Mode)',
+    description: 'Kích hoạt hoàn tất đơn hàng và cộng token trong môi trường thử nghiệm.',
+  })
+  @ApiResponse({ status: 200, description: 'Mô phỏng thanh toán thành công' })
+  async simulate(@Body('orderCode') orderCode: string) {
+    if (!orderCode) {
+      throw new BadRequestException('Mã đơn hàng (orderCode) không được để trống.');
+    }
+    return this.paymentService.simulatePaymentSuccess(orderCode);
   }
 }
 

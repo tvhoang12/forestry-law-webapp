@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { getOrderDetails, simulatePaymentSuccess } from "../api/subscriptionApi";
+import { getOrderDetails } from "../api/subscriptionApi";
 import "./PaymentModal.css";
 
 export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) {
@@ -8,7 +8,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
   const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | completed | failed
   const [copiedField, setCopiedField] = useState(null);
   const [checking, setChecking] = useState(false);
-  const [simulating, setSimulating] = useState(false);
   const [timeLeft, setTimeLeft] = useState(900); // 15 phút đếm ngược
   const [completedOrder, setCompletedOrder] = useState(null);
 
@@ -80,43 +79,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
     }
   };
 
-  // Mở cổng SePay PG chính thức trong tab mới
-  const handleOpenSepayGateway = () => {
-    if (!orderData.checkoutUrl || !orderData.formFields) return;
-
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = orderData.checkoutUrl;
-    form.target = "_blank"; // Mở tab mới, popup vẫn chạy và lắng nghe
-    form.style.display = "none";
-
-    Object.entries(orderData.formFields).forEach(([key, value]) => {
-      const input = document.createElement("input");
-      input.type = "hidden";
-      input.name = key;
-      input.value = value !== null && value !== undefined ? String(value) : "";
-      form.appendChild(input);
-    });
-
-    document.body.appendChild(form);
-    form.submit();
-    document.body.removeChild(form);
-  };
-
-  // Mô phỏng thanh toán thành công (Sandbox/Test Mode)
-  const handleSimulatePayment = async () => {
-    if (simulating || !orderCode) return;
-    setSimulating(true);
-    try {
-      await simulatePaymentSuccess(orderCode);
-      await handleManualCheck();
-    } catch (err) {
-      alert("Lỗi mô phỏng thanh toán: " + (err?.response?.data?.message || err.message));
-    } finally {
-      setSimulating(false);
-    }
-  };
-
   const formatMinutes = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -141,7 +103,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
         {paymentStatus === "completed" ? (
           /* ================= GIAO DIỆN KHI THANH TOÁN THÀNH CÔNG ================= */
           <div className="payment-modal-success">
-            <h2>Thanh toán thành công</h2>
             <span className="payment-success-badge font-mono">XÁC THỰC: GIAO DỊCH HOÀN TẤT</span>
             <p className="payment-success-sub">
               Hệ thống SePay đã xác nhận thanh toán. Gói cước của bạn đã được kích hoạt và cộng token tức thì.
@@ -294,30 +255,18 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
             {/* Các nút hành động */}
             <div className="payment-modal-footer">
               <button
-                className="btn-sepay-gateway font-mono whitespace-nowrap"
-                onClick={handleOpenSepayGateway}
-                title="Mở cổng SePay PG trong tab mới để thanh toán"
-              >
-                MỞ CỔNG THANH TOÁN SEPAY
-              </button>
-
-              <button
-                className="btn-check-manual font-mono whitespace-nowrap"
+                className="btn-modal-recheck font-mono whitespace-nowrap"
                 onClick={handleManualCheck}
                 disabled={checking}
               >
-                {checking ? "ĐANG ĐỐI SOÁT…" : "TÔI ĐÃ CHUYỂN KHOẢN"}
+                {checking ? "ĐANG KIỂM TRA…" : "KIỂM TRA LẠI"}
               </button>
-            </div>
 
-            {/* Sandbox Simulation Helper (Chỉ hiển thị để test tiện lợi) */}
-            <div className="payment-test-box">
               <button
-                className="btn-test-simulate"
-                onClick={handleSimulatePayment}
-                disabled={simulating}
+                className="btn-modal-cancel font-mono whitespace-nowrap"
+                onClick={onClose}
               >
-                MÔ PHỎNG: {simulating ? "Đang xử lý mô phỏng…" : "SePay đã nhận tiền (Sandbox Test)"}
+                ĐÓNG GIAO DỊCH
               </button>
             </div>
           </div>

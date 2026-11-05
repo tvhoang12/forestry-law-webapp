@@ -119,27 +119,19 @@ export default function PricingPlans() {
         return;
       }
 
-      const { checkoutUrl, checkoutFormfields } = data;
-      if (!checkoutUrl || !checkoutFormfields) {
-        throw new Error("Không thể tạo liên kết thanh toán SePay. Vui lòng thử lại sau.");
-      }
-
-      // Tự động tạo và submit form POST sang cổng thanh toán SePay hiển thị mã VietQR
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = checkoutUrl;
-      form.style.display = "none";
-
-      Object.entries(checkoutFormfields).forEach(([key, value]) => {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = key;
-        input.value = value != null ? String(value) : "";
-        form.appendChild(input);
+      // Mở trực tiếp Modal VietQR nội bộ với đầy đủ thông tin thanh toán & Webhook polling
+      setActiveOrder({
+        orderCode: data.orderCode,
+        planName: data.planName,
+        amount: data.amount,
+        tokensGranted: data.tokensGranted,
+        bankInfo: data.bankInfo,
+        qrCodeUrl: data.qrCodeUrl,
+        checkoutUrl: data.checkoutUrl,
+        formFields: data.checkoutFormfields,
       });
-
-      document.body.appendChild(form);
-      form.submit();
+      setIsModalOpen(true);
+      setSubmittingPlan(null);
     } catch (err) {
       setError(
         err?.response?.data?.message ||

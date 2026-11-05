@@ -312,8 +312,16 @@ a:focus-visible {
   color: #ffffff;
 }
 
-.login-btn {
+/* Auth Navigation Group & Buttons */
+.nav-auth-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: 8px;
+}
+
+.login-btn {
+  margin-left: 0;
   padding: 7px 18px;
   border: 1px solid var(--color-accent-2) !important;
   color: var(--color-footer-heading) !important;
@@ -321,13 +329,58 @@ a:focus-visible {
   border-radius: var(--radius-pill);
   font-weight: 600;
   font-size: 0.85rem;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 100ms ease;
 }
 
 .login-btn:hover {
   background: rgba(255, 255, 255, 0.12) !important;
   border-color: #ffffff !important;
   color: #ffffff !important;
+}
+
+.login-btn:active {
+  transform: translateY(1px);
+}
+
+.login-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.register-btn {
+  padding: 7px 18px;
+  border: 1px solid var(--color-accent) !important;
+  color: var(--color-accent-ink) !important;
+  background-color: var(--color-accent) !important;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+}
+
+.register-btn:hover {
+  background-color: #1b4a32 !important;
+  border-color: var(--color-accent-2) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.register-btn:active {
+  transform: translateY(1px);
+}
+
+.register-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 /* User Avatar on Dark Header */
@@ -401,6 +454,13 @@ a:focus-visible {
 }
 
 @media (max-width: 900px) {
+  .desktop-only-auth,
+  .desktop-only-register,
+  .desktop-only-login,
+  .desktop-only-user {
+    display: none !important;
+  }
+
   .mobile-toggle {
     display: inline-flex;
     align-items: center;

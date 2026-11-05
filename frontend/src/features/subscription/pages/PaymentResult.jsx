@@ -74,7 +74,6 @@ export default function PaymentResult() {
           <div className="bill-header">
             {isCompleted ? (
               <>
-                <h1>Thanh toán thành công</h1>
                 <div className="bill-status-badge success font-mono">
                   XÁC THỰC GIAO DỊCH THÀNH CÔNG
                 </div>

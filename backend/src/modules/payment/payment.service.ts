@@ -98,13 +98,26 @@ export class PaymentService {
 
       this.logger.log(`Tạo checkout SePay thành công cho đơn ${orderCode} (UserId: ${userId}, Plan: ${plan.code})`);
 
+      const bankName = process.env.SEPAY_BANK_NAME || 'BIDV';
+      const bankAccount = process.env.SEPAY_BANK_ACCOUNT || 'SBSEPAY8GFFSS4YDNGC';
+      const accountName = process.env.SEPAY_ACCOUNT_NAME || 'CONG TY LUAT LAM NGHIEP';
+      const amountRounded = Math.round(Number(plan.price));
+      const qrCodeUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankAccount)}&bank=${encodeURIComponent(bankName)}&amount=${amountRounded}&des=${encodeURIComponent(orderCode)}`;
+
       return {
         isFree: false,
         orderCode,
         planName: plan.name,
         amount: plan.price,
+        tokensGranted: Number(plan.tokenQuota || 0),
         checkoutUrl,
         checkoutFormfields,
+        bankInfo: {
+          bankName,
+          bankAccount,
+          accountName,
+        },
+        qrCodeUrl,
       };
     } catch (err: any) {
       this.logger.error(`Lỗi khi tạo checkout với SePay SDK: ${err.message}`);
@@ -177,10 +190,20 @@ export class PaymentService {
     // 6. Trích xuất mã đơn hàng
     // SePay PG IPN format: payload.order.order_invoice_number
     // SePay Bank Push format: payload.code
-    const orderCode =
+    let orderCode =
       payload.order?.order_invoice_number ||
       payload.order_invoice_number ||
       payload.code;
+
+    // Dự phòng: Bóc tách mã đơn hàng từ payload.content nếu SePay gửi nguyên văn nội dung chuyển khoản
+    if (!orderCode && payload.content) {
+      const prefix = (process.env.SEPAY_ORDER_PREFIX || 'HGHGI').trim();
+      const regex = new RegExp(`${prefix}\\w+`, 'i');
+      const match = regex.exec(payload.content);
+      if (match) {
+        orderCode = match[0].toUpperCase();
+      }
+    }
 
     if (!orderCode) {
       this.logger.warn('Webhook payload không tìm thấy order_invoice_number');
@@ -237,6 +260,16 @@ export class PaymentService {
       createdAt: order.createdAt,
       planFeatures: plan?.features || [],
     };
+  }
+
+  /**
+   * Mô phỏng thanh toán thành công (Sandbox/Test Mode)
+   */
+  async simulatePaymentSuccess(orderCode: string) {
+    return this.subscriptionService.completePaidOrder(orderCode, {
+      transactionId: `SIMULATED_${Date.now()}`,
+      notes: 'Mô phỏng thanh toán Sandbox thành công qua giao diện người dùng',
+    });
   }
 }
 

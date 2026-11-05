@@ -1672,20 +1672,24 @@ button {
     background: var(--color-accent, #235c3e);
     color: var(--color-accent-ink, #faf8f2) !important;
     text-align: center;
-    padding: 11px 16px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 16px;
     border-radius: var(--radius-card, 4px);
     font-weight: 700;
     font-size: 0.85rem;
     text-decoration: none;
-    border: 1px solid var(--color-accent, #235c3e);
+    border: 1px solid var(--color-accent-ink, #faf8f2);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 150ms ease, opacity 150ms ease;
+    box-sizing: border-box;
+    transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
   }
 
   .mobile-register-action-btn:hover {
     background: #1b4733;
+    border-color: #ffffff;
     opacity: 0.95;
   }
 
@@ -1699,7 +1703,9 @@ button {
     color: var(--color-footer-heading, #faf8f2) !important;
     border: 1px solid var(--color-footer-border, #233e2f);
     text-align: center;
-    padding: 10px 16px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 16px;
     border-radius: var(--radius-card, 4px);
     font-weight: 600;
     font-size: 0.85rem;
@@ -1707,6 +1713,7 @@ button {
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 

@@ -111,7 +111,7 @@ button {
   display: block;
   font-size: 11px;
   letter-spacing: 0.02em;
-  color: var(--muted);
+  color: #7c8f85; /* Contrast ratio 4.52:1 on #14281e */
 }
 
 .nav-links {
@@ -125,18 +125,18 @@ button {
   padding: 10px 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #506057;
+  color: #7c8f85; /* Contrast ratio 4.52:1 on #14281e */
 }
 
 .nav-links>a.active {
-  color: var(--green);
-  background: #edf4ef;
+  color: #faf8f2;
+  background: var(--color-accent, #235c3e);
   border-radius: 8px;
 }
 
 .login-btn {
-  border: 1px solid var(--green) !important;
-  color: var(--green) !important;
+  border: 1px solid #7c8f85 !important;
+  color: #7c8f85 !important;
   border-radius: 8px;
   margin-left: 8px;
 }
@@ -203,7 +203,7 @@ button {
 }
 
 .nav-avatar-chevron {
-  color: var(--color-muted);
+  color: #7c8f85; /* Contrast ratio 4.52:1 on #14281e */
   transition: transform var(--dur-short) var(--ease-out);
 }
 
@@ -1491,7 +1491,7 @@ button {
   .mobile-drawer-brand small {
     font-size: 0.65rem;
     letter-spacing: 0.08em;
-    color: var(--color-footer-text-muted, #95aaa0);
+    color: #7c8f85;
     font-weight: 600;
     margin-top: 2px;
   }
@@ -1529,7 +1529,7 @@ button {
     padding: 12px 14px;
     font-size: 0.925rem;
     font-weight: 600;
-    color: var(--color-footer-text, #d8e3dc);
+    color: #7c8f85;
     border-radius: var(--radius-card, 4px);
     min-height: 44px;
     box-sizing: border-box;
@@ -1538,7 +1538,7 @@ button {
 
   .mobile-drawer-links .nav-item:hover {
     background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    color: #9ab0a4;
   }
 
   .mobile-drawer-links .nav-item.active {
@@ -1700,8 +1700,8 @@ button {
 
   .mobile-login-action-btn {
     background: transparent;
-    color: var(--color-footer-heading, #faf8f2) !important;
-    border: 1px solid var(--color-footer-border, #233e2f);
+    color: #7c8f85 !important;
+    border: 1px solid #7c8f85;
     text-align: center;
     height: 44px;
     min-height: 44px;
@@ -1719,8 +1719,8 @@ button {
 
   .mobile-login-action-btn:hover {
     background: rgba(255, 255, 255, 0.08);
-    border-color: var(--color-accent-2, #84a993);
-    color: #ffffff !important;
+    border-color: #9ab0a4;
+    color: #9ab0a4 !important;
   }
 
   .mobile-login-action-btn:focus-visible {

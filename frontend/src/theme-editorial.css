@@ -169,7 +169,7 @@ a:focus-visible {
   font-family: var(--font-body);
   font-size: 0.65rem;
   letter-spacing: 0.08em;
-  color: var(--color-footer-text-muted);
+  color: #7c8f85; /* Contrast ratio 4.52:1 on #14281e */
   font-weight: 600;
   margin-top: 2px;
 }
@@ -182,8 +182,9 @@ a:focus-visible {
   }
 }
 
+.site-header .nav-item,
 .nav-item {
-  color: var(--color-footer-text);
+  color: #7c8f85; /* Contrast ratio 4.52:1 on #14281e */
   font-size: 0.875rem;
   font-weight: 500;
   padding: 8px 14px;
@@ -191,11 +192,13 @@ a:focus-visible {
   transition: background 150ms ease, color 150ms ease;
 }
 
+.site-header .nav-item:hover,
 .nav-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  color: #9ab0a4;
 }
 
+.site-header .nav-item.active,
 .nav-item.active {
   background: var(--color-accent);
   color: var(--color-accent-ink);
@@ -326,8 +329,8 @@ a:focus-visible {
   min-width: 112px;
   height: 38px;
   padding: 0 14px;
-  border: 1px solid var(--color-accent-2) !important;
-  color: var(--color-footer-heading) !important;
+  border: 1px solid #7c8f85 !important;
+  color: #7c8f85 !important;
   background: transparent;
   border-radius: var(--radius-pill);
   font-weight: 600;
@@ -342,9 +345,9 @@ a:focus-visible {
 }
 
 .login-btn:hover {
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-color: #ffffff !important;
-  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: #9ab0a4 !important;
+  color: #9ab0a4 !important;
 }
 
 .login-btn:active {
@@ -395,13 +398,13 @@ a:focus-visible {
 
 /* User Avatar on Dark Header */
 .nav-avatar-trigger {
-  border: 1px solid var(--color-footer-border) !important;
+  border: 1px solid #7c8f85 !important;
   color: var(--color-footer-heading) !important;
 }
 
 .nav-avatar-trigger:hover,
 .nav-avatar-trigger.active {
-  border-color: var(--color-accent-2) !important;
+  border-color: #9ab0a4 !important;
   background: rgba(255, 255, 255, 0.08) !important;
 }
 
@@ -410,7 +413,7 @@ a:focus-visible {
 }
 
 .nav-avatar-chevron {
-  color: var(--color-footer-text-muted) !important;
+  color: #7c8f85 !important;
 }
 
 /* Mobile Toggle & Hamburger Bar */

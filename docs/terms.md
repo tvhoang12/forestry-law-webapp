@@ -34,9 +34,22 @@ One name per concept, used the same way in the text, tables and figure labels. A
 | gói trả phí | gói VIP | Gồm `plus`, `pro`, `max` |
 | hạn mức token | quota | Số token mỗi ngày theo gói |
 | khóa API | API key (trong câu văn) | Khóa có tiền tố `flapikey-` |
-| cổng thanh toán SePay | VNPay, IPN | Hệ thống chỉ tích hợp SePay |
+| cổng thanh toán SePay | VNPay | Hệ thống chỉ tích hợp SePay. "IPN" chỉ dùng khi thuật lại tài liệu cổng thanh toán của SePay (mục 2.8), không dùng để gọi webhook của hệ thống |
 | webhook | IPN, callback | SePay gọi `POST /hooks/sepay-payment` để báo kết quả thanh toán |
 | quản trị viên | admin (trong câu văn) | |
 | người dùng | khách hàng, customer | Tài khoản đã đăng nhập |
 | khách | guest | Người truy cập chưa đăng nhập |
 | nhóm | chúng tôi, chúng em (trong thân bài) | Chủ thể của câu văn khi cần |
+| nhà phát triển | developer | Nhóm người dùng tích hợp hỏi đáp qua khóa API (Chương 1) |
+| giao diện lập trình ứng dụng (API) | — | Viết đầy đủ ở lần đầu (mục 1.3), sau đó dùng "API" |
+| văn bản hợp nhất | — | Ví dụ Văn bản hợp nhất số 68/VBHN-VPQH |
+| Bộ pháp điển | — | Bộ pháp điển Việt Nam |
+| bộ truy hồi, bộ sinh | retriever, generator | Hai thành phần của RAG tổng quát (mục 2.1) |
+| tìm kiếm lân cận gần đúng (ANN) | — | Mục 2.2 |
+| chưng cất tri thức | knowledge distillation | Mục 2.2 |
+| đồ thị thuộc tính; nút; quan hệ; nhãn | property graph; node; relationship; label | Mục 2.3 |
+| chế độ suy nghĩ | thinking mode | Mục 2.4 |
+| trạng thái; cạnh; cạnh có điều kiện; bộ lưu trạng thái | state; edge; conditional edge; checkpointer | Khái niệm LangGraph (mục 2.5) |
+| kho khóa-giá trị | key-value store | Redis (mục 2.6) |
+| luồng mã ủy quyền | authorization code flow | OAuth 2.0 (mục 2.7) |
+| endpoint | điểm cuối | **Chờ nhóm chọn một tên**: Chương 2 hiện dùng cả hai |

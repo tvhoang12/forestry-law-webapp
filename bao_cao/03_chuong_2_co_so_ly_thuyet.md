@@ -95,3 +95,29 @@ LangGraph là thư viện Python mô tả một quy trình xử lý nhiều bư�
 Trong hệ thống, điều phối đa tác tử là một đồ thị LangGraph chạy trong dịch vụ AI. Trạng thái là một kiểu từ điển có kiểu (`TypedDict`) chứa câu hỏi, lịch sử hội thoại, ý định, câu hỏi đã viết lại, ngữ cảnh truy hồi, bản nháp, góp ý kiểm duyệt và số vòng lặp. Đồ thị có bảy nút: tác tử định tuyến, tác tử viết lại câu hỏi, bước truy hồi lai, bước phân tích ngữ cảnh, tác tử tổng hợp, tác tử kiểm duyệt và tác tử trò chuyện. Trong đó chỉ các tác tử gọi mô hình ngôn ngữ; bước truy hồi lai và bước phân tích ngữ cảnh không gọi. Đồ thị có hai cạnh có điều kiện: một cạnh chọn giữa nhánh câu hỏi pháp lý và nhánh trò chuyện, một cạnh cho phép quay lại tác tử tổng hợp sau bước kiểm duyệt. Đồ thị được biên dịch không kèm bộ lưu trạng thái; lịch sử hội thoại do máy chủ backend gửi kèm từng yêu cầu. Thứ tự các nút, điều kiện của hai cạnh và khác biệt giữa gói `free` và gói trả phí được trình bày ở Chương 3.
 
 Phương án thay thế là gọi tuần tự các hàm Python thông thường trong một hàm xử lý duy nhất, hoặc dùng một thư viện điều phối khác. [MISSING: lý do nhóm chọn kiến trúc đa tác tử và chọn LangGraph, xem câu hỏi cuối]
+
+## 2.6. Nền tảng phát triển ứng dụng web {#sec:c2-web}
+
+Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm việc khác nhau, cùng hai cơ sở dữ liệu quan hệ và bộ nhớ, tóm tắt trong @tbl:c2-web.
+
+| Thành phần | Công nghệ | Phiên bản | Vai trò |
+|---|---|---|---|
+| Máy chủ backend | NestJS, TypeScript, Node.js | NestJS 11, Node.js 20 | API nghiệp vụ, xác thực, gói dịch vụ, thanh toán, gọi dịch vụ AI |
+| Ứng dụng web | React, Vite, react-router | React 18, Vite 5 | Giao diện cho khách, người dùng và quản trị viên |
+| Dịch vụ AI | FastAPI, Python | FastAPI 0.115, Python 3.11 | Embedding, truy hồi lai, điều phối đa tác tử |
+| Cơ sở dữ liệu chính | MySQL | 8.0 | Tài khoản, hội thoại, gói dịch vụ, đơn thanh toán |
+| Bộ nhớ khóa-giá trị | Redis | 7 | Mã xác minh đổi email, kiểm tra sức khỏe |
+
+: Nền tảng phát triển ứng dụng của hệ thống {#tbl:c2-web}
+
+**NestJS.** NestJS tổ chức ứng dụng Node.js thành các module, mỗi module khai báo các controller tiếp nhận yêu cầu và các provider chứa logic mà controller cùng các provider khác phụ thuộc vào [@nestjs_modules]. Guard là lớp cài đặt giao diện `CanActivate`, quyết định một yêu cầu có được chuyển tới hàm xử lý hay không và chạy sau middleware, trước pipe [@nestjs_guards]. Pipe biến đổi hoặc kiểm tra tham số của hàm xử lý và chặn yêu cầu bằng ngoại lệ khi dữ liệu không hợp lệ [@nestjs_pipes]. Máy chủ backend có chín module nghiệp vụ gồm auth, user, user-info, news, documents, chatbot, api-key, subscription và payment, cùng một controller gốc. Bốn guard được cài đặt: `JwtAuthGuard`, `UserAuthGuard` (chấp nhận khóa API hoặc JWT), `OptionalUserAuthGuard` và `AdminAuthGuard`, guard này chỉ cho qua người dùng có mã bằng `ADMIN_USER_ID` và vai trò quản trị, nên hệ thống có một tài khoản quản trị duy nhất. `ValidationPipe` được bật toàn cục với tùy chọn `whitelist`, loại bỏ các thuộc tính không khai báo trong DTO [@nestjs_validation]. Tài liệu API do Swagger sinh ra tại đường dẫn `/api-docs`.
+
+**React và Vite.** React xây giao diện từ các component, mỗi component có logic và hình thức riêng, và cập nhật giao diện khi trạng thái thay đổi [@react_learn]. Vite phục vụ mã nguồn theo mô-đun ES gốc khi phát triển và đóng gói mã cho môi trường chạy thật [@vite_why]. Ứng dụng web dùng react-router để định tuyến phía trình duyệt và thư viện TipTap cho trình soạn thảo nội dung của quản trị viên, rồi được đóng gói và phục vụ bằng Nginx.
+
+**FastAPI.** FastAPI là khung làm việc Python xây trên Starlette và Pydantic, tự động kiểm tra dữ liệu theo kiểu khai báo và sinh tài liệu OpenAPI [@fastapi_home]. Dịch vụ AI dùng FastAPI cho các endpoint `/health`, `/api/v1/embeddings`, `/api/v1/rag/search`, `/api/v1/rag/ask` và `/api/v1/rag/chat`. Phần xử lý AI viết bằng Python vì các thư viện embedding, Milvus, Neo4j và LangGraph đều có sẵn cho Python.
+
+**MySQL.** MySQL là hệ quản trị cơ sở dữ liệu quan hệ dùng SQL [@mysql_intro]. Hệ thống chạy MySQL 8.0, truy cập bằng thư viện `mysql2`. Mã còn giữ nhánh kết nối SQL Server và một lớp dịch cú pháp từ SQL Server sang MySQL, nhưng cấu hình mẫu đặt `DB_TYPE=mysql` và Docker Compose chỉ chạy MySQL, nên nhánh SQL Server không được dùng.
+
+**Redis.** Redis là kho dữ liệu cấu trúc lưu trong bộ nhớ, truy cập theo khóa [@redis_store]; mỗi khóa có thể được đặt thời gian sống và tự bị xóa khi hết hạn [@redis_expire]. Hệ thống dùng Redis cho mã xác minh khi đổi email, với thời gian sống 600 giây, và cho việc kiểm tra sức khỏe của máy chủ backend. Redis không được dùng làm bộ nhớ đệm câu trả lời hay bộ giới hạn tốc độ. Mã xác minh khi đăng ký được giữ trong bộ nhớ tiến trình của máy chủ backend, không lưu ở Redis.
+
+Các phương án đã được ghi nhận gồm: dùng SQL Server làm cơ sở dữ liệu chính, như giai đoạn đầu của dự án; và viết phần RAG bằng Node.js trong máy chủ backend thay vì tách thành dịch vụ Python riêng, phương án từng được hiện thực rồi thay bằng dịch vụ FastAPI. [MISSING: lý do nhóm chọn MySQL thay cho SQL Server, tách dịch vụ AI bằng Python thay vì giữ RAG trong Node.js, và chọn NestJS, React, Redis, xem câu hỏi cuối]

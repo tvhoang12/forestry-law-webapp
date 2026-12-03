@@ -98,7 +98,7 @@ Phương án thay thế là gọi tuần tự các hàm Python thông thường 
 
 ## 2.6. Nền tảng phát triển ứng dụng web {#sec:c2-web}
 
-Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm việc khác nhau, cùng hai cơ sở dữ liệu quan hệ và bộ nhớ, tóm tắt trong @tbl:c2-web.
+Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm việc khác nhau, cùng cơ sở dữ liệu quan hệ MySQL và kho khóa-giá trị Redis, tóm tắt trong @tbl:c2-web.
 
 | Thành phần | Công nghệ | Phiên bản | Vai trò |
 |---|---|---|---|
@@ -110,11 +110,11 @@ Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm vi�
 
 : Nền tảng phát triển ứng dụng của hệ thống {#tbl:c2-web}
 
-**NestJS.** NestJS tổ chức ứng dụng Node.js thành các module, mỗi module khai báo các controller tiếp nhận yêu cầu và các provider chứa logic mà controller cùng các provider khác phụ thuộc vào [@nestjs_modules]. Guard là lớp cài đặt giao diện `CanActivate`, quyết định một yêu cầu có được chuyển tới hàm xử lý hay không và chạy sau middleware, trước pipe [@nestjs_guards]. Pipe biến đổi hoặc kiểm tra tham số của hàm xử lý và chặn yêu cầu bằng ngoại lệ khi dữ liệu không hợp lệ [@nestjs_pipes]. Máy chủ backend có chín module nghiệp vụ gồm auth, user, user-info, news, documents, chatbot, api-key, subscription và payment, cùng một controller gốc. Bốn guard được cài đặt: `JwtAuthGuard`, `UserAuthGuard` (chấp nhận khóa API hoặc JWT), `OptionalUserAuthGuard` và `AdminAuthGuard`, guard này chỉ cho qua người dùng có mã bằng `ADMIN_USER_ID` và vai trò quản trị, nên hệ thống có một tài khoản quản trị duy nhất. `ValidationPipe` được bật toàn cục với tùy chọn `whitelist`, loại bỏ các thuộc tính không khai báo trong DTO [@nestjs_validation]. Tài liệu API do Swagger sinh ra tại đường dẫn `/api-docs`.
+**NestJS.** NestJS tổ chức ứng dụng Node.js thành các module, mỗi module khai báo các controller tiếp nhận yêu cầu và các provider chứa logic mà controller cùng các provider khác phụ thuộc vào [@nestjs_modules]. Guard là lớp cài đặt giao diện `CanActivate`, quyết định một yêu cầu có được chuyển tới hàm xử lý hay không và chạy sau middleware, trước pipe [@nestjs_guards]. Pipe biến đổi hoặc kiểm tra tham số của hàm xử lý và chặn yêu cầu bằng ngoại lệ khi dữ liệu không hợp lệ [@nestjs_pipes]. Máy chủ backend có chín module nghiệp vụ gồm auth, user, user-info, news, documents, chatbot, api-key, subscription và payment, cùng một controller gốc. Bốn guard được áp dụng cho các controller: `JwtAuthGuard`, `UserAuthGuard` (chấp nhận khóa API hoặc JWT), `OptionalUserAuthGuard` và `AdminAuthGuard`, guard này chỉ cho qua người dùng có mã bằng `ADMIN_USER_ID` và vai trò quản trị, nên hệ thống có một tài khoản quản trị duy nhất. `ValidationPipe` được bật toàn cục với tùy chọn `whitelist`, loại bỏ các thuộc tính không khai báo trong DTO [@nestjs_validation]. Tài liệu API do Swagger sinh ra tại đường dẫn `/api-docs`.
 
 **React và Vite.** React xây giao diện từ các component, mỗi component có logic và hình thức riêng, và cập nhật giao diện khi trạng thái thay đổi [@react_learn]. Vite phục vụ mã nguồn theo mô-đun ES gốc khi phát triển và đóng gói mã cho môi trường chạy thật [@vite_why]. Ứng dụng web dùng react-router để định tuyến phía trình duyệt và thư viện TipTap cho trình soạn thảo nội dung của quản trị viên, rồi được đóng gói và phục vụ bằng Nginx.
 
-**FastAPI.** FastAPI là khung làm việc Python xây trên Starlette và Pydantic, tự động kiểm tra dữ liệu theo kiểu khai báo và sinh tài liệu OpenAPI [@fastapi_home]. Dịch vụ AI dùng FastAPI cho các endpoint `/health`, `/api/v1/embeddings`, `/api/v1/rag/search`, `/api/v1/rag/ask` và `/api/v1/rag/chat`. Phần xử lý AI viết bằng Python vì các thư viện embedding, Milvus, Neo4j và LangGraph đều có sẵn cho Python.
+**FastAPI.** FastAPI là khung làm việc Python xây trên Starlette và Pydantic, tự động kiểm tra dữ liệu theo kiểu khai báo và sinh tài liệu OpenAPI [@fastapi_home]. Dịch vụ AI dùng FastAPI cho các endpoint `/health`, `/api/v1/embeddings`, `/api/v1/rag/search`, `/api/v1/rag/ask` và `/api/v1/rag/chat`.
 
 **MySQL.** MySQL là hệ quản trị cơ sở dữ liệu quan hệ dùng SQL [@mysql_intro]. Hệ thống chạy MySQL 8.0, truy cập bằng thư viện `mysql2`. Mã còn giữ nhánh kết nối SQL Server và một lớp dịch cú pháp từ SQL Server sang MySQL, nhưng cấu hình mẫu đặt `DB_TYPE=mysql` và Docker Compose chỉ chạy MySQL, nên nhánh SQL Server không được dùng.
 

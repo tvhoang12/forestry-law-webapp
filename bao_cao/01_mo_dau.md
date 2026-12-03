@@ -44,3 +44,13 @@ Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện c
 Văn bản được thu thập từ trang Thư viện Pháp luật. [MISSING: xác nhận số đoạn thực tế đã nạp vào Milvus, so với 624]
 
 **Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ [MISSING: tên tag git của phiên bản đánh giá]. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
+
+## Phương pháp nghiên cứu {#sec:md-phuong-phap .unnumbered}
+
+Đồ án dùng các phương pháp sau:
+
+- **Nghiên cứu tài liệu.** Đọc văn bản pháp luật về lâm nghiệp, tài liệu kỹ thuật của các công nghệ được dùng và các công trình liên quan đến hỏi đáp pháp luật.
+- **Khảo sát và so sánh.** Đối chiếu các hệ thống tra cứu pháp luật hiện có theo những tiêu chí được nêu trước.
+- **Phân tích và thiết kế.** Xác định tác nhân và yêu cầu chức năng, phi chức năng, rồi thiết kế kiến trúc, dữ liệu và các luồng xử lý chính bằng biểu đồ UML.
+- **Thực nghiệm xây dựng.** Cài đặt máy chủ backend, dịch vụ AI và ứng dụng web, rồi đóng gói triển khai bằng Docker Compose.
+- **Kiểm thử và đánh giá.** [MISSING: phương pháp kiểm thử và đánh giá chốt ở đợt viết sau: ca kiểm thử chức năng gắn với yêu cầu, kiểm thử bảo mật và truy cập đồng thời, đo chất lượng truy hồi và câu trả lời trên bộ câu hỏi có nhãn, cỡ mẫu và người chấm]

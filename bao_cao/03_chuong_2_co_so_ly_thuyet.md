@@ -147,3 +147,20 @@ Mục này nêu các chuẩn mà hệ thống áp dụng cho xác thực ngườ
 **HMAC.** HMAC (keyed-hash message authentication code) tạo mã xác thực thông điệp từ một hàm băm và một khóa bí mật chung, theo công thức $\mathrm{HMAC}(K, m) = H\big((K \oplus \mathrm{opad}) \,\Vert\, H((K \oplus \mathrm{ipad}) \,\Vert\, m)\big)$, trong đó $H$ là hàm băm, $K$ là khóa và $m$ là thông điệp [@rfc2104]. Bên nhận tính lại mã từ thông điệp và khóa của mình rồi so sánh với mã nhận được để kiểm tra nguồn gốc và tính toàn vẹn. Hệ thống dùng HMAC-SHA256, tức $H$ là SHA-256, để kiểm tra webhook của SePay (mục @sec:c2-sepay).
 
 [MISSING: các phương án nhóm đã cân nhắc và lý do nhóm chọn JWT, OAuth viết tay, khóa API lưu băm SHA-256, xem câu hỏi cuối]
+
+## 2.8. Cổng thanh toán SePay và cơ chế webhook {#sec:c2-sepay}
+
+SePay cung cấp cổng thanh toán (payment gateway) hỗ trợ chuyển khoản VietQR, VietQRPay của NAPAS và thẻ quốc tế có xác thực 3-D Secure, cùng các webhook thông báo giao dịch ngân hàng theo thời gian thực [@sepay_home]. Với thanh toán một lần, luồng của cổng thanh toán gồm các bước sau [@sepay_flow]:
+
+1. Website của người bán lưu đơn hàng.
+2. Website chuẩn bị dữ liệu biểu mẫu thanh toán, ký bằng HMAC-SHA256 và gửi `POST` tới endpoint `/v1/checkout/init` của SePay.
+3. SePay kiểm tra chữ ký rồi chuyển hướng khách đến trang thanh toán.
+4. SePay xử lý giao dịch với ngân hàng hoặc tổ chức thẻ.
+5. SePay gọi các địa chỉ callback và gửi thông báo IPN (Instant Payment Notification) chứa kết quả thanh toán đến máy chủ của người bán.
+6. Khách được chuyển về website của người bán để xem kết quả.
+
+Webhook là lời gọi HTTP do SePay chủ động gửi tới địa chỉ do người bán đăng ký khi có sự kiện. SePay cho phép chọn một trong bốn kiểu xác thực webhook: không xác thực, khóa API, OAuth 2.0 và HMAC-SHA256; kiểu HMAC-SHA256 được tài liệu khuyến nghị [@sepay_auth]. Với kiểu này, mỗi yêu cầu mang hai tiêu đề: `X-SePay-Signature` có dạng `sha256=<giá trị hex>` và `X-SePay-Timestamp` là thời điểm ký theo giờ Unix tính bằng giây. Chữ ký là HMAC-SHA256, bằng khóa bí mật của người bán, của chuỗi gồm dấu thời gian, một dấu chấm và nội dung thô của yêu cầu. Bên nhận phải đọc nội dung thô chưa phân tích, kiểm tra dấu thời gian còn mới, tính lại chữ ký và so sánh bằng phép so sánh thời gian không đổi. Yêu cầu có dấu thời gian lệch quá 5 phút so với giờ hiện tại phải bị từ chối để chống phát lại (replay) [@sepay_auth]. Danh sách kiểm tra bảo mật của SePay còn nêu việc dùng HTTPS, loại trùng giao dịch và kiểm tra số tiền cùng tài khoản nhận [@sepay_security].
+
+Trong hệ thống, máy chủ backend dùng SDK `sepay-pg-node` để tạo địa chỉ thanh toán và các trường biểu mẫu cho một đơn nâng cấp gói, kèm ảnh mã QR sinh từ `qr.sepay.vn`; trình duyệt của người dùng được chuyển sang trang của SePay. Đơn hàng được tạo trước ở trạng thái `pending`. Kết quả thanh toán đến máy chủ backend qua webhook `POST /hooks/sepay-payment`, một đường dẫn nằm ngoài tiền tố `api`. Xử lý webhook gồm các bước: từ chối yêu cầu thiếu hai tiêu đề trên; từ chối nếu dấu thời gian lệch quá 300 giây; tính lại HMAC-SHA256 trên chuỗi `${timestamp}.${rawBody}`; so sánh chữ ký bằng hàm so sánh thời gian không đổi; rồi lấy mã đơn hàng từ nội dung thông báo, chấp nhận cả định dạng thông báo của cổng thanh toán lẫn định dạng thông báo giao dịch ngân hàng. Để tránh cộng token hai lần cho cùng một đơn, việc cập nhật chỉ thực hiện khi đơn còn ở trạng thái `pending`.
+
+[MISSING: lý do nhóm chọn SePay thay cho các cổng thanh toán khác, và loại webhook SePay đang được cấu hình (webhook giao dịch ngân hàng hay IPN của cổng thanh toán), xem câu hỏi cuối]

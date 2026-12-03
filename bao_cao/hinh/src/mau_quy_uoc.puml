@@ -1,0 +1,32 @@
+@startuml mau_quy_uoc
+!include style.puml
+' Hinh mau de nhom duyet quy uoc trong docs/figures.md (phong, co chu, mau, ky hieu).
+' Noi dung lay tu docker-compose.yml va ai-engine/src tai ef20a44; chua phai hinh chinh thuc cua chuong 3.
+top to bottom direction
+
+actor "Người dùng" as U
+node "Ứng dụng web\n(React, Nginx)" as FE
+node "Máy chủ backend\n(NestJS)" as BE
+node "Dịch vụ AI\n(FastAPI)" as AI
+database "MySQL" as DB
+database "Redis" as RD
+database "Milvus" as MV
+database "Neo4j" as NJ
+node "Máy chủ LLM\n(Qwen)" <<bên ngoài>> as LLM
+node "Cổng thanh toán\nSePay" <<bên ngoài>> as SP
+
+U --> FE
+FE --> BE : HTTP/JSON
+BE --> DB
+BE --> RD
+BE --> AI : HTTP/JSON
+AI --> MV
+AI --> NJ
+AI --> LLM : API tương thích OpenAI
+U --> SP : thanh toán
+SP ..> BE : webhook
+
+legend right
+  Nền xám đậm: dịch vụ bên ngoài
+endlegend
+@enduml

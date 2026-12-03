@@ -1,0 +1,63 @@
+' Kieu dung chung cho moi hinh cua do an. Quy uoc: docs/figures.md
+' Moi file .puml mo dau bang: !include style.puml
+' Mau: nen #F5F5F5 khong mang nghia; #DDDDDD chi dung cho dich vu ben ngoai (ben thu ba van hanh).
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 10
+skinparam defaultFontColor #000000
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundCorner 4
+skinparam monochrome false
+skinparam ArrowColor #000000
+skinparam ArrowFontSize 10
+skinparam TitleFontSize 10
+skinparam LegendFontSize 10
+skinparam NoteFontSize 10
+skinparam NoteBackgroundColor #FFFFFF
+skinparam NoteBorderColor #000000
+
+skinparam ActorBorderColor #000000
+skinparam ActorBackgroundColor #F5F5F5
+skinparam UsecaseBorderColor #000000
+skinparam UsecaseBackgroundColor #F5F5F5
+skinparam RectangleBorderColor #000000
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam PackageBorderColor #000000
+skinparam PackageBackgroundColor #FFFFFF
+skinparam ComponentBorderColor #000000
+skinparam ComponentBackgroundColor #F5F5F5
+skinparam NodeBorderColor #000000
+skinparam NodeBackgroundColor #FFFFFF
+skinparam DatabaseBorderColor #000000
+skinparam DatabaseBackgroundColor #F5F5F5
+skinparam CloudBorderColor #000000
+skinparam CloudBackgroundColor #DDDDDD
+skinparam ParticipantBorderColor #000000
+skinparam ParticipantBackgroundColor #F5F5F5
+skinparam SequenceLifeLineBorderColor #000000
+skinparam SequenceGroupBorderColor #000000
+skinparam ActivityBorderColor #000000
+skinparam ActivityBackgroundColor #F5F5F5
+skinparam ActivityDiamondBorderColor #000000
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ClassBorderColor #000000
+skinparam ClassBackgroundColor #F5F5F5
+skinparam ClassHeaderBackgroundColor #F5F5F5
+skinparam EntityBorderColor #000000
+skinparam EntityBackgroundColor #F5F5F5
+skinparam StereotypeCBackgroundColor #FFFFFF
+
+' Dich vu ben ngoai: gan stereotype <<bên ngoài>>
+skinparam component<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam rectangle<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam participant<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam node<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}

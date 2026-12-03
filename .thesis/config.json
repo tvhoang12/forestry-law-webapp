@@ -1,0 +1,33 @@
+{
+  "school": "Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
+  "faculty": "[MISSING: khoa của nhóm]",
+  "type": "build",
+  "language": "vi",
+  "scope": "partial",
+  "pages": {"min": null, "max": 90},
+  "pages_count": "Toàn bộ quyển, gồm phần đầu, tài liệu tham khảo và phụ lục (theo nhóm, 2026-12-03)",
+  "authors": "group",
+  "sources": [
+    "bao_cao/00_phan_dau.md",
+    "bao_cao/01_mo_dau.md",
+    "bao_cao/02_chuong_1_tong_quan.md",
+    "bao_cao/03_chuong_2_co_so_ly_thuyet.md",
+    "bao_cao/04_chuong_3_phan_tich_thiet_ke.md",
+    "bao_cao/05_chuong_4_cai_dat.md",
+    "bao_cao/06_chuong_5_kiem_thu_danh_gia.md",
+    "bao_cao/07_ket_luan_kien_nghi.md",
+    "bao_cao/08_tai_lieu_tham_khao.md",
+    "bao_cao/09_phu_luc.md"
+  ],
+  "bib": "bao_cao/tai_lieu.bib",
+  "pdf": "",
+  "plan": "docs/proposal/plan.md",
+  "decisions": "docs/proposal/decisions.md",
+  "claims": "evidence/claims.csv",
+  "ai_log": "docs/ai-log.md",
+  "record": "docs/gate-record.md",
+  "signoff": "docs/sign-off.md",
+  "terms": "docs/terms.md",
+  "figures": "docs/figures.md",
+  "profile": ".thesis/profile.json"
+}

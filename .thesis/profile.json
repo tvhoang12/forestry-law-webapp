@@ -1,0 +1,15 @@
+{
+  "id": "ptit-qd4228",
+  "name": "Học viện Công nghệ Bưu chính Viễn thông (PTIT), theo Phụ lục 1 QĐ 4228/QĐ-HV (bản tóm tắt của nhóm)",
+  "status": "student-summary",
+  "paper": { "width_cm": 21.0, "height_cm": 29.7 },
+  "margins_cm": { "top": 2.0, "bottom": 2.0, "left": 3.0, "right": 2.0 },
+  "header_footer_cm": 1.0,
+  "font": "Times New Roman",
+  "size_pt": 13,
+  "size_pt_allowed": [12, 13],
+  "line_spacing": 1.2,
+  "line_spacing_allowed": [1.1, 1.2],
+  "paragraph_spacing_pt": { "before": 3, "after": 3 },
+  "tolerance_cm": 0.2
+}

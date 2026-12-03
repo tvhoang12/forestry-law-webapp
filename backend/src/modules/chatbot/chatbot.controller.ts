@@ -6,6 +6,9 @@ import { CreateSessionDto, UpdateSessionDto } from './dto/session.dto';
 import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 import { OptionalUserAuthGuard } from '../../common/guards/optional-user-auth.guard';
+import { isAdminUser } from '../../common/utils/admin.util';
+
+type ChatRequest = RequestWithApiKey & { user?: { id: number; role?: string; isApiKey?: boolean } };
 
 @ApiTags('Chatbot')
 @ApiHeader({
@@ -71,11 +74,11 @@ export class ChatbotController {
   @ApiResponse({ status: 200, description: 'Chat session details and messages' })
   getSessionDetails(
     @Param('id') sessionId: string,
-    @Req() req: RequestWithApiKey & { user?: { id: number } },
+    @Req() req: ChatRequest,
   ) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
-    return this.chatbotService.getSessionDetails(userId, sessionId);
+    return this.chatbotService.getSessionDetails(userId, sessionId, isAdminUser(req.user));
   }
 
   @Delete('sessions/:id')
@@ -84,11 +87,11 @@ export class ChatbotController {
   @ApiResponse({ status: 200, description: 'Chat session deleted successfully' })
   deleteSession(
     @Param('id') sessionId: string,
-    @Req() req: RequestWithApiKey & { user?: { id: number } },
+    @Req() req: ChatRequest,
   ) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
-    return this.chatbotService.deleteSession(userId, sessionId);
+    return this.chatbotService.deleteSession(userId, sessionId, isAdminUser(req.user));
   }
 
   @Patch('sessions/:id')
@@ -98,11 +101,11 @@ export class ChatbotController {
   updateSessionTitle(
     @Param('id') sessionId: string,
     @Body() dto: UpdateSessionDto,
-    @Req() req: RequestWithApiKey & { user?: { id: number } },
+    @Req() req: ChatRequest,
   ) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
-    return this.chatbotService.updateSessionTitle(userId, sessionId, dto.title || 'Cuộc trò chuyện mới');
+    return this.chatbotService.updateSessionTitle(userId, sessionId, dto.title || 'Cuộc trò chuyện mới', isAdminUser(req.user));
   }
 
   @Post('message')
@@ -170,7 +173,7 @@ export class ChatbotController {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     return this.chatbotService.sendMessage(
       dto,
-      req.apiKey, // Keeps the backdoor API-key flow
+      req.apiKey, // Có khóa API thì request không mang quyền quản trị
       Number(req.user.id),
       req.user?.role,
     );

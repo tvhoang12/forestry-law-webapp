@@ -5,6 +5,7 @@ import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { sql, poolPromise } from '../../core/database/database.provider';
+import { isAdminUser } from '../../common/utils/admin.util';
 
 @ApiTags('Subscription & Tokens')
 @Controller('subscription')
@@ -36,7 +37,7 @@ export class SubscriptionController {
   async getMyPlan(@Req() req: any) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
-    const isAdmin = req.user?.role === 'admin' || userId === 1 || userId === 999999;
+    const isAdmin = isAdminUser(req.user);
     const subscription = await this.subscriptionService.getUserSubscription(userId, isAdmin);
     const orders = await this.subscriptionService.getUserOrders(userId);
 

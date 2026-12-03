@@ -26,15 +26,13 @@ export class UserAuthGuard implements CanActivate {
         }
         throw AiQuotaException.unauthenticated(validation.message || 'Invalid API key.');
       }
-      request.apiKey = validation.keyRecord;
-      // If backdoor key (id: 999999), preserve its master ID and unlimited flag
-      const isBackdoor = validation.keyRecord.id === 999999 || validation.keyRecord.developerId === 'dev_test_backdoor_user';
-      const parsedUserId = parseInt(validation.keyRecord.developerId, 10);
-      if (!isBackdoor && isNaN(parsedUserId)) {
-        throw AiQuotaException.unauthenticated('Invalid API key developer identifier.');
+      // Request chạy dưới quyền tài khoản sở hữu developerId (bảng Developers), không suy ra từ chuỗi developerId.
+      const owner = await this.apiKeyService.resolveKeyOwner(validation.keyRecord);
+      if (!owner) {
+        throw AiQuotaException.unauthenticated('developerId của khóa API không còn hợp lệ.');
       }
-      const userId = isBackdoor ? 999999 : parsedUserId;
-      request.user = { id: userId, username: validation.keyRecord.developerId, isApiKey: true, isUnlimited: isBackdoor };
+      request.apiKey = validation.keyRecord;
+      request.user = { id: owner.id, username: owner.username, role: owner.role, isApiKey: true };
       return true;
     }
 

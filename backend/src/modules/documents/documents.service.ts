@@ -63,8 +63,8 @@ export class DocumentsService implements OnModuleInit {
   /**
    * User proposal for Legal Document (Only for PRO / MAX subscription tiers or Admin)
    */
-  async propose(dto: CreateDocumentDto, userId: number, username: string) {
-    const canPropose = await this.subscriptionService.canUserProposeContent(userId);
+  async propose(dto: CreateDocumentDto, userId: number, username: string, isAdmin = false) {
+    const canPropose = await this.subscriptionService.canUserProposeContent(userId, isAdmin);
     if (!canPropose) {
       throw new ForbiddenException(
         'Tính năng đề xuất tài liệu pháp luật chỉ dành cho thành viên đăng ký gói PRO hoặc MAX trở lên. Vui lòng nâng cấp gói cước để tiếp tục.',

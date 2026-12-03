@@ -2,13 +2,15 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import * as jwt from 'jsonwebtoken';
 import { jwtSecret, poolPromise, sql } from '../../core/database/database.provider';
 
-const ADMIN_USER_ID = Number(process.env.ADMIN_USER_ID);
+import { getAdminUserId } from '../utils/admin.util';
+
 const AUTH_COOKIE = 'fl_jwt';
 
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!Number.isInteger(ADMIN_USER_ID) || ADMIN_USER_ID <= 0) {
+    const ADMIN_USER_ID = getAdminUserId();
+    if (ADMIN_USER_ID === null) {
       throw new UnauthorizedException('Tài khoản quản trị chưa được cấu hình.');
     }
 

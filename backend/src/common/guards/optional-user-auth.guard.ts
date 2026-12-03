@@ -17,19 +17,13 @@ export class OptionalUserAuthGuard implements CanActivate {
       try {
         const validation = await this.apiKeyService.verifyApiKey(apiKey);
         if (validation.isValid && validation.keyRecord) {
-          request.apiKey = validation.keyRecord;
-          const isBackdoor =
-            validation.keyRecord.id === 999999 ||
-            validation.keyRecord.developerId === 'dev_test_backdoor_user';
-          const parsedUserId = parseInt(validation.keyRecord.developerId, 10);
-          const userId = isBackdoor ? 999999 : isNaN(parsedUserId) ? 1 : parsedUserId;
-          request.user = {
-            id: userId,
-            username: validation.keyRecord.developerId,
-            isApiKey: true,
-            isUnlimited: isBackdoor,
-          };
-          return true;
+          // Chỉ nhận khóa khi xác định được tài khoản sở hữu developerId (bảng Developers).
+          const owner = await this.apiKeyService.resolveKeyOwner(validation.keyRecord);
+          if (owner) {
+            request.apiKey = validation.keyRecord;
+            request.user = { id: owner.id, username: owner.username, role: owner.role, isApiKey: true };
+            return true;
+          }
         }
       } catch {
         // Ignore API key errors for optional auth

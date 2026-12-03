@@ -521,8 +521,8 @@ export class SubscriptionService {
    * Tự động kiểm tra reset token ngày vào 00:00:00 UTC và kết thúc chu kỳ vào 00:00:00 UTC
    */
   async getUserSubscription(userId: number, isAdmin = false): Promise<UserSubscriptionRecord> {
-    // Admin check: unlimited token allocation and privileges
-    if (isAdmin || userId === 1 || userId === 999999) {
+    // Admin check: unlimited token allocation and privileges (isAdmin do bên gọi xác định bằng isAdminUser)
+    if (isAdmin) {
       return {
         id: 999999,
         userId,
@@ -1100,7 +1100,7 @@ export class SubscriptionService {
     plan: string;
     message?: string;
   }> {
-    if (isAdmin || userId === 1 || userId === 999999) {
+    if (isAdmin) {
       return {
         allowed: true,
         balance: 999999999,
@@ -1155,7 +1155,7 @@ export class SubscriptionService {
   }> {
     const totalTokens = Math.max(1, data.totalTokens || (data.promptTokens + data.completionTokens) || 100);
 
-    if (data.isAdmin || userId === 1 || userId === 999999) {
+    if (data.isAdmin) {
       // Log for admin auditing without debiting
       const pool = await poolPromise;
       if (pool) {
@@ -1283,7 +1283,7 @@ export class SubscriptionService {
    * Check if user is eligible to propose news or documents (Pro, Max, or Admin)
    */
   async canUserProposeContent(userId: number, isAdmin = false): Promise<boolean> {
-    if (isAdmin || userId === 1 || userId === 999999) return true;
+    if (isAdmin) return true;
     const sub = await this.getUserSubscription(userId);
     return Boolean(sub.canProposeContent || ['pro', 'max'].includes(sub.plan.toLowerCase()));
   }

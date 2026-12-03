@@ -13,3 +13,38 @@ Mô hình ngôn ngữ lớn (large language model, LLM) lưu tri thức trong th
 Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn văn bản (chunk), thường là một Khoản hoặc một Điều, và lưu trong cơ sở dữ liệu vector. Bộ truy hồi là bước truy hồi lai, kết hợp tìm kiếm vector với điểm theo số Điều và từ khóa, rồi bổ sung ghi chú lịch sử sửa đổi từ cơ sở dữ liệu đồ thị (mục @sec:c2-vector và @sec:c2-neo4j). Bộ sinh là mô hình ngôn ngữ Qwen (mục @sec:c2-llm), được yêu cầu trích dẫn Điều, Khoản và tên văn bản, và chỉ dùng ngữ cảnh đã truy hồi. Luồng cụ thể giữa các bước được trình bày ở Chương 3.
 
 Các phương án khác cho cùng bài toán là dùng trực tiếp LLM mà không truy hồi, hoặc tinh chỉnh LLM trên văn bản pháp luật. Hệ thống không có thành phần huấn luyện hay tinh chỉnh mô hình, nên cả hai phương án đều không được hiện thực. [MISSING: lý do nhóm chọn RAG thay vì dùng LLM trực tiếp hoặc tinh chỉnh, xem câu hỏi cuối]
+
+## 2.2. Vector nhúng, độ tương đồng cosine và tìm kiếm lân cận gần đúng {#sec:c2-vector}
+
+**Vector nhúng câu.** Vector nhúng (embedding) biểu diễn một đoạn văn bản bằng một vector số thực sao cho các văn bản có nghĩa gần nhau nằm gần nhau trong không gian vector. Sentence-BERT điều chỉnh mạng BERT theo cấu trúc siamese để mỗi câu được mã hóa độc lập thành một vector, và các vector này so sánh được bằng độ tương đồng cosine [@reimers2019sbert]. Với văn bản tiếng Việt, mô hình cần hỗ trợ nhiều ngôn ngữ. Reimers và Gurevych mở rộng một mô hình đơn ngữ sang nhiều ngôn ngữ bằng chưng cất tri thức: mô hình học sinh được huấn luyện trên dữ liệu song ngữ để tái tạo vector của mô hình giáo viên [@reimers2020multilingual]. Mô hình `paraphrase-multilingual-MiniLM-L12-v2` là phiên bản đa ngôn ngữ của `paraphrase-MiniLM-L12-v2`, huấn luyện trên dữ liệu song song của hơn 50 ngôn ngữ, trong đó có tiếng Việt [@sbert_pretrained]. Mô hình này ánh xạ câu và đoạn văn vào không gian 384 chiều và đọc tối đa 128 token đầu vào [@hf_minilm]. Dịch vụ AI nạp mô hình này, chạy trên CPU và chuẩn hóa mọi vector đầu ra về độ dài 1.
+
+**Độ tương đồng cosine.** Độ tương đồng cosine giữa hai vector $\mathbf{a}$ và $\mathbf{b}$ là cosin của góc giữa chúng:
+
+$$\cos(\mathbf{a},\mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$$
+
+Giá trị nằm trong khoảng từ $-1$ đến $1$ và càng lớn thì hai vector càng giống nhau [@milvus_metric]. Khi cả hai vector đã chuẩn hóa, mẫu số bằng 1 và cosine trùng với tích vô hướng.
+
+**Tìm kiếm lân cận gần đúng và HNSW.** Tìm chính xác k vector gần nhất đòi hỏi so sánh với mọi vector trong kho, nên các hệ thống thường dùng tìm kiếm lân cận gần đúng (approximate nearest neighbor, ANN). Hierarchical Navigable Small World (HNSW) xây một đồ thị nhiều tầng: tầng dưới cùng chứa mọi phần tử, các tầng trên chứa tập con được chọn ngẫu nhiên, và truy vấn đi từ tầng trên xuống để thu hẹp dần vùng tìm kiếm, nhờ đó độ phức tạp tìm kiếm tăng theo hàm logarit của kích thước kho [@malkov2020hnsw]. Trong Milvus, chỉ mục HNSW có ba tham số: `M` là số kết nối tối đa của mỗi nút, `efConstruction` là số ứng viên xét khi dựng chỉ mục và `ef` là số ứng viên xét khi tìm kiếm; giá trị lớn hơn làm tăng độ chính xác nhưng tăng thời gian và bộ nhớ [@milvus_hnsw].
+
+**Milvus.** Milvus là hệ quản trị dữ liệu vector chuyên dụng [@wang2021milvus]. Hệ thống dùng Milvus bản 2.4.1 ở chế độ standalone, đi kèm etcd và MinIO, trong một collection chứa vector nhúng 384 chiều của các đoạn văn bản cùng các trường văn bản đi kèm (nội dung, chương, Điều, mã và tên văn bản). Chỉ mục là HNSW với độ đo COSINE; các tham số được tóm tắt trong @tbl:c2-vector-cfg. Giá trị `M` và `efConstruction` của hệ thống thấp hơn giá trị mặc định của Milvus, lần lượt là 30 và 360 [@milvus_hnsw].
+
+| Thành phần | Giá trị |
+|---|---|
+| Mô hình embedding | `paraphrase-multilingual-MiniLM-L12-v2` |
+| Số chiều vector | 384 |
+| Độ dài đầu vào tối đa của mô hình | 128 token |
+| Chỉ mục, độ đo | HNSW, COSINE |
+| `M`, `efConstruction` (dựng chỉ mục) | 8, 64 |
+| `ef` (tìm kiếm) | 64 |
+| Số ứng viên lấy từ Milvus | $\max(12,\ 3k)$, với $k$ là `top_k` |
+| Số đoạn giữ lại sau xếp hạng | $\min(k,\ 5)$ |
+
+: Cấu hình vector nhúng và tìm kiếm trong hệ thống {#tbl:c2-vector-cfg}
+
+**Điểm truy hồi lai.** Milvus chỉ trả về độ tương đồng cosine. Dịch vụ AI lấy $\max(12, 3k)$ đoạn ứng viên, tính lại điểm cho từng đoạn $d$ theo câu hỏi $q$, sắp xếp giảm dần và giữ các đoạn có tên Điều khác nhau, tối đa $\min(k, 5)$ đoạn. Điểm được tính như sau:
+
+$$s(q,d) = \cos(\mathbf{v}_q,\mathbf{v}_d) + 3{,}0\cdot\mathbb{1}\left[n_d \in N_q\right] + 0{,}4\cdot\lvert K_q \cap K_d\rvert$$
+
+Trong đó $\mathbf{v}_q$ và $\mathbf{v}_d$ là vector nhúng của câu hỏi và của đoạn; $N_q$ là tập số Điều được nêu đích danh trong câu hỏi (ví dụ cụm "Điều 17"), $n_d$ là số Điều của đoạn và $\mathbb{1}[\cdot]$ bằng 1 nếu điều kiện đúng, bằng 0 nếu sai; $K_q$ là tập từ khóa pháp lý, lấy từ danh sách cố định gồm 19 từ khóa, xuất hiện trong câu hỏi và $K_d$ là tập từ khóa xuất hiện trong văn bản của đoạn. Vì cosine không vượt quá 1 còn mức cộng cho số Điều là 3,0, một đoạn có đúng số Điều được hỏi luôn xếp trên mọi đoạn không có số Điều đó, bất kể khác biệt về cosine. Hệ thống không dùng mô hình xếp hạng lại, thuật toán BM25 hay ngưỡng độ tương đồng.
+
+Các phương án thay thế mà nhóm đã có hoặc ghi nhận gồm: mô hình embedding khác, chỉ truy hồi vector không cộng điểm, và truy hồi từ khóa trên MySQL, vốn đã có sẵn trong mã của máy chủ backend. [MISSING: lý do nhóm chọn mô hình embedding này, kiến trúc truy hồi lai, và cơ sở của các trọng số 3,0, 0,4 cùng danh sách 19 từ khóa, xem câu hỏi cuối]

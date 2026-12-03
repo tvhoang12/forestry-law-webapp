@@ -14,9 +14,9 @@ Quy định pháp luật về lâm nghiệp không nằm trong một văn bản 
 
 **Trên thế giới.** Năm 2020, Lewis và cộng sự đề xuất kỹ thuật sinh câu trả lời tăng cường truy hồi (Retrieval-Augmented Generation, RAG) [@lewis2020rag]. Kỹ thuật này cho mô hình ngôn ngữ sinh câu trả lời dựa trên các đoạn văn bản được truy hồi từ một kho tài liệu bên ngoài.
 
-Trong lĩnh vực pháp lý, RAG đã được dùng trong một số công cụ nghiên cứu pháp luật thương mại. Magesh và cộng sự đánh giá các công cụ của LexisNexis và Thomson Reuters theo một quy trình đăng ký trước. Kết quả cho thấy mỗi công cụ vẫn sinh thông tin sai hoặc dẫn nguồn không đúng trong khoảng 17% đến 33% số câu hỏi; tỉ lệ này thấp hơn ở các chatbot đa dụng [@magesh2024hallucination]. Đây là bản preprint.
+Trong lĩnh vực pháp lý, RAG đã được dùng trong một số công cụ nghiên cứu pháp luật thương mại. Magesh và cộng sự đánh giá các công cụ của LexisNexis và Thomson Reuters theo một quy trình đăng ký trước. Kết quả cho thấy mỗi công cụ vẫn sinh thông tin sai hoặc dẫn nguồn không đúng trong khoảng 17% đến 33% số câu hỏi, dù thấp hơn so với các chatbot đa dụng [@magesh2024hallucination]. Đây là bản preprint.
 
-**Trong nước.** Cuộc thi Automated Legal Question Answering Competition (ALQAC) được tổ chức lần đầu năm 2021, với ba nhiệm vụ trên văn bản luật tiếng Việt: truy hồi văn bản, suy diễn văn bản và hỏi đáp [@alqac2021summary]. Cuộc thi được duy trì hằng năm đến năm 2025 [@alqacweb].
+**Trong nước.** Cuộc thi Automated Legal Question Answering Competition (ALQAC) được tổ chức lần đầu năm 2021, với ba nhiệm vụ trên văn bản luật tiếng Việt: truy hồi văn bản, suy diễn văn bản và hỏi đáp [@alqac2021summary]. Trang chính thức của cuộc thi liệt kê các lần tổ chức hằng năm từ năm 2021 đến năm 2026 [@alqacweb].
 
 Các công trình gần đây theo ba hướng:
 
@@ -27,3 +27,20 @@ Các công trình gần đây theo ba hướng:
 Cả ba công trình đều là bản preprint.
 
 Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện có được khảo sát và so sánh theo tiêu chí ở [Chương 1](#sec:c1-khao-sat).
+
+## Đối tượng và phạm vi nghiên cứu {#sec:md-doi-tuong .unnumbered}
+
+**Đối tượng nghiên cứu** gồm ba thành phần:
+
+- hệ thống văn bản quy phạm pháp luật về lâm nghiệp của Việt Nam;
+- kỹ thuật RAG, kết hợp truy hồi lai trên cơ sở dữ liệu vector với ghi chú lịch sử sửa đổi lưu trong cơ sở dữ liệu đồ thị, và điều phối đa tác tử khi sinh câu trả lời;
+- ứng dụng web cung cấp chức năng tra cứu văn bản và hỏi đáp cho người dùng, kèm gói dịch vụ có hạn mức token và thanh toán trực tuyến.
+
+**Phạm vi dữ liệu.** Kho dữ liệu pháp luật gồm 624 đoạn văn bản:
+
+- 421 đoạn thuộc Luật Lâm nghiệp số 16/2017/QH14, bản hợp nhất các lần sửa đổi, bổ sung;
+- 203 đoạn thuộc 28 văn bản khác, gồm 3 luật, 14 nghị định và 11 thông tư. Mỗi văn bản trong nhóm này chỉ có từ 1 đến 8 đoạn trong kho.
+
+Văn bản được thu thập từ trang Thư viện Pháp luật. [MISSING: xác nhận số đoạn thực tế đã nạp vào Milvus, so với 624]
+
+**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ [MISSING: tên tag git của phiên bản đánh giá]. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.

@@ -1,7 +1,7 @@
 # KHUNG SƯỜN QUYỂN ĐỒ ÁN TỐT NGHIỆP
 
 > Theo Phụ lục 1, Quyết định 4228/QĐ-HV ngày 30/11/2026 (PTIT).
-> Đề tài: hệ thống xây dựng trên NestJS, có thanh toán VNPay và AI Chatbot (RAG).
+> Đề tài: hệ thống xây dựng trên NestJS, có thanh toán SePay và AI Chatbot (RAG).
 > Ký hiệu **[ĐỀ XUẤT]**: nội dung gợi ý thêm, không do Phụ lục quy định. **[CẦN BỔ SUNG]**: cần điền thông tin thật.
 
 ## Quy cách trình bày

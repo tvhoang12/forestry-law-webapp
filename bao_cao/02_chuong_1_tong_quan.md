@@ -34,7 +34,7 @@ Nhóm so sánh các hệ thống theo bảy tiêu chí, mỗi tiêu chí gắn v
 
 1. **Phạm vi lâm nghiệp.** Hệ thống phải chứa các văn bản lâm nghiệp, gồm cả văn bản hướng dẫn, thì mới trả lời được câu hỏi về lĩnh vực này.
 2. **Tra cứu theo Điều, Khoản.** Người dùng cần đến đúng đơn vị cấu trúc của văn bản, vì quy định được trích dẫn theo Điều, Khoản, Điểm.
-3. **Hiệu lực và tình trạng sửa đổi.** Như mục @sec:c1-van-ban đã nêu, một quy định có thể bị sửa đổi hoặc thay thế, nên người dùng cần biết điều khoản đang áp dụng.
+3. **Hiệu lực và tình trạng sửa đổi.** Như [mục 1.1](#sec:c1-van-ban) đã nêu, một quy định có thể bị sửa đổi hoặc thay thế, nên người dùng cần biết điều khoản đang áp dụng.
 4. **Hỏi đáp bằng ngôn ngữ tự nhiên.** Người không chuyên chưa biết văn bản hay số Điều cần tìm, nên cần đặt câu hỏi bằng lời thường.
 5. **Câu trả lời dẫn căn cứ pháp lý.** Câu trả lời chỉ kiểm chứng được khi chỉ rõ văn bản và Điều làm căn cứ.
 6. **Giao diện lập trình ứng dụng (API) cho nhà phát triển.** Tiêu chí này cho biết phần mềm khác có dùng lại được dịch vụ hay không.

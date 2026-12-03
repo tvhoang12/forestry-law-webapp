@@ -1,6 +1,6 @@
 # CHƯƠNG 2. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ {#sec:c2}
 
-Chương này trình bày các khái niệm và công nghệ mà hệ thống thực sự sử dụng. Với mỗi nội dung, chương nêu khái niệm, vai trò trong hệ thống, các phương án thay thế đã được ghi nhận và lý do lựa chọn. Mô tả hệ thống chỉ áp dụng cho nhánh `main`: mô hình ngôn ngữ lớn chạy trên máy chủ riêng của nhóm và cổng thanh toán là SePay.
+Chương này trình bày các khái niệm và công nghệ mà hệ thống thực sự sử dụng. Với mỗi nội dung, chương nêu khái niệm, vai trò trong hệ thống, các phương án thay thế đã được ghi nhận và lý do lựa chọn.
 
 ## 2.1. Sinh câu trả lời tăng cường truy hồi (RAG) {#sec:c2-rag}
 
@@ -10,7 +10,7 @@ Mô hình ngôn ngữ lớn (large language model, LLM) lưu tri thức trong th
 
 ![Luồng sinh câu trả lời tăng cường truy hồi (RAG) tổng quát. Phỏng theo [@lewis2020rag]](hinh/out/c2_rag.svg){#fig:c2-rag width=11.6cm}
 
-Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn văn bản (chunk), thường là một Khoản hoặc một Điều, và lưu trong cơ sở dữ liệu vector. Bộ truy hồi là bước truy hồi lai, kết hợp tìm kiếm vector với điểm theo số Điều và từ khóa, rồi bổ sung ghi chú lịch sử sửa đổi từ cơ sở dữ liệu đồ thị (mục @sec:c2-vector và @sec:c2-neo4j). Bộ sinh là mô hình ngôn ngữ Qwen (mục @sec:c2-llm), được yêu cầu trích dẫn Điều, Khoản và tên văn bản, và chỉ dùng ngữ cảnh đã truy hồi. Luồng cụ thể giữa các bước được trình bày ở Chương 3.
+Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn văn bản (chunk), thường là một Khoản hoặc một Điều, và lưu trong cơ sở dữ liệu vector. Bộ truy hồi là bước truy hồi lai, kết hợp tìm kiếm vector với điểm theo số Điều và từ khóa, rồi bổ sung ghi chú lịch sử sửa đổi từ cơ sở dữ liệu đồ thị ([mục 2.2](#sec:c2-vector) và [mục 2.3](#sec:c2-neo4j)). Bộ sinh là mô hình ngôn ngữ Qwen ([mục 2.4](#sec:c2-llm)), được yêu cầu trích dẫn Điều, Khoản và tên văn bản, và chỉ dùng ngữ cảnh đã truy hồi. Luồng cụ thể giữa các bước được trình bày ở Chương 3.
 
 Các phương án khác cho cùng bài toán là dùng trực tiếp LLM mà không truy hồi, hoặc tinh chỉnh LLM trên văn bản pháp luật. Hệ thống không có thành phần huấn luyện hay tinh chỉnh mô hình, nên cả hai phương án đều không được hiện thực. [MISSING: lý do nhóm chọn RAG thay vì dùng LLM trực tiếp hoặc tinh chỉnh, xem câu hỏi cuối]
 
@@ -143,7 +143,7 @@ Mục này nêu các chuẩn mà hệ thống áp dụng cho xác thực ngườ
 
 **SHA-256 và khóa API.** SHA-256 là hàm băm thuộc họ SHA-2 do FIPS 180-4 quy định, tạo bản tóm tắt 256 bit từ thông điệp có độ dài bất kỳ [@fips180]. Khóa API gồm tiền tố `flapikey-` và 24 byte ngẫu nhiên viết dạng 48 ký tự hex. Cơ sở dữ liệu chỉ lưu bản băm SHA-256 của khóa và 16 ký tự đầu để nhận diện, không lưu khóa ở dạng đọc được; bản băm cho phép đối chiếu khóa khách gửi lên mà không giữ khóa gốc. Một khóa có hiệu lực tối đa 90 ngày.
 
-**HMAC.** HMAC (keyed-hash message authentication code) tạo mã xác thực thông điệp từ một hàm băm và một khóa bí mật chung, theo công thức $\mathrm{HMAC}(K, m) = H\big((K \oplus \mathrm{opad}) \,\Vert\, H((K \oplus \mathrm{ipad}) \,\Vert\, m)\big)$, trong đó $H$ là hàm băm, $K$ là khóa và $m$ là thông điệp [@rfc2104]. Bên nhận tính lại mã từ thông điệp và khóa của mình rồi so sánh với mã nhận được để kiểm tra nguồn gốc và tính toàn vẹn. Hệ thống dùng HMAC-SHA256, tức $H$ là SHA-256, để kiểm tra webhook của SePay (mục @sec:c2-sepay).
+**HMAC.** HMAC (keyed-hash message authentication code) tạo mã xác thực thông điệp từ một hàm băm và một khóa bí mật chung, theo công thức $\mathrm{HMAC}(K, m) = H\big((K \oplus \mathrm{opad}) \,\Vert\, H((K \oplus \mathrm{ipad}) \,\Vert\, m)\big)$, trong đó $H$ là hàm băm, $K$ là khóa và $m$ là thông điệp [@rfc2104]. Bên nhận tính lại mã từ thông điệp và khóa của mình rồi so sánh với mã nhận được để kiểm tra nguồn gốc và tính toàn vẹn. Hệ thống dùng HMAC-SHA256, tức $H$ là SHA-256, để kiểm tra webhook của SePay ([mục 2.8](#sec:c2-sepay)).
 
 [MISSING: các phương án nhóm đã cân nhắc và lý do nhóm chọn JWT, OAuth viết tay, khóa API lưu băm SHA-256, xem câu hỏi cuối]
 

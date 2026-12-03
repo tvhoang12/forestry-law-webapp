@@ -6,10 +6,8 @@ import {
   UnauthorizedException,
   OnModuleInit,
 } from '@nestjs/common';
-import * as crypto from 'crypto';
 import { sql, poolPromise } from '../../core/database/database.provider';
 import { MailService } from '../../core/mail/mail.service';
-import { RedisService } from '../../core/redis/redis.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { RequestChangeEmailDto } from './dto/request-change-email.dto';
 import { VerifyChangeEmailDto } from './dto/verify-change-email.dto';
@@ -19,22 +17,20 @@ import {
   deletePhysicalAvatarFile,
   isDefaultAvatarUrl,
 } from '../../common/utils/avatar-generator.util';
+import { hashPassword, verifyPassword } from '../../common/security/password-hash.util';
+import { verificationCodes, devCodeForResponse } from '../../common/security/verification-code.store';
 
-interface EmailOtpEntry {
-  code: string;
-  userId: number;
+/**
+ * Lượt đổi email đang chờ xác minh, lưu trong kho verificationCodes theo id người dùng.
+ * Mã gửi về email cũ; tối đa 10 lần nhập sai, quá thì mã bị hủy (429 OTP_ATTEMPTS_EXCEEDED).
+ */
+interface PendingEmailChange {
   oldEmail: string;
   newEmail: string;
-  expiresAt: number;
 }
 
 @Injectable()
 export class UserInfoService implements OnModuleInit {
-  // In-memory fallback cache for OTP codes with 10-minute validity
-  private emailOtpStore = new Map<string, EmailOtpEntry>();
-
-  constructor(private readonly redisService: RedisService) { }
-
   async onModuleInit() {
     try {
       const pool = await poolPromise;
@@ -64,25 +60,6 @@ export class UserInfoService implements OnModuleInit {
     } catch (err: any) {
       console.warn('Notice: Migration of user-info columns:', err.message);
     }
-  }
-
-  private hashPassword(password: string): string {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    return `${salt}:${hash}`;
-  }
-
-  private verifyPassword(password: string, storedPassword: string): boolean {
-    if (!storedPassword || !storedPassword.includes(':')) {
-      return false;
-    }
-    const [salt, originalHash] = storedPassword.split(':');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    return hash === originalHash;
-  }
-
-  private generateOtp(): string {
-    return String(Math.floor(100000 + Math.random() * 900000));
   }
 
   private validatePasswordStrength(password: string) {
@@ -381,33 +358,27 @@ export class UserInfoService implements OnModuleInit {
       throw new BadRequestException('Địa chỉ email mới này đã được sử dụng bởi một tài khoản khác.');
     }
 
-    const code = this.generateOtp();
-    const entry: EmailOtpEntry = {
-      code,
-      userId: user.id,
+    const subject = String(user.id);
+    const code = verificationCodes.issue<PendingEmailChange>('change-email', subject, {
       oldEmail,
       newEmail: cleanNewEmail,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-    };
-
-    // Store in Redis with TTL 600 seconds, and fallback to in-memory store
-    const redisKey = `otp:change-email:${oldEmail}`;
-    const redisUserKey = `otp:change-email:user:${userId}`;
-    await this.redisService.set(redisKey, entry, 600);
-    await this.redisService.set(redisUserKey, entry, 600);
-
-    this.emailOtpStore.set(`change-email:${oldEmail}`, entry);
-    this.emailOtpStore.set(`change-email:user:${userId}`, entry);
-
-    // Gửi mã xác thực về EMAIL CŨ của tài khoản
-    await MailService.getInstance().sendVerificationCode({
-      to: oldEmail,
-      subject: 'Mã xác thực thay đổi địa chỉ email - Cổng Pháp Luật Lâm Nghiệp',
-      code,
-      type: 'change-email',
-      userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
-      newEmail: cleanNewEmail,
     });
+
+    // Gửi mã xác thực về EMAIL CŨ của tài khoản. Gửi không được thì hủy mã vừa phát để người dùng
+    // không phải chờ hết thời gian giãn cách mới yêu cầu lại được; lỗi gửi mail trả về cho người dùng.
+    try {
+      await MailService.getInstance().sendVerificationCode({
+        to: oldEmail,
+        subject: 'Mã xác thực thay đổi địa chỉ email - Cổng Pháp Luật Lâm Nghiệp',
+        code,
+        type: 'change-email',
+        userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
+        newEmail: cleanNewEmail,
+      });
+    } catch (err) {
+      verificationCodes.consume('change-email', subject);
+      throw err;
+    }
 
     return {
       success: true,
@@ -416,68 +387,30 @@ export class UserInfoService implements OnModuleInit {
       data: {
         oldEmail,
         newEmail: cleanNewEmail,
-        devCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+        devCode: devCodeForResponse(code),
       },
     };
   }
 
   /**
-   * Bước 2 Thay Đổi Email: Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới
+   * Bước 2 Thay Đổi Email: Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới.
+   * Mã gắn với id người dùng đang đăng nhập; trường email (cũ) trong body không được dùng để tra mã.
    */
-  async verifyChangeEmail(currentUserId: number | null, dto: VerifyChangeEmailDto) {
+  async verifyChangeEmail(currentUserId: number, dto: VerifyChangeEmailDto) {
+    if (!currentUserId) {
+      throw new UnauthorizedException('Bạn cần đăng nhập để đổi email.');
+    }
+    const subject = String(currentUserId);
     const cleanCode = dto.code.trim();
     const cleanNewEmail = dto.newEmail.trim().toLowerCase();
-    const cleanOldEmail = dto.email ? dto.email.trim().toLowerCase() : '';
 
-    // Retrieve OTP entry
-    let entry: EmailOtpEntry | null = null;
-
-    if (cleanOldEmail) {
-      entry = await this.redisService.get<EmailOtpEntry>(`otp:change-email:${cleanOldEmail}`);
-      if (!entry) {
-        entry = this.emailOtpStore.get(`change-email:${cleanOldEmail}`) || null;
-      }
-    }
-
-    if (!entry && currentUserId) {
-      entry = await this.redisService.get<EmailOtpEntry>(`otp:change-email:user:${currentUserId}`);
-      if (!entry) {
-        entry = this.emailOtpStore.get(`change-email:user:${currentUserId}`) || null;
-      }
-    }
-
-    // Fallback: search in memory by newEmail if needed
-    if (!entry) {
-      for (const val of this.emailOtpStore.values()) {
-        if (val.newEmail.toLowerCase() === cleanNewEmail) {
-          entry = val;
-          break;
-        }
-      }
-    }
-
-    if (!entry) {
-      throw new BadRequestException('Mã xác thực không tồn tại hoặc đã hết hạn (quá 10 phút). Vui lòng yêu cầu gửi lại.');
-    }
-
-    if (Date.now() > entry.expiresAt) {
-      this.clearOtp(entry);
-      throw new BadRequestException('Mã xác thực đã hết hạn. Vui lòng gửi lại yêu cầu đổi email mới.');
-    }
-
-    if (entry.code !== cleanCode) {
-      throw new BadRequestException('Mã xác thực không chính xác. Vui lòng kiểm tra lại email cũ của bạn.');
-    }
-
-    if (entry.newEmail.toLowerCase() !== cleanNewEmail) {
+    // Sai mã thì tăng bộ đếm; lần sai thứ 10 hủy mã và trả 429 OTP_ATTEMPTS_EXCEEDED.
+    const pending = verificationCodes.verify<PendingEmailChange>('change-email', subject, cleanCode);
+    if (pending.newEmail !== cleanNewEmail) {
       throw new BadRequestException('Địa chỉ email mới không khớp với yêu cầu thay đổi.');
     }
-
-    if (currentUserId && Number(entry.userId) !== Number(currentUserId)) {
-      throw new BadRequestException('Mã xác thực không thuộc về tài khoản hiện tại.');
-    }
-
-    const targetUserId = currentUserId || entry.userId;
+    // Mã đúng chỉ dùng được một lần.
+    verificationCodes.consume('change-email', subject);
 
     const pool = await poolPromise;
     if (!pool) {
@@ -488,30 +421,33 @@ export class UserInfoService implements OnModuleInit {
     const dupCheck = await pool
       .request()
       .input('newEmail', sql.NVarChar, cleanNewEmail)
-      .input('userId', sql.Int, targetUserId)
+      .input('userId', sql.Int, currentUserId)
       .query('SELECT id FROM Users WHERE email = @newEmail AND id <> @userId');
 
     if (dupCheck.recordset.length > 0) {
-      this.clearOtp(entry);
       throw new BadRequestException('Địa chỉ email này đã được sử dụng bởi một tài khoản khác.');
     }
 
-    // Cập nhật sang email mới
-    await pool
+    // Chỉ đổi khi email hiện tại vẫn là email đã nhận mã.
+    const updateResult = await pool
       .request()
-      .input('userId', sql.Int, targetUserId)
+      .input('userId', sql.Int, currentUserId)
+      .input('oldEmail', sql.NVarChar, pending.oldEmail)
       .input('newEmail', sql.NVarChar, cleanNewEmail)
       .query(`
         UPDATE Users
         SET email = @newEmail,
             updatedAt = NOW()
-        WHERE id = @userId
+        WHERE id = @userId AND email = @oldEmail
       `);
 
-    // Clean up OTP state
-    this.clearOtp(entry);
+    if (updateResult.rowsAffected[0] === 0) {
+      throw new BadRequestException(
+        'Email hiện tại của tài khoản đã thay đổi sau khi mã được gửi. Vui lòng gửi lại yêu cầu đổi email.',
+      );
+    }
 
-    const updatedProfile = await this.getProfile(targetUserId);
+    const updatedProfile = await this.getProfile(currentUserId);
 
     return {
       success: true,
@@ -522,13 +458,45 @@ export class UserInfoService implements OnModuleInit {
   }
 
   /**
-   * Gửi lại mã xác thực đổi email về email cũ
+   * Gửi lại mã đổi email về email cũ cho lượt đang chờ của người dùng hiện tại. Mã mới thay mã cũ,
+   * bộ đếm số lần nhập sai giữ nguyên. Muốn đổi sang email khác thì gửi yêu cầu đổi email mới.
    */
-  async resendChangeEmailCode(userId: number, newEmail: string) {
-    if (!newEmail) {
-      throw new BadRequestException('Email mới là bắt buộc.');
+  async resendChangeEmailCode(userId: number) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
-    return this.requestChangeEmail(userId, { newEmail });
+
+    const userResult = await pool
+      .request()
+      .input('id', sql.Int, userId)
+      .query('SELECT id, username, firstName, lastName FROM Users WHERE id = @id');
+    const user = userResult.recordset?.[0];
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    const { code, data } = verificationCodes.reissue<PendingEmailChange>('change-email', String(userId));
+
+    await MailService.getInstance().sendVerificationCode({
+      to: data.oldEmail,
+      subject: 'Mã xác thực thay đổi địa chỉ email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp',
+      code,
+      type: 'change-email',
+      userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
+      newEmail: data.newEmail,
+    });
+
+    return {
+      success: true,
+      statusCode: 200,
+      message: `Mã xác thực mới đã được gửi lại về email hiện tại của bạn (${data.oldEmail}).`,
+      data: {
+        oldEmail: data.oldEmail,
+        newEmail: data.newEmail,
+        devCode: devCodeForResponse(code),
+      },
+    };
   }
 
   /**
@@ -572,12 +540,12 @@ export class UserInfoService implements OnModuleInit {
       );
     }
 
-    const isMatch = this.verifyPassword(currentPassword, user.password);
-    if (!isMatch) {
+    const currentCheck = await verifyPassword(currentPassword, user.password);
+    if (!currentCheck.valid) {
       throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
     }
 
-    const hashedNewPassword = this.hashPassword(newPassword);
+    const hashedNewPassword = await hashPassword(newPassword);
 
     await pool
       .request()
@@ -814,14 +782,5 @@ export class UserInfoService implements OnModuleInit {
       .input('id', sql.Int, appointmentId)
       .query("UPDATE Appointments SET status = 'Cancelled', updatedAt = NOW() WHERE id = @id AND userId = @userId");
     return { success: true, message: 'Đã hủy lịch hẹn tư vấn.' };
-  }
-
-  private async clearOtp(entry: EmailOtpEntry) {
-    const oldEmailKey = `otp:change-email:${entry.oldEmail}`;
-    const userKey = `otp:change-email:user:${entry.userId}`;
-    await this.redisService.del(oldEmailKey);
-    await this.redisService.del(userKey);
-    this.emailOtpStore.delete(`change-email:${entry.oldEmail}`);
-    this.emailOtpStore.delete(`change-email:user:${entry.userId}`);
   }
 }

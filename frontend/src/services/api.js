@@ -52,7 +52,12 @@ async function request(path, options = {}) {
       data?.error ||
       "Có lỗi xảy ra khi gọi API.";
     const message = Array.isArray(nested) ? nested.join(", ") : nested;
-    throw new Error(message);
+    // Giữ mã HTTP và mã lỗi nghiệp vụ (vd. OTP_ATTEMPTS_EXCEEDED) để trang gọi xử lý theo từng trường hợp.
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = data && typeof data === "object" ? data.code : undefined;
+    error.data = data;
+    throw error;
   }
   return data;
 }

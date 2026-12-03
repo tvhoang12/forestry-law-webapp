@@ -97,6 +97,16 @@ export default function Login() {
             </div>
           )}
 
+          {params.get("otpLocked") && (
+            <div className="forestry-alert-admin error font-mono">
+              <span className="alert-code">MÃ XÁC THỰC ĐÃ BỊ HỦY</span>
+              <span className="alert-text">
+                Bạn đã nhập sai mã xác thực 10 lần. Mã cũ không còn dùng được; vui lòng đăng ký hoặc yêu cầu khôi phục
+                mật khẩu lại từ đầu để nhận mã mới.
+              </span>
+            </div>
+          )}
+
           {params.get("reset") && (
             <div className="forestry-alert-admin success font-mono">
               <span className="alert-code">CẬP NHẬT THÀNH CÔNG</span>

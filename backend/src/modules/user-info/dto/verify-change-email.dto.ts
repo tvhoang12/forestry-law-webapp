@@ -13,7 +13,10 @@ export class VerifyChangeEmailDto {
   @IsEmail({}, { message: 'Địa chỉ email mới không đúng định dạng.' })
   newEmail: string;
 
-  @ApiPropertyOptional({ description: 'Địa chỉ email cũ của tài khoản (tùy chọn để đối chiếu)', example: 'old_email@example.com' })
+  @ApiPropertyOptional({
+    description: 'Không dùng: mã đổi email gắn với tài khoản đang đăng nhập. Giữ trường này để client gửi kèm không bị từ chối.',
+    example: 'old_email@example.com',
+  })
   @IsOptional()
   @IsEmail({}, { message: 'Địa chỉ email cũ không đúng định dạng.' })
   email?: string;

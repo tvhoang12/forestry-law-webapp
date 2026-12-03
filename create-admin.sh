@@ -5,7 +5,8 @@
 # In this system, admin authorization strictly requires:
 #   1. role = 'admin'
 #   2. id = ADMIN_USER_ID (configured as 1 in backend/.env)
-#   3. password hashed using PBKDF2-SHA512 (1000 iterations, 64-byte key)
+#   3. password hashed using PBKDF2-HMAC-SHA512, 210000 iterations, 64-byte key, stored as
+#      pbkdf2_sha512$210000$<salt hex>$<hash hex>  (same as backend/src/common/security/password-hash.util.ts)
 # ==============================================================================
 set -eo pipefail
 
@@ -57,40 +58,45 @@ fi
 
 echo -e "\n${BLUE}[INFO] Đang tạo chuỗi băm mật khẩu bảo mật (PBKDF2-SHA512)...${NC}"
 
-# 2. Generate PBKDF2 hash (using backend container Node.js, host Node.js, or Python)
+# 2. Generate PBKDF2 hash (using backend container Node.js, host Node.js, or Python).
+# Ba cách cho cùng một kết quả: salt hex 16 byte dùng nguyên chuỗi làm đầu vào PBKDF2, 210000 vòng.
 HASHED_PASSWORD=""
+PBKDF2_ITERATIONS=210000
 
 # Method A: Via docker container backend
 if docker compose ps -q backend &> /dev/null && [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q backend 2>/dev/null)" 2>/dev/null)" = "true" ]; then
     HASHED_PASSWORD=$(docker compose exec -T backend node -e "
         const crypto = require('crypto');
+        const iterations = Number(process.argv[2]);
         const salt = crypto.randomBytes(16).toString('hex');
-        const hash = crypto.pbkdf2Sync(process.argv[1], salt, 1000, 64, 'sha512').toString('hex');
-        console.log(salt + ':' + hash);
-    " "$ADMIN_PASS" 2>/dev/null || true)
+        const hash = crypto.pbkdf2Sync(process.argv[1], salt, iterations, 64, 'sha512').toString('hex');
+        console.log('pbkdf2_sha512\$' + iterations + '\$' + salt + '\$' + hash);
+    " "$ADMIN_PASS" "$PBKDF2_ITERATIONS" 2>/dev/null || true)
 fi
 
 # Method B: Via local node (if available)
 if [ -z "$HASHED_PASSWORD" ] && command -v node &> /dev/null; then
     HASHED_PASSWORD=$(node -e "
         const crypto = require('crypto');
+        const iterations = Number(process.argv[2]);
         const salt = crypto.randomBytes(16).toString('hex');
-        const hash = crypto.pbkdf2Sync(process.argv[1], salt, 1000, 64, 'sha512').toString('hex');
-        console.log(salt + ':' + hash);
-    " "$ADMIN_PASS" 2>/dev/null || true)
+        const hash = crypto.pbkdf2Sync(process.argv[1], salt, iterations, 64, 'sha512').toString('hex');
+        console.log('pbkdf2_sha512\$' + iterations + '\$' + salt + '\$' + hash);
+    " "$ADMIN_PASS" "$PBKDF2_ITERATIONS" 2>/dev/null || true)
 fi
 
 # Method C: Via python3 (exact mathematical equivalent of Node.js crypto.pbkdf2Sync)
 if [ -z "$HASHED_PASSWORD" ] && command -v python3 &> /dev/null; then
     HASHED_PASSWORD=$(python3 -c "
 import hashlib, secrets, sys
+iterations = int(sys.argv[2])
 salt = secrets.token_hex(16)
-hash_val = hashlib.pbkdf2_hmac('sha512', sys.argv[1].encode('utf-8'), salt.encode('utf-8'), 1000, 64).hex()
-print(f'{salt}:{hash_val}')
-" "$ADMIN_PASS" 2>/dev/null || true)
+hash_val = hashlib.pbkdf2_hmac('sha512', sys.argv[1].encode('utf-8'), salt.encode('utf-8'), iterations, 64).hex()
+print(f'pbkdf2_sha512\${iterations}\${salt}\${hash_val}')
+" "$ADMIN_PASS" "$PBKDF2_ITERATIONS" 2>/dev/null || true)
 fi
 
-if [ -z "$HASHED_PASSWORD" ]; then
+if ! [[ "$HASHED_PASSWORD" =~ ^pbkdf2_sha512\$${PBKDF2_ITERATIONS}\$[0-9a-f]{32}\$[0-9a-f]{128}$ ]]; then
     echo -e "${RED}[ERROR] Không thể tạo mật khẩu băm (yêu cầu Node.js trong container backend hoặc python3 trên host).${NC}"
     exit 1
 fi
@@ -107,7 +113,9 @@ if [ -f "backend/.env" ]; then
 fi
 
 # 4. Insert or Update User into MySQL Container
-docker compose exec -T mysql sh -c "mysql -u root -p\"\$MYSQL_ROOT_PASSWORD\" \"\$MYSQL_DATABASE\" -e \"
+# Chuỗi băm chứa ký tự '$' nên truyền qua biến môi trường của container: nếu nhúng thẳng vào chuỗi
+# sh -c, shell trong container sẽ hiểu $210000, $<salt>... là biến và làm hỏng chuỗi băm.
+docker compose exec -T -e ADMIN_PASSWORD_HASH="$HASHED_PASSWORD" mysql sh -c "mysql -u root -p\"\$MYSQL_ROOT_PASSWORD\" \"\$MYSQL_DATABASE\" -e \"
   -- Xóa trùng lặp username/email ở các ID khác để tránh lỗi UNIQUE constraint
   DELETE FROM Users WHERE (username = '$ADMIN_USER' OR email = '$ADMIN_EMAIL') AND id != $TARGET_ADMIN_ID;
 
@@ -116,7 +124,7 @@ docker compose exec -T mysql sh -c "mysql -u root -p\"\$MYSQL_ROOT_PASSWORD\" \"
   VALUES (
     $TARGET_ADMIN_ID,
     '$ADMIN_USER',
-    '$HASHED_PASSWORD',
+    '\$ADMIN_PASSWORD_HASH',
     '$ADMIN_EMAIL',
     'admin',
     'Quản trị',

@@ -25,7 +25,8 @@ Tất cả các logic nghiệp vụ đã được hoàn thiện trong module kh�
    - Sử dụng các truy vấn được tham số hóa (Parameterized Queries) của thư viện `mssql` thông qua phương thức `.input()`. Các giá trị đầu vào không được chèn trực tiếp vào chuỗi SQL mà được truyền dưới dạng các tham số an toàn, ngăn chặn hoàn toàn tấn công SQL Injection.
 7. **Kiểm tra trùng lặp Tên đăng nhập (Username)**: Truy vấn trong database xem username đã tồn tại chưa trước khi tạo.
 8. **Mã hóa mật khẩu**:
-   - Sử dụng module `crypto` tích hợp sẵn trong Node.js để mã hóa mật khẩu theo thuật toán **PBKDF2 with SHA-512** (kèm theo muối ngẫu nhiên `salt`). Dữ liệu lưu trữ có định dạng `salt:hash`.
+   - Băm mật khẩu bằng **PBKDF2-HMAC-SHA512**, 210.000 vòng, muối ngẫu nhiên 16 byte (`backend/src/common/security/password-hash.util.ts`). Dữ liệu lưu trữ có định dạng `pbkdf2_sha512$<số vòng>$<salt hex>$<hash hex>`.
+   - Mật khẩu lưu theo định dạng cũ `salt:hash` (1.000 vòng) vẫn đăng nhập được; lần đăng nhập đúng đầu tiên sẽ băm lại theo định dạng mới.
 9. **Ép buộc vai trò (Role Override)**:
    - Vai trò lưu vào DB được gán cứng là `customer`. Bất kỳ tham số `role` nào do client gửi lên trong body của request Đăng ký đều bị bỏ qua để tránh tấn công chiếm quyền quản trị.
 10. **Lưu DB và trả về kết quả**: Chèn bản ghi vào bảng `Users` và trả về thông tin người dùng mới (không kèm mật khẩu).
@@ -34,7 +35,7 @@ Tất cả các logic nghiệp vụ đã được hoàn thiện trong module kh�
 1. **Truy vấn người dùng**: Tìm kiếm tài khoản trong DB theo `username` bằng truy vấn tham số hóa.
 2. **Kiểm tra sự tồn tại**: Nếu kết quả truy vấn rỗng, trả về `BadRequestException`: `"Người dùng không tồn tại"`.
 3. **Kiểm tra mật khẩu**:
-   - Sử dụng phương thức kiểm tra mật mã trong `UserService` để sinh hash từ mật khẩu đăng nhập của người dùng và muối (`salt`) đã lưu trong DB. So sánh giá trị hash này với hash trong DB.
+   - Dùng `verifyPassword` (`password-hash.util.ts`) tính lại hash từ mật khẩu đăng nhập với muối và số vòng đọc từ chuỗi băm trong DB, rồi so sánh bằng `crypto.timingSafeEqual`.
    - Nếu không khớp, trả về `BadRequestException`: `"Password sai"`.
 4. **Tạo mã thông báo JWT**:
    - Khi thông tin chính xác, hệ thống ký mã thông báo JWT (JSON Web Token) chứa `id`, `username`, và `role` của người dùng sử dụng chuỗi bí mật `jwtSecret`. Thời gian hết hạn là `1 ngày` (1d).

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   requestChangeEmail,
   updateUserProfile,
@@ -11,6 +11,7 @@ const AVATAR_KEY = "lamluat_user_avatar";
 
 export default function ProfileView({ user, setUser }) {
   const nav = useNavigate();
+  const [params] = useSearchParams();
 
   const [form, setForm] = useState({
     firstName: user?.firstName || "",
@@ -35,6 +36,8 @@ export default function ProfileView({ user, setUser }) {
   const [newEmailInput, setNewEmailInput] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailError, setEmailError] = useState("");
+  // Quay về từ trang nhập mã sau 10 lần nhập sai: mã đổi email cũ đã bị hủy.
+  const otpLocked = Boolean(params.get("otpLocked"));
 
   const displayName =
     [form.firstName, form.lastName].filter(Boolean).join(" ") ||
@@ -236,6 +239,11 @@ export default function ProfileView({ user, setUser }) {
         </div>
       </div>
 
+      {otpLocked && (
+        <div className="alert error">
+          Bạn đã nhập sai mã xác thực đổi email 10 lần. Mã cũ đã bị hủy; hãy gửi lại yêu cầu đổi email để nhận mã mới.
+        </div>
+      )}
       {message && <div className="alert success">{message}</div>}
       {error && <div className="alert error">{error}</div>}
 

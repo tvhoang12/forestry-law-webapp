@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
+import { resendChangeEmailCode } from "../../account/api/userInfoApi";
+
+const FLOW_STORAGE_KEYS = [
+  "auth_flow_email",
+  "auth_flow_new_email",
+  "auth_flow_type",
+  "auth_dev_code",
+  "auth_reset_token",
+];
+
+function clearFlowStorage() {
+  try {
+    FLOW_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
+  } catch {}
+}
 
 const HALLMARK_FOREST_PHOTO_4 = "https://upload.wikimedia.org/wikipedia/commons/3/3e/Herbert_Lake_beim_Icefields_Parkway.jpg";
 
@@ -31,6 +46,20 @@ export default function VerifyCode() {
   const [successMsg, setSuccessMsg] = useState("");
   const [countdown, setCountdown] = useState(60);
   const [showCode, setShowCode] = useState(true);
+  // Sai mã 10 lần: máy chủ đã hủy mã, khóa ô nhập trong lúc chuyển trang.
+  const [locked, setLocked] = useState(false);
+
+  /**
+   * Máy chủ trả 429 OTP_ATTEMPTS_EXCEEDED khi nhập sai mã lần thứ 10 và đã hủy mã đó.
+   * Xóa trạng thái của lượt xác minh rồi tải lại trang bắt đầu luồng (đăng nhập, hoặc thông tin cá
+   * nhân với luồng đổi email); lượt mới sẽ nhận mã mới.
+   */
+  const lockAndRestart = () => {
+    setLocked(true);
+    clearFlowStorage();
+    const target = flow === "change-email" ? "/user-info?otpLocked=1" : "/login?otpLocked=1";
+    window.location.replace(target);
+  };
 
   // Countdown timer for resend button
   useEffect(() => {
@@ -54,20 +83,29 @@ export default function VerifyCode() {
   }, [queryEmail, queryNewEmail, queryFlow]);
 
   const handleResend = async () => {
-    if (countdown > 0 || resending || !email) return;
+    if (countdown > 0 || resending || locked) return;
+    if (flow !== "change-email" && !email) return;
     setResending(true);
     setError("");
     setSuccessMsg("");
 
     try {
-      const res = await resendCode({ email, type: flow, newEmail });
+      // Mã đổi email gắn với tài khoản đang đăng nhập nên gửi lại qua route riêng của user-info.
+      const res =
+        flow === "change-email"
+          ? await resendChangeEmailCode({})
+          : await resendCode({ email, type: flow });
       setSuccessMsg(res?.message || "Mã xác thực mới đã được gửi lại vào email của bạn.");
-      if (res?.devCode) {
-        setDevCode(res.devCode);
-        sessionStorage.setItem("auth_dev_code", res.devCode);
+      const nextDevCode = res?.devCode || res?.data?.devCode;
+      if (nextDevCode) {
+        setDevCode(nextDevCode);
+        sessionStorage.setItem("auth_dev_code", nextDevCode);
       }
       setCountdown(60);
     } catch (err) {
+      if (err.code === "OTP_RESEND_TOO_SOON" && err.data?.retryAfterSeconds) {
+        setCountdown(err.data.retryAfterSeconds);
+      }
       setError(err.message || "Gửi lại mã thất bại. Vui lòng thử lại sau.");
     } finally {
       setResending(false);
@@ -76,6 +114,7 @@ export default function VerifyCode() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (locked) return;
     const cleanCode = code.trim();
     if (!cleanCode) {
       setError("Vui lòng nhập mã xác thực OTP.");
@@ -124,6 +163,10 @@ export default function VerifyCode() {
       }
     } catch (err) {
       setError(err.message || "Mã xác thực không hợp lệ hoặc đã hết hạn.");
+      if (err.code === "OTP_ATTEMPTS_EXCEEDED") {
+        lockAndRestart();
+        return;
+      }
     } finally {
       setLoading(false);
     }
@@ -176,7 +219,9 @@ export default function VerifyCode() {
 
           {error && (
             <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">MÃ LỖI: 403 FORBIDDEN / MÃ XÁC THỰC SAI HOẶC QUÁ HẠN</span>
+              <span className="alert-code">
+                {locked ? "ĐÃ KHÓA: NHẬP SAI QUÁ 10 LẦN, ĐANG CHUYỂN TRANG" : "MÃ XÁC THỰC SAI HOẶC QUÁ HẠN"}
+              </span>
               <span className="alert-text">{error}</span>
             </div>
           )}
@@ -229,6 +274,7 @@ export default function VerifyCode() {
                   maxLength={12}
                   placeholder="778966"
                   value={code}
+                  disabled={locked}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   className="forestry-field-input forestry-password-input font-mono"
                   style={{ letterSpacing: "4px", fontWeight: "700", fontSize: "17px" }}
@@ -242,7 +288,7 @@ export default function VerifyCode() {
               <button
                 type="button"
                 className="forestry-resend-btn font-mono"
-                disabled={countdown > 0 || resending}
+                disabled={countdown > 0 || resending || locked}
                 onClick={handleResend}
               >
                 {resending
@@ -257,7 +303,7 @@ export default function VerifyCode() {
             <button
               type="submit"
               className="forestry-login-btn font-mono"
-              disabled={loading}
+              disabled={loading || locked}
             >
               {loading ? "ĐANG ĐỐI SOÁT MÃ..." : "XÁC NHẬN MÃ VÀ KÍCH HOẠT"}
             </button>

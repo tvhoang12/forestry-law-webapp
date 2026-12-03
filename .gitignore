@@ -11,6 +11,8 @@ frontend/node_modules/
 dist/
 backend/dist/
 frontend/dist/
+# Trạng thái build incremental của tsc; lưu trong git thì tsc có thể bỏ qua emit vào dist/ trống.
+*.tsbuildinfo
 
 # ============================================================
 # Credentials / Secrets — NEVER commit these

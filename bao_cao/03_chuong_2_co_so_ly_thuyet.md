@@ -169,7 +169,7 @@ Trong hệ thống, máy chủ backend dùng SDK `sepay-pg-node` để tạo đ�
 
 Docker Compose mô tả một ứng dụng nhiều container trong một tệp YAML, gồm các dịch vụ (service), mạng (network) và ổ lưu trữ (volume); lệnh `docker compose up` tạo và khởi động toàn bộ [@docker_compose]. Với hệ thống gồm nhiều thành phần như ở các mục trên, Compose cho phép dựng lại cùng một môi trường bằng một lệnh và cấu hình thứ tự khởi động giữa các dịch vụ.
 
-Tệp Compose của hệ thống khai báo chín dịch vụ, liệt kê trong @tbl:c2-compose. Mỗi dịch vụ có giới hạn bộ nhớ riêng; tổng các giới hạn là 10.912 MB, tức khoảng 10,9 GB, trong đó dịch vụ AI chiếm 8.192 MB vì nạp mô hình embedding và chạy bằng PyTorch bản CPU. Các dịch vụ dùng chung một mạng cầu nối (bridge) nên gọi nhau theo tên dịch vụ. Dữ liệu của MySQL, Redis, etcd, MinIO, Milvus và Neo4j nằm trong các volume có tên. Các dịch vụ có kiểm tra sức khỏe (healthcheck) và điều kiện khởi động: dịch vụ AI chỉ chạy khi Milvus và Neo4j đã khỏe, máy chủ backend chờ MySQL, Redis và dịch vụ AI, và ứng dụng web chờ máy chủ backend.
+Tệp Compose của hệ thống khai báo chín dịch vụ, liệt kê trong @tbl:c2-compose. Mỗi dịch vụ có giới hạn bộ nhớ riêng; tổng các giới hạn là 10.912 MB, tức khoảng 10,9 GB, trong đó dịch vụ AI chiếm 8.192 MB. Các dịch vụ dùng chung một mạng cầu nối (bridge) nên gọi nhau theo tên dịch vụ. Dữ liệu của MySQL, Redis, etcd, MinIO, Milvus và Neo4j nằm trong các volume có tên. Các dịch vụ có kiểm tra sức khỏe (healthcheck) và điều kiện khởi động: dịch vụ AI chỉ chạy khi Milvus và Neo4j đã khỏe, máy chủ backend chờ MySQL, Redis và dịch vụ AI, và ứng dụng web khởi động sau máy chủ backend.
 
 | Dịch vụ | Phiên bản hoặc cổng | Giới hạn bộ nhớ (MB) |
 |---|---|---|
@@ -188,3 +188,7 @@ Tệp Compose của hệ thống khai báo chín dịch vụ, liệt kê trong @
 Ba dịch vụ ứng dụng được dựng từ Dockerfile riêng: máy chủ backend trên Node.js 20, ứng dụng web được build bằng Vite rồi phục vụ qua Nginx, và dịch vụ AI trên Python 3.11. Etcd và MinIO là hai thành phần phụ của Milvus ở chế độ standalone.
 
 [MISSING: các phương án triển khai nhóm đã cân nhắc, lý do chọn Docker Compose và cấu hình máy chủ đích, xem câu hỏi cuối]
+
+## 2.10. Tiểu kết chương 2 {#sec:c2-tieu-ket}
+
+Chương này đã trình bày các khái niệm và công nghệ nền của hệ thống. RAG là nguyên lý chung: truy hồi các đoạn văn bản liên quan rồi mới sinh câu trả lời. Khâu truy hồi dùng vector nhúng 384 chiều, chỉ mục HNSW trên Milvus và điểm cộng theo số Điều và từ khóa, kết hợp một truy vấn Cypher trên Neo4j để lấy ghi chú lịch sử sửa đổi. Khâu sinh dùng mô hình Qwen chạy trên máy chủ riêng, gọi qua giao diện tương thích OpenAI, và được điều phối bởi một đồ thị LangGraph. Phần ứng dụng gồm máy chủ NestJS, ứng dụng React, dịch vụ FastAPI, MySQL và Redis, bảo mật bằng JWT, OAuth 2.0, PBKDF2, SHA-256 và HMAC, nhận thanh toán qua SePay và triển khai bằng Docker Compose. Chương 3 trình bày cách các thành phần này được tổ chức thành kiến trúc và luồng xử lý của hệ thống.

@@ -121,3 +121,29 @@ Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm vi�
 **Redis.** Redis là kho dữ liệu cấu trúc lưu trong bộ nhớ, truy cập theo khóa [@redis_store]; mỗi khóa có thể được đặt thời gian sống và tự bị xóa khi hết hạn [@redis_expire]. Hệ thống dùng Redis cho mã xác minh khi đổi email, với thời gian sống 600 giây, và cho việc kiểm tra sức khỏe của máy chủ backend. Redis không được dùng làm bộ nhớ đệm câu trả lời hay bộ giới hạn tốc độ. Mã xác minh khi đăng ký được giữ trong bộ nhớ tiến trình của máy chủ backend, không lưu ở Redis.
 
 Các phương án đã được ghi nhận gồm: dùng SQL Server làm cơ sở dữ liệu chính, như giai đoạn đầu của dự án; và viết phần RAG bằng Node.js trong máy chủ backend thay vì tách thành dịch vụ Python riêng, phương án từng được hiện thực rồi thay bằng dịch vụ FastAPI. [MISSING: lý do nhóm chọn MySQL thay cho SQL Server, tách dịch vụ AI bằng Python thay vì giữ RAG trong Node.js, và chọn NestJS, React, Redis, xem câu hỏi cuối]
+
+## 2.7. Xác thực và bảo mật {#sec:c2-bao-mat}
+
+Mục này nêu các chuẩn mà hệ thống áp dụng cho xác thực người dùng, lưu mật khẩu, lưu khóa API và kiểm tra thông báo từ cổng thanh toán. @tbl:c2-bao-mat tóm tắt vị trí sử dụng và tham số của từng cơ chế; các đoạn sau giải thích khái niệm.
+
+| Cơ chế | Chuẩn | Nơi dùng trong hệ thống | Tham số |
+|---|---|---|---|
+| JWT, ký HS256 | RFC 7519, RFC 7518 | Phiên đăng nhập của người dùng | Nội dung gồm `id`, `username`, `role`; hết hạn sau 1 ngày |
+| OAuth 2.0 | RFC 6749 | Đăng nhập bằng Google và GitHub | Luồng mã ủy quyền (authorization code) |
+| PBKDF2-HMAC-SHA512 | RFC 8018 | Băm mật khẩu | 1.000 vòng lặp, salt 16 byte, đầu ra 64 byte |
+| SHA-256 | FIPS 180-4 | Lưu khóa API | Khóa dạng `flapikey-` cộng 48 ký tự hex |
+| HMAC-SHA256 | RFC 2104 | Kiểm tra webhook của SePay | Sai lệch thời gian tối đa 300 giây |
+
+: Các cơ chế xác thực và bảo mật được hệ thống sử dụng {#tbl:c2-bao-mat}
+
+**JWT.** JSON Web Token (JWT) là cách biểu diễn gọn, an toàn trong URL, cho một tập khẳng định (claim) truyền giữa hai bên [@rfc7519]. Thuật toán HS256 ký token bằng HMAC với SHA-256 và một khóa bí mật dùng chung; khóa phải dài ít nhất 256 bit [@rfc7518]. Khi đăng nhập thành công, máy chủ backend phát hành token ký HS256 chứa mã người dùng, tên đăng nhập và vai trò, hết hạn sau 1 ngày. Token được trả trong nội dung phản hồi và đồng thời đặt vào cookie `fl_jwt` có thuộc tính HttpOnly. Các guard `JwtAuthGuard`, `UserAuthGuard` và `AdminAuthGuard` xác minh token này.
+
+**OAuth 2.0.** OAuth 2.0 là khung ủy quyền cho phép một ứng dụng bên thứ ba truy cập hạn chế vào một dịch vụ HTTP [@rfc6749]. Trong luồng mã ủy quyền, ứng dụng chuyển người dùng đến máy chủ ủy quyền; sau khi xác thực người dùng, máy chủ này chuyển hướng về ứng dụng kèm một mã dùng một lần, và ứng dụng đổi mã đó lấy access token [@rfc6749]. Hệ thống dùng luồng này để cho phép đăng nhập bằng Google và GitHub; phần gọi hai nhà cung cấp do nhóm tự viết bằng lời gọi HTTP, không dùng thư viện OAuth.
+
+**PBKDF2.** PBKDF2 là hàm dẫn xuất khóa từ mật khẩu, nhận mật khẩu, salt, số vòng lặp, độ dài khóa đầu ra và một hàm giả ngẫu nhiên, ví dụ HMAC với một hàm băm thuộc họ SHA-2 [@rfc8018]. Hệ thống băm mật khẩu bằng PBKDF2-HMAC-SHA512 với salt ngẫu nhiên 16 byte, **1.000** vòng lặp và khóa đầu ra 64 byte, rồi lưu cặp salt và băm. RFC 8018 theo khuyến nghị NIST SP 800-132 là số vòng lặp tối thiểu 1.000 [@rfc8018]. Bảng khuyến nghị hiện hành của OWASP Password Storage Cheat Sheet cho PBKDF2-HMAC-SHA512 là 220.000 vòng lặp, cho PBKDF2-HMAC-SHA256 là 600.000 vòng lặp, và xếp Argon2id ở vị trí ưu tiên hàng đầu, còn PBKDF2 được khuyến nghị khi cần tuân thủ FIPS-140 [@owasp_password]. [MISSING: lý do nhóm chọn PBKDF2 với 1.000 vòng lặp, xem câu hỏi cuối]
+
+**SHA-256 và khóa API.** SHA-256 là một hàm băm thuộc họ SHA-2 do FIPS 180-4 quy định, tạo bản tóm tắt cố định 256 bit từ thông điệp có độ dài bất kỳ [@fips180]. Khóa API của hệ thống gồm tiền tố `flapikey-` và 24 byte ngẫu nhiên viết dạng 48 ký tự hex. Cơ sở dữ liệu chỉ lưu bản băm SHA-256 của khóa và 16 ký tự đầu để nhận diện, không lưu khóa ở dạng đọc được. Một khóa có hiệu lực tối đa 90 ngày. Bản băm cho phép đối chiếu khóa khách gửi lên mà không phải giữ khóa gốc.
+
+**HMAC.** HMAC (keyed-hash message authentication code) tạo mã xác thực thông điệp từ một hàm băm và một khóa bí mật chung, theo công thức $\mathrm{HMAC}(K, m) = H\big((K \oplus \mathrm{opad}) \,\Vert\, H((K \oplus \mathrm{ipad}) \,\Vert\, m)\big)$, trong đó $H$ là hàm băm, $K$ là khóa và $m$ là thông điệp [@rfc2104]. Bên nhận tính lại mã từ thông điệp và khóa của mình rồi so sánh với mã nhận được để kiểm tra nguồn gốc và tính toàn vẹn. Hệ thống dùng HMAC-SHA256, tức $H$ là SHA-256, để kiểm tra webhook của SePay (mục @sec:c2-sepay).
+
+Các phương án nhóm có thể đã cân nhắc, như dùng phiên (session) phía máy chủ thay cho JWT, hoặc dùng thuật toán băm mật khẩu khác, chưa được ghi nhận trong nhật ký quyết định. [MISSING: lý do nhóm chọn JWT, OAuth viết tay, khóa API lưu băm SHA-256, xem câu hỏi cuối]

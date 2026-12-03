@@ -8,7 +8,7 @@ import {
   HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { sql, poolPromise, IDbPool } from '../../core/database/database.provider';
+import { sql, poolPromise, IDbPool, IDbRequest } from '../../core/database/database.provider';
 import { readRequiredEnv } from '../../common/utils/env.util';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { SubscriptionPlanEnum } from './dto/upgrade-subscription.dto';
@@ -97,6 +97,9 @@ export function formatUtcDate(d: Date | string | null): string {
   const year = dateObj.getUTCFullYear();
   return `${day}/${month}/${year}`;
 }
+
+/** Số dư hiển thị cho quản trị viên (không bị trừ token); cũng là giá trị ghi vào TokenUsageLogs. */
+const ADMIN_TOKEN_BALANCE = 999999999;
 
 @Injectable()
 export class SubscriptionService {
@@ -559,7 +562,7 @@ export class SubscriptionService {
         plan: 'admin',
         planType: 'administrator',
         monthlyPrice: 0,
-        tokenBalance: 999999999,
+        tokenBalance: ADMIN_TOKEN_BALANCE,
         totalTokensUsed: 0,
         dailyTokensUsed: 0,
         minTokenAsk: 0,
@@ -1144,7 +1147,7 @@ export class SubscriptionService {
     if (isAdmin) {
       return {
         allowed: true,
-        balance: 999999999,
+        balance: ADMIN_TOKEN_BALANCE,
         minTokenAsk: 0,
         plan: 'admin',
       };
@@ -1172,8 +1175,18 @@ export class SubscriptionService {
   }
 
   /**
-   * Deduct tokens and log usage in TokenUsageLogs.
-   * If user's balance drops to 0 or was less than consumed tokens, flags isOutOfTokens = true.
+   * Trừ token cho một câu trả lời AI đã tạo xong và ghi TokenUsageLogs, trong cùng một giao dịch.
+   *
+   * Lượt hỏi đã qua checkTokenAllowance (số dư >= minTokenAsk), nhưng câu trả lời có thể tốn nhiều
+   * token hơn số dư còn lại. Khi đó trừ tới hết số dư (về 0) chứ không báo lỗi: câu trả lời vẫn
+   * được trả cho người dùng, kèm thông báo hết token (isOutOfTokens). Lượt hỏi kế tiếp bị
+   * checkTokenAllowance chặn cho tới khi token được reset lúc 00:00 UTC.
+   *
+   * Dòng UserSubscriptions được khóa bằng SELECT ... FOR UPDATE, nên các câu hỏi song song của cùng
+   * một người dùng trừ lần lượt và tokensBefore/tokensAfter trong log khớp số dư thật.
+   * dailyTokensUsed và totalTokensUsed cộng số token thực trừ (tokensCharged), để tokenBalance +
+   * dailyTokensUsed vẫn bằng hạn mức ngày; TokenUsageLogs.totalTokens giữ số token mô hình báo.
+   * Lỗi cơ sở dữ liệu được ném ra, không bỏ qua.
    */
   async recordTokenUsage(
     userId: number,
@@ -1182,123 +1195,115 @@ export class SubscriptionService {
       completionTokens: number;
       totalTokens: number;
       sessionId?: string;
-      model?: string;
+      model: string;
       userQuestion?: string;
       isAdmin?: boolean;
     },
   ): Promise<{
+    /** Số token mô hình báo đã dùng cho câu trả lời. */
     tokensUsed: number;
+    /** Số token thực trừ khỏi số dư (nhỏ hơn tokensUsed khi số dư không đủ). */
+    tokensCharged: number;
     tokensBefore: number;
     tokensAfter: number;
     isOutOfTokens: boolean;
     plan: string;
     minTokenAsk: number;
   }> {
-    const totalTokens = Math.max(1, data.totalTokens || (data.promptTokens + data.completionTokens) || 100);
+    const totalTokens = Number(data.totalTokens);
+    if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
+      throw new InternalServerErrorException(`Số token đã dùng không hợp lệ (${data.totalTokens}).`);
+    }
+    if (!data.model) {
+      throw new InternalServerErrorException('Thiếu tên mô hình khi ghi nhận token.');
+    }
+    const pool = await this.getPool();
 
     if (data.isAdmin) {
-      // Log for admin auditing without debiting
-      const pool = await poolPromise;
-      if (pool) {
-        try {
-          await pool
-            .request()
-            .input('userId', sql.Int, userId)
-            .input('sessionId', sql.VarChar, data.sessionId || null)
-            .input('promptTokens', sql.Int, data.promptTokens || 0)
-            .input('completionTokens', sql.Int, data.completionTokens || 0)
-            .input('totalTokens', sql.Int, totalTokens)
-            .input('tokensBefore', sql.Int, 999999999)
-            .input('tokensAfter', sql.Int, 999999999)
-            .input('model', sql.VarChar, data.model || 'Qwen/Qwen3.5-4B')
-            .input('userQuestion', sql.NVarChar, (data.userQuestion || '').substring(0, 990))
-            .query(`
-              INSERT INTO \`TokenUsageLogs\` 
-                (\`userId\`, \`sessionId\`, \`promptTokens\`, \`completionTokens\`, \`totalTokens\`, \`tokensBefore\`, \`tokensAfter\`, \`model\`, \`userQuestion\`, \`createdAt\`)
-              VALUES 
-                (@userId, @sessionId, @promptTokens, @completionTokens, @totalTokens, @tokensBefore, @tokensAfter, @model, @userQuestion, NOW())
-            `);
-        } catch { }
-      }
+      // Quản trị viên không bị trừ token; vẫn ghi log để kiểm toán.
+      await this.insertTokenUsageLog(pool.request(), userId, data, totalTokens, ADMIN_TOKEN_BALANCE, ADMIN_TOKEN_BALANCE);
       return {
         tokensUsed: totalTokens,
-        tokensBefore: 999999999,
-        tokensAfter: 999999999,
+        tokensCharged: 0,
+        tokensBefore: ADMIN_TOKEN_BALANCE,
+        tokensAfter: ADMIN_TOKEN_BALANCE,
         isOutOfTokens: false,
         plan: 'admin',
         minTokenAsk: 0,
       };
     }
 
+    // Áp dụng reset token ngày (00:00 UTC) và kết thúc chu kỳ trước khi trừ.
     const sub = await this.getUserSubscription(userId);
     const minTokenAsk = sub.minTokenAsk || 50;
 
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để ghi nhận token.');
-    }
-
-    // Atomic decrement in MySQL to eliminate race conditions under concurrent high load (1,000 req/s):
-    // Only subtract if user has enough balance (tokenBalance >= totalTokens)
-    const updateResult = await pool
-      .request()
-      .input('userId', sql.Int, userId)
-      .input('tokensUsed', sql.Int, totalTokens)
-      .query(`
-        UPDATE \`UserSubscriptions\` 
-        SET \`tokenBalance\` = GREATEST(0, \`tokenBalance\` - @tokensUsed), 
-            \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensUsed,
-            \`totalTokensUsed\` = \`totalTokensUsed\` + @tokensUsed,
-            \`updatedAt\` = NOW()
-        WHERE \`userId\` = @userId AND \`tokenBalance\` >= @tokensUsed
-      `);
-
-    const affected = updateResult.rowsAffected?.[0] || 0;
-    if (affected === 0) {
-      const currentSub = await this.getUserSubscription(userId);
-      throw AiQuotaException.quotaExceeded(
-        this.buildOutOfTokensMessage(currentSub.plan, currentSub.tokenBalance, minTokenAsk),
-        currentSub.plan,
-        currentSub.tokenBalance,
-        currentSub.totalTokensUsed,
-      );
-    }
-
-    const updatedSub = await this.getUserSubscription(userId);
-    const tokensAfter = updatedSub.tokenBalance;
-    const tokensBefore = tokensAfter + totalTokens;
-    const isOutOfTokens = tokensAfter < minTokenAsk;
-
-    try {
-      await pool
+    const charge = await pool.transaction(async (tx) => {
+      const locked = await tx
         .request()
         .input('userId', sql.Int, userId)
-        .input('sessionId', sql.VarChar, data.sessionId || null)
-        .input('promptTokens', sql.Int, data.promptTokens || 0)
-        .input('completionTokens', sql.Int, data.completionTokens || 0)
-        .input('totalTokens', sql.Int, totalTokens)
-        .input('tokensBefore', sql.Int, tokensBefore)
-        .input('tokensAfter', sql.Int, tokensAfter)
-        .input('model', sql.VarChar, data.model || 'Qwen/Qwen3.5-4B')
-        .input('userQuestion', sql.NVarChar, (data.userQuestion || '').substring(0, 990))
+        .query('SELECT `tokenBalance` FROM `UserSubscriptions` WHERE `userId` = @userId FOR UPDATE');
+      const row = locked.recordset?.[0];
+      if (!row) {
+        throw new InternalServerErrorException('Không tìm thấy gói cước của người dùng để trừ token.');
+      }
+
+      const tokensBefore = Math.max(0, Number(row.tokenBalance) || 0);
+      const tokensCharged = Math.min(tokensBefore, totalTokens);
+      const tokensAfter = tokensBefore - tokensCharged;
+
+      await tx
+        .request()
+        .input('userId', sql.Int, userId)
+        .input('tokenBalance', sql.Int, tokensAfter)
+        .input('tokensCharged', sql.Int, tokensCharged)
         .query(`
-          INSERT INTO \`TokenUsageLogs\` 
-            (\`userId\`, \`sessionId\`, \`promptTokens\`, \`completionTokens\`, \`totalTokens\`, \`tokensBefore\`, \`tokensAfter\`, \`model\`, \`userQuestion\`, \`createdAt\`)
-          VALUES 
-            (@userId, @sessionId, @promptTokens, @completionTokens, @totalTokens, @tokensBefore, @tokensAfter, @model, @userQuestion, NOW())
+          UPDATE \`UserSubscriptions\`
+          SET \`tokenBalance\` = @tokenBalance,
+              \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensCharged,
+              \`totalTokensUsed\` = \`totalTokensUsed\` + @tokensCharged,
+              \`updatedAt\` = NOW()
+          WHERE \`userId\` = @userId
         `);
-    } catch (dbErr: any) {
-      this.logger.warn(`Failed to persist token usage log: ${dbErr.message}`);
-    }
+
+      await this.insertTokenUsageLog(tx.request(), userId, data, totalTokens, tokensBefore, tokensAfter);
+      return { tokensBefore, tokensCharged, tokensAfter };
+    });
 
     return {
       tokensUsed: totalTokens,
-      tokensBefore,
-      tokensAfter,
-      isOutOfTokens,
+      tokensCharged: charge.tokensCharged,
+      tokensBefore: charge.tokensBefore,
+      tokensAfter: charge.tokensAfter,
+      isOutOfTokens: charge.tokensAfter < minTokenAsk,
       plan: sub.plan,
       minTokenAsk,
     };
+  }
+
+  private async insertTokenUsageLog(
+    request: IDbRequest,
+    userId: number,
+    data: { promptTokens: number; completionTokens: number; sessionId?: string; model: string; userQuestion?: string },
+    totalTokens: number,
+    tokensBefore: number,
+    tokensAfter: number,
+  ): Promise<void> {
+    await request
+      .input('userId', sql.Int, userId)
+      .input('sessionId', sql.VarChar, data.sessionId || null)
+      .input('promptTokens', sql.Int, data.promptTokens || 0)
+      .input('completionTokens', sql.Int, data.completionTokens || 0)
+      .input('totalTokens', sql.Int, totalTokens)
+      .input('tokensBefore', sql.Int, tokensBefore)
+      .input('tokensAfter', sql.Int, tokensAfter)
+      .input('model', sql.VarChar, data.model.substring(0, 100))
+      .input('userQuestion', sql.NVarChar, (data.userQuestion || '').substring(0, 990))
+      .query(`
+        INSERT INTO \`TokenUsageLogs\`
+          (\`userId\`, \`sessionId\`, \`promptTokens\`, \`completionTokens\`, \`totalTokens\`, \`tokensBefore\`, \`tokensAfter\`, \`model\`, \`userQuestion\`, \`createdAt\`)
+        VALUES
+          (@userId, @sessionId, @promptTokens, @completionTokens, @totalTokens, @tokensBefore, @tokensAfter, @model, @userQuestion, NOW())
+      `);
   }
 
   /**

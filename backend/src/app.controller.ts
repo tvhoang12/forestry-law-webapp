@@ -54,7 +54,7 @@ export class AppController {
       services: {
         database: {
           status: dbConnected ? 'connected' : 'disconnected',
-          type: process.env.DB_TYPE || 'mysql',
+          type: 'mysql',
         },
         redis: {
           status: redisAvailable ? 'connected' : 'disconnected',

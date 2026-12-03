@@ -57,7 +57,7 @@ export class DocumentsService implements OnModuleInit {
       .input('fileType', sql.NVarChar, dto.fileType || 'pdf')
       .input('status', sql.VarChar, 'approved')
       .query('INSERT INTO `LegalDocuments` (`title`, `description`, `fileUrl`, `fileType`, `status`, `createdAt`, `updatedAt`) VALUES (@title, @description, @fileUrl, @fileType, @status, NOW(), NOW())');
-    return { message: 'Tạo văn bản thành công', data: { id: result.recordset?.[0]?.id, ...dto, fileType: dto.fileType || 'pdf' } };
+    return { message: 'Tạo văn bản thành công', data: { id: result.insertId, ...dto, fileType: dto.fileType || 'pdf' } };
   }
 
   /**
@@ -90,7 +90,7 @@ export class DocumentsService implements OnModuleInit {
           (@title, @description, @fileUrl, @fileType, @status, @submittedBy, @submittedByName, NOW(), NOW())
       `);
 
-    const createdId = result.recordset?.[0]?.id;
+    const createdId = result.insertId;
     return {
       message: 'Đề xuất tài liệu pháp luật thành công! Tài liệu đang chờ Admin kiểm duyệt trước khi đưa vào kho lưu trữ.',
       data: {

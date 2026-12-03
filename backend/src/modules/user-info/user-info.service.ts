@@ -47,23 +47,18 @@ export class UserInfoService implements OnModuleInit {
         { name: 'citizenId', type: 'VARCHAR(50) NULL' },
         { name: 'bio', type: 'TEXT NULL' },
       ];
+      // MySQL 8.0 không có "ADD COLUMN IF NOT EXISTS" (cú pháp này chỉ MariaDB có),
+      // nên kiểm tra INFORMATION_SCHEMA trước rồi mới ALTER. Tên cột lấy từ danh sách cố định ở trên.
       for (const col of columnsToAdd) {
-        try {
-          await pool.request().query(`
-            ALTER TABLE \`Users\` ADD COLUMN IF NOT EXISTS \`${col.name}\` ${col.type};
+        const checkCol = await pool
+          .request()
+          .input('columnName', sql.VarChar, col.name)
+          .query(`
+            SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'users' AND COLUMN_NAME = @columnName
           `);
-        } catch (e: any) {
-          if (!e.message?.includes('Duplicate column')) {
-            try {
-              const checkCol = await pool.request().query(`
-                SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) = 'users' AND COLUMN_NAME = '${col.name}'
-              `);
-              if (checkCol.recordset.length === 0) {
-                await pool.request().query(`ALTER TABLE \`Users\` ADD COLUMN \`${col.name}\` ${col.type}`);
-              }
-            } catch { }
-          }
+        if (checkCol.recordset.length === 0) {
+          await pool.request().query(`ALTER TABLE \`Users\` ADD COLUMN \`${col.name}\` ${col.type}`);
         }
       }
     } catch (err: any) {

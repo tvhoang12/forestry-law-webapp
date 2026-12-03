@@ -24,73 +24,35 @@ export class ApiKeyService {
       const pool = await poolPromise;
       if (!pool) return;
 
-      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
+      await pool.request().query(`
+        CREATE TABLE IF NOT EXISTS ApiKeys (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          developerId VARCHAR(100) NOT NULL,
+          name VARCHAR(200) NOT NULL,
+          keyPrefix VARCHAR(50) NOT NULL,
+          keyHash VARCHAR(64) NOT NULL UNIQUE,
+          status VARCHAR(20) NOT NULL DEFAULT 'active',
+          expiresAt DATETIME NULL,
+          lastUsedAt DATETIME NULL,
+          createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+          revokedAt DATETIME NULL,
+          INDEX IX_ApiKeys_keyHash (keyHash),
+          INDEX IX_ApiKeys_developerId (developerId)
+        );
+      `);
 
-      if (isMySQL) {
-        await pool.request().query(`
-          CREATE TABLE IF NOT EXISTS ApiKeys (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            developerId VARCHAR(100) NOT NULL,
-            name VARCHAR(200) NOT NULL,
-            keyPrefix VARCHAR(50) NOT NULL,
-            keyHash VARCHAR(64) NOT NULL UNIQUE,
-            status VARCHAR(20) NOT NULL DEFAULT 'active',
-            expiresAt DATETIME NULL,
-            lastUsedAt DATETIME NULL,
-            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-            revokedAt DATETIME NULL,
-            INDEX IX_ApiKeys_keyHash (keyHash),
-            INDEX IX_ApiKeys_developerId (developerId)
-          );
-        `);
-
-        await pool.request().query(`
-          CREATE TABLE IF NOT EXISTS ApiKeyLogs (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            keyId INT NOT NULL,
-            endpoint VARCHAR(255) NOT NULL,
-            ipAddress VARCHAR(50) NULL,
-            userAgent VARCHAR(255) NULL,
-            statusCode INT NOT NULL,
-            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-            INDEX IX_ApiKeyLogs_keyId (keyId)
-          );
-        `);
-      } else {
-        await pool.request().query(`
-          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeys' AND xtype='U')
-          BEGIN
-            CREATE TABLE ApiKeys (
-              id INT IDENTITY(1,1) PRIMARY KEY,
-              developerId NVARCHAR(100) NOT NULL,
-              name NVARCHAR(200) NOT NULL,
-              keyPrefix NVARCHAR(50) NOT NULL,
-              keyHash NVARCHAR(64) NOT NULL UNIQUE,
-              status NVARCHAR(20) NOT NULL DEFAULT 'active',
-              expiresAt DATETIME NULL,
-              lastUsedAt DATETIME NULL,
-              createdAt DATETIME DEFAULT GETDATE(),
-              revokedAt DATETIME NULL
-            );
-            CREATE INDEX IX_ApiKeys_keyHash ON ApiKeys(keyHash);
-            CREATE INDEX IX_ApiKeys_developerId ON ApiKeys(developerId);
-          END;
-
-          IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ApiKeyLogs' AND xtype='U')
-          BEGIN
-            CREATE TABLE ApiKeyLogs (
-              id INT IDENTITY(1,1) PRIMARY KEY,
-              keyId INT NOT NULL,
-              endpoint NVARCHAR(255) NOT NULL,
-              ipAddress NVARCHAR(50) NULL,
-              userAgent NVARCHAR(255) NULL,
-              statusCode INT NOT NULL,
-              timestamp DATETIME DEFAULT GETDATE()
-            );
-            CREATE INDEX IX_ApiKeyLogs_keyId ON ApiKeyLogs(keyId);
-          END;
-        `);
-      }
+      await pool.request().query(`
+        CREATE TABLE IF NOT EXISTS ApiKeyLogs (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          keyId INT NOT NULL,
+          endpoint VARCHAR(255) NOT NULL,
+          ipAddress VARCHAR(50) NULL,
+          userAgent VARCHAR(255) NULL,
+          statusCode INT NOT NULL,
+          timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+          INDEX IX_ApiKeyLogs_keyId (keyId)
+        );
+      `);
       this.tablesInitialized = true;
     } catch (error: any) {
       console.error('Failed to create ApiKeys tables:', error.message);
@@ -153,11 +115,14 @@ export class ApiKeyService {
 
       const result = await request.query(`
         INSERT INTO ApiKeys (developerId, name, keyPrefix, keyHash, status, expiresAt, createdAt)
-        OUTPUT INSERTED.id, INSERTED.developerId, INSERTED.name, INSERTED.keyPrefix, INSERTED.keyHash, INSERTED.status, INSERTED.expiresAt, INSERTED.createdAt
-        VALUES (@developerId, @name, @keyPrefix, @keyHash, @status, @expiresAt, GETDATE())
+        VALUES (@developerId, @name, @keyPrefix, @keyHash, @status, @expiresAt, NOW())
       `);
 
-      const created: ApiKeyRecord = result.recordset[0];
+      const createdRes = await pool
+        .request()
+        .input('id', sql.Int, result.insertId)
+        .query('SELECT * FROM ApiKeys WHERE id = @id');
+      const created: ApiKeyRecord = createdRes.recordset[0];
       this.inMemoryCache.set(keyHash, created);
 
       const { keyHash: _, ...recordWithoutHash } = created;
@@ -215,15 +180,10 @@ export class ApiKeyService {
         const pool = await poolPromise;
         if (pool) {
           await this.ensureTablesExist();
-          const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
-          const queryStr = isMySQL
-            ? 'SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1'
-            : 'SELECT TOP 1 * FROM ApiKeys WHERE keyHash = @keyHash';
-
           const result = await pool
             .request()
             .input('keyHash', sql.NVarChar, keyHash)
-            .query(queryStr);
+            .query('SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1');
 
           if (result.recordset.length > 0) {
             record = result.recordset[0] as ApiKeyRecord;
@@ -321,15 +281,18 @@ export class ApiKeyService {
         .query(`
           UPDATE ApiKeys
           SET status = 'revoked', revokedAt = @revokedAt
-          OUTPUT INSERTED.*
           WHERE id = @id
         `);
 
-      if (result.recordset.length === 0) {
+      if (result.rowsAffected[0] === 0) {
         throw new NotFoundException(`API Key with ID ${id} not found.`);
       }
 
-      const updated: ApiKeyRecord = result.recordset[0];
+      const updatedRes = await pool
+        .request()
+        .input('id', sql.Int, id)
+        .query('SELECT * FROM ApiKeys WHERE id = @id');
+      const updated: ApiKeyRecord = updatedRes.recordset[0];
       this.inMemoryCache.set(updated.keyHash, updated);
       return updated;
     } catch (error: any) {
@@ -434,7 +397,7 @@ export class ApiKeyService {
         .input('statusCode', sql.Int, statusCode)
         .query(`
           INSERT INTO ApiKeyLogs (keyId, endpoint, ipAddress, userAgent, statusCode, timestamp)
-          VALUES (@keyId, @endpoint, @ipAddress, @userAgent, @statusCode, GETDATE())
+          VALUES (@keyId, @endpoint, @ipAddress, @userAgent, @statusCode, NOW())
         `);
     } catch (err: any) {
       // ignore logging errors to prevent affecting user requests
@@ -450,16 +413,12 @@ export class ApiKeyService {
 
     try {
       const request = pool.request();
-      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
-      let query = isMySQL ? 'SELECT * FROM ApiKeyLogs' : 'SELECT TOP 100 * FROM ApiKeyLogs';
+      let query = 'SELECT * FROM ApiKeyLogs';
       if (keyId) {
         request.input('keyId', sql.Int, keyId);
         query += ' WHERE keyId = @keyId';
       }
-      query += ' ORDER BY timestamp DESC';
-      if (isMySQL) {
-        query += ' LIMIT 100';
-      }
+      query += ' ORDER BY timestamp DESC LIMIT 100';
 
       const result = await request.query(query);
       return result.recordset;

@@ -362,9 +362,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     if (!pool) return;
 
     try {
-      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
-      if (!isMySQL) return;
-
       // Ensure table exists
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`LegalChunks\` (
@@ -383,7 +380,10 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      const countRes = await pool.request().query('SELECT COUNT(*) AS total FROM `LegalChunks` WHERE docId = "luatlamnghiep_2026"');
+      const countRes = await pool
+        .request()
+        .input('docId', sql.VarChar, 'luatlamnghiep_2026')
+        .query('SELECT COUNT(*) AS total FROM `LegalChunks` WHERE docId = @docId');
       const count = countRes.recordset[0]?.total || 0;
 
       if (count > 0) {
@@ -427,9 +427,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     const pool = await poolPromise;
     if (!pool) return;
     try {
-      const isMySQL = (process.env.DB_TYPE || 'mysql').toLowerCase() === 'mysql';
-      if (!isMySQL) return;
-
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`ChatSessions\` (
           \`id\` VARCHAR(36) NOT NULL PRIMARY KEY,

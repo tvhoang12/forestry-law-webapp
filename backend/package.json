@@ -32,7 +32,6 @@
     "express": "^5.0.1",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mssql": "^12.5.5",
     "mysql2": "^3.23.3",
     "neo4j-driver": "^6.2.0",
     "reflect-metadata": "^0.2.2",

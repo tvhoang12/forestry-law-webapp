@@ -1,5 +1,7 @@
 import * as net from 'net';
 import * as tls from 'tls';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { readRequiredEnv } from '../../common/utils/env.util';
 
 export interface SendMailOptions {
   to: string;
@@ -20,6 +22,34 @@ export interface SubscriptionMailOptions {
   minTokenAsk: number;
   canProposeContent: boolean;
   orderCode: string;
+}
+
+interface SmtpConfig {
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  from: string;
+}
+
+/**
+ * Đọc cấu hình SMTP. Thiếu biến nào thì báo lỗi nêu tên biến đó; không có chế độ "in ra console
+ * thay cho gửi mail". SMTP_PORT mặc định 465 (SMTPS), SMTP_FROM mặc định là SMTP_USER.
+ */
+function readSmtpConfig(feature: string): SmtpConfig {
+  const env = readRequiredEnv(['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const, feature);
+  const portText = process.env.SMTP_PORT?.trim() || '465';
+  const port = Number(portText);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new ServiceUnavailableException(`${feature} chưa được cấu hình đúng: SMTP_PORT không hợp lệ.`);
+  }
+  return {
+    host: env.SMTP_HOST,
+    port,
+    user: env.SMTP_USER,
+    pass: env.SMTP_PASS,
+    from: process.env.SMTP_FROM?.trim() || env.SMTP_USER,
+  };
 }
 
 export class MailService {
@@ -134,6 +164,7 @@ export class MailService {
     to: string,
     subject: string,
     html: string,
+    text: string,
   ): Promise<void> {
     return new Promise((resolve, reject) => {
       const isSecure = port === 465;
@@ -183,7 +214,7 @@ export class MailService {
               `Content-Type: text/plain; charset=UTF-8`,
               `Content-Transfer-Encoding: base64`,
               ``,
-              Buffer.from(`Mã xác thực của bạn là: ${subject}`).toString('base64'),
+              Buffer.from(text).toString('base64'),
               ``,
               `--${boundary}`,
               `Content-Type: text/html; charset=UTF-8`,
@@ -237,41 +268,20 @@ export class MailService {
   }
 
   /**
-   * Main sendVerificationCode method
+   * Gửi email chứa mã xác thực. Thiếu cấu hình SMTP hoặc gửi thất bại thì ném lỗi 503 để luồng
+   * gọi (đăng ký, quên mật khẩu, đổi email) báo lỗi cho người dùng. Mã xác thực không được ghi ra log.
    */
-  async sendVerificationCode(options: SendMailOptions): Promise<{ sent: boolean; viaSmtp: boolean; error?: string }> {
+  async sendVerificationCode(options: SendMailOptions): Promise<void> {
+    const smtp = readSmtpConfig('Gửi email xác thực');
     const html = this.buildHtmlTemplate(options);
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '465', 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || user || 'noreply@forestrylaw.app';
-
-    const typeLabel =
-      options.type === 'register'
-        ? 'ĐĂNG KÝ TÀI KHOẢN'
-        : options.type === 'change-email'
-        ? `THAY ĐỔI EMAIL (Sang: ${options.newEmail || 'Email mới'})`
-        : 'KHÔI PHỤC MẬT KHẨU';
-
-    // 1. Always log visibly in server console for development and auditing
-    console.log(
-      `Sent verify code to email: ${options.to}; verify code: [${options.code}]; time: 10 min; request type: [${options.type}]`,
-    );
-
-    // 2. If SMTP is configured, attempt real email delivery
-    if (host && user && pass) {
-      try {
-        await this.sendSmtp(host, port, user, pass, from, options.to, options.subject, html);
-        console.log(`[MailService] Email sent successfully via SMTP (${host}:${port}) to ${options.to}`);
-        return { sent: true, viaSmtp: true };
-      } catch (err: any) {
-        console.warn(`[MailService] SMTP delivery failed (${err.message}). Falling back to console OTP log.`);
-        return { sent: true, viaSmtp: false, error: err.message };
-      }
+    const text = `Mã xác thực của bạn là: ${options.code} (hiệu lực 10 phút).`;
+    try {
+      await this.sendSmtp(smtp.host, smtp.port, smtp.user, smtp.pass, smtp.from, options.to, options.subject, html, text);
+    } catch (err: any) {
+      console.error(`[MailService] Gửi email xác thực (${options.type}) tới ${options.to} thất bại: ${err.message}`);
+      throw new ServiceUnavailableException('Không gửi được email chứa mã xác thực. Vui lòng thử lại sau.');
     }
-
-    return { sent: true, viaSmtp: false };
+    console.log(`[MailService] Đã gửi email xác thực (${options.type}) tới ${options.to}.`);
   }
 
   /**
@@ -383,35 +393,14 @@ export class MailService {
   }
 
   /**
-   * Send Subscription Confirmation Email
+   * Gửi email xác nhận đăng ký gói cước. Thiếu cấu hình SMTP hoặc gửi thất bại thì ném lỗi; bên gọi
+   * (SubscriptionService) gửi không chờ và ghi cảnh báo khi lỗi, đơn hàng vẫn giữ trạng thái đã kích hoạt.
    */
-  async sendSubscriptionEmail(options: SubscriptionMailOptions): Promise<{ sent: boolean; viaSmtp: boolean; error?: string }> {
+  async sendSubscriptionEmail(options: SubscriptionMailOptions): Promise<void> {
+    const smtp = readSmtpConfig('Gửi email xác nhận gói cước');
     const html = this.buildSubscriptionHtmlTemplate(options);
     const subject = `[Cổng Pháp Luật Lâm Nghiệp] Xác nhận đăng ký thành công gói cước AI ${options.planName}`;
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '465', 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const from = process.env.SMTP_FROM || user || 'noreply@forestrylaw.app';
-
-    console.log('\n' + '═'.repeat(76));
-    console.log(` 📧 [EMAIL SERVICE] THÔNG BÁO ĐĂNG KÝ GÓI CƯỚC AI TỚI: ${options.to}`);
-    console.log(` 📦 GÓI CƯỚC:        [ ${options.planName} (${options.planCode.toUpperCase()}) ]`);
-    console.log(` 💎 TOKEN CẤP:       +${options.tokensGranted.toLocaleString('vi-VN')} Tokens`);
-    console.log(` 🛡️  MÃ ĐƠN HÀNG:     ${options.orderCode}`);
-    console.log('═'.repeat(76) + '\n');
-
-    if (host && user && pass) {
-      try {
-        await this.sendSmtp(host, port, user, pass, from, options.to, subject, html);
-        console.log(`[MailService] Subscription email sent successfully via SMTP to ${options.to}`);
-        return { sent: true, viaSmtp: true };
-      } catch (err: any) {
-        console.warn(`[MailService] SMTP subscription delivery failed (${err.message}).`);
-        return { sent: true, viaSmtp: false, error: err.message };
-      }
-    }
-
-    return { sent: true, viaSmtp: false };
+    await this.sendSmtp(smtp.host, smtp.port, smtp.user, smtp.pass, smtp.from, options.to, subject, html, subject);
+    console.log(`[MailService] Đã gửi email xác nhận gói ${options.planCode} (đơn ${options.orderCode}) tới ${options.to}.`);
   }
 }

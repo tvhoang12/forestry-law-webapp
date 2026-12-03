@@ -82,18 +82,20 @@ export class UserInfoController {
   @ApiOperation({ summary: 'Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới' })
   @ApiResponse({ status: 200, description: 'Đổi email thành công' })
   @ApiResponse({ status: 400, description: 'Mã xác thực không chính xác hoặc đã hết hạn' })
+  @ApiResponse({ status: 429, description: 'Nhập sai mã quá 10 lần: mã bị hủy (code OTP_ATTEMPTS_EXCEEDED)' })
   verifyChangeEmail(@Req() req: AuthenticatedRequest, @Body() dto: VerifyChangeEmailDto) {
-    const userId = req.user?.id || null;
-    return this.userInfoService.verifyChangeEmail(userId, dto);
+    return this.userInfoService.verifyChangeEmail(req.user!.id, dto);
   }
 
   @Post('change-email/resend')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Gửi lại mã xác thực đổi email về email cũ' })
+  @ApiOperation({ summary: 'Gửi lại mã xác thực đổi email về email cũ (cho yêu cầu đổi email đang chờ)' })
   @ApiResponse({ status: 200, description: 'Đã gửi lại mã xác thực' })
-  resendChangeEmailCode(@Req() req: AuthenticatedRequest, @Body() body: { newEmail: string }) {
-    return this.userInfoService.resendChangeEmailCode(req.user!.id, body.newEmail);
+  @ApiResponse({ status: 400, description: 'Không có yêu cầu đổi email nào đang chờ' })
+  @ApiResponse({ status: 429, description: 'Gửi lại quá sớm (cách nhau tối thiểu 60 giây)' })
+  resendChangeEmailCode(@Req() req: AuthenticatedRequest) {
+    return this.userInfoService.resendChangeEmailCode(req.user!.id);
   }
 
   @Post('change-password')

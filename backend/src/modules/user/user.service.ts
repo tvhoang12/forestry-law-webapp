@@ -1,5 +1,4 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
-import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { sql, poolPromise, jwtSecret, IDbPool } from '../../core/database/database.provider';
 import { MailService } from '../../core/mail/mail.service';
@@ -12,41 +11,45 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendCodeDto } from './dto/resend-code.dto';
 import { generateDefaultAvatarSvg } from '../../common/utils/avatar-generator.util';
+import { hashPassword, verifyPassword } from '../../common/security/password-hash.util';
+import { verificationCodes, devCodeForResponse } from '../../common/security/verification-code.store';
 
 /** Các cột của bảng Users được phép trả về client. Không bao giờ chứa `password`. */
 const PUBLIC_USER_COLUMNS =
   'id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, authProvider, createdAt, updatedAt';
 
-interface OtpEntry {
-  code: string;
-  expiresAt: number;
-  data?: any;
-  verified?: boolean;
+/** Dữ liệu đăng ký chờ xác minh email. Chỉ giữ băm mật khẩu, không giữ mật khẩu gốc. */
+interface PendingRegistration {
+  username: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber: string;
+  passwordHash: string;
 }
 
+/** Sau khi nhập đúng mã quên mật khẩu, người dùng có 15 phút để đặt mật khẩu mới. */
+const RESET_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Mã xác minh (đăng ký, quên mật khẩu) dùng kho chung verificationCodes: tối đa 10 lần nhập sai mỗi
+ * lượt, quá thì mã bị hủy và trả 429 OTP_ATTEMPTS_EXCEEDED. Mật khẩu băm bằng password-hash.util.
+ */
 @Injectable()
 export class UserService {
-  // Resilient memory cache for OTP codes with 10-minute validity
-  private otpStore = new Map<string, OtpEntry>();
 
-  private hashPassword(password: string): string {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    return `${salt}:${hash}`;
-  }
-
-  private verifyPassword(password: string, storedPassword: string): boolean {
-    if (!storedPassword || !storedPassword.includes(':')) {
-      return false;
+  /** Gửi mail chứa mã vừa phát; gửi lỗi thì hủy mã đó rồi ném lại lỗi. */
+  private async sendCodeOrDiscard(
+    purpose: 'register' | 'forgot',
+    email: string,
+    mail: Parameters<MailService['sendVerificationCode']>[0],
+  ): Promise<void> {
+    try {
+      await MailService.getInstance().sendVerificationCode(mail);
+    } catch (err) {
+      verificationCodes.consume(purpose, email);
+      throw err;
     }
-    const [salt, originalHash] = storedPassword.split(':');
-    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    return hash === originalHash;
-  }
-
-  private generateOtp(): string {
-    // 6-digit numeric OTP code
-    return String(Math.floor(100000 + Math.random() * 900000));
   }
 
   /**
@@ -140,15 +143,18 @@ export class UserService {
       }
     }
 
-    const code = this.generateOtp();
-    const key = `reg:${cleanEmail}`;
-    this.otpStore.set(key, {
-      code,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      data: { ...dto, email: cleanEmail, username: cleanUsername },
-    });
+    const pending: PendingRegistration = {
+      username: cleanUsername,
+      email: cleanEmail,
+      firstName,
+      lastName,
+      phoneNumber,
+      passwordHash: await hashPassword(password),
+    };
+    const code = verificationCodes.issue('register', cleanEmail, pending);
 
-    await MailService.getInstance().sendVerificationCode({
+    // Gửi không được thì hủy mã vừa phát (người dùng chưa nhận được) và trả lỗi gửi mail.
+    await this.sendCodeOrDiscard('register', cleanEmail, {
       to: cleanEmail,
       subject: 'Mã xác thực đăng ký tài khoản - Cổng Pháp Luật Lâm Nghiệp',
       code,
@@ -159,7 +165,7 @@ export class UserService {
     return {
       message: 'Mã xác thực đã được gửi tới email của bạn. Vui lòng kiểm tra hộp thư.',
       email: cleanEmail,
-      devCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+      devCode: devCodeForResponse(code),
     };
   }
 
@@ -169,26 +175,10 @@ export class UserService {
   async verifyRegisterCode(dto: VerifyCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const cleanCode = dto.code.trim();
-    const key = `reg:${cleanEmail}`;
-    const entry = this.otpStore.get(key);
 
-    if (!entry) {
-      throw new BadRequestException('Mã xác thực không tồn tại hoặc đã hết hạn. Vui lòng yêu cầu gửi lại.');
-    }
-
-    if (Date.now() > entry.expiresAt) {
-      this.otpStore.delete(key);
-      throw new BadRequestException('Mã xác thực đã hết hạn. Vui lòng yêu cầu gửi mã mới.');
-    }
-
-    if (entry.code !== cleanCode) {
-      throw new BadRequestException('Mã xác thực không chính xác. Vui lòng kiểm tra lại email.');
-    }
-
-    const regData: RegisterUserDto = entry.data;
-    if (!regData) {
-      throw new BadRequestException('Dữ liệu đăng ký không hợp lệ.');
-    }
+    // Sai thì tăng bộ đếm (quá 10 lần: hủy mã, 429). Đúng thì mã chỉ dùng được một lần.
+    const regData = verificationCodes.verify<PendingRegistration>('register', cleanEmail, cleanCode);
+    verificationCodes.consume('register', cleanEmail);
 
     // Execute standard registration logic into DB
     const pool = await poolPromise;
@@ -204,11 +194,10 @@ export class UserService {
       .query('SELECT username, email FROM Users WHERE username = @username OR email = @email');
 
     if (dupCheck.recordset.length > 0) {
-      this.otpStore.delete(key);
       throw new BadRequestException('Tài khoản với tên đăng nhập hoặc email này đã tồn tại.');
     }
 
-    const hashedPassword = this.hashPassword(regData.password);
+    const hashedPassword = regData.passwordHash;
     const customerRole = 'customer';
 
     const result = await pool
@@ -224,9 +213,6 @@ export class UserService {
         INSERT INTO Users (username, password, email, role, firstName, lastName, phoneNumber, createdAt, updatedAt)
         VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, NOW(), NOW())
       `);
-
-    // Clear OTP entry once successfully verified
-    this.otpStore.delete(key);
 
     const newUser = await this.fetchPublicUser(pool, result.insertId);
     if (newUser?.id) {
@@ -271,17 +257,9 @@ export class UserService {
     }
 
     const user = check.recordset[0];
-    const code = this.generateOtp();
-    const key = `forgot:${cleanEmail}`;
+    const code = verificationCodes.issue('forgot', cleanEmail, { userId: Number(user.id) });
 
-    this.otpStore.set(key, {
-      code,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      data: { userId: user.id, email: cleanEmail },
-      verified: false,
-    });
-
-    await MailService.getInstance().sendVerificationCode({
+    await this.sendCodeOrDiscard('forgot', cleanEmail, {
       to: cleanEmail,
       subject: 'Mã xác nhận khôi phục mật khẩu - Cổng Pháp Luật Lâm Nghiệp',
       code,
@@ -292,7 +270,7 @@ export class UserService {
     return {
       message: 'Mã xác thực khôi phục mật khẩu đã được gửi đến email của bạn.',
       email: cleanEmail,
-      devCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+      devCode: devCodeForResponse(code),
     };
   }
 
@@ -302,26 +280,10 @@ export class UserService {
   async verifyForgotCode(dto: VerifyCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const cleanCode = dto.code.trim();
-    const key = `forgot:${cleanEmail}`;
-    const entry = this.otpStore.get(key);
 
-    if (!entry) {
-      throw new BadRequestException('Mã xác thực không tồn tại hoặc đã hết hạn. Vui lòng yêu cầu lại.');
-    }
-
-    if (Date.now() > entry.expiresAt) {
-      this.otpStore.delete(key);
-      throw new BadRequestException('Mã xác thực đã hết hiệu lực (quá 10 phút). Vui lòng yêu cầu mã mới.');
-    }
-
-    if (entry.code !== cleanCode) {
-      throw new BadRequestException('Mã xác thực không chính xác.');
-    }
-
-    // Mark as verified for next reset-password step (extend validity 15 mins)
-    entry.verified = true;
-    entry.expiresAt = Date.now() + 15 * 60 * 1000;
-    this.otpStore.set(key, entry);
+    // Sai thì tăng bộ đếm (quá 10 lần: hủy mã, 429). Đúng thì mở 15 phút cho bước đặt mật khẩu mới.
+    verificationCodes.verify('forgot', cleanEmail, cleanCode);
+    verificationCodes.markVerified('forgot', cleanEmail, RESET_PASSWORD_WINDOW_MS);
 
     return {
       message: 'Mã xác thực hợp lệ. Bạn có thể tiến hành thiết lập mật khẩu mới.',
@@ -348,40 +310,32 @@ export class UserService {
 
     this.validatePasswordStrength(password);
 
-    const key = `forgot:${cleanEmail}`;
-    const entry = this.otpStore.get(key);
-
-    if (!entry || !entry.verified || entry.code !== cleanCode) {
-      throw new BadRequestException('Yêu cầu đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
-    }
-
-    if (Date.now() > entry.expiresAt) {
-      this.otpStore.delete(key);
-      throw new BadRequestException('Phiên đặt lại mật khẩu đã hết hạn. Vui lòng thực hiện lại từ đầu.');
-    }
+    // Cần lượt quên mật khẩu đã xác minh mã và đúng mã đó; mã dùng một lần.
+    const { userId } = verificationCodes.verify<{ userId: number }>('forgot', cleanEmail, cleanCode, {
+      requireVerified: true,
+    });
+    verificationCodes.consume('forgot', cleanEmail);
 
     const pool = await poolPromise;
     if (!pool) {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
-    const hashedPassword = this.hashPassword(password);
+    const hashedPassword = await hashPassword(password);
     const updateResult = await pool
       .request()
+      .input('id', sql.Int, userId)
       .input('email', sql.NVarChar, cleanEmail)
       .input('password', sql.NVarChar, hashedPassword)
       .query(`
         UPDATE Users
         SET password = @password, updatedAt = NOW()
-        WHERE email = @email
+        WHERE id = @id AND email = @email
       `);
 
     if (updateResult.rowsAffected[0] === 0) {
-      throw new BadRequestException('Không thể cập nhật mật khẩu. Tài khoản không tồn tại.');
+      throw new BadRequestException('Không thể cập nhật mật khẩu. Tài khoản không tồn tại hoặc email đã thay đổi.');
     }
-
-    // Clean up OTP state
-    this.otpStore.delete(key);
 
     return {
       message: 'Mật khẩu đã được đặt lại thành công. Bạn có thể đăng nhập bằng mật khẩu mới.',
@@ -390,46 +344,32 @@ export class UserService {
   }
 
   /**
-   * Gửi lại mã xác thực cho đăng ký hoặc quên mật khẩu
+   * Gửi lại mã xác thực trong lượt đăng ký hoặc quên mật khẩu đang chờ.
+   * Mã mới thay mã cũ nhưng bộ đếm số lần nhập sai được giữ nguyên; lượt đã bị hủy (sai quá
+   * 10 lần) thì không gửi lại được, người dùng phải bắt đầu lại. Mã đổi email gửi lại qua
+   * POST /api/user-info/change-email/resend (cần đăng nhập).
    */
   async resendCode(dto: ResendCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const type = dto.type;
-    const key =
-      type === 'register'
-        ? `reg:${cleanEmail}`
-        : type === 'change-email'
-          ? `change-email:${cleanEmail}`
-          : `forgot:${cleanEmail}`;
-    const existing = this.otpStore.get(key);
-
-    const code = this.generateOtp();
-    this.otpStore.set(key, {
-      code,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      data: existing?.data,
-      verified: false,
-    });
+    const { code } = verificationCodes.reissue(type, cleanEmail);
 
     const subject =
       type === 'register'
         ? 'Mã xác thực đăng ký tài khoản (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
-        : type === 'change-email'
-          ? 'Mã xác thực thay đổi email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
-          : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
+        : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
 
     await MailService.getInstance().sendVerificationCode({
       to: cleanEmail,
       subject,
       code,
       type,
-      newEmail: dto.newEmail,
     });
 
     return {
       message: 'Mã xác thực mới đã được gửi lại vào email của bạn.',
       email: cleanEmail,
-      devCode: process.env.NODE_ENV !== 'production' ? code : undefined,
+      devCode: devCodeForResponse(code),
     };
   }
 
@@ -489,7 +429,7 @@ export class UserService {
       }
     }
 
-    const hashedPassword = this.hashPassword(password);
+    const hashedPassword = await hashPassword(password);
     const customerRole = 'customer';
 
     const result = await pool
@@ -572,9 +512,17 @@ export class UserService {
       );
     }
 
-    const isMatch = this.verifyPassword(password, user.password);
-    if (!isMatch) {
+    const passwordCheck = await verifyPassword(password, user.password);
+    if (!passwordCheck.valid) {
       throw new BadRequestException('Mật khẩu không chính xác.');
+    }
+    // Băm lại mật khẩu đang lưu theo định dạng cũ (1.000 vòng) sang số vòng hiện hành.
+    if (passwordCheck.needsRehash) {
+      await pool
+        .request()
+        .input('id', sql.Int, user.id)
+        .input('password', sql.NVarChar, await hashPassword(password))
+        .query('UPDATE Users SET password = @password WHERE id = @id');
     }
 
     const token = this.generateUserToken(user);
@@ -795,7 +743,7 @@ export class UserService {
       throw new BadRequestException('Tên đăng nhập đã tồn tại.');
     }
 
-    const hashedPassword = this.hashPassword(password);
+    const hashedPassword = await hashPassword(password);
     const result = await pool
       .request()
       .input('username', sql.NVarChar, username)
@@ -856,7 +804,7 @@ export class UserService {
     const finalFirstName = firstName !== undefined ? firstName : current.firstName;
     const finalLastName = lastName !== undefined ? lastName : current.lastName;
     const finalPhoneNumber = phoneNumber !== undefined ? phoneNumber : current.phoneNumber;
-    const finalPassword = password ? this.hashPassword(password) : current.password;
+    const finalPassword = password ? await hashPassword(password) : current.password;
 
     await pool
       .request()

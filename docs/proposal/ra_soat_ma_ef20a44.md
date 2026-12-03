@@ -164,24 +164,109 @@
 
 Mức độ: **N** = nghiêm trọng, **T** = trung bình, **N/A** = chỉ ảnh hưởng nội dung báo cáo.
 
-| # | Mức | Lỗi | Vị trí |
-|---|---|---|---|
-| B1 | N | Module đặt lịch tư vấn không được import, nên `/api/appointments` không tồn tại, trong khi trang `/appointments` vẫn gọi tới | `backend/src/app.module.ts:20-32`; `frontend/src/features/appointments/api/appointmentsApi.js:11` |
-| B2 | N | Các endpoint quản lý khóa API không có guard: ai cũng tạo được khóa cho `developerId` bất kỳ. `developerId` dạng số được hiểu là user id, và user 1 được coi là admin. | `api-key.controller.ts:16-79`; `user-auth.guard.ts:33-36`; `optional-user-auth.guard.ts:25` |
-| B3 | N | Nâng gói trả phí không cần thanh toán: `POST /subscription/upgrade` với `paymentMethod: 'direct_activation'`. Ngoài ra `POST /payment/simulate` mở cho mọi người dùng đăng nhập. | `subscription.service.ts:727-876` (dòng 826); `payment.controller.ts:69-82` |
-| B4 | N | Lớp dịch SQL Server sang MySQL biến `DELETE FROM Users OUTPUT ... WHERE id=@id` thành `DELETE FROM Users`. `UPDATE ... OUTPUT` nhiều dòng thì gây lỗi cú pháp. Response của `INSERT ... OUTPUT` có trả cả băm mật khẩu. | `core/database/database.provider.ts:63-115`; `user.service.ts:846-874` |
-| B5 | N | Secret webhook dự phòng trong mã trùng với giá trị trong `backend/.env.example`. Có giá trị merchant và ngân hàng viết cứng. | `payment.service.ts:25-27,102` |
-| B6 | T | Cài mới bằng Docker chỉ chạy `init.sql`, nên thiếu cột của migration 2 (`tokenBalance`, `status`...) | `docker-compose.yml:29`; `database/migrations/` |
-| B7 | T | OAuth dùng `state` cố định và không kiểm tra, có nguy cơ CSRF. JWT được trả qua query string. | `oauth.service.ts:34,117,241-245` |
-| B8 | T | PBKDF2 chỉ 1.000 vòng, so sánh băm bằng `===`. Mã xác minh sinh bằng `Math.random`, không giới hạn số lần thử. | `user.service.ts:28-45` |
-| B9 | T | Khi trừ token thất bại, người dùng nhận 429 sau khi AI đã trả lời, và câu trả lời bị bỏ | `subscription.service.ts:1202-1213` |
-| B10 | T | Webhook không đối chiếu số tiền đã trả với đơn. Hai lệnh UPDATE không nằm trong một transaction. | `subscription.service.ts:968-1026` |
-| B11 | T | `npm test` chạy trên bản build cũ trong `backend/dist`, phải `npm run build` trước. Ca 3.2 chỉ kiểm tra `COUNT >= 0`, nên không bao giờ thất bại. | `backend/package.json`; `security-concurrency.spec.js` |
-| B12 | T | `docker-compose.yml` gắn `ai-engine/data/processed/all_documents_5w1h.json` vào backend, nhưng file này không có trong cây thư mục | `docker-compose.yml:295` |
-| B13 | N/A | Định danh `Dieu` trong Neo4j trùng giữa các văn bản. File kho 624 đoạn không có ghi chú sửa đổi. | Script nạp Neo4j; `data_RAG_new.zip` |
-| B14 | N/A | Gói trả phí yêu cầu `top_k` 8 hoặc 10, nhưng truy hồi giới hạn còn 5, nên hai gói nhận cùng số đoạn | `rag_service.py:202`; `multi_agent_graph.py:246` |
-| B15 | N/A | Không có ngưỡng độ tương đồng, nên câu "không tìm thấy" chỉ xuất hiện khi kho rỗng. Câu hỏi ngoài phạm vi phụ thuộc hoàn toàn vào lời nhắc. | `rag_service.py:14` |
-| B16 | N/A | Câu hỏi chỉ được nhúng 2000 ký tự đầu của `embedding_text`. Giới hạn token đầu vào của mô hình embedding: [MISSING: xác nhận từ model card]. | `json_to_milvus.py:111` |
+Nhóm ghi ý kiến vào dòng **Nhóm comment** dưới mỗi lỗi, ví dụ: sửa / không sửa / sửa một phần, ai sửa, commit sửa, hoặc lý do giữ nguyên.
+
+### Mức N: nghiêm trọng
+
+#### B1. Module đặt lịch tư vấn không được mount
+
+- **Lỗi:** Module đặt lịch tư vấn không được import, nên `/api/appointments` không tồn tại, trong khi trang `/appointments` vẫn gọi tới.
+- **Vị trí:** `backend/src/app.module.ts:20-32`; `frontend/src/features/appointments/api/appointmentsApi.js:11`
+- **Nhóm comment:** 
+
+#### B2. Endpoint quản lý khóa API không có guard
+
+- **Lỗi:** Các endpoint quản lý khóa API không có guard: ai cũng tạo được khóa cho `developerId` bất kỳ. `developerId` dạng số được hiểu là user id, và user 1 được coi là admin.
+- **Vị trí:** `api-key.controller.ts:16-79`; `user-auth.guard.ts:33-36`; `optional-user-auth.guard.ts:25`
+- **Nhóm comment:** 
+
+#### B3. Nâng gói trả phí không cần thanh toán
+
+- **Lỗi:** `POST /subscription/upgrade` với `paymentMethod: 'direct_activation'` nâng gói mà không thanh toán. Ngoài ra `POST /payment/simulate` mở cho mọi người dùng đăng nhập.
+- **Vị trí:** `subscription.service.ts:727-876` (dòng 826); `payment.controller.ts:69-82`
+- **Nhóm comment:** 
+
+#### B4. Lớp dịch SQL Server sang MySQL sinh câu lệnh sai
+
+- **Lỗi:** Lớp dịch biến `DELETE FROM Users OUTPUT ... WHERE id=@id` thành `DELETE FROM Users`. `UPDATE ... OUTPUT` nhiều dòng thì gây lỗi cú pháp. Response của `INSERT ... OUTPUT` có trả cả băm mật khẩu.
+- **Vị trí:** `core/database/database.provider.ts:63-115`; `user.service.ts:846-874`
+- **Nhóm comment:** 
+
+#### B5. Secret webhook viết cứng trong mã
+
+- **Lỗi:** Secret webhook dự phòng trong mã trùng với giá trị trong `backend/.env.example`. Có giá trị merchant và ngân hàng viết cứng.
+- **Vị trí:** `payment.service.ts:25-27,102`
+- **Nhóm comment:** 
+
+### Mức T: trung bình
+
+#### B6. Cài mới bằng Docker thiếu cột của migration
+
+- **Lỗi:** Cài mới bằng Docker chỉ chạy `init.sql`, nên thiếu cột của migration 2 (`tokenBalance`, `status`...).
+- **Vị trí:** `docker-compose.yml:29`; `database/migrations/`
+- **Nhóm comment:** 
+
+#### B7. OAuth dùng `state` cố định
+
+- **Lỗi:** OAuth dùng `state` cố định và không kiểm tra, có nguy cơ CSRF. JWT được trả qua query string.
+- **Vị trí:** `oauth.service.ts:34,117,241-245`
+- **Nhóm comment:** 
+
+#### B8. Băm mật khẩu và mã xác minh yếu
+
+- **Lỗi:** PBKDF2 chỉ 1.000 vòng, so sánh băm bằng `===`. Mã xác minh sinh bằng `Math.random`, không giới hạn số lần thử.
+- **Vị trí:** `user.service.ts:28-45`
+- **Nhóm comment:** 
+
+#### B9. Trừ token sau khi AI đã trả lời
+
+- **Lỗi:** Khi trừ token thất bại, người dùng nhận 429 sau khi AI đã trả lời, và câu trả lời bị bỏ.
+- **Vị trí:** `subscription.service.ts:1202-1213`
+- **Nhóm comment:** 
+
+#### B10. Webhook không đối chiếu số tiền
+
+- **Lỗi:** Webhook không đối chiếu số tiền đã trả với đơn. Hai lệnh UPDATE không nằm trong một transaction.
+- **Vị trí:** `subscription.service.ts:968-1026`
+- **Nhóm comment:** 
+
+#### B11. `npm test` chạy trên bản build cũ
+
+- **Lỗi:** `npm test` chạy trên bản build cũ trong `backend/dist`, phải `npm run build` trước. Ca 3.2 chỉ kiểm tra `COUNT >= 0`, nên không bao giờ thất bại.
+- **Vị trí:** `backend/package.json`; `security-concurrency.spec.js`
+- **Nhóm comment:** 
+
+#### B12. Docker gắn file dữ liệu không tồn tại
+
+- **Lỗi:** `docker-compose.yml` gắn `ai-engine/data/processed/all_documents_5w1h.json` vào backend, nhưng file này không có trong cây thư mục.
+- **Vị trí:** `docker-compose.yml:295`
+- **Nhóm comment:** 
+
+### Mức N/A: chỉ ảnh hưởng nội dung báo cáo
+
+#### B13. Định danh Điều trong Neo4j trùng giữa các văn bản
+
+- **Lỗi:** Định danh `Dieu` trong Neo4j trùng giữa các văn bản. File kho 624 đoạn không có ghi chú sửa đổi.
+- **Vị trí:** Script nạp Neo4j; `data_RAG_new.zip`
+- **Nhóm comment:** 
+
+#### B14. `top_k` của gói trả phí bị giới hạn còn 5
+
+- **Lỗi:** Gói trả phí yêu cầu `top_k` 8 hoặc 10, nhưng truy hồi giới hạn còn 5, nên hai gói nhận cùng số đoạn.
+- **Vị trí:** `rag_service.py:202`; `multi_agent_graph.py:246`
+- **Nhóm comment:** 
+
+#### B15. Không có ngưỡng độ tương đồng
+
+- **Lỗi:** Không có ngưỡng độ tương đồng, nên câu "không tìm thấy" chỉ xuất hiện khi kho rỗng. Câu hỏi ngoài phạm vi phụ thuộc hoàn toàn vào lời nhắc.
+- **Vị trí:** `rag_service.py:14`
+- **Nhóm comment:** 
+
+#### B16. Câu hỏi bị cắt khi nhúng
+
+- **Lỗi:** Câu hỏi chỉ được nhúng 2000 ký tự đầu của `embedding_text`. Giới hạn token đầu vào của mô hình embedding: [MISSING: xác nhận từ model card].
+- **Vị trí:** `json_to_milvus.py:111`
+- **Nhóm comment:** 
 
 ## 4. Tài liệu lệch với mã (không dùng tài liệu làm nguồn khi chưa đối chiếu)
 

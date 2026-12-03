@@ -3,25 +3,15 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(
   "",
 );
 
-function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-}
-
 async function request(path, options = {}) {
   const token = localStorage.getItem("token");
-  const user = getStoredUser();
   const apiKey = import.meta.env.VITE_CHATBOT_API_KEY;
   const headers = new Headers(options.headers || {});
   if (options.body && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
-  if (!headers.has("Authorization") && token && token !== "mock_jwt_token_123" && !token.startsWith("demo-"))
+  if (!headers.has("Authorization") && token)
     headers.set("Authorization", `Bearer ${token}`);
-  if (user?.id) headers.set("x-user-id", String(user.id));
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), options.timeout || 3500);
@@ -81,7 +71,7 @@ const api = {
   getRoot: async (path, options = {}) => {
     const headers = new Headers(options.headers || {});
     const token = localStorage.getItem("token");
-    if (!headers.has("Authorization") && token && token !== "mock_jwt_token_123" && !token.startsWith("demo-")) {
+    if (!headers.has("Authorization") && token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
     const response = await fetch(path, {

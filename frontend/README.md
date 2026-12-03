@@ -94,5 +94,5 @@ Cấu hình các tham số sau trong file `.env`:
 ### C. Quản lý Token & Xác Thực trong Code
 Tất cả các API gửi đi đều thông qua file [`api.js`](file:///c:/Users/hh950/Documents/Nodejs/forrestry_law_webapp/frontend/src/services/api.js):
 - Khi đăng nhập thành công, token JWT sẽ được lưu trữ tại `localStorage`.
-- Mỗi khi gửi request, `api.js` sẽ tự động đính kèm header `Authorization: Bearer <token>` và `x-user-id` (nếu có người dùng đăng nhập) để Backend xác thực.
+- Mỗi khi gửi request, `api.js` sẽ tự động đính kèm header `Authorization: Bearer <token>` (nếu có người dùng đăng nhập) để Backend xác thực.
 - Nếu Backend trả về mã lỗi `401 Unauthorized` (Token hết hạn), hệ thống sẽ tự động đăng xuất người dùng bằng cách xóa token khỏi `localStorage`.

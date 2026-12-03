@@ -13,21 +13,13 @@ type ChatRequest = RequestWithApiKey & { user?: { id: number; role?: string; isA
 @ApiTags('Chatbot')
 @ApiHeader({
   name: 'X-API-Key',
-  description: 'Developer Chatbot API Key starting with prefix "flapikey-" (Use backdoor test key for testing)',
+  description: 'Khóa API của developer, tiền tố "flapikey-". Khóa do quản trị viên tạo cho developerId có trong bảng Developers.',
   required: false,
-  example: 'flapikey-test-backdoor-dev-key-1234567890',
 })
 @ApiHeader({
   name: 'Authorization',
-  description: 'Bearer authentication with prefix "Bearer flapikey-" or JWT token',
+  description: 'Bearer authentication: "Bearer <JWT>" hoặc "Bearer flapikey-..."',
   required: false,
-  example: 'Bearer flapikey-test-backdoor-dev-key-1234567890',
-})
-@ApiHeader({
-  name: 'x-user-id',
-  description: 'Website User ID for web testing',
-  required: false,
-  example: '1',
 })
 @Controller('chatbot')
 export class ChatbotController {
@@ -113,7 +105,7 @@ export class ChatbotController {
   @ApiOperation({
     summary: 'Send message to Forestry Law Chatbot AI (Multi-Agent & Tiered Memory)',
     description:
-      'Protected endpoint supporting website users and the backdoor developer API key for testing.',
+      'Cần đăng nhập bằng JWT của người dùng web hoặc khóa API của developer.',
   })
   @ApiBody({
     type: SendMessageDto,

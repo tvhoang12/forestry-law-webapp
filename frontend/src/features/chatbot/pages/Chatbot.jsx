@@ -275,7 +275,7 @@ export default function Chatbot() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token || token.startsWith("demo-")) return;
+    if (!token) return;
     let alive = true;
     getChatSessions()
       .then((response) => {
@@ -324,7 +324,7 @@ export default function Chatbot() {
   const createChat = async () => {
     const token = localStorage.getItem("token");
     let chat = makeChat();
-    if (token && !token.startsWith("demo-")) {
+    if (token) {
       try {
         const response = await createChatSession({ title: chat.title });
         const session = response?.data || response?.session || response;
@@ -408,7 +408,7 @@ export default function Chatbot() {
         messages: [{ role: "user", text }],
       };
       const token = localStorage.getItem("token");
-      if (token && !token.startsWith("demo-")) {
+      if (token) {
         try {
           const response = await createChatSession({ title: text.slice(0, 60) });
           const session = response?.data || response?.session || response;

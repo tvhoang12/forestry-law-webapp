@@ -1,4 +1,12 @@
-import { Injectable, InternalServerErrorException, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  BadRequestException,
+  NotFoundException,
+  Logger,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { sql, poolPromise } from '../../core/database/database.provider';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { SubscriptionPlanEnum } from './dto/upgrade-subscription.dto';
@@ -723,15 +731,34 @@ export class SubscriptionService {
    * - Cho phép nâng cấp lên gói cao hơn: ưu đãi gói cũ vẫn được bảo lưu đến hết chu kỳ, ưu đãi gói mới tính từ thời điểm đăng ký.
    * - Hạn chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ bất kể thời gian đăng ký.
    * - Nếu giá = 0: kích hoạt trực tiếp không cần thanh toán.
+   * - Nếu giá > 0: chỉ quản trị viên được kích hoạt trực tiếp (đơn ghi 'admin_activation', số tiền 0
+   *   để doanh thu khớp tiền thật). Mọi người dùng khác phải thanh toán qua POST /api/payment/checkout;
+   *   gói chỉ được kích hoạt khi webhook SePay xác nhận đơn đã trả tiền (completePaidOrder).
    */
   async upgradeSubscription(
     userId: number,
     planCode: string,
+    isAdmin = false,
   ): Promise<{ message: string; subscription: UserSubscriptionRecord; order: any }> {
     const plan = await this.getPlanByCode(planCode);
     if (!plan) {
       throw new BadRequestException(`Gói cước '${planCode}' không tồn tại. Vui lòng chọn một trong các gói: plus, pro, max.`);
     }
+
+    const isPaidPlan = Number(plan.price) > 0;
+    if (isPaidPlan && !isAdmin) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.PAYMENT_REQUIRED,
+          error: 'Payment Required',
+          code: 'PAYMENT_REQUIRED',
+          message: `Gói ${plan.name} là gói trả phí. Vui lòng thanh toán qua cổng SePay (POST /api/payment/checkout); gói được kích hoạt sau khi giao dịch được xác nhận.`,
+        },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    }
+    const paymentMethod = isPaidPlan ? 'admin_activation' : 'free_activation';
+    const recordedAmount = isPaidPlan ? 0 : Number(plan.price);
 
     const pool = await poolPromise;
     if (!pool) {
@@ -810,9 +837,13 @@ export class SubscriptionService {
         `);
 
       // 6. Record purchase order log in SubscriptionOrders table
-      const orderNotes = isUpgrade
+      const baseNotes = isUpgrade
         ? `Nâng cấp từ gói ${currentSub.plan.toUpperCase()} lên gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`
         : `Đăng ký gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`;
+      const orderNotes =
+        paymentMethod === 'admin_activation'
+          ? `${baseNotes} - Quản trị viên kích hoạt, không qua thanh toán (giá gói ${Number(plan.price).toLocaleString('vi-VN')} VND không tính vào doanh thu)`
+          : baseNotes;
 
       await pool
         .request()
@@ -820,10 +851,10 @@ export class SubscriptionService {
         .input('userId', sql.Int, userId)
         .input('planCode', sql.VarChar, plan.code)
         .input('planName', sql.NVarChar, plan.name)
-        .input('amount', sql.Decimal(12, 2), plan.price)
+        .input('amount', sql.Decimal(12, 2), recordedAmount)
         .input('tokensGranted', sql.Int, plan.tokenQuota)
         .input('paymentStatus', sql.VarChar, 'completed')
-        .input('paymentMethod', sql.VarChar, plan.price <= 0 ? 'free_activation' : 'direct_activation')
+        .input('paymentMethod', sql.VarChar, paymentMethod)
         .input('userEmail', sql.VarChar, userEmail)
         .input('notes', sql.NVarChar, orderNotes)
         .query(`
@@ -844,7 +875,7 @@ export class SubscriptionService {
             userName,
             planName: plan.name,
             planCode: plan.code,
-            price: plan.price,
+            price: recordedAmount,
             tokensGranted: plan.tokenQuota,
             minTokenAsk: plan.minTokenAsk,
             canProposeContent: canPropose,
@@ -863,7 +894,7 @@ export class SubscriptionService {
           plan: plan.name,
           planCode: plan.code,
           tokensGranted: plan.tokenQuota,
-          amount: plan.price,
+          amount: recordedAmount,
           status: 'completed',
           date: new Date(),
         },

@@ -262,15 +262,5 @@ export class PaymentService {
       planFeatures: plan?.features || [],
     };
   }
-
-  /**
-   * Mô phỏng thanh toán thành công (Sandbox/Test Mode)
-   */
-  async simulatePaymentSuccess(orderCode: string) {
-    return this.subscriptionService.completePaidOrder(orderCode, {
-      transactionId: `SIMULATED_${Date.now()}`,
-      notes: 'Mô phỏng thanh toán Sandbox thành công qua giao diện người dùng',
-    });
-  }
 }
 

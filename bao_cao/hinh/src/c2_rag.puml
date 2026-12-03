@@ -1,0 +1,19 @@
+@startuml c2_rag
+!include style.puml
+' Luong RAG tong quat, phong theo Lewis va cong su (2020), Hinh 1. Chua phai luong cu the cua he thong (xem chuong 3).
+top to bottom direction
+
+rectangle "Câu hỏi x" as Q
+rectangle "Bộ truy hồi" as R
+database "Kho văn bản\n(đã lập chỉ mục)" as KB
+rectangle "Các đoạn văn bản liên quan z" as Z
+rectangle "Bộ sinh (mô hình ngôn ngữ)" as G
+rectangle "Câu trả lời y" as A
+
+Q --> R : (1) mã hóa câu hỏi
+KB --> R : (2) tìm lân cận gần nhất
+R --> Z : (3) top-k
+Z --> G : (4) ngữ cảnh
+Q --> G : (4) câu hỏi
+G --> A : (5) sinh
+@enduml

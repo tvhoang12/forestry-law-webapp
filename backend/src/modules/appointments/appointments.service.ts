@@ -69,13 +69,17 @@ export class AppointmentsService {
       .input('description', sql.NVarChar, finalDescription)
       .query(`
         INSERT INTO Appointments (userId, clientName, clientEmail, clientPhone, lawyerId, appointmentDate, description, status, createdAt, updatedAt)
-        OUTPUT INSERTED.*
-        VALUES (@userId, @clientName, @clientEmail, @clientPhone, @lawyerId, @appointmentDate, @description, 'Pending', GETDATE(), GETDATE())
+        VALUES (@userId, @clientName, @clientEmail, @clientPhone, @lawyerId, @appointmentDate, @description, 'Pending', NOW(), NOW())
       `);
+
+    const created = await pool
+      .request()
+      .input('id', sql.Int, result.insertId)
+      .query('SELECT * FROM Appointments WHERE id = @id');
 
     return {
       message: 'Appointment created in DB successfully (toy)',
-      data: result.recordset[0],
+      data: created.recordset[0],
     };
   }
 
@@ -106,7 +110,7 @@ export class AppointmentsService {
     const finalDescription = description !== undefined ? description : current.description;
     const finalStatus = status !== undefined ? status : current.status;
 
-    const result = await pool
+    await pool
       .request()
       .input('id', sql.Int, id)
       .input('clientName', sql.NVarChar, finalClientName)
@@ -125,14 +129,18 @@ export class AppointmentsService {
             appointmentDate = @appointmentDate, 
             description = @description, 
             status = @status, 
-            updatedAt = GETDATE()
-        OUTPUT INSERTED.*
+            updatedAt = NOW()
         WHERE id = @id
       `);
 
+    const updated = await pool
+      .request()
+      .input('id', sql.Int, id)
+      .query('SELECT * FROM Appointments WHERE id = @id');
+
     return {
       message: `Appointment ${id} updated in DB (toy)`,
-      data: result.recordset[0],
+      data: updated.recordset[0],
     };
   }
 
@@ -145,9 +153,9 @@ export class AppointmentsService {
     const result = await pool
       .request()
       .input('id', sql.Int, id)
-      .query('DELETE FROM Appointments OUTPUT DELETED.id WHERE id = @id');
+      .query('DELETE FROM Appointments WHERE id = @id LIMIT 1');
 
-    if (result.recordset.length === 0) {
+    if (result.rowsAffected[0] === 0) {
       throw new NotFoundException('Appointment not found');
     }
 

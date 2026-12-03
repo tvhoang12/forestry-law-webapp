@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
-import { sql, poolPromise, jwtSecret } from '../../core/database/database.provider';
+import { sql, poolPromise, jwtSecret, IDbPool } from '../../core/database/database.provider';
 import { MailService } from '../../core/mail/mail.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -12,6 +12,10 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendCodeDto } from './dto/resend-code.dto';
 import { generateDefaultAvatarSvg } from '../../common/utils/avatar-generator.util';
+
+/** Các cột của bảng Users được phép trả về client. Không bao giờ chứa `password`. */
+const PUBLIC_USER_COLUMNS =
+  'id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, authProvider, createdAt, updatedAt';
 
 interface OtpEntry {
   code: string;
@@ -43,6 +47,21 @@ export class UserService {
   private generateOtp(): string {
     // 6-digit numeric OTP code
     return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  /**
+   * Đọc lại một người dùng theo id, chỉ lấy các cột được phép trả cho client (không có `password`).
+   */
+  private async fetchPublicUser(pool: IDbPool, id: number) {
+    const result = await pool
+      .request()
+      .input('id', sql.Int, id)
+      .query(`
+        SELECT ${PUBLIC_USER_COLUMNS}
+        FROM Users
+        WHERE id = @id
+      `);
+    return result.recordset[0] || null;
   }
 
   private validatePasswordStrength(password: string) {
@@ -194,14 +213,13 @@ export class UserService {
       .input('phoneNumber', sql.NVarChar, regData.phoneNumber)
       .query(`
         INSERT INTO Users (username, password, email, role, firstName, lastName, phoneNumber, createdAt, updatedAt)
-        OUTPUT INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.role, INSERTED.firstName, INSERTED.lastName, INSERTED.phoneNumber, INSERTED.createdAt
-        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, GETDATE(), GETDATE())
+        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, NOW(), NOW())
       `);
 
     // Clear OTP entry once successfully verified
     this.otpStore.delete(key);
 
-    const newUser = result.recordset[0];
+    const newUser = await this.fetchPublicUser(pool, result.insertId);
     if (newUser?.id) {
       const defaultAvatar = generateDefaultAvatarSvg(
         newUser.id,
@@ -344,8 +362,8 @@ export class UserService {
       .input('email', sql.NVarChar, cleanEmail)
       .input('password', sql.NVarChar, hashedPassword)
       .query(`
-        UPDATE Users 
-        SET password = @password, updatedAt = GETDATE() 
+        UPDATE Users
+        SET password = @password, updatedAt = NOW()
         WHERE email = @email
       `);
 
@@ -476,11 +494,10 @@ export class UserService {
       .input('phoneNumber', sql.NVarChar, phoneNumber)
       .query(`
         INSERT INTO Users (username, password, email, role, firstName, lastName, phoneNumber, createdAt, updatedAt)
-        OUTPUT INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.role, INSERTED.firstName, INSERTED.lastName, INSERTED.phoneNumber, INSERTED.createdAt
-        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, GETDATE(), GETDATE())
+        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, NOW(), NOW())
       `);
 
-    const createdUser = result.recordset[0];
+    const createdUser = await this.fetchPublicUser(pool, result.insertId);
     if (createdUser?.id) {
       const defaultAvatar = generateDefaultAvatarSvg(
         createdUser.id,
@@ -603,7 +620,7 @@ export class UserService {
       .request()
       .input('provider', sql.NVarChar, provider)
       .input('providerId', sql.NVarChar, String(providerId))
-      .query('SELECT * FROM Users WHERE authProvider = @provider AND providerId = @providerId');
+      .query(`SELECT ${PUBLIC_USER_COLUMNS} FROM Users WHERE authProvider = @provider AND providerId = @providerId`);
 
     if (existingProviderUser.recordset.length > 0) {
       const user = existingProviderUser.recordset[0];
@@ -623,7 +640,7 @@ export class UserService {
       const existingEmailUser = await pool
         .request()
         .input('email', sql.NVarChar, email)
-        .query('SELECT * FROM Users WHERE email = @email');
+        .query(`SELECT ${PUBLIC_USER_COLUMNS} FROM Users WHERE email = @email`);
 
       if (existingEmailUser.recordset.length > 0) {
         const user = existingEmailUser.recordset[0];
@@ -680,11 +697,10 @@ export class UserService {
       .input('avatarUrl', sql.NVarChar, avatarUrl || '')
       .query(`
         INSERT INTO Users (username, password, email, authProvider, providerId, role, firstName, lastName, phoneNumber, avatarUrl, createdAt, updatedAt)
-        OUTPUT INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.role, INSERTED.firstName, INSERTED.lastName, INSERTED.phoneNumber, INSERTED.avatarUrl, INSERTED.authProvider, INSERTED.createdAt
         VALUES (@username, NULL, @email, @provider, @providerId, @role, @firstName, @lastName, NULL, @avatarUrl, NOW(), NOW())
       `);
 
-    const newUser = insertResult.recordset[0];
+    const newUser = await this.fetchPublicUser(pool, insertResult.insertId);
     if (newUser?.id && !newUser.avatarUrl) {
       const defaultAvatar = generateDefaultAvatarSvg(
         newUser.id,
@@ -782,11 +798,10 @@ export class UserService {
       .input('phoneNumber', sql.NVarChar, phoneNumber || null)
       .query(`
         INSERT INTO Users (username, password, email, role, firstName, lastName, phoneNumber, createdAt, updatedAt)
-        OUTPUT INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.role, INSERTED.firstName, INSERTED.lastName, INSERTED.phoneNumber, INSERTED.createdAt
-        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, GETDATE(), GETDATE())
+        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, NOW(), NOW())
       `);
 
-    const createdUser = result.recordset[0];
+    const createdUser = await this.fetchPublicUser(pool, result.insertId);
     if (createdUser?.id) {
       const defaultAvatar = generateDefaultAvatarSvg(
         createdUser.id,
@@ -834,7 +849,7 @@ export class UserService {
     const finalPhoneNumber = phoneNumber !== undefined ? phoneNumber : current.phoneNumber;
     const finalPassword = password ? this.hashPassword(password) : current.password;
 
-    const result = await pool
+    await pool
       .request()
       .input('id', sql.Int, id)
       .input('email', sql.NVarChar, finalEmail)
@@ -844,21 +859,20 @@ export class UserService {
       .input('phoneNumber', sql.NVarChar, finalPhoneNumber)
       .input('password', sql.NVarChar, finalPassword)
       .query(`
-        UPDATE Users 
+        UPDATE Users
         SET email = @email,
             role = @role,
             firstName = @firstName,
             lastName = @lastName,
             phoneNumber = @phoneNumber,
             password = @password,
-            updatedAt = GETDATE()
-        OUTPUT INSERTED.id, INSERTED.username, INSERTED.email, INSERTED.role, INSERTED.firstName, INSERTED.lastName, INSERTED.phoneNumber, INSERTED.updatedAt
+            updatedAt = NOW()
         WHERE id = @id
       `);
 
     return {
       message: 'Cập nhật thông tin người dùng thành công.',
-      user: result.recordset[0],
+      user: await this.fetchPublicUser(pool, id),
     };
   }
 
@@ -868,12 +882,17 @@ export class UserService {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
+    if (id === Number(process.env.ADMIN_USER_ID)) {
+      throw new BadRequestException('Không thể xóa tài khoản quản trị viên.');
+    }
+
+    // Chỉ xóa đúng một dòng theo id; rowsAffected cho biết có dòng nào bị xóa hay không.
     const result = await pool
       .request()
       .input('id', sql.Int, id)
-      .query('DELETE FROM Users OUTPUT DELETED.id WHERE id = @id');
+      .query('DELETE FROM Users WHERE id = @id LIMIT 1');
 
-    if (result.recordset.length === 0) {
+    if (result.rowsAffected[0] === 0) {
       throw new NotFoundException('Không tìm thấy người dùng.');
     }
 

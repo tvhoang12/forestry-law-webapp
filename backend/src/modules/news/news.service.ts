@@ -231,7 +231,7 @@ export class NewsService implements OnModuleInit {
           (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, @status, @submittedBy, @submittedByName, NOW(), NOW())
       `);
 
-    const createdId = result.recordset?.[0]?.id;
+    const createdId = result.insertId;
     return {
       message: 'Đề xuất bài viết thành công! Bài viết của bạn đã được chuyển đến Ban biên tập và đang chờ Admin xét duyệt.',
       data: {
@@ -351,7 +351,7 @@ export class NewsService implements OnModuleInit {
         'INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `media`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, NOW(), NOW())',
       );
 
-    const createdId = result.recordset?.[0]?.id;
+    const createdId = result.insertId;
     return {
       message: 'Tạo bài viết tin tức thành công',
       data: {

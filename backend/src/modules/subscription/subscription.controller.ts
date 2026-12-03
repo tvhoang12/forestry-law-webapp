@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { SubscriptionService } from './subscription.service';
 import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
@@ -95,7 +95,9 @@ export class SubscriptionController {
   @ApiOperation({ summary: 'Toàn bộ log mua gói cước trong hệ thống (Dành cho Admin)' })
   async getAllOrders() {
     const pool = await poolPromise;
-    if (!pool) return { orders: [] };
+    if (!pool) {
+      throw new ServiceUnavailableException('Không kết nối được cơ sở dữ liệu MySQL. Vui lòng thử lại sau.');
+    }
     const res = await pool.request().query(`
       SELECT o.*, u.username, u.email as userAccountEmail
       FROM \`SubscriptionOrders\` o

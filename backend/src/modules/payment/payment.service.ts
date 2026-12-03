@@ -1,38 +1,98 @@
 import {
   Injectable,
   Logger,
+  OnModuleInit,
   BadRequestException,
   UnauthorizedException,
   InternalServerErrorException,
   NotFoundException,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { SePayPgClient } from 'sepay-pg-node';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { isAdminUser } from '../../common/utils/admin.util';
+import { readRequiredEnv, stripTrailingSlash } from '../../common/utils/env.util';
+
+/** Biến môi trường bắt buộc để tạo phiên thanh toán. Không có giá trị mặc định nào trong mã. */
+const SEPAY_CHECKOUT_ENV = [
+  'SEPAY_ENV',
+  'SEPAY_MERCHANT_ID',
+  'SEPAY_SECRET_KEY',
+  'SEPAY_BANK_NAME',
+  'SEPAY_BANK_ACCOUNT',
+  'SEPAY_ACCOUNT_NAME',
+  'FRONTEND_URL',
+] as const;
+
+/** Biến môi trường bắt buộc để xác thực webhook SePay. */
+const SEPAY_WEBHOOK_ENV = ['SEPAY_WEBHOOK_SECRET'] as const;
 
 @Injectable()
-export class PaymentService {
+export class PaymentService implements OnModuleInit {
   private readonly logger = new Logger(PaymentService.name);
 
   constructor(private readonly subscriptionService: SubscriptionService) { }
 
   /**
-   * Lấy cấu hình SePay từ biến môi trường
+   * Báo ngay khi khởi động nếu thiếu cấu hình SePay. Máy chủ vẫn chạy các tính năng khác,
+   * còn mọi request thanh toán/webhook trả lỗi nêu tên biến thiếu cho tới khi bổ sung.
    */
-  private getSepayConfig() {
-    const env = (process.env.SEPAY_ENV || 'sandbox') as 'sandbox' | 'production';
-    const merchantId = process.env.SEPAY_MERCHANT_ID || 'SP_TEST_MERCHANT_ID';
-    const secretKey = process.env.SEPAY_SECRET_KEY || 'SP_TEST_MERCHANT_SECRET_KEY';
-    const webhookSecret = process.env.SEPAY_WEBHOOK_SECRET || 'whsec_LbPXjyPQ8XJdu0lMSTkw7spRviYx9PAY';
+  onModuleInit() {
+    for (const check of [() => this.getCheckoutConfig(), () => this.getWebhookSecret()]) {
+      try {
+        check();
+      } catch (err: any) {
+        this.logger.error(err.message);
+      }
+    }
+  }
 
+  /**
+   * Cấu hình tạo phiên thanh toán SePay. Thiếu biến nào thì ném lỗi nêu tên biến đó.
+   */
+  private getCheckoutConfig() {
+    const values = readRequiredEnv(SEPAY_CHECKOUT_ENV, 'Cổng thanh toán SePay');
+    const env = values.SEPAY_ENV;
+    if (env !== 'sandbox' && env !== 'production') {
+      throw new ServiceUnavailableException(`SEPAY_ENV phải là 'sandbox' hoặc 'production' (đang là '${env}').`);
+    }
     return {
-      env,
-      merchantId,
-      secretKey,
-      webhookSecret,
+      env: env as 'sandbox' | 'production',
+      merchantId: values.SEPAY_MERCHANT_ID,
+      secretKey: values.SEPAY_SECRET_KEY,
+      bankName: values.SEPAY_BANK_NAME,
+      bankAccount: values.SEPAY_BANK_ACCOUNT,
+      accountName: values.SEPAY_ACCOUNT_NAME,
+      frontendUrl: stripTrailingSlash(values.FRONTEND_URL),
     };
+  }
+
+  /**
+   * Secret xác thực webhook SePay. Thiếu thì ném lỗi, không dùng secret viết cứng.
+   */
+  private getWebhookSecret(): string {
+    return readRequiredEnv(SEPAY_WEBHOOK_ENV, 'Webhook SePay').SEPAY_WEBHOOK_SECRET;
+  }
+
+  /**
+   * Origin dùng cho success/error/cancel URL sau khi thanh toán.
+   * Mặc định là FRONTEND_URL. Client chỉ được chọn origin khác khi origin đó trùng FRONTEND_URL
+   * hoặc một mục trong CORS_ORIGINS; ngoài danh sách thì báo lỗi.
+   */
+  private resolveRedirectOrigin(frontendUrl: string, clientOrigin?: string): string {
+    if (!clientOrigin) return frontendUrl;
+    const requested = stripTrailingSlash(clientOrigin.trim());
+    const allowed = new Set(
+      [frontendUrl, ...(process.env.CORS_ORIGINS ?? '').split(',')]
+        .map((origin) => stripTrailingSlash(origin.trim()))
+        .filter(Boolean),
+    );
+    if (!allowed.has(requested)) {
+      throw new BadRequestException(`clientOrigin '${requested}' không nằm trong FRONTEND_URL hoặc CORS_ORIGINS.`);
+    }
+    return requested;
   }
 
   /**
@@ -55,7 +115,9 @@ export class PaymentService {
       };
     }
 
-    const { env, merchantId, secretKey } = this.getSepayConfig();
+    // Đọc cấu hình trước khi tạo đơn, để thiếu cấu hình thì không sinh đơn pending mồ côi.
+    const { env, merchantId, secretKey, bankName, bankAccount, accountName, frontendUrl } = this.getCheckoutConfig();
+    const baseUrl = this.resolveRedirectOrigin(frontendUrl, clientOrigin);
 
     // 1. Tạo đơn hàng pending trong database
     const { orderCode } = await this.subscriptionService.createPendingOrder(
@@ -64,15 +126,10 @@ export class PaymentService {
       'sepay_bank_transfer',
     );
 
-    // 2. Xác định URL chuyển hướng sau thanh toán
-    const baseUrl =
-      clientOrigin ||
-      process.env.FRONTEND_URL ||
-      'https://forestrylaw.app';
-
-    const successUrl = `${baseUrl.replace(/\/$/, '')}/payment/result?orderCode=${orderCode}&status=success`;
-    const errorUrl = `${baseUrl.replace(/\/$/, '')}/payment/result?orderCode=${orderCode}&status=error`;
-    const cancelUrl = `${baseUrl.replace(/\/$/, '')}/payment/result?orderCode=${orderCode}&status=cancel`;
+    // 2. URL chuyển hướng sau thanh toán
+    const successUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=success`;
+    const errorUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=error`;
+    const cancelUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=cancel`;
 
     try {
       // 3. Khởi tạo SePay PG Client
@@ -99,9 +156,6 @@ export class PaymentService {
 
       this.logger.log(`Tạo checkout SePay thành công cho đơn ${orderCode} (UserId: ${userId}, Plan: ${plan.code})`);
 
-      const bankName = process.env.SEPAY_BANK_NAME || 'BIDV';
-      const bankAccount = process.env.SEPAY_BANK_ACCOUNT || 'SBSEPAY8GFFSS4YDNGC';
-      const accountName = process.env.SEPAY_ACCOUNT_NAME || 'CONG TY LUAT LAM NGHIEP';
       const amountRounded = Math.round(Number(plan.price));
       const qrCodeUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankAccount)}&bank=${encodeURIComponent(bankName)}&amount=${amountRounded}&des=${encodeURIComponent(orderCode)}`;
 
@@ -136,7 +190,7 @@ export class PaymentService {
     signatureHeader?: string,
     timestampHeader?: string | number,
   ) {
-    const { webhookSecret } = this.getSepayConfig();
+    const webhookSecret = this.getWebhookSecret();
 
     if (!signatureHeader || !timestampHeader) {
       this.logger.warn('Webhook SePay bị từ chối: Thiếu X-SePay-Signature hoặc X-SePay-Timestamp');
@@ -174,7 +228,8 @@ export class PaymentService {
       signatureBuffer.length !== expectedBuffer.length ||
       !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
     ) {
-      this.logger.warn(`Chữ ký SePay không hợp lệ. Nhận: ${signatureHeader}, Kỳ vọng: ${expectedSignature}`);
+      // Không ghi chữ ký mong đợi vào log: ai đọc được log có thể dùng lại nó trong cửa sổ 300 giây.
+      this.logger.warn('Webhook SePay bị từ chối: chữ ký HMAC không hợp lệ.');
       throw new UnauthorizedException('Invalid HMAC-SHA256 signature');
     }
 
@@ -191,20 +246,10 @@ export class PaymentService {
     // 6. Trích xuất mã đơn hàng
     // SePay PG IPN format: payload.order.order_invoice_number
     // SePay Bank Push format: payload.code
-    let orderCode =
+    const orderCode =
       payload.order?.order_invoice_number ||
       payload.order_invoice_number ||
       payload.code;
-
-    // Dự phòng: Bóc tách mã đơn hàng từ payload.content nếu SePay gửi nguyên văn nội dung chuyển khoản
-    if (!orderCode && payload.content) {
-      const prefix = (process.env.SEPAY_ORDER_PREFIX || 'HGHGI').trim();
-      const regex = new RegExp(`${prefix}\\w+`, 'i');
-      const match = regex.exec(payload.content);
-      if (match) {
-        orderCode = match[0].toUpperCase();
-      }
-    }
 
     if (!orderCode) {
       this.logger.warn('Webhook payload không tìm thấy order_invoice_number');

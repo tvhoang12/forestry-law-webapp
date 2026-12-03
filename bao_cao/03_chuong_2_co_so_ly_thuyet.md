@@ -80,3 +80,18 @@ Các tham số sinh được tóm tắt trong @tbl:c2-llm-cfg. Mọi lời gọi
 : Tham số gọi mô hình ngôn ngữ trong dịch vụ AI {#tbl:c2-llm-cfg}
 
 Các phương án đã được ghi nhận là: dùng API Gemini, mà hệ thống đã dùng ở giai đoạn đầu và hiện không còn dùng; chạy mô hình dạng GGUF ngay trong tiến trình của dịch vụ AI bằng llama.cpp, phần mã này vẫn còn nhưng bị vô hiệu vì thư viện không được cài; và chạy Qwen trên máy chủ riêng như hiện nay. [MISSING: lý do nhóm chọn Qwen 4B thay cho Gemini hoặc mô hình khác, và lý do chọn nhiệt độ 0,2 cùng giới hạn token, xem câu hỏi cuối]
+
+## 2.5. Điều phối đa tác tử với LangGraph {#sec:c2-langgraph}
+
+LangGraph là thư viện Python mô tả một quy trình xử lý nhiều bước dưới dạng đồ thị có trạng thái. Theo tài liệu của thư viện, đồ thị gồm bốn thành phần [@langgraph_graph_api]:
+
+- trạng thái (state), là dữ liệu dùng chung mà các bước cùng đọc và cập nhật;
+- nút (node), là một hàm thực hiện một bước và trả về phần cập nhật cho trạng thái;
+- cạnh (edge), cho biết bước nào chạy tiếp theo; cạnh cố định luôn dẫn tới cùng một nút, còn cạnh có điều kiện (conditional edge) gọi một hàm định tuyến trên trạng thái hiện tại để chọn nút kế tiếp hoặc kết thúc;
+- điểm bắt đầu `START` và điểm kết thúc `END`, hai nút ảo đánh dấu lối vào và lối ra của đồ thị.
+
+Đồ thị phải được biên dịch (compile) trước khi chạy; bước này kiểm tra cấu trúc, và là nơi gắn thêm bộ lưu trạng thái (checkpointer) nếu cần [@langgraph_graph_api].
+
+Trong hệ thống, điều phối đa tác tử là một đồ thị LangGraph chạy trong dịch vụ AI. Trạng thái là một kiểu từ điển có kiểu (`TypedDict`) chứa câu hỏi, lịch sử hội thoại, ý định, câu hỏi đã viết lại, ngữ cảnh truy hồi, bản nháp, góp ý kiểm duyệt và số vòng lặp. Đồ thị có bảy nút: tác tử định tuyến, tác tử viết lại câu hỏi, bước truy hồi lai, bước phân tích ngữ cảnh, tác tử tổng hợp, tác tử kiểm duyệt và tác tử trò chuyện. Trong đó chỉ các tác tử gọi mô hình ngôn ngữ; bước truy hồi lai và bước phân tích ngữ cảnh không gọi. Đồ thị có hai cạnh có điều kiện: một cạnh chọn giữa nhánh câu hỏi pháp lý và nhánh trò chuyện, một cạnh cho phép quay lại tác tử tổng hợp sau bước kiểm duyệt. Đồ thị được biên dịch không kèm bộ lưu trạng thái; lịch sử hội thoại do máy chủ backend gửi kèm từng yêu cầu. Thứ tự các nút, điều kiện của hai cạnh và khác biệt giữa gói `free` và gói trả phí được trình bày ở Chương 3.
+
+Phương án thay thế là gọi tuần tự các hàm Python thông thường trong một hàm xử lý duy nhất, hoặc dùng một thư viện điều phối khác. [MISSING: lý do nhóm chọn kiến trúc đa tác tử và chọn LangGraph, xem câu hỏi cuối]

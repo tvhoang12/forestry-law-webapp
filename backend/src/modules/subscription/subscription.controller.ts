@@ -62,15 +62,17 @@ export class SubscriptionController {
   @UseGuards(UserAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Đăng ký hoặc Nâng cấp gói cước AI (Plus, Pro, Max)',
-    description: 'Cấp token, kích hoạt gói cước, lưu log mua gói vào bảng SubscriptionOrders và gửi email thông báo xác nhận.',
+    summary: 'Kích hoạt gói miễn phí (người dùng) hoặc kích hoạt trực tiếp gói trả phí (chỉ quản trị viên)',
+    description:
+      'Gói giá 0 được kích hoạt ngay. Gói trả phí chỉ quản trị viên được kích hoạt trực tiếp; người dùng khác nhận 402 và phải thanh toán qua POST /api/payment/checkout, gói được kích hoạt khi webhook SePay xác nhận giao dịch.',
   })
-  @ApiResponse({ status: 200, description: 'Nâng cấp gói cước thành công' })
+  @ApiResponse({ status: 200, description: 'Kích hoạt gói cước thành công' })
   @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
+  @ApiResponse({ status: 402, description: 'Gói trả phí: cần thanh toán qua cổng SePay trước khi nâng gói' })
   async upgrade(@Body() dto: UpgradeSubscriptionDto, @Req() req: any) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
-    return this.subscriptionService.upgradeSubscription(userId, dto.plan);
+    return this.subscriptionService.upgradeSubscription(userId, dto.plan, isAdminUser(req.user));
   }
 
   @Get('orders')

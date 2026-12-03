@@ -214,6 +214,4 @@ export const jwtSecret: string = requiredEnv('JWT_SECRET');
 
 export const apiKeys: Record<string, any> = {
   gemini: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '',
-  testBackdoorKey:
-    process.env.TEST_BACKDOOR_KEY || '',
 };

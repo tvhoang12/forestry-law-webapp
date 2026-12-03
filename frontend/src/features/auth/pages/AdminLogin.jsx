@@ -2,17 +2,11 @@ import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { signin, signout } from "../api/authApi";
 
-const DEMO_ACCOUNTS = [
-  { username: "admin", password: "admin123", role: "admin", id: "demo-admin", firstName: "Quản trị", lastName: "viên" },
-  { username: "lawyer", password: "lawyer123", role: "lawyer", id: "demo-lawyer", firstName: "Luật sư", lastName: "demo" },
-];
-
 export default function AdminLogin() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const demoEnabled = import.meta.env.VITE_ENABLE_ADMIN_DEMO === "true";
   let currentUser = null;
   try { currentUser = JSON.parse(localStorage.getItem("user") || "null"); } catch { currentUser = null; }
 
@@ -37,14 +31,7 @@ export default function AdminLogin() {
       localStorage.setItem("user", JSON.stringify(user));
       navigate(role === "admin" ? "/admin" : "/admin/news", { replace: true });
     } catch (apiError) {
-      const account = demoEnabled ? DEMO_ACCOUNTS.find((x) => x.username === form.username.trim() && x.password === form.password) : null;
-      if (account) {
-        localStorage.setItem("token", `demo-${account.role}-token`);
-        localStorage.setItem("user", JSON.stringify({ ...account, isDemoAdmin: true }));
-        navigate(account.role === "admin" ? "/admin" : "/admin/news", { replace: true });
-      } else {
-        setError(demoEnabled ? (apiError?.message || "Không thể đăng nhập.") : `${apiError?.message || "Không thể đăng nhập."} Nếu cần dùng tài khoản demo để trình diễn giao diện, hãy bật VITE_ENABLE_ADMIN_DEMO=true trong frontend/.env.`);
-      }
+      setError(apiError?.message || "Không thể đăng nhập.");
     } finally {
       setLoading(false);
     }
@@ -110,17 +97,6 @@ export default function AdminLogin() {
               {loading ? "ĐANG XÁC THỰC QUYỀN HẠN..." : "XÁC THỰC ĐĂNG NHẬP NỘI BỘ"}
             </button>
           </form>
-
-          {demoEnabled && (
-            <div className="admin-demo-box font-mono">
-              <div className="demo-header">CHẾ ĐỘ MÔ PHỎNG KIỂM THỬ FE ĐANG BẬT</div>
-              <div className="demo-rows">
-                <span>Quản trị viên: admin / admin123</span>
-                <span>Luật sư tư vấn: lawyer / lawyer123</span>
-              </div>
-              <small>Chế độ demo chỉ phục vụ kiểm tra giao diện, tắt trước khi triển khai môi trường sản xuất.</small>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   getMyPlan,
   getPlans,
@@ -6,6 +7,7 @@ import {
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
 export default function Account() {
+  const navigate = useNavigate();
   const [user, setUser] = useState(
     JSON.parse(localStorage.getItem("user") || "null"),
   );
@@ -58,11 +60,17 @@ export default function Account() {
       setError(e.message);
     }
   };
+  // Gói trả phí chỉ được nâng sau khi thanh toán qua cổng SePay ở trang /pricing.
+  // Chỉ gói miễn phí được kích hoạt trực tiếp tại đây.
   const upgrade = async (p) => {
+    if (Number(p.price) > 0) {
+      navigate("/pricing");
+      return;
+    }
     try {
-      const r = await upgradePlan(p);
+      const r = await upgradePlan(p.code);
       setPlan(await getMyPlan());
-      setMsg(r?.message || "Đã nâng cấp gói.");
+      setMsg(r?.message || "Đã kích hoạt gói.");
     } catch (e) {
       setError(e.message);
     }
@@ -153,21 +161,21 @@ export default function Account() {
           <div className="plan-grid">
             {plans.map((p) => (
               <div
-                className={`price-card ${p.plan === current ? "current" : ""}`}
-                key={p.plan}
+                className={`price-card ${p.code === current ? "current" : ""}`}
+                key={p.code}
               >
-                <span>{p.plan === current ? "ĐANG SỬ DỤNG" : "GÓI AI"}</span>
-                <h3>{p.plan}</h3>
+                <span>{p.code === current ? "ĐANG SỬ DỤNG" : "GÓI AI"}</span>
+                <h3>{p.name || p.code}</h3>
                 <strong>
-                  {p.price === 0 ? "Miễn phí" : `$${p.price}/tháng`}
+                  {Number(p.price) <= 0 ? "Miễn phí" : `${Number(p.price).toLocaleString("vi-VN")} VND`}
                 </strong>
                 <p>{p.description}</p>
                 <button
-                  disabled={p.plan === current}
+                  disabled={p.code === current}
                   className="btn btn-primary full"
-                  onClick={() => upgrade(p.plan)}
+                  onClick={() => upgrade(p)}
                 >
-                  {p.plan === current ? "Gói hiện tại" : "Chọn gói này"}
+                  {p.code === current ? "Gói hiện tại" : Number(p.price) > 0 ? "Thanh toán để nâng cấp" : "Chọn gói này"}
                 </button>
               </div>
             ))}

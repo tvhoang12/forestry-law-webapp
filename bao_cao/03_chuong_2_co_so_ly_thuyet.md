@@ -164,3 +164,27 @@ Webhook là lời gọi HTTP do SePay chủ động gửi tới địa chỉ do 
 Trong hệ thống, máy chủ backend dùng SDK `sepay-pg-node` để tạo địa chỉ thanh toán và các trường biểu mẫu cho một đơn nâng cấp gói, kèm ảnh mã QR sinh từ `qr.sepay.vn`; trình duyệt của người dùng được chuyển sang trang của SePay. Đơn hàng được tạo trước ở trạng thái `pending`. Kết quả thanh toán đến máy chủ backend qua webhook `POST /hooks/sepay-payment`, một đường dẫn nằm ngoài tiền tố `api`. Xử lý webhook gồm các bước: từ chối yêu cầu thiếu hai tiêu đề trên; từ chối nếu dấu thời gian lệch quá 300 giây; tính lại HMAC-SHA256 trên chuỗi `${timestamp}.${rawBody}`; so sánh chữ ký bằng hàm so sánh thời gian không đổi; rồi lấy mã đơn hàng từ nội dung thông báo, chấp nhận cả định dạng thông báo của cổng thanh toán lẫn định dạng thông báo giao dịch ngân hàng. Để tránh cộng token hai lần cho cùng một đơn, việc cập nhật chỉ thực hiện khi đơn còn ở trạng thái `pending`.
 
 [MISSING: lý do nhóm chọn SePay thay cho các cổng thanh toán khác, và loại webhook SePay đang được cấu hình (webhook giao dịch ngân hàng hay IPN của cổng thanh toán), xem câu hỏi cuối]
+
+## 2.9. Đóng gói và triển khai bằng Docker Compose {#sec:c2-docker}
+
+Docker Compose mô tả một ứng dụng nhiều container trong một tệp YAML, gồm các dịch vụ (service), mạng (network) và ổ lưu trữ (volume); lệnh `docker compose up` tạo và khởi động toàn bộ [@docker_compose]. Với hệ thống gồm nhiều thành phần như ở các mục trên, Compose cho phép dựng lại cùng một môi trường bằng một lệnh và cấu hình thứ tự khởi động giữa các dịch vụ.
+
+Tệp Compose của hệ thống khai báo chín dịch vụ, liệt kê trong @tbl:c2-compose. Mỗi dịch vụ có giới hạn bộ nhớ riêng; tổng các giới hạn là 10.912 MB, tức khoảng 10,9 GB, trong đó dịch vụ AI chiếm 8.192 MB vì nạp mô hình embedding và chạy bằng PyTorch bản CPU. Các dịch vụ dùng chung một mạng cầu nối (bridge) nên gọi nhau theo tên dịch vụ. Dữ liệu của MySQL, Redis, etcd, MinIO, Milvus và Neo4j nằm trong các volume có tên. Các dịch vụ có kiểm tra sức khỏe (healthcheck) và điều kiện khởi động: dịch vụ AI chỉ chạy khi Milvus và Neo4j đã khỏe, máy chủ backend chờ MySQL, Redis và dịch vụ AI, và ứng dụng web chờ máy chủ backend.
+
+| Dịch vụ | Phiên bản hoặc cổng | Giới hạn bộ nhớ (MB) |
+|---|---|---|
+| mysql | MySQL 8.0 | 384 |
+| redis | Redis 7 | 64 |
+| etcd | etcd 3.5.5 | 96 |
+| minio | MinIO | 192 |
+| milvus | Milvus 2.4.1 | 896 |
+| neo4j | Neo4j 5 | 640 |
+| ai-service | cổng 8001 | 8.192 |
+| backend | cổng 3001 | 384 |
+| frontend | cổng 8080 | 64 |
+
+: Các dịch vụ trong tệp Docker Compose {#tbl:c2-compose}
+
+Ba dịch vụ ứng dụng được dựng từ Dockerfile riêng: máy chủ backend trên Node.js 20, ứng dụng web được build bằng Vite rồi phục vụ qua Nginx, và dịch vụ AI trên Python 3.11. Etcd và MinIO là hai thành phần phụ của Milvus ở chế độ standalone.
+
+[MISSING: các phương án triển khai nhóm đã cân nhắc, lý do chọn Docker Compose và cấu hình máy chủ đích, xem câu hỏi cuối]

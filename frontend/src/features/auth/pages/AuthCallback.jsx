@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { exchangeOAuthSession } from "../api/authApi";
 
 export default function AuthCallback() {
   const [params] = useSearchParams();
@@ -9,45 +10,41 @@ export default function AuthCallback() {
 
   useEffect(() => {
     const error = params.get("error");
-    const token = params.get("token");
-    const rawUser = params.get("user");
-
     if (error) {
       setStatus("error");
       setErrorMessage(error);
       return;
     }
 
-    if (token) {
-      try {
-        localStorage.setItem("token", token);
-        if (rawUser) {
-          try {
-            const parsed = typeof rawUser === "string" ? JSON.parse(rawUser) : rawUser;
-            localStorage.setItem("user", JSON.stringify(parsed));
-          } catch {
-            localStorage.setItem("user", rawUser);
-          }
+    // Token không còn nằm trên URL: backend đã đặt cookie HttpOnly ở bước callback,
+    // trang này đổi cookie đó lấy token và thông tin người dùng.
+    let cancelled = false;
+    let timer;
+    exchangeOAuthSession()
+      .then((response) => {
+        if (cancelled) return;
+        const data = response?.data || response;
+        if (!data?.token || !data?.user) {
+          throw new Error("Máy chủ không trả về phiên đăng nhập.");
         }
-
+        localStorage.setItem("token", data.token);
+        localStorage.setItem("user", JSON.stringify(data.user));
         setStatus("success");
 
         const target = localStorage.getItem("oauth_redirect_intended") || "/";
         localStorage.removeItem("oauth_redirect_intended");
-
-        const timer = setTimeout(() => {
-          nav(target, { replace: true });
-        }, 700);
-
-        return () => clearTimeout(timer);
-      } catch (err) {
+        timer = setTimeout(() => nav(target, { replace: true }), 700);
+      })
+      .catch((err) => {
+        if (cancelled) return;
         setStatus("error");
-        setErrorMessage(err.message || "Không thể lưu thông tin phiên đăng nhập.");
-      }
-    } else {
-      setStatus("error");
-      setErrorMessage("Không nhận được token xác thực từ máy chủ.");
-    }
+        setErrorMessage(err?.message || "Không thể xác nhận phiên đăng nhập.");
+      });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [params, nav]);
 
   return (

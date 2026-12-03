@@ -1,10 +1,11 @@
-import { Controller, Post, Get, Body, Query, Res } from '@nestjs/common';
-import { Response } from 'express';
+import { Controller, Post, Get, Body, Query, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { OAuthService } from './oauth.service';
+import { OAuthService, OAuthProvider, OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_MS } from './oauth.service';
 import { SignupDto } from './dto/signup.dto';
 import { SigninDto } from './dto/signin.dto';
+import { parseCookies } from '../../common/utils/cookie.util';
 
 const AUTH_COOKIE = 'fl_jwt';
 const cookieOptions = {
@@ -14,6 +15,15 @@ const cookieOptions = {
   maxAge: 24 * 60 * 60 * 1000,
   path: '/',
 };
+/** Thuộc tính chung của cookie HttpOnly do controller này đặt (SameSite=Lax vẫn gửi kèm khi
+ *  nhà cung cấp OAuth chuyển hướng trình duyệt về callback bằng GET). */
+const baseCookie = {
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+};
+const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google', github: 'GitHub' };
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -64,80 +74,115 @@ export class AuthController {
     };
   }
 
+  @Post('session')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đổi cookie phiên HttpOnly lấy token và thông tin người dùng',
+    description:
+      'Trang /auth/callback gọi endpoint này sau đăng nhập OAuth. Token chỉ trả trong body của response, không bao giờ đi qua URL.',
+  })
+  @ApiResponse({ status: 200, description: '{ token, user }' })
+  @ApiResponse({ status: 401, description: 'Không có cookie phiên hoặc phiên không hợp lệ' })
+  session(@Req() req: Request) {
+    return this.oauthService.getSessionFromToken(parseCookies(req.headers.cookie)[AUTH_COOKIE]);
+  }
+
   @Get('google')
   @ApiOperation({ summary: 'Initiate Google OAuth 2.0 login redirect' })
   googleAuth(@Res() res: Response) {
-    try {
-      const url = this.oauthService.getGoogleAuthUrl();
-      return res.redirect(url);
-    } catch (err: any) {
-      return res.redirect(this.oauthService.buildFrontendErrorUrl(err.message || 'Google OAuth config error'));
-    }
+    return this.startOAuth('google', res);
   }
 
   @Get('google/callback')
   @ApiOperation({ summary: 'Handle Google OAuth 2.0 authorization callback' })
   @ApiQuery({ name: 'code', required: false })
+  @ApiQuery({ name: 'state', required: false })
   @ApiQuery({ name: 'error', required: false })
-  async googleCallback(
+  googleCallback(
     @Query('code') code: string,
+    @Query('state') state: string,
     @Query('error') error: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (error || !code) {
-      const msg = error ? `Google từ chối quyền truy cập: ${error}` : 'Mã xác thực Google không hợp lệ.';
-      return res.redirect(this.oauthService.buildFrontendErrorUrl(msg));
-    }
-
-    try {
-      const { user, token } = await this.oauthService.handleGoogleCallback(code);
-      res.header(
-        'Set-Cookie',
-        `${AUTH_COOKIE}=${encodeURIComponent(token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`,
-      );
-      return res.redirect(this.oauthService.buildFrontendRedirectUrl(token, user));
-    } catch (err: any) {
-      return res.redirect(
-        this.oauthService.buildFrontendErrorUrl(err.message || 'Đăng nhập bằng Google thất bại. Vui lòng thử lại.'),
-      );
-    }
+    return this.finishOAuth('google', { code, state, error }, req, res);
   }
 
   @Get('github')
   @ApiOperation({ summary: 'Initiate GitHub OAuth login redirect' })
   githubAuth(@Res() res: Response) {
-    try {
-      const url = this.oauthService.getGithubAuthUrl();
-      return res.redirect(url);
-    } catch (err: any) {
-      return res.redirect(this.oauthService.buildFrontendErrorUrl(err.message || 'GitHub OAuth config error'));
-    }
+    return this.startOAuth('github', res);
   }
 
   @Get('github/callback')
   @ApiOperation({ summary: 'Handle GitHub OAuth authorization callback' })
   @ApiQuery({ name: 'code', required: false })
+  @ApiQuery({ name: 'state', required: false })
   @ApiQuery({ name: 'error', required: false })
-  async githubCallback(
+  githubCallback(
     @Query('code') code: string,
+    @Query('state') state: string,
     @Query('error') error: string,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
-    if (error || !code) {
-      const msg = error ? `GitHub từ chối quyền truy cập: ${error}` : 'Mã xác thực GitHub không hợp lệ.';
+    return this.finishOAuth('github', { code, state, error }, req, res);
+  }
+
+  /**
+   * Bắt đầu đăng nhập OAuth: sinh `state` ngẫu nhiên, giữ trong cookie HttpOnly của trình duyệt
+   * này (sống OAUTH_STATE_TTL_MS), rồi chuyển hướng sang nhà cung cấp.
+   */
+  private startOAuth(provider: OAuthProvider, res: Response) {
+    try {
+      const { state, cookieValue } = this.oauthService.createState(provider);
+      const url =
+        provider === 'google' ? this.oauthService.getGoogleAuthUrl(state) : this.oauthService.getGithubAuthUrl(state);
+      res.cookie(OAUTH_STATE_COOKIE, cookieValue, { ...baseCookie, maxAge: OAUTH_STATE_TTL_MS });
+      return res.redirect(url);
+    } catch (err: any) {
+      return res.redirect(
+        this.oauthService.buildFrontendErrorUrl(err.message || `Cấu hình đăng nhập ${PROVIDER_LABEL[provider]} bị lỗi.`),
+      );
+    }
+  }
+
+  /**
+   * Callback OAuth: kiểm tra `state` khớp cookie trước mọi bước khác (cookie bị xóa ngay, mỗi
+   * `state` chỉ dùng một lần), đổi `code` lấy tài khoản, đặt cookie phiên HttpOnly rồi chuyển về
+   * /auth/callback của frontend mà KHÔNG kèm token trên URL.
+   */
+  private async finishOAuth(
+    provider: OAuthProvider,
+    query: { code?: string; state?: string; error?: string },
+    req: Request,
+    res: Response,
+  ) {
+    const label = PROVIDER_LABEL[provider];
+    const stateCookie = parseCookies(req.headers.cookie)[OAUTH_STATE_COOKIE];
+    res.clearCookie(OAUTH_STATE_COOKIE, baseCookie);
+
+    try {
+      this.oauthService.verifyState(provider, query.state, stateCookie);
+    } catch (err: any) {
+      return res.redirect(this.oauthService.buildFrontendErrorUrl(err.message));
+    }
+
+    if (query.error || !query.code) {
+      const msg = query.error ? `${label} từ chối quyền truy cập: ${query.error}` : `Mã xác thực ${label} không hợp lệ.`;
       return res.redirect(this.oauthService.buildFrontendErrorUrl(msg));
     }
 
     try {
-      const { user, token } = await this.oauthService.handleGithubCallback(code);
-      res.header(
-        'Set-Cookie',
-        `${AUTH_COOKIE}=${encodeURIComponent(token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`,
-      );
-      return res.redirect(this.oauthService.buildFrontendRedirectUrl(token, user));
+      const { token } =
+        provider === 'google'
+          ? await this.oauthService.handleGoogleCallback(query.code)
+          : await this.oauthService.handleGithubCallback(query.code);
+      res.cookie(AUTH_COOKIE, token, { ...baseCookie, maxAge: cookieOptions.maxAge });
+      return res.redirect(this.oauthService.buildFrontendSuccessUrl());
     } catch (err: any) {
       return res.redirect(
-        this.oauthService.buildFrontendErrorUrl(err.message || 'Đăng nhập bằng GitHub thất bại. Vui lòng thử lại.'),
+        this.oauthService.buildFrontendErrorUrl(err.message || `Đăng nhập bằng ${label} thất bại. Vui lòng thử lại.`),
       );
     }
   }

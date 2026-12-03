@@ -64,6 +64,15 @@ export class UserService {
     return result.recordset[0] || null;
   }
 
+  /** Người dùng theo id, chỉ gồm các cột được phép trả cho client; không có thì trả null. */
+  async getPublicUserById(id: number) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+    return this.fetchPublicUser(pool, id);
+  }
+
   private validatePasswordStrength(password: string) {
     const hasUppercase = /[A-Z]/.test(password);
     const hasLowercase = /[a-z]/.test(password);

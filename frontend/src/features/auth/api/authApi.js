@@ -22,4 +22,6 @@ export const verifyChangeEmailCode = (payload) => api.post("/user-info/change-em
 export const getOAuthProviders = () => api.get("/auth/providers");
 export const getGoogleAuthUrl = () => `${API_BASE}/auth/google`;
 export const getGithubAuthUrl = () => `${API_BASE}/auth/github`;
+// Sau OAuth, backend chỉ đặt cookie HttpOnly; trang /auth/callback đổi cookie đó lấy { token, user }.
+export const exchangeOAuthSession = () => api.post("/auth/session");
 

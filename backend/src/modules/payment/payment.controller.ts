@@ -11,6 +11,7 @@ import {
   HttpStatus,
   Logger,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -75,9 +76,11 @@ export class SepayWebhookController {
   @Post('sepay-payment')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Nhận Webhook thông báo thanh toán từ SePay PG',
+    summary: 'Nhận IPN thông báo thanh toán từ cổng thanh toán SePay (PG)',
     description:
-      'Xác thực chữ ký HMAC-SHA256 với whsec_..., chống replay attack và tự động kích hoạt gói cước.',
+      'Xác thực chữ ký HMAC-SHA256, chống replay. Chỉ notification_type = ORDER_PAID kích hoạt đơn ' +
+      '(order.order_invoice_number, transaction.transaction_id); số tiền và loại tiền phải khớp đơn. ' +
+      'Loại thông báo khác được nhận (200) nhưng không kích hoạt.',
   })
   @ApiHeader({
     name: 'X-SePay-Signature',
@@ -90,14 +93,21 @@ export class SepayWebhookController {
     required: true,
   })
   @ApiResponse({ status: 200, description: 'Xác thực thành công và đã xử lý' })
+  @ApiResponse({ status: 400, description: 'Body không phải JSON hoặc IPN ORDER_PAID thiếu mã đơn / mã giao dịch' })
   @ApiResponse({ status: 401, description: 'Chữ ký số không hợp lệ' })
+  @ApiResponse({ status: 404, description: 'Đơn hàng không tồn tại' })
+  @ApiResponse({ status: 409, description: 'Số tiền hoặc loại tiền không khớp đơn; đơn không được kích hoạt' })
   async handleSepayWebhook(
     @Req() req: any,
     @Headers('x-sepay-signature') signature?: string,
     @Headers('x-sepay-timestamp') timestamp?: string,
   ) {
-    const rawBody = req.rawBody || JSON.stringify(req.body);
-    return this.paymentService.processWebhook(rawBody, signature, timestamp);
+    // Chữ ký tính trên đúng các byte SePay gửi (main.ts lưu req.rawBody khi body là JSON).
+    // Không dựng lại body từ req.body: chuỗi dựng lại có thể khác byte gốc.
+    if (!Buffer.isBuffer(req.rawBody) || req.rawBody.length === 0) {
+      throw new BadRequestException('Webhook SePay phải gửi body JSON (Content-Type: application/json).');
+    }
+    return this.paymentService.processWebhook(req.rawBody, signature, timestamp);
   }
 }
 

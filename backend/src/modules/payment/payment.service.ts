@@ -20,9 +20,6 @@ const SEPAY_CHECKOUT_ENV = [
   'SEPAY_ENV',
   'SEPAY_MERCHANT_ID',
   'SEPAY_SECRET_KEY',
-  'SEPAY_BANK_NAME',
-  'SEPAY_BANK_ACCOUNT',
-  'SEPAY_ACCOUNT_NAME',
   'FRONTEND_URL',
 ] as const;
 
@@ -62,9 +59,6 @@ export class PaymentService implements OnModuleInit {
       env: env as 'sandbox' | 'production',
       merchantId: values.SEPAY_MERCHANT_ID,
       secretKey: values.SEPAY_SECRET_KEY,
-      bankName: values.SEPAY_BANK_NAME,
-      bankAccount: values.SEPAY_BANK_ACCOUNT,
-      accountName: values.SEPAY_ACCOUNT_NAME,
       frontendUrl: stripTrailingSlash(values.FRONTEND_URL),
     };
   }
@@ -116,7 +110,7 @@ export class PaymentService implements OnModuleInit {
     }
 
     // Đọc cấu hình trước khi tạo đơn, để thiếu cấu hình thì không sinh đơn pending mồ côi.
-    const { env, merchantId, secretKey, bankName, bankAccount, accountName, frontendUrl } = this.getCheckoutConfig();
+    const { env, merchantId, secretKey, frontendUrl } = this.getCheckoutConfig();
     const baseUrl = this.resolveRedirectOrigin(frontendUrl, clientOrigin);
 
     // 1. Tạo đơn hàng pending trong database
@@ -141,7 +135,9 @@ export class PaymentService implements OnModuleInit {
 
       const checkoutUrl = client.checkout.initCheckoutUrl();
 
-      // Cố định payment_method là 'BANK_TRANSFER' (quét mã VietQR SePay) theo yêu cầu người dùng
+      // Cố định payment_method là 'BANK_TRANSFER': người dùng quét VietQR trên trang của cổng SePay.
+      // Frontend gửi các trường đã ký này tới checkoutUrl (form POST); không hiển thị QR chuyển khoản
+      // thẳng vào tài khoản, vì chỉ giao dịch trên cổng mới được dùng để kích hoạt đơn.
       const checkoutFormfields = client.checkout.initOneTimePaymentFields({
         operation: 'PURCHASE',
         payment_method: 'BANK_TRANSFER',
@@ -156,9 +152,6 @@ export class PaymentService implements OnModuleInit {
 
       this.logger.log(`Tạo checkout SePay thành công cho đơn ${orderCode} (UserId: ${userId}, Plan: ${plan.code})`);
 
-      const amountRounded = Math.round(Number(plan.price));
-      const qrCodeUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankAccount)}&bank=${encodeURIComponent(bankName)}&amount=${amountRounded}&des=${encodeURIComponent(orderCode)}`;
-
       return {
         isFree: false,
         orderCode,
@@ -167,12 +160,6 @@ export class PaymentService implements OnModuleInit {
         tokensGranted: Number(plan.tokenQuota || 0),
         checkoutUrl,
         checkoutFormfields,
-        bankInfo: {
-          bankName,
-          bankAccount,
-          accountName,
-        },
-        qrCodeUrl,
       };
     } catch (err: any) {
       this.logger.error(`Lỗi khi tạo checkout với SePay SDK: ${err.message}`);
@@ -241,31 +228,37 @@ export class PaymentService implements OnModuleInit {
       throw new BadRequestException('Invalid JSON payload');
     }
 
-    this.logger.log(`Xác thực SePay Webhook thành công: ${JSON.stringify(payload)}`);
+    // 6. Chỉ IPN của cổng thanh toán SePay kích hoạt đơn. Mỗi lần tạo checkout là một đơn
+    //    (order.order_invoice_number); khi đơn được thanh toán trên cổng, SePay gửi ORDER_PAID kèm mã
+    //    giao dịch riêng transaction.transaction_id. Webhook giao dịch ngân hàng (payload.code,
+    //    payload.content do người chuyển tự gõ) không còn được dùng để kích hoạt.
+    const notificationType = payload?.notification_type;
+    const orderCode = payload?.order?.order_invoice_number;
+    const transactionId = payload?.transaction?.transaction_id;
 
-    // 6. Trích xuất mã đơn hàng
-    // SePay PG IPN format: payload.order.order_invoice_number
-    // SePay Bank Push format: payload.code
-    const orderCode =
-      payload.order?.order_invoice_number ||
-      payload.order_invoice_number ||
-      payload.code;
-
-    if (!orderCode) {
-      this.logger.warn('Webhook payload không tìm thấy order_invoice_number');
-      return { success: true, message: 'Received but no orderCode identified' };
+    if (notificationType !== 'ORDER_PAID') {
+      // Trả 200 để SePay ghi nhận đã nhận; loại thông báo khác không kích hoạt đơn.
+      this.logger.warn(
+        `Bỏ qua thông báo SePay loại '${notificationType ?? '(không có)'}' (đơn ${orderCode ?? '(không rõ)'}): ` +
+          'chỉ ORDER_PAID của cổng thanh toán kích hoạt đơn.',
+      );
+      return { success: true, message: `Ignored notification type ${notificationType ?? '(none)'}` };
     }
 
-    const transactionId =
-      payload.transaction?.id ||
-      payload.order?.order_id ||
-      payload.id ||
-      payload.referenceCode;
+    if (typeof orderCode !== 'string' || !orderCode.trim()) {
+      throw new BadRequestException('IPN ORDER_PAID thiếu order.order_invoice_number.');
+    }
+    if (transactionId === undefined || transactionId === null || String(transactionId).trim() === '') {
+      throw new BadRequestException('IPN ORDER_PAID thiếu transaction.transaction_id.');
+    }
 
-    // 7. Kích hoạt đơn hàng trong Database
-    const result = await this.subscriptionService.completePaidOrder(orderCode, {
-      transactionId: transactionId ? String(transactionId) : undefined,
-      notes: `SePay Notification Type: ${payload.notification_type || 'TRANSACTION_PAID'}`,
+    this.logger.log(`Nhận IPN SePay ORDER_PAID: đơn ${orderCode}, giao dịch ${String(transactionId)}.`);
+
+    // 7. Kích hoạt đơn: đối chiếu số tiền, loại tiền và cập nhật trong một giao dịch.
+    const result = await this.subscriptionService.completePaidOrder(orderCode.trim(), {
+      transactionId: String(transactionId).trim(),
+      paidAmount: payload.order?.order_amount,
+      currency: payload.order?.order_currency,
     });
 
     return {

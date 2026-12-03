@@ -6,7 +6,6 @@ import "./PaymentModal.css";
 export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
   const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | completed | failed
-  const [copiedField, setCopiedField] = useState(null);
   const [checking, setChecking] = useState(false);
   const [timeLeft, setTimeLeft] = useState(900); // 15 phút đếm ngược
   const [completedOrder, setCompletedOrder] = useState(null);
@@ -54,11 +53,29 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
 
   if (!isOpen || !orderData) return null;
 
-  const handleCopy = (text, field) => {
-    if (!text) return;
-    navigator.clipboard.writeText(String(text));
-    setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 2000);
+  // Phiên thanh toán trên cổng SePay do backend tạo (các trường form đã ký bằng secret của merchant).
+  const checkoutReady = Boolean(
+    orderData.checkoutUrl && orderData.formFields && typeof orderData.formFields === "object",
+  );
+
+  /**
+   * Chuyển sang trang thanh toán của cổng SePay bằng form POST. Đơn chỉ được kích hoạt khi SePay
+   * báo giao dịch trên cổng (IPN ORDER_PAID); không có cách chuyển khoản thẳng vào tài khoản.
+   */
+  const goToSepayCheckout = () => {
+    if (!checkoutReady) return;
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = orderData.checkoutUrl;
+    Object.entries(orderData.formFields).forEach(([name, value]) => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value == null ? "" : String(value);
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
   };
 
   const handleManualCheck = async () => {
@@ -84,13 +101,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
-
-  const bankName = orderData.bankInfo?.bankName || "MBBank";
-  const bankAccount = orderData.bankInfo?.bankAccount || "0987654321";
-  const accountName = orderData.bankInfo?.accountName || "CONG TY LUAT LAM NGHIEP";
-  const qrImage =
-    orderData.qrCodeUrl ||
-    `https://qr.sepay.vn/img?acc=${bankAccount}&bank=${bankName}&amount=${orderData.amount}&des=${orderCode}`;
 
   return (
     <div className="payment-modal-backdrop" onClick={onClose}>
@@ -162,86 +172,42 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
               </div>
               <h3>Thanh toán {orderData.planName}</h3>
               <p className="payment-modal-desc">
-                Quét mã <strong>VietQR</strong> bên dưới bằng bất kỳ ứng dụng Ngân hàng nào để kích hoạt gói tức thì.
+                Bấm nút bên dưới để sang trang thanh toán của <strong>cổng SePay</strong> và quét mã VietQR tại đó.
+                Gói được kích hoạt khi SePay xác nhận giao dịch của đơn này.
               </p>
             </div>
 
-            {/* Layout 2 Cột: Bên trái là VietQR, bên phải là Thông tin Chuyển khoản */}
-            <div className="payment-content-grid">
-              {/* Cột 1: Mã QR VietQR */}
-              <div className="payment-qr-col">
-                <div className="vietqr-frame">
-                  <img
-                    src={qrImage}
-                    alt={`VietQR thanh toán ${orderCode}`}
-                    className="vietqr-image"
-                  />
-                  <div className="vietqr-footer">
-                    <span>Quét mã VietQR trên mọi App Ngân hàng</span>
-                  </div>
+            {/* Thông tin đơn và nút chuyển sang cổng thanh toán SePay */}
+            <div className="payment-details-col">
+              <div className="payment-field-group">
+                <label>Mã đơn hàng:</label>
+                <div className="payment-field-val">
+                  <strong className="font-mono">{orderCode}</strong>
                 </div>
               </div>
 
-              {/* Cột 2: Chi tiết chuyển khoản */}
-              <div className="payment-details-col">
-                <div className="payment-field-group">
-                  <label>Ngân hàng thụ hưởng:</label>
-                  <div className="payment-field-val">
-                    <strong>{bankName}</strong>
-                  </div>
-                </div>
-
-                <div className="payment-field-group">
-                  <label>Số tài khoản:</label>
-                  <div className="payment-field-row">
-                    <span className="field-data font-mono">{bankAccount}</span>
-                    <button
-                      className="btn-copy-chip"
-                      onClick={() => handleCopy(bankAccount, "acc")}
-                      title="Sao chép số tài khoản"
-                    >
-                      {copiedField === "acc" ? "Đã chép" : "Chép"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="payment-field-group">
-                  <label>Chủ tài khoản:</label>
-                  <div className="payment-field-val">
-                    <span>{accountName}</span>
-                  </div>
-                </div>
-
-                <div className="payment-field-group">
-                  <label>Số tiền thanh toán:</label>
-                  <div className="payment-field-row">
-                    <span className="field-data amount-val">
-                      {Number(orderData.amount).toLocaleString("vi-VN")} VNĐ
-                    </span>
-                    <button
-                      className="btn-copy-chip"
-                      onClick={() => handleCopy(orderData.amount, "amount")}
-                      title="Sao chép số tiền"
-                    >
-                      {copiedField === "amount" ? "Đã chép" : "Chép"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="payment-field-group highlight-memo">
-                  <label>Nội dung chuyển khoản (Bắt buộc giữ nguyên):</label>
-                  <div className="payment-field-row">
-                    <strong className="field-data memo-val font-mono">{orderCode}</strong>
-                    <button
-                      className="btn-copy-chip active-copy"
-                      onClick={() => handleCopy(orderCode, "memo")}
-                      title="Sao chép nội dung chuyển khoản"
-                    >
-                      {copiedField === "memo" ? "Đã chép!" : "Chép mã"}
-                    </button>
-                  </div>
+              <div className="payment-field-group">
+                <label>Số tiền thanh toán:</label>
+                <div className="payment-field-val">
+                  <span className="field-data amount-val">
+                    {Number(orderData.amount).toLocaleString("vi-VN")} VNĐ
+                  </span>
                 </div>
               </div>
+
+              {checkoutReady ? (
+                <button
+                  type="button"
+                  className="btn-modal-primary font-mono whitespace-nowrap"
+                  onClick={goToSepayCheckout}
+                >
+                  THANH TOÁN QUA CỔNG SEPAY
+                </button>
+              ) : (
+                <div className="alert error">
+                  Không khởi tạo được phiên thanh toán SePay cho đơn này. Vui lòng đóng và thử lại.
+                </div>
+              )}
             </div>
 
             {/* Thanh trạng thái kiểm tra tự động */}

@@ -119,14 +119,12 @@ export default function PricingPlans() {
         return;
       }
 
-      // Mở trực tiếp Modal VietQR nội bộ với đầy đủ thông tin thanh toán & Webhook polling
+      // Mở modal: người dùng sang trang thanh toán của cổng SePay, modal theo dõi trạng thái đơn.
       setActiveOrder({
         orderCode: data.orderCode,
         planName: data.planName,
         amount: data.amount,
         tokensGranted: data.tokensGranted,
-        bankInfo: data.bankInfo,
-        qrCodeUrl: data.qrCodeUrl,
         checkoutUrl: data.checkoutUrl,
         formFields: data.checkoutFormfields,
       });

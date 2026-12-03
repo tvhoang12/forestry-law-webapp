@@ -14,6 +14,9 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { UserInfoModule } from './modules/user-info/user-info.module';
 import { AiExceptionFilter } from './common/filters/ai-exception.filter';
 import { PaymentModule } from './modules/payment/payment.module';
+// AppointmentsModule (đặt lịch tư vấn) đang phát triển, chưa chính thức: cố ý KHÔNG import,
+// nên không có route /api/appointments. Endpoint lịch hẹn trong user-info cũng bị tắt.
+// import { AppointmentsModule } from './modules/appointments/appointments.module';
 
 
 @Module({

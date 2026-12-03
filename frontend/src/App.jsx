@@ -22,7 +22,8 @@ import News from "./features/news/pages/News";
 import NewsDetail from "./features/news/pages/NewsDetail";
 import LegalDocuments from "./features/documents/pages/LegalDocuments";
 import DocumentDetail from "./features/documents/pages/DocumentDetail";
-import Appointments from "./features/appointments/pages/Appointments";
+// Đặt lịch tư vấn: tính năng đang phát triển, chưa chính thức. Route bị tắt để không trang nào gọi tới.
+// import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
 import UserInfo from "./features/account/pages/UserInfo";
 import "./index.css";
@@ -90,7 +91,8 @@ function AppShell() {
           <Route path="/documents" element={<LegalDocuments />} />
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
-          <Route path="/appointments" element={<Appointments />} />
+          {/* Đặt lịch tư vấn đang phát triển, chưa chính thức: tắt route.
+          <Route path="/appointments" element={<Appointments />} /> */}
           <Route path="/library" element={<Navigate to="/documents" replace />} />
           <Route path="/guide" element={<Navigate to="/" replace />} />
           <Route path="/quiz" element={<Navigate to="/" replace />} />

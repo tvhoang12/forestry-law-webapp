@@ -146,4 +146,4 @@ Mục này nêu các chuẩn mà hệ thống áp dụng cho xác thực ngườ
 
 **HMAC.** HMAC (keyed-hash message authentication code) tạo mã xác thực thông điệp từ một hàm băm và một khóa bí mật chung, theo công thức $\mathrm{HMAC}(K, m) = H\big((K \oplus \mathrm{opad}) \,\Vert\, H((K \oplus \mathrm{ipad}) \,\Vert\, m)\big)$, trong đó $H$ là hàm băm, $K$ là khóa và $m$ là thông điệp [@rfc2104]. Bên nhận tính lại mã từ thông điệp và khóa của mình rồi so sánh với mã nhận được để kiểm tra nguồn gốc và tính toàn vẹn. Hệ thống dùng HMAC-SHA256, tức $H$ là SHA-256, để kiểm tra webhook của SePay (mục @sec:c2-sepay).
 
-Các phương án nhóm có thể đã cân nhắc, như dùng phiên (session) phía máy chủ thay cho JWT, hoặc dùng thuật toán băm mật khẩu khác, chưa được ghi nhận trong nhật ký quyết định. [MISSING: lý do nhóm chọn JWT, OAuth viết tay, khóa API lưu băm SHA-256, xem câu hỏi cuối]
+[MISSING: các phương án nhóm đã cân nhắc và lý do nhóm chọn JWT, OAuth viết tay, khóa API lưu băm SHA-256, xem câu hỏi cuối]

@@ -26,7 +26,14 @@ services:
       MYSQL_DATABASE: ${DB_NAME:?DB_NAME must be set in .env}
     volumes:
       - mysql_data:/var/lib/mysql
+      # Khởi tạo lược đồ khi volume mysql_data còn trống: MySQL chạy các file theo thứ tự tên,
+      # trên database MYSQL_DATABASE. Volume đã có dữ liệu thì các file này KHÔNG chạy lại;
+      # khi đó chạy tay migration còn thiếu (xem README, mục Database Setup).
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./database/migrations/2026_add_oauth_columns.sql:/docker-entrypoint-initdb.d/02-oauth-columns.sql:ro
+      - ./database/migrations/2026_add_user_data_tables.sql:/docker-entrypoint-initdb.d/03-user-data-tables.sql:ro
+      - ./database/migrations/2026_add_subscription_tokens_and_proposals.sql:/docker-entrypoint-initdb.d/04-subscription-tokens-and-proposals.sql:ro
+      - ./database/migrations/2026_add_api_key_developers.sql:/docker-entrypoint-initdb.d/05-api-key-developers.sql:ro
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
@@ -194,6 +201,8 @@ services:
     build:
       context: ./ai-engine
       dockerfile: Dockerfile
+    # Tên image cố định để build-images.sh lưu và server nạp lại bằng docker load.
+    image: forestry-law-ai-service:${IMAGE_TAG:-latest}
     container_name: forestry-ai-service
     restart: unless-stopped
     init: true
@@ -254,6 +263,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    image: forestry-law-backend:${IMAGE_TAG:-latest}
     container_name: forestry-backend
     restart: unless-stopped
     init: true
@@ -283,7 +293,8 @@ services:
       NEO4J_URI: ${NEO4J_URI:-bolt://neo4j:7687}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
       AI_SERVICE_TIMEOUT: ${AI_SERVICE_TIMEOUT:-300000}
-      FRONTEND_URL: ${FRONTEND_URL}
+      # Bắt buộc: thanh toán SePay và OAuth chuyển hướng về địa chỉ này, không có giá trị mặc định.
+      FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be set in .env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL}
@@ -302,6 +313,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    image: forestry-law-frontend:${IMAGE_TAG:-latest}
     container_name: forestry-frontend
     restart: unless-stopped
     init: true

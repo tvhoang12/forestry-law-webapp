@@ -97,6 +97,21 @@ docker-compose up -d --build
 docker-compose ps
 ```
 
+**Build image ra thư mục cố định rồi đưa lên server (không build trên server):**
+
+```bash
+# Trên máy build (cần .env và backend/.env). TAG mặc định là mã commit hiện tại.
+./build-images.sh            # -> docker-images/<TAG>/forestry-law-{frontend,backend,ai-service}.tar.gz
+
+# Trên server
+cd docker-images/<TAG> && sha256sum -c SHA256SUMS
+for f in *.tar.gz; do docker load -i "$f"; done
+cd ../.. && IMAGE_TAG=<TAG> docker compose up -d --no-build
+```
+
+Thư mục `docker-images/` nằm trong `.gitignore`. Image chỉ chứa mã chương trình;
+lược đồ MySQL vẫn được tạo từ `database/` như mục Database Setup.
+
 **Bang Service & Port Mapping:**
 
 | Service | Image | Port | Mo ta |
@@ -231,12 +246,29 @@ Sao chép `.env.example` thành `.env` ở root và `backend/.env.example` thàn
 
 ### Database Setup
 
-```bash
-# Voi Docker Compose - tu dong init tu database/init.sql
-docker-compose up -d mysql
+Lược đồ gồm `database/init.sql` và các migration, chạy đúng thứ tự sau
+(`docker-compose.yml` gắn chúng vào `/docker-entrypoint-initdb.d/` theo thứ tự này):
 
-# Voi MySQL local
-mysql -u root -p ForestryLawDB < database/init.sql
+1. `database/init.sql`
+2. `database/migrations/2026_add_oauth_columns.sql`
+3. `database/migrations/2026_add_user_data_tables.sql`
+4. `database/migrations/2026_add_subscription_tokens_and_proposals.sql`
+5. `database/migrations/2026_add_api_key_developers.sql`
+
+Các file không tự chọn database theo tên: chúng chạy trên database đang chọn (`DB_NAME`).
+Mọi file chạy lại nhiều lần đều không lỗi.
+
+```bash
+# Docker Compose, volume MySQL còn trống: MySQL tự chạy cả 5 file khi khởi động lần đầu
+docker compose up -d mysql
+
+# Docker Compose, volume đã có dữ liệu: các file trên KHÔNG tự chạy lại; chạy tay migration còn thiếu
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'   < database/migrations/2026_add_api_key_developers.sql
+
+# MySQL cài trên máy
+mysql -u root -p <DB_NAME> < database/init.sql
+mysql -u root -p <DB_NAME> < database/migrations/2026_add_oauth_columns.sql
+# ... tiếp tục theo thứ tự ở trên
 ```
 
 ---

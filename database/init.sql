@@ -1,16 +1,13 @@
 -- ============================================================
 -- MySQL Database Schema for Forestry Law Web App
--- Database: ForestryLawDB
 -- Converted from MSSQL syntax for Docker MySQL 8.0 container
 -- Character Set: utf8mb4 | Collation: utf8mb4_unicode_ci
+--
+-- Script không tạo hay chọn database theo tên cố định: các bảng được tạo trong database
+-- đang chọn (DB_NAME). Trong Docker Compose đó là MYSQL_DATABASE; chạy tay thì:
+--   mysql -u root -p <DB_NAME> < database/init.sql
+-- Sau init.sql phải chạy các file trong database/migrations/ theo thứ tự ở docker-compose.yml.
 -- ============================================================
-
--- Create Database if not exists
-CREATE DATABASE IF NOT EXISTS ForestryLawDB
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE ForestryLawDB;
 
 -- ============================================================
 -- 1. Users Table
@@ -281,8 +278,6 @@ CREATE TABLE IF NOT EXISTS `ApiKeyLogs` (
 -- Migration: Add user activity and saved data tables
 -- Tables: UserSavedNews, UserNewsHistory, UserSavedDocuments, UserDocumentHistory
 -- ============================================================
-
-USE ForestryLawDB;
 
 -- 1. Bảng Bài viết tin tức đã lưu của người dùng
 CREATE TABLE IF NOT EXISTS `UserSavedNews` (

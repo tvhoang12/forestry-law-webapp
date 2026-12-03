@@ -10,9 +10,12 @@
 --
 -- Khóa API tạo trước migration này (khi endpoint tạo khóa còn mở cho mọi người)
 -- sẽ không dùng được nữa cho tới khi developerId của nó có dòng tương ứng ở đây.
+--
+-- Chạy trên database đang chọn, không tự chọn database theo tên:
+--   mysql -u root -p <DB_NAME> < database/migrations/2026_add_api_key_developers.sql
+-- Trong Docker Compose, file được gắn vào /docker-entrypoint-initdb.d/ và chạy trên MYSQL_DATABASE
+-- khi volume dữ liệu MySQL còn trống. Chạy lại nhiều lần không lỗi.
 -- ============================================================
-
-USE ForestryLawDB;
 
 CREATE TABLE IF NOT EXISTS `Developers` (
     `id` VARCHAR(100) NOT NULL PRIMARY KEY,          -- developerId, ghi trong ApiKeys.developerId

@@ -99,7 +99,7 @@ export default function Navbar() {
     ["/news", "Tin tức"],
     ["/chatbot", "Trợ lý AI"],
     ["/pricing", "Gói cước AI"],
-    ["/appointments", "Đặt lịch tư vấn"],
+    // ["/appointments", "Đặt lịch tư vấn"], // tính năng đang phát triển, chưa chính thức
   ];
 
   const profileMenuItems = [

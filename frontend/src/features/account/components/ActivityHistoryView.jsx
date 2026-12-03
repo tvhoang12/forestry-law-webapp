@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 const NEWS_HISTORY_KEY = "lamluat_news_history";
-const APPOINTMENT_HISTORY_KEY = "lamluat_appointment_history";
+// Đặt lịch tư vấn đang phát triển, chưa chính thức: phần lịch hẹn bị ẩn.
+// const APPOINTMENT_HISTORY_KEY = "lamluat_appointment_history";
 const AI_CHATS_KEY = "lam-luat-ai-chats-v2";
 
 const readList = (key) => {
@@ -25,7 +26,7 @@ const newsId = (x) => String(x?.id ?? x?._id ?? "");
 
 export default function ActivityHistoryView() {
   const [newsHistory, setNewsHistory] = useState(() => readList(NEWS_HISTORY_KEY));
-  const [appointments, setAppointments] = useState(() => readList(APPOINTMENT_HISTORY_KEY));
+  // const [appointments, setAppointments] = useState(() => readList(APPOINTMENT_HISTORY_KEY));
   const [aiChats] = useState(() => readList(AI_CHATS_KEY));
 
   const clearNewsHistory = () => {
@@ -33,17 +34,17 @@ export default function ActivityHistoryView() {
     localStorage.removeItem(NEWS_HISTORY_KEY);
   };
 
-  const clearAppointments = () => {
-    setAppointments([]);
-    localStorage.removeItem(APPOINTMENT_HISTORY_KEY);
-  };
+  // const clearAppointments = () => {
+  //   setAppointments([]);
+  //   localStorage.removeItem(APPOINTMENT_HISTORY_KEY);
+  // };
 
   return (
     <div className="template-view activity-template-view">
       <div className="template-header">
         <div>
           <h3>Lịch sử hoạt động</h3>
-          <p>Nhật ký tương tác tra cứu tin tức, trò chuyện với Trợ lý AI và đăng ký lịch hẹn tư vấn.</p>
+          <p>Nhật ký tương tác tra cứu tin tức và trò chuyện với Trợ lý AI.</p>
         </div>
       </div>
 
@@ -62,12 +63,14 @@ export default function ActivityHistoryView() {
           </div>
         </div>
 
+        {/* Lịch hẹn tư vấn: tính năng đang phát triển, chưa chính thức.
         <div className="activity-metric-box">
           <div className="metric-info">
             <strong>{appointments.length}</strong>
             <small>Lịch hẹn tư vấn</small>
           </div>
         </div>
+        */}
       </div>
 
       {/* Subsection: Lịch sử tin tức */}
@@ -144,7 +147,7 @@ export default function ActivityHistoryView() {
         )}
       </div>
 
-      {/* Subsection: Lịch hẹn tư vấn */}
+      {/* Subsection: Lịch hẹn tư vấn — tính năng đang phát triển, chưa chính thức, nên bị ẩn.
       <div className="activity-section">
         <div className="activity-section-header">
           <h4>Lịch hẹn tư vấn pháp lý</h4>
@@ -183,6 +186,7 @@ export default function ActivityHistoryView() {
           </div>
         )}
       </div>
+      */}
     </div>
   );
 }

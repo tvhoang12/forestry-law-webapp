@@ -279,8 +279,11 @@ export class UserInfoController {
 
   // ============================================================
   // USER APPOINTMENTS ENDPOINTS
+  // Đặt lịch tư vấn đang phát triển, chưa chính thức: tắt cả hai endpoint dưới đây
+  // để không trang nào gọi tới được. Mở lại cùng lúc với AppointmentsModule.
   // ============================================================
 
+  /*
   @Get('appointments')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -296,5 +299,6 @@ export class UserInfoController {
   cancelUserAppointment(@Req() req: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
     return this.userInfoService.cancelUserAppointment(req.user!.id, id);
   }
+  */
 }
 

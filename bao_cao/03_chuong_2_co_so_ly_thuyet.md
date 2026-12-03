@@ -58,3 +58,25 @@ Hệ thống dùng Neo4j bản 5 (community) chạy trong Docker. Lược đồ 
 Trong khi truy hồi, hệ thống chỉ thực hiện một truy vấn Cypher cho mỗi câu hỏi. Truy vấn khớp các nút `Dieu` có định danh nằm trong tập số Điều được nêu trong câu hỏi, hoặc có tên Điều chứa tên của một đoạn đã được xếp hạng, rồi trả về tên Điều và `historical_note` của tối đa 10 nút. Hệ thống không duyệt các quan hệ giữa các nút. Ghi chú tìm được được đính kèm vào ngữ cảnh gửi cho mô hình ngôn ngữ, để tác tử tổng hợp có thể so sánh quy định trước và sau sửa đổi. Neo4j là thành phần bắt buộc của bước truy hồi: nếu không truy vấn được, yêu cầu thất bại với mã HTTP 503 và hệ thống không bỏ qua ghi chú lịch sử.
 
 Một phương án thay thế là đưa ghi chú sửa đổi vào chính các trường của đoạn văn bản trong Milvus. Cách này vẫn được áp dụng một phần: khi dữ liệu nguồn có ghi chú sửa đổi, script nạp Milvus ghép ghi chú đó vào ngữ cảnh của đoạn văn bản. [MISSING: lý do nhóm dùng thêm Neo4j thay vì chỉ lưu ghi chú trong Milvus hoặc MySQL, xem câu hỏi cuối]
+
+## 2.4. Mô hình ngôn ngữ lớn Qwen và giao diện API tương thích OpenAI {#sec:c2-llm}
+
+**Mô hình Qwen.** Mô hình được cấu hình cho bước sinh là `Qwen/Qwen3.5-4B`. Theo trang mô tả mô hình, đây là mô hình ngôn ngữ nhân quả có bộ mã hóa hình ảnh, khoảng 4 tỷ tham số, cấp phép Apache-2.0 và hỗ trợ ngữ cảnh gốc 262.144 token [@qwen35_card]. Hệ thống chỉ dùng đầu vào văn bản. Mô hình có chế độ suy nghĩ (thinking mode): theo mặc định mô hình sinh chuỗi suy luận trong cặp thẻ `<think>` trước khi trả lời, và chế độ này tắt được bằng tham số `enable_thinking` truyền qua `chat_template_kwargs` [@qwen35_card]. Tên mô hình trên là giá trị mặc định trong cấu hình của dịch vụ AI và có thể bị biến môi trường ghi đè khi triển khai. [MISSING: xác nhận phiên bản mô hình đang chạy trên máy chủ của nhóm, giá trị TUNNEL_MODEL_NAME trong môi trường triển khai]
+
+**Giao diện API tương thích OpenAI.** Mô hình chạy trên máy chủ riêng của nhóm và được dịch vụ AI gọi qua giao diện chat completions của OpenAI: một yêu cầu `POST` tới đường dẫn `/v1/chat/completions` với danh sách `messages`, tên `model`, `temperature` và giới hạn số token sinh [@openai_chat]. Dùng chung giao diện này cho phép đổi máy chủ suy luận mà không đổi mã gọi. Ngoài các trường chuẩn, dịch vụ AI gửi thêm `chat_template_kwargs.enable_thinking` để bật hoặc tắt chế độ suy nghĩ cho từng lời gọi. Phản hồi được lấy từ `choices[0].message.content`, sau đó dịch vụ loại phần suy luận trong thẻ `<think>` và đọc số token từ trường `usage` nếu có. Khi máy chủ lỗi hoặc không đạt thời hạn, dịch vụ AI báo lỗi và hệ thống không có đường trả lời dự phòng; mã lỗi HTTP 502 được trả về cho máy chủ backend.
+
+Các tham số sinh được tóm tắt trong @tbl:c2-llm-cfg. Mọi lời gọi dùng `temperature` 0,2. Trang mô tả mô hình khuyến nghị nhiệt độ 0,7 cho chế độ không suy nghĩ và 1,0 cho chế độ suy nghĩ với tác vụ thông thường [@qwen35_card]. Bước tổng hợp dùng giới hạn 2.048 token, các bước phụ (định tuyến, viết lại câu hỏi, kiểm duyệt và trò chuyện) dùng 512 token. Chế độ suy nghĩ tắt ở mọi bước, trừ bước tổng hợp khi câu hỏi khớp ít nhất một trong 19 mẫu biểu thức chính quy, nhắm tới câu hỏi về mức xử phạt, khối lượng gỗ tính theo mét khối và tranh chấp.
+
+| Tham số | Giá trị |
+|---|---|
+| Mô hình cấu hình mặc định | `Qwen/Qwen3.5-4B` |
+| Điểm cuối | `POST /v1/chat/completions` |
+| Thời gian chờ mỗi lời gọi | 120 giây |
+| `temperature` | 0,2 |
+| `max_tokens` của bước tổng hợp | 2.048 |
+| `max_tokens` của các bước phụ | 512 |
+| Chế độ suy nghĩ | Tắt; bật ở bước tổng hợp khi câu hỏi khớp 1 trong 19 mẫu |
+
+: Tham số gọi mô hình ngôn ngữ trong dịch vụ AI {#tbl:c2-llm-cfg}
+
+Các phương án đã được ghi nhận là: dùng API Gemini, mà hệ thống đã dùng ở giai đoạn đầu và hiện không còn dùng; chạy mô hình dạng GGUF ngay trong tiến trình của dịch vụ AI bằng llama.cpp, phần mã này vẫn còn nhưng bị vô hiệu vì thư viện không được cài; và chạy Qwen trên máy chủ riêng như hiện nay. [MISSING: lý do nhóm chọn Qwen 4B thay cho Gemini hoặc mô hình khác, và lý do chọn nhiệt độ 0,2 cùng giới hạn token, xem câu hỏi cuối]

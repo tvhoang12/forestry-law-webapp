@@ -3,6 +3,7 @@ import {
   InternalServerErrorException,
   BadRequestException,
   NotFoundException,
+  ConflictException,
   Logger,
   HttpException,
   HttpStatus,
@@ -96,6 +97,19 @@ export function formatUtcDate(d: Date | string | null): string {
   const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
   const year = dateObj.getUTCFullYear();
   return `${day}/${month}/${year}`;
+}
+
+/**
+ * Xác nhận thanh toán từ IPN của cổng thanh toán SePay (notification_type = ORDER_PAID).
+ * Giao dịch trên cổng là căn cứ duy nhất để kích hoạt đơn đã trả tiền.
+ */
+export interface SepayPaymentConfirmation {
+  /** transaction.transaction_id: mã giao dịch riêng của lần thanh toán trên cổng SePay. */
+  transactionId: string;
+  /** order.order_amount do cổng báo, ví dụ "50000.00". */
+  paidAmount: unknown;
+  /** order.order_currency do cổng báo, ví dụ "VND". */
+  currency: unknown;
 }
 
 /** Số dư hiển thị cho quản trị viên (không bị trừ token); cũng là giá trị ghi vào TokenUsageLogs. */
@@ -987,98 +1001,136 @@ export class SubscriptionService {
   }
 
   /**
-   * Kích hoạt đơn hàng sau khi nhận xác nhận thanh toán thành công từ Webhook SePay PG (Idempotent)
+   * Kích hoạt đơn đã trả tiền khi cổng thanh toán SePay báo ORDER_PAID cho đơn đó.
+   *
+   * - Mỗi lần tạo checkout là một đơn pending (orderCode = order_invoice_number gửi lên cổng). Đơn
+   *   chỉ được kích hoạt khi cổng báo giao dịch của chính đơn đó kèm mã giao dịch SePay.
+   * - Số tiền và loại tiền cổng báo phải khớp đơn (VND, đúng số tiền đã gửi lên cổng); lệch thì
+   *   không kích hoạt, trả 409 và ghi log lỗi để đối soát.
+   * - Khóa dòng đơn (SELECT ... FOR UPDATE), đánh dấu completed và cộng gói/token trong cùng một
+   *   giao dịch: một bước lỗi thì cả hai cùng rollback, SePay gửi lại IPN vẫn kích hoạt được.
+   * - IPN gửi lại cho đơn đã completed thì không cộng token lần nữa.
    */
   async completePaidOrder(
     orderCode: string,
-    paymentDetails?: { transactionId?: string; notes?: string },
+    payment: SepayPaymentConfirmation,
   ): Promise<{ success: boolean; message: string; order?: any }> {
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
+    const transactionId = String(payment?.transactionId ?? '').trim();
+    if (!transactionId) {
+      throw new BadRequestException('Thiếu mã giao dịch SePay (transaction.transaction_id).');
     }
-
-    // 1. Fetch existing order
-    const orderRes = await pool
-      .request()
-      .input('orderCode', sql.VarChar, orderCode)
-      .query('SELECT * FROM `SubscriptionOrders` WHERE `orderCode` = @orderCode LIMIT 1');
-
-    const order = orderRes.recordset?.[0];
-    if (!order) {
-      throw new NotFoundException(`Đơn hàng '${orderCode}' không tồn tại.`);
+    const paidAmount = Number(payment.paidAmount);
+    if (payment.paidAmount === null || payment.paidAmount === '' || !Number.isFinite(paidAmount)) {
+      throw new BadRequestException(`Số tiền thanh toán SePay không hợp lệ (${String(payment.paidAmount)}).`);
     }
+    const currency = String(payment.currency ?? '').trim().toUpperCase();
 
-    // Idempotency: if already completed, do not double-grant tokens!
-    if (order.paymentStatus === 'completed') {
+    // Tạo bảng (nếu cần) trước khi mở giao dịch, để DDL không chờ khóa của giao dịch.
+    await this.ensureTablesExist();
+    const pool = await this.getPool();
+    const transactionNote = `Mã GD SePay: ${transactionId}`;
+
+    const outcome = await pool.transaction(async (tx) => {
+      const orderRes = await tx
+        .request()
+        .input('orderCode', sql.VarChar, orderCode)
+        .query('SELECT * FROM `SubscriptionOrders` WHERE `orderCode` = @orderCode LIMIT 1 FOR UPDATE');
+      const order = orderRes.recordset?.[0];
+      if (!order) {
+        throw new NotFoundException(`Đơn hàng '${orderCode}' không tồn tại.`);
+      }
+
+      if (order.paymentStatus === 'completed') {
+        if (!String(order.notes || '').includes(transactionNote)) {
+          this.logger.error(
+            `Đơn ${orderCode} đã kích hoạt nhưng SePay báo thêm giao dịch khác (${transactionId}); cần đối soát.`,
+          );
+        }
+        return { activated: false as const, order };
+      }
+      if (order.paymentStatus !== 'pending') {
+        throw new ConflictException(
+          `Đơn hàng '${orderCode}' đang ở trạng thái '${order.paymentStatus}', không thể kích hoạt.`,
+        );
+      }
+
+      // Cổng nhận số tiền đã làm tròn tới đồng (xem PaymentService.createSepayCheckout).
+      const expectedAmount = Math.round(Number(order.amount));
+      if (currency !== 'VND' || paidAmount !== expectedAmount) {
+        this.logger.error(
+          `Đơn ${orderCode}: SePay báo ${String(payment.paidAmount)} ${currency || '(không có loại tiền)'} ` +
+            `(giao dịch ${transactionId}), đơn cần ${expectedAmount} VND. Không kích hoạt.`,
+        );
+        throw new ConflictException('Số tiền hoặc loại tiền thanh toán không khớp đơn hàng; đơn chưa được kích hoạt.');
+      }
+
+      // Đơn đã trả tiền vẫn được kích hoạt nếu gói vừa ngừng bán sau khi tạo đơn.
+      const plan = await this.getPlanByCode(order.planCode, { includeInactive: true });
+      if (!plan) {
+        throw new InternalServerErrorException(`Gói '${order.planCode}' của đơn ${orderCode} không tồn tại.`);
+      }
+      const startDate = new Date();
+      const expiresAt = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const tokensGranted = Number(order.tokensGranted || plan.tokenQuota || 0);
+      const updatedNotes = [order.notes, transactionNote, 'SePay Notification Type: ORDER_PAID']
+        .filter(Boolean)
+        .join(' | ');
+
+      const updateOrderRes = await tx
+        .request()
+        .input('orderCode', sql.VarChar, orderCode)
+        .input('notes', sql.NVarChar, updatedNotes)
+        .query(`
+          UPDATE \`SubscriptionOrders\`
+          SET \`paymentStatus\` = 'completed', \`notes\` = @notes
+          WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
+        `);
+      if ((updateOrderRes.rowsAffected?.[0] || 0) !== 1) {
+        throw new InternalServerErrorException(`Không cập nhật được trạng thái đơn ${orderCode}.`);
+      }
+
+      await tx
+        .request()
+        .input('userId', sql.Int, order.userId)
+        .input('plan', sql.VarChar, order.planCode)
+        .input('planType', sql.VarChar, order.planCode === 'max' ? 'enterprise' : 'personal')
+        .input('monthlyPrice', sql.Decimal(12, 2), order.amount)
+        .input('tokensGranted', sql.Int, tokensGranted)
+        .input('minTokenAsk', sql.Int, plan.minTokenAsk || 50)
+        .input('canProposeContent', sql.Bit, plan.canProposeContent ? 1 : 0)
+        .input('startDate', sql.DateTime, startDate)
+        .input('expiresAt', sql.DateTime, expiresAt)
+        .query(`
+          INSERT INTO \`UserSubscriptions\`
+            (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
+          VALUES
+            (@userId, @plan, @planType, @monthlyPrice, @tokensGranted, 0, @minTokenAsk, @canProposeContent, 'active', @startDate, @expiresAt, NOW(), NOW())
+          ON DUPLICATE KEY UPDATE
+            \`plan\` = VALUES(\`plan\`),
+            \`planType\` = VALUES(\`planType\`),
+            \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
+            \`tokenBalance\` = \`tokenBalance\` + VALUES(\`tokenBalance\`),
+            \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
+            \`canProposeContent\` = VALUES(\`canProposeContent\`),
+            \`status\` = 'active',
+            \`startDate\` = VALUES(\`startDate\`),
+            \`expiresAt\` = VALUES(\`expiresAt\`),
+            \`updatedAt\` = NOW()
+        `);
+
+      return { activated: true as const, order, plan, tokensGranted };
+    });
+
+    if (!outcome.activated) {
       this.logger.log(`Đơn hàng ${orderCode} đã được kích hoạt trước đó.`);
-      return { success: true, message: 'Đơn hàng đã được kích hoạt.', order };
+      return { success: true, message: 'Đơn hàng đã được kích hoạt trước đó.', order: outcome.order };
     }
 
-    // Đơn đã trả tiền vẫn được kích hoạt nếu gói vừa ngừng bán sau khi tạo đơn.
-    const plan = await this.getPlanByCode(order.planCode, { includeInactive: true });
-    const startDate = new Date();
-    const expiresAt = (plan?.price || order.amount) > 0 ? new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
-    const tokensGranted = Number(order.tokensGranted || plan?.tokenQuota || 0);
+    const { order, plan, tokensGranted } = outcome;
+    this.logger.log(`Kích hoạt đơn ${orderCode} (gói ${plan.code}) theo giao dịch SePay ${transactionId}.`);
 
-    // 2. Update order status to completed only if it is currently pending (Atomic Idempotency)
-    const updatedNotes = [
-      order.notes,
-      paymentDetails?.transactionId ? `Mã GD SePay: ${paymentDetails.transactionId}` : null,
-      paymentDetails?.notes,
-    ]
-      .filter(Boolean)
-      .join(' | ');
-
-    const updateOrderRes = await pool
-      .request()
-      .input('orderCode', sql.VarChar, orderCode)
-      .input('paymentStatus', sql.VarChar, 'completed')
-      .input('notes', sql.NVarChar, updatedNotes)
-      .query(`
-        UPDATE \`SubscriptionOrders\`
-        SET \`paymentStatus\` = @paymentStatus, \`notes\` = @notes
-        WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
-      `);
-
-    const rowsAffected = updateOrderRes.rowsAffected?.[0] || 0;
-    if (rowsAffected === 0) {
-      this.logger.log(`Đơn hàng ${orderCode} đã được kích hoạt hoặc xử lý bởi luồng song song khác.`);
-      return { success: true, message: 'Đơn hàng đã được kích hoạt trước đó.', order };
-    }
-
-    // 3. Upsert UserSubscriptions with plan and tokens
-    await pool
-      .request()
-      .input('userId', sql.Int, order.userId)
-      .input('plan', sql.VarChar, order.planCode)
-      .input('planType', sql.VarChar, order.planCode === 'max' ? 'enterprise' : 'personal')
-      .input('monthlyPrice', sql.Decimal(12, 2), order.amount)
-      .input('tokensGranted', sql.Int, tokensGranted)
-      .input('minTokenAsk', sql.Int, plan?.minTokenAsk || 50)
-      .input('canProposeContent', sql.Bit, plan?.canProposeContent ? 1 : 0)
-      .input('startDate', sql.DateTime, startDate)
-      .input('expiresAt', sql.DateTime, expiresAt)
-      .query(`
-        INSERT INTO \`UserSubscriptions\` 
-          (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`createdAt\`, \`updatedAt\`)
-        VALUES 
-          (@userId, @plan, @planType, @monthlyPrice, @tokensGranted, 0, @minTokenAsk, @canProposeContent, 'active', @startDate, @expiresAt, NOW(), NOW())
-        ON DUPLICATE KEY UPDATE
-          \`plan\` = VALUES(\`plan\`),
-          \`planType\` = VALUES(\`planType\`),
-          \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
-          \`tokenBalance\` = \`tokenBalance\` + VALUES(\`tokenBalance\`),
-          \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
-          \`canProposeContent\` = VALUES(\`canProposeContent\`),
-          \`status\` = 'active',
-          \`startDate\` = VALUES(\`startDate\`),
-          \`expiresAt\` = VALUES(\`expiresAt\`),
-          \`updatedAt\` = NOW()
-      `);
-
-    // 4. Send Confirmation Email
-    if (order.userEmail && plan) {
+    // Gửi email xác nhận sau khi giao dịch đã commit; lỗi gửi mail không làm hỏng đơn đã kích hoạt.
+    if (order.userEmail) {
       const userRes = await pool
         .request()
         .input('id', sql.Int, order.userId)
@@ -1099,7 +1151,7 @@ export class SubscriptionService {
           orderCode,
         })
         .catch((err) => {
-          this.logger.warn(`Lỗi gửi mail sau khi nhận webhook: ${err.message}`);
+          this.logger.warn(`Lỗi gửi mail sau khi nhận IPN SePay: ${err.message}`);
         });
     }
 

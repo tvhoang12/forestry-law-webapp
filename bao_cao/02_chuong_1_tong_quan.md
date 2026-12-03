@@ -14,3 +14,16 @@ Việc tra cứu trong hệ thống này gặp một số khó khăn có thể q
 - **Văn bản bị thay thế một phần.** Nghị định 146/2026/NĐ-CP về xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp, ban hành ngày 06/5/2026 và có hiệu lực từ 25/6/2026, thay thế Nghị định 35/2019/NĐ-CP và Điều 1 của Nghị định 07/2022/NĐ-CP [@nd146-2026]. Nghị định 07/2022/NĐ-CP có trong danh mục tài liệu của nhóm, còn Nghị định 146/2026/NĐ-CP thì chưa có.
 - **Tên cơ quan thay đổi.** Văn bản hợp nhất thay cụm từ "Bộ Nông nghiệp và Phát triển nông thôn" bằng "Bộ Nông nghiệp và Môi trường" theo Luật số 146/2025/QH15 [@vbhn68]. Vì vậy các Thông tư trong danh mục mang hai ký hiệu cơ quan ban hành khác nhau (BNNPTNT và BNNMT) dù cùng một lĩnh vực.
 - **Văn bản nhiều lĩnh vực.** Luật Giá và Luật Đất đai không chuyên về lâm nghiệp. Chỉ một số Điều của chúng liên quan đến Luật Lâm nghiệp, nên người tra cứu theo tên văn bản khó nhận ra chúng.
+
+## 1.2. Đối tượng sử dụng và nhu cầu tra cứu {#sec:c1-nhu-cau}
+
+Pháp luật lâm nghiệp ảnh hưởng trực tiếp đến những người đang quản lý, sử dụng rừng. Theo Quyết định số 1106/QĐ-BNNMT ngày 31/3/2026 của Bộ trưởng BNNMT về hiện trạng rừng toàn quốc năm 2025, cả nước có 14.971.553 ha rừng, trong đó hộ gia đình, cá nhân trong nước quản lý 3.297.847 ha và cộng đồng dân cư quản lý 1.069.196 ha [@qd1106]. Hai nhóm này cộng lại là 4.367.043 ha, tương đương 29,2% tổng diện tích rừng. Phần còn lại thuộc các ban quản lý rừng, Ủy ban nhân dân cấp xã, tổ chức kinh tế và các chủ quản lý khác [@qd1106]. Số liệu này cho biết quy mô của nhóm người chịu tác động của pháp luật lâm nghiệp, nhưng chưa cho biết họ gặp khó khăn gì khi tra cứu. [MISSING: nguồn số liệu về nhu cầu tra cứu của chủ rừng, hộ gia đình, cán bộ kiểm lâm hoặc người làm pháp chế, ví dụ báo cáo của cơ quan quản lý hoặc khảo sát do nhóm thực hiện]
+
+Hệ thống mà đồ án xây dựng phân biệt bốn nhóm người dùng theo cách họ truy cập.
+
+- **Khách** là người truy cập chưa đăng nhập. Khách xem được các trang công khai của ứng dụng web.
+- **Người dùng** là người có tài khoản đã đăng nhập. Người dùng đặt câu hỏi cho chatbot trong giới hạn hạn mức token của gói dịch vụ mà họ đang dùng.
+- **Quản trị viên** quản lý nội dung và tài khoản trên trang quản trị.
+- **Nhà phát triển** tích hợp khả năng hỏi đáp vào phần mềm của họ qua khóa API.
+
+Các nhóm này là nhóm sử dụng hệ thống được xây dựng, chưa phải kết quả khảo sát nhu cầu bên ngoài.

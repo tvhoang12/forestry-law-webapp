@@ -54,3 +54,15 @@ Văn bản được thu thập từ trang Thư viện Pháp luật. [MISSING: x�
 - **Phân tích và thiết kế.** Xác định tác nhân và yêu cầu chức năng, phi chức năng, rồi thiết kế kiến trúc, dữ liệu và các luồng xử lý chính bằng biểu đồ UML.
 - **Thực nghiệm xây dựng.** Cài đặt máy chủ backend, dịch vụ AI và ứng dụng web, rồi đóng gói triển khai bằng Docker Compose.
 - **Kiểm thử và đánh giá.** [MISSING: phương pháp kiểm thử và đánh giá chốt ở đợt viết sau: ca kiểm thử chức năng gắn với yêu cầu, kiểm thử bảo mật và truy cập đồng thời, đo chất lượng truy hồi và câu trả lời trên bộ câu hỏi có nhãn, cỡ mẫu và người chấm]
+
+## Kết cấu của đồ án {#sec:md-ket-cau .unnumbered}
+
+Ngoài Mở đầu, Kết luận, Tài liệu tham khảo và Phụ lục, đồ án gồm năm chương.
+
+- [Chương 1](#sec:c1), **Tổng quan bài toán và các hệ thống liên quan**. Trình bày hệ thống văn bản pháp luật về lâm nghiệp và các nhóm người dùng, rồi so sánh các hệ thống tra cứu pháp luật hiện có theo tiêu chí.
+- [Chương 2](#sec:c2), **Cơ sở lý thuyết và công nghệ**. Trình bày các khái niệm và công nghệ mà hệ thống sử dụng, gồm RAG, vector nhúng, cơ sở dữ liệu vector và đồ thị, mô hình ngôn ngữ lớn, điều phối đa tác tử, các nền tảng web, cơ chế xác thực, cổng thanh toán và cách triển khai.
+- Chương 3, **Phân tích và thiết kế hệ thống**. Trình bày tác nhân, yêu cầu, ca sử dụng, kiến trúc, thiết kế dữ liệu và các luồng xử lý chính.
+- Chương 4, **Cài đặt hệ thống**. Trình bày môi trường, cách cài đặt từng thành phần và những điểm khác so với thiết kế.
+- Chương 5, **Kiểm thử và đánh giá**. Trình bày kế hoạch kiểm thử gắn với yêu cầu, kết quả kiểm thử và đánh giá so với mục tiêu.
+
+<!-- Chương 3–5 chưa có nhãn #sec:c3..c5; thêm liên kết khi viết xong đợt B. -->

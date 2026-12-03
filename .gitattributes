@@ -1,0 +1,3 @@
+# Script shell luôn dùng LF, kể cả khi checkout trên Windows (core.autocrlf=true),
+# để bash không báo lỗi ký tự CR khi chạy build-images.sh, deploy.sh, create-admin.sh.
+*.sh text eol=lf

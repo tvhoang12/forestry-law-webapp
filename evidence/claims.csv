@@ -71,3 +71,4 @@ c2-webhook-drift,300 giây,backend/src/modules/payment/payment.service.ts#proces
 c2-sepay-drift,5 phút,https://developer.sepay.vn/en/sepay-webhooks/xac-thuc,
 c2-compose-memtotal,"10.912 MB (khoảng 10,9 GB)","derived: 384+64+96+192+896+640+8192+384+64, docker-compose.yml#mem_limit của 9 dịch vụ",
 c2-compose-ai-mem,8.192 MB,docker-compose.yml#ai-service.mem_limit,
+c1-luat146-so-luat,15 luật (Luật số 146/2025/QH15 sửa đổi một số điều của 15 luật trong lĩnh vực nông nghiệp và môi trường),https://luatvietnam.vn/nong-nghiep/van-ban-hop-nhat-68-vbhn-vpqh-2026-hop-nhat-luat-lam-nghiep-430272-d5.html (tên luật trong phần căn cứ; cần đối chiếu bản Công báo),

@@ -1,285 +1,28 @@
-import logging
 import json
+import logging
 import re
-from typing import Dict, Any, List, Optional, Sequence, Annotated
+from typing import Any, Dict, List, Optional
+
 from typing_extensions import TypedDict
-from pydantic import BaseModel, Field
 
 from src.config import settings
-from src.services.rag_service import rag_service
-from src.services.local_qwen_service import local_qwen_service
+from src.services.llm_service import LLMResult, LLMServiceError, detect_thinking_need, llm_service
+from src.services.rag_service import NO_CONTEXT_ANSWER, rag_service
 
 logger = logging.getLogger("ai_service.multi_agent")
 
-# ============================================================
-# Multi-Agent State Definition
-# ============================================================
+# The web client prepends "[Chế độ yêu cầu: ...]" to every question (frontend chatbotApi.js).
+# It tells the synthesis agent how to present the answer but is noise for vector search.
+_MODE_TAG_LINE = re.compile(r"^\s*\[Chế độ yêu cầu:[^\]]*\]\s*$", re.MULTILINE)
 
-class MultiAgentState(TypedDict, total=False):
-    session_id: str
-    user_tier: str  # 'free' | 'paid'
-    question: str
-    history: List[Dict[str, str]]
-    intent: str  # 'legal_qa' | 'chitchat' | 'service_info'
-    rewritten_query: str
-    retrieved_context: str
-    analyzed_context: str  # Context analyzed, filtered & 5W1H-structured by Qwen
-    thinking_mode: bool    # Whether dynamic thinking is active
-    references: List[str]
-    draft_answer: str
-    critique_feedback: str
-    critique_passed: bool
-    iteration_count: int
-    final_answer: str
-    model: str
+_GREETINGS = ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"]
 
+REWRITE_HISTORY_TURNS = 6
+SYNTHESIS_HISTORY_TURNS = 4
+HISTORY_CHARS_PER_TURN = 1200
+AUX_MAX_TOKENS = 512  # router, rewriter, auditor, chitchat
 
-# ============================================================
-# Multi-Agent Orchestrator (LangGraph & Fallback Compatible)
-# ============================================================
-
-class MultiAgentGraphService:
-    _instance = None
-    _graph = None
-    _llm = None
-    _checkpointer = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(MultiAgentGraphService, cls).__new__(cls)
-        return cls._instance
-
-    def initialize(self):
-        """Initializes LangGraph workflow and LLM agents."""
-        try:
-            from langgraph.graph import StateGraph, START, END
-            from langgraph.checkpoint.memory import MemorySaver
-
-            self._checkpointer = MemorySaver()
-            logger.info("✅ LangGraph workflow dependencies initialized")
-
-            # Build State Graph
-            workflow = StateGraph(MultiAgentState)
-
-            # Add Agent Nodes
-            workflow.add_node("supervisor_router", self._node_supervisor_router)
-            workflow.add_node("context_rewriter", self._node_context_rewriter)
-            workflow.add_node("hybrid_retriever", self._node_hybrid_retriever)
-            workflow.add_node("context_analyzer", self._node_context_analyzer)
-            workflow.add_node("legal_synthesis", self._node_legal_synthesis)
-            workflow.add_node("compliance_auditor", self._node_compliance_auditor)
-            workflow.add_node("chitchat_service", self._node_chitchat_service)
-
-            # Define Edges & Routing
-            workflow.add_edge(START, "supervisor_router")
-
-            def route_by_intent(state: MultiAgentState):
-                intent = state.get("intent", "legal_qa")
-                if intent == "legal_qa":
-                    return "context_rewriter"
-                return "chitchat_service"
-
-            workflow.add_conditional_edges(
-                "supervisor_router",
-                route_by_intent,
-                {
-                    "context_rewriter": "context_rewriter",
-                    "chitchat_service": "chitchat_service",
-                }
-            )
-
-            workflow.add_edge("context_rewriter", "hybrid_retriever")
-            workflow.add_edge("hybrid_retriever", "context_analyzer")
-            workflow.add_edge("context_analyzer", "legal_synthesis")
-            workflow.add_edge("legal_synthesis", "compliance_auditor")
-
-            def route_after_audit(state: MultiAgentState):
-                passed = state.get("critique_passed", True)
-                iteration = state.get("iteration_count", 1)
-                user_tier = state.get("user_tier", "free")
-
-                # Only paid tier does multi-round deep audit refinement to avoid extra latency on free tier
-                if not passed and iteration < 2 and user_tier == "paid":
-                    return "legal_synthesis"
-                return END
-
-            workflow.add_conditional_edges(
-                "compliance_auditor",
-                route_after_audit,
-                {
-                    "legal_synthesis": "legal_synthesis",
-                    END: END
-                }
-            )
-
-            workflow.add_edge("chitchat_service", END)
-
-            self._graph = workflow.compile(checkpointer=self._checkpointer)
-            logger.info("✅ Multi-Agent LangGraph compiled successfully with MemorySaver Checkpointer!")
-
-        except Exception as e:
-            logger.warning(f"LangGraph initialization deferred or fallback active: {e}")
-            self._graph = None
-
-    # ------------------------------------------------------------
-    # Helper: In-Process Local Qwen LLM Caller
-    # ------------------------------------------------------------
-    def _call_local_qwen(
-        self,
-        prompt: str,
-        system_instruction: str = "",
-        enable_thinking: Optional[bool] = None,
-        role: str = "synthesis"
-    ) -> str:
-        """Invokes in-process Local Qwen GGUF model via local_qwen_service."""
-        return local_qwen_service.generate(
-            prompt=prompt,
-            system_instruction=system_instruction,
-            enable_thinking=enable_thinking,
-            role=role
-        )
-
-    # ============================================================
-    # BACKUP: GOOGLE GEMINI RAW CALLER (COMMENTED OUT AS REQUESTED)
-    # ============================================================
-    # def _call_gemini_raw(self, prompt: str, system_instruction: str = "") -> str:
-    #     """Invokes Gemini SDK as a resilient helper."""
-    #     if self._llm:
-    #         try:
-    #             from langchain_core.messages import SystemMessage, HumanMessage
-    #             messages = []
-    #             if system_instruction:
-    #                 messages.append(SystemMessage(content=system_instruction))
-    #             messages.append(HumanMessage(content=prompt))
-    #             resp = self._llm.invoke(messages)
-    #             return resp.content if hasattr(resp, "content") else str(resp)
-    #         except Exception as e:
-    #             logger.warning(f"LangChain LLM invocation notice: {e}")
-    #     try:
-    #         if settings.GEMINI_API_KEY:
-    #             from google import genai
-    #             from google.genai import types
-    #             client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    #             config = types.GenerateContentConfig(
-    #                 system_instruction=system_instruction if system_instruction else None,
-    #                 temperature=0.1,
-    #             )
-    #             response = client.models.generate_content(
-    #                 model=settings.GEMINI_MODEL,
-    #                 contents=prompt,
-    #                 config=config,
-    #             )
-    #             return response.text or ""
-    #     except Exception as e:
-    #         logger.error(f"Raw Gemini invocation error: {e}")
-    #     return ""
-
-    # ------------------------------------------------------------
-    # Node 1: Supervisor / Intent Router Agent
-    # ------------------------------------------------------------
-    def _node_supervisor_router(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "").strip()
-        history = state.get("history", [])
-
-        # Quick heuristic for common greetings
-        lower_q = question.lower()
-        is_chitchat = any(greet in lower_q for greet in ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"])
-        if is_chitchat:
-            return {"intent": "chitchat"}
-
-        # Keep the free tier to one Gemini generation per request.
-        if state.get("user_tier", "free") == "free":
-            return {"intent": "legal_qa"}
-
-        # Use Local Qwen to classify if necessary (Fast Non-thinking)
-        system_prompt = (
-            "Bạn là Supervisor Agent điều phối của hệ thống Trợ lý Pháp luật Lâm nghiệp Việt Nam.\n"
-            "Hãy phân loại câu hỏi của người dùng vào 1 trong 2 nhóm:\n"
-            "- 'legal_qa': Người dùng hỏi về luật lâm nghiệp, điều khoản, quyền lợi, nghĩa vụ, xử phạt, thủ tục, rừng, gỗ...\n"
-            "- 'chitchat': Lời chào hỏi, cảm ơn, hỏi thăm, hoặc câu hỏi hoàn toàn phi pháp luật.\n"
-            "Chỉ trả về đúng 1 từ: 'legal_qa' hoặc 'chitchat'."
-        )
-        classified = self._call_local_qwen(f"Câu hỏi: {question}", system_instruction=system_prompt, enable_thinking=False, role="router").strip().lower()
-        intent = "legal_qa" if "legal_qa" in classified else ("chitchat" if "chitchat" in classified else "legal_qa")
-
-        return {"intent": intent}
-
-    # ------------------------------------------------------------
-    # Node 2: Contextual Query Rewriter Agent
-    # ------------------------------------------------------------
-    def _node_context_rewriter(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "").strip()
-        history = state.get("history", [])
-
-        # The free tier does not spend a second generation on query rewriting.
-        if state.get("user_tier", "free") == "free" or not history:
-            return {"rewritten_query": question}
-
-        # Build recent conversation history snippet
-        recent_history = history[-6:]
-        history_text = "\n".join([f"{item.get('role', 'user')}: {item.get('content', '')}" for item in recent_history])
-
-        system_prompt = (
-            "Bạn là Chuyên gia Tái cấu trúc Truy vấn Pháp lý (Contextual Query Rewriter Agent).\n"
-            "Nhiệm vụ: Dựa vào Lịch sử trò chuyện gần nhất và Câu hỏi mới của người dùng, "
-            "hãy tạo ra MỘT câu truy vấn độc lập (Stand-alone search query) chứa đầy đủ chủ thể, đối tượng pháp lý "
-            "để tra cứu chính xác trong Cơ sở dữ liệu Luật Lâm nghiệp.\n\n"
-            "Quy tắc:\n"
-            "1. Giải quyết tất cả các đại từ thay thế hoặc câu nói rút gọn (Ví dụ: 'nó', 'quy định trên', 'thế còn rừng đặc dụng thì sao?', 'nếu vi phạm thì phạt bao nhiêu?').\n"
-            "2. Tuyệt đối không trả lời câu hỏi, CHỈ viết lại câu truy vấn tìm kiếm độc lập.\n"
-            "3. Nếu câu hỏi đã đầy đủ nghĩa và không phụ thuộc ngữ cảnh trước, hãy giữ nguyên nội dung gốc."
-        )
-
-        prompt = f"[LỊCH SỬ TRÒ CHUYỆN]:\n{history_text}\n\n[CÂU HỎI MỚI CỦA NGƯỜI DÙNG]:\n{question}\n\n[CÂU TRUY VẤN ĐỘC LẬP TÁI CẤU TRÚC]:"
-        rewritten = self._call_local_qwen(prompt, system_instruction=system_prompt, enable_thinking=False, role="rewriter").strip()
-
-        if not rewritten or len(rewritten) < 3:
-            rewritten = question
-
-        logger.info(f"🔄 Context Rewriter: '{question}' -> '{rewritten}'")
-        return {"rewritten_query": rewritten}
-
-    # ------------------------------------------------------------
-    # Node 3: Legal Search & Knowledge Graph Agent
-    # ------------------------------------------------------------
-    def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
-        query = state.get("rewritten_query") or state.get("question", "")
-        top_k = 10 if state.get("user_tier") == "paid" else 8
-
-        search_res = rag_service.search_hybrid(query, top_k=top_k)
-        context = search_res.get("context", "")
-        references = search_res.get("references", [])
-
-        return {
-            "retrieved_context": context,
-            "references": references
-        }
-
-    # ------------------------------------------------------------
-    # Node 4: Legal Reasoning & Synthesis Agent
-    # ------------------------------------------------------------
-    def _node_legal_synthesis(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "")
-        rewritten_query = state.get("rewritten_query", question)
-        context = state.get("retrieved_context", "")
-        history = state.get("history", [])
-        critique_feedback = state.get("critique_feedback", "")
-        iteration_count = state.get("iteration_count", 0) + 1
-        thinking_mode = state.get("thinking_mode", False)
-
-        if not context:
-            no_data_msg = (
-                "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này. "
-                "Bạn vui lòng cung cấp thêm từ khóa hoặc liên hệ với luật sư để được hỗ trợ chuyên sâu."
-            )
-            return {
-                "draft_answer": no_data_msg,
-                "final_answer": no_data_msg,
-                "iteration_count": iteration_count
-            }
-
-        # Streamlined, high-precision Legal Synthesis Prompt
-        system_instruction = f"""Bạn là Chuyên gia Tư vấn Pháp lý Luật Lâm nghiệp Việt Nam.
+SYNTHESIS_RULES = """Bạn là Chuyên gia Tư vấn Pháp lý Luật Lâm nghiệp Việt Nam.
 Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
 
 QUY TẮC BẮT BUỘC:
@@ -290,25 +33,284 @@ QUY TẮC BẮT BUỘC:
    - Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững bản chất.
 3. NGUYÊN TẮC NULL-SAFETY: Chỉ sử dụng dữ liệu từ phần trích xuất bên dưới. Nếu văn bản không quy định về nội dung nào (thời hạn, thẩm quyền, thủ tục), hãy nêu rõ là pháp luật hiện hành không quy định, tuyệt đối không tự bịa đặt.
 4. HÀNH VĂN TỰ NHIÊN: Viết liền mạch, chuẩn mực như luật sư tư vấn, không chia thành các gạch đầu dòng thô 5W1H (không viết What:, Who:, When:...).
-
-[CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:
-{context}
+5. NGỮ CẢNH HỘI THOẠI: Các lượt trao đổi trước chỉ dùng để hiểu câu hỏi hiện tại đang nói về điều gì, không phải căn cứ pháp lý. Nếu câu hỏi có dòng [Chế độ yêu cầu: ...] hoặc [Văn bản liên quan: ...], hãy trình bày theo chế độ đó nhưng vẫn chỉ dựa trên các Điều luật trích xuất.
 """
 
-        prompt = f"Câu hỏi của người dùng: {question}\n(Ngữ cảnh truy vấn: {rewritten_query})\n"
-        if critique_feedback:
-            prompt += f"\n[GÓP Ý HIỆU CHỈNH TỪ KIỂM TOÁN VIÊN PHÁP LÝ]:\n{critique_feedback}\nHãy hoàn thiện lại câu trả lời và khắc phục triệt để các góp ý trên.\n"
 
-        draft_answer = self._call_gemini_raw(prompt, system_instruction=system_instruction)
-        if not draft_answer:
-            draft_answer = (
-                "Gemini hiện đang tạm thời hết hạn mức request. "
-                "Hệ thống vẫn tìm thấy ngữ cảnh pháp luật liên quan nhưng chưa thể tổng hợp câu trả lời tự động.\n\n"
-                f"{context}"
-            )
+class MultiAgentState(TypedDict, total=False):
+    session_id: str
+    user_tier: str  # 'free' | 'paid'
+    question: str
+    history: List[Dict[str, str]]
+    intent: str  # 'legal_qa' | 'chitchat'
+    rewritten_query: str
+    retrieved_context: str
+    analyzed_context: str
+    thinking_mode: bool
+    references: List[str]
+    draft_answer: str
+    critique_feedback: str
+    critique_passed: bool
+    iteration_count: int
+    final_answer: str
+    model: str
+    usage: Dict[str, int]
+
+
+# ============================================================
+# Helpers
+# ============================================================
+
+def _add_usage(usage: Optional[Dict[str, int]], result: LLMResult) -> Dict[str, int]:
+    total = dict(usage or {})
+    total["prompt_tokens"] = total.get("prompt_tokens", 0) + result.prompt_tokens
+    total["completion_tokens"] = total.get("completion_tokens", 0) + result.completion_tokens
+    total["total_tokens"] = total.get("total_tokens", 0) + result.total_tokens
+    total["llm_calls"] = total.get("llm_calls", 0) + 1
+    return total
+
+
+def _retrieval_query(text: str) -> str:
+    """Drops the client's mode tag so it does not skew the embedding of the question."""
+    cleaned = _MODE_TAG_LINE.sub("", text or "").strip()
+    return cleaned or (text or "").strip()
+
+
+def _recent_history(history: List[Dict[str, str]], question: str, turns: int) -> List[Dict[str, str]]:
+    """Last `turns` user/assistant messages, without the current question if the caller included it."""
+    items = [
+        {"role": h.get("role", "user"), "content": str(h.get("content") or "").strip()}
+        for h in (history or [])
+        if h.get("role") in ("user", "assistant") and str(h.get("content") or "").strip()
+    ]
+    if items and items[-1]["role"] == "user" and items[-1]["content"] == (question or "").strip():
+        items = items[:-1]
+    clipped = []
+    for item in items[-turns:]:
+        content = item["content"]
+        if len(content) > HISTORY_CHARS_PER_TURN:
+            content = content[:HISTORY_CHARS_PER_TURN] + "…"
+        clipped.append({"role": item["role"], "content": content})
+    return clipped
+
+
+# ============================================================
+# Multi-Agent Orchestrator (LangGraph)
+# ============================================================
+
+class MultiAgentGraphService:
+    _instance = None
+    _graph = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super(MultiAgentGraphService, cls).__new__(cls)
+        return cls._instance
+
+    def initialize(self):
+        """Compiles the LangGraph workflow. Raises if it cannot be built."""
+        from langgraph.graph import StateGraph, START, END
+
+        workflow = StateGraph(MultiAgentState)
+
+        workflow.add_node("supervisor_router", self._node_supervisor_router)
+        workflow.add_node("context_rewriter", self._node_context_rewriter)
+        workflow.add_node("hybrid_retriever", self._node_hybrid_retriever)
+        workflow.add_node("context_analyzer", self._node_context_analyzer)
+        workflow.add_node("legal_synthesis", self._node_legal_synthesis)
+        workflow.add_node("compliance_auditor", self._node_compliance_auditor)
+        workflow.add_node("chitchat_service", self._node_chitchat_service)
+
+        workflow.add_edge(START, "supervisor_router")
+
+        def route_by_intent(state: MultiAgentState):
+            if state.get("intent", "legal_qa") == "legal_qa":
+                return "context_rewriter"
+            return "chitchat_service"
+
+        workflow.add_conditional_edges(
+            "supervisor_router",
+            route_by_intent,
+            {
+                "context_rewriter": "context_rewriter",
+                "chitchat_service": "chitchat_service",
+            }
+        )
+
+        workflow.add_edge("context_rewriter", "hybrid_retriever")
+        workflow.add_edge("hybrid_retriever", "context_analyzer")
+        workflow.add_edge("context_analyzer", "legal_synthesis")
+        workflow.add_edge("legal_synthesis", "compliance_auditor")
+
+        def route_after_audit(state: MultiAgentState):
+            passed = state.get("critique_passed", True)
+            iteration = state.get("iteration_count", 1)
+            # Only the paid tier gets a second synthesis round, to keep free-tier latency low.
+            if not passed and iteration < 2 and state.get("user_tier", "free") == "paid":
+                return "legal_synthesis"
+            return END
+
+        workflow.add_conditional_edges(
+            "compliance_auditor",
+            route_after_audit,
+            {
+                "legal_synthesis": "legal_synthesis",
+                END: END
+            }
+        )
+
+        workflow.add_edge("chitchat_service", END)
+
+        # No checkpointer: the backend sends the conversation history with every request,
+        # and a checkpointer would carry critique feedback from one turn into the next.
+        self._graph = workflow.compile()
+        logger.info("Multi-agent LangGraph compiled.")
+
+    # ------------------------------------------------------------
+    # Node 1: Supervisor / Intent Router Agent
+    # ------------------------------------------------------------
+    def _node_supervisor_router(self, state: MultiAgentState) -> Dict[str, Any]:
+        question = _retrieval_query(state.get("question", ""))
+
+        lower_q = question.lower()
+        if any(greet in lower_q for greet in _GREETINGS):
+            return {"intent": "chitchat"}
+
+        # The free tier skips the classification call to keep one generation per request.
+        if state.get("user_tier", "free") == "free":
+            return {"intent": "legal_qa"}
+
+        system_prompt = (
+            "Bạn là Supervisor Agent điều phối của hệ thống Trợ lý Pháp luật Lâm nghiệp Việt Nam.\n"
+            "Hãy phân loại câu hỏi của người dùng vào 1 trong 2 nhóm:\n"
+            "- 'legal_qa': Người dùng hỏi về luật lâm nghiệp, điều khoản, quyền lợi, nghĩa vụ, xử phạt, thủ tục, rừng, gỗ...\n"
+            "- 'chitchat': Lời chào hỏi, cảm ơn, hỏi thăm, hoặc câu hỏi hoàn toàn phi pháp luật.\n"
+            "Chỉ trả về đúng 1 từ: 'legal_qa' hoặc 'chitchat'."
+        )
+        result = llm_service.generate(
+            f"Câu hỏi: {question}",
+            system_instruction=system_prompt,
+            max_tokens=AUX_MAX_TOKENS,
+            role="router",
+        )
+        classified = result.text.lower()
+        intent = "chitchat" if "chitchat" in classified and "legal_qa" not in classified else "legal_qa"
+        return {"intent": intent, "usage": _add_usage(state.get("usage"), result)}
+
+    # ------------------------------------------------------------
+    # Node 2: Contextual Query Rewriter Agent
+    # ------------------------------------------------------------
+    def _node_context_rewriter(self, state: MultiAgentState) -> Dict[str, Any]:
+        question = state.get("question", "").strip()
+        history = _recent_history(state.get("history", []), question, REWRITE_HISTORY_TURNS)
+
+        # The free tier does not spend a second generation on query rewriting.
+        if state.get("user_tier", "free") == "free" or not history:
+            return {"rewritten_query": question}
+
+        history_text = "\n".join(f"{item['role']}: {item['content']}" for item in history)
+        system_prompt = (
+            "Bạn là Chuyên gia Tái cấu trúc Truy vấn Pháp lý (Contextual Query Rewriter Agent).\n"
+            "Nhiệm vụ: Dựa vào Lịch sử trò chuyện gần nhất và Câu hỏi mới của người dùng, "
+            "hãy tạo ra MỘT câu truy vấn độc lập (Stand-alone search query) chứa đầy đủ chủ thể, đối tượng pháp lý "
+            "để tra cứu chính xác trong Cơ sở dữ liệu Luật Lâm nghiệp.\n\n"
+            "Quy tắc:\n"
+            "1. Giải quyết tất cả các đại từ thay thế hoặc câu nói rút gọn (Ví dụ: 'nó', 'quy định trên', 'thế còn rừng đặc dụng thì sao?', 'nếu vi phạm thì phạt bao nhiêu?').\n"
+            "2. Tuyệt đối không trả lời câu hỏi, CHỈ viết lại câu truy vấn tìm kiếm độc lập.\n"
+            "3. Nếu câu hỏi đã đầy đủ nghĩa và không phụ thuộc ngữ cảnh trước, hãy giữ nguyên nội dung gốc."
+        )
+        prompt = (
+            f"[LỊCH SỬ TRÒ CHUYỆN]:\n{history_text}\n\n"
+            f"[CÂU HỎI MỚI CỦA NGƯỜI DÙNG]:\n{_retrieval_query(question)}\n\n"
+            "[CÂU TRUY VẤN ĐỘC LẬP TÁI CẤU TRÚC]:"
+        )
+        result = llm_service.generate(
+            prompt,
+            system_instruction=system_prompt,
+            max_tokens=AUX_MAX_TOKENS,
+            role="rewriter",
+        )
+        rewritten = result.text.strip().strip('"').strip()
+        if len(rewritten) < 3:
+            logger.warning("Rewriter returned no usable query (finish_reason=%s); searching with the original question.", result.finish_reason)
+            rewritten = question
+
+        logger.info("Context Rewriter: '%s' -> '%s'", question, rewritten)
+        return {"rewritten_query": rewritten, "usage": _add_usage(state.get("usage"), result)}
+
+    # ------------------------------------------------------------
+    # Node 3: Hybrid Retriever (Milvus + Neo4j)
+    # ------------------------------------------------------------
+    def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
+        query = _retrieval_query(state.get("rewritten_query") or state.get("question", ""))
+        top_k = 10 if state.get("user_tier") == "paid" else 8
+
+        search_res = rag_service.search_hybrid(query, top_k=top_k)
         return {
-            "draft_answer": draft_answer,
-            "iteration_count": iteration_count
+            "retrieved_context": search_res.get("context", ""),
+            "references": search_res.get("references", []),
+        }
+
+    # ------------------------------------------------------------
+    # Node 4: Legal Context Analysis
+    # ------------------------------------------------------------
+    def _node_context_analyzer(self, state: MultiAgentState) -> Dict[str, Any]:
+        """Passes the retrieved context on and turns thinking mode on for complex legal scenarios."""
+        raw_context = state.get("retrieved_context", "")
+        if not raw_context:
+            return {"analyzed_context": "", "thinking_mode": False}
+        return {
+            "analyzed_context": raw_context,
+            "thinking_mode": detect_thinking_need(state.get("question", "")),
+        }
+
+    # ------------------------------------------------------------
+    # Node 5: Legal Reasoning & Synthesis Agent
+    # ------------------------------------------------------------
+    def _node_legal_synthesis(self, state: MultiAgentState) -> Dict[str, Any]:
+        question = state.get("question", "")
+        rewritten_query = state.get("rewritten_query", question)
+        context = state.get("analyzed_context") or state.get("retrieved_context", "")
+        critique_feedback = state.get("critique_feedback", "")
+        iteration_count = state.get("iteration_count", 0) + 1
+
+        if not context:
+            return {
+                "draft_answer": NO_CONTEXT_ANSWER,
+                "final_answer": NO_CONTEXT_ANSWER,
+                "iteration_count": iteration_count,
+            }
+
+        system_instruction = f"{SYNTHESIS_RULES}\n[CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:\n{context}\n"
+
+        prompt = f"Câu hỏi của người dùng: {question}\n"
+        if rewritten_query and rewritten_query.strip() != question.strip():
+            prompt += f"(Ngữ cảnh truy vấn: {rewritten_query})\n"
+        if critique_feedback:
+            prompt += (
+                f"\n[GÓP Ý HIỆU CHỈNH TỪ KIỂM TOÁN VIÊN PHÁP LÝ]:\n{critique_feedback}\n"
+                "Hãy hoàn thiện lại câu trả lời và khắc phục triệt để các góp ý trên.\n"
+            )
+
+        result = llm_service.generate(
+            prompt,
+            system_instruction=system_instruction,
+            history=_recent_history(state.get("history", []), question, SYNTHESIS_HISTORY_TURNS),
+            enable_thinking=bool(state.get("thinking_mode")),
+            role="synthesis",
+        )
+        if not result.text:
+            raise LLMServiceError(
+                "Mô hình không trả về nội dung câu trả lời "
+                f"(finish_reason={result.finish_reason or 'unknown'}). "
+                "Nếu finish_reason=length, hãy tăng LLM_MAX_TOKENS."
+            )
+
+        return {
+            "draft_answer": result.text,
+            "iteration_count": iteration_count,
+            "model": result.model,
+            "usage": _add_usage(state.get("usage"), result),
         }
 
     # ------------------------------------------------------------
@@ -316,19 +318,13 @@ QUY TẮC BẮT BUỘC:
     # ------------------------------------------------------------
     def _node_compliance_auditor(self, state: MultiAgentState) -> Dict[str, Any]:
         draft_answer = state.get("draft_answer", "")
-        context = state.get("retrieved_context", "")
-        user_tier = state.get("user_tier", "free")
+        context = state.get("analyzed_context") or state.get("retrieved_context", "")
         iteration_count = state.get("iteration_count", 1)
 
-        # Free tier gets immediate pass to optimize latency
-        if user_tier != "paid" or iteration_count >= 2 or not context:
-            return {
-                "critique_passed": True,
-                "final_answer": draft_answer,
-                "model": settings.ACTIVE_MODEL_NAME
-            }
+        # The free tier is not audited, to keep latency low; the second paid round is final.
+        if state.get("user_tier", "free") != "paid" or iteration_count >= 2 or not context:
+            return {"critique_passed": True, "final_answer": draft_answer}
 
-        # Paid tier: Deep audit check
         system_instruction = """Bạn là Kiểm toán viên Pháp lý & Đánh giá Trích dẫn (Legal Compliance & Citation Auditor Critic).
 Nhiệm vụ: Thẩm định xem bản thảo câu trả lời có đạt chuẩn pháp lý, có tuân thủ quy tắc 5W1H tự nhiên và nguyên tắc Null-Safety hay không.
 
@@ -344,57 +340,58 @@ Hãy trả về định dạng JSON duy nhất:
   "feedback": "Góp ý cụ thể nếu chưa đạt hoặc 'Đạt chuẩn' nếu đã tốt"
 }
 """
-
         prompt = f"[DỮ LIỆU LUẬT GỐC]:\n{context}\n\n[BẢN THẢO CÂU TRẢ LỜI]:\n{draft_answer}\n\n[KẾT QUẢ THẨM ĐỊNH JSON]:"
-        critique_raw = self._call_local_qwen(prompt, system_instruction=system_instruction, enable_thinking=False, role="auditor")
+        result = llm_service.generate(
+            prompt,
+            system_instruction=system_instruction,
+            max_tokens=AUX_MAX_TOKENS,
+            role="auditor",
+        )
+        usage = _add_usage(state.get("usage"), result)
 
+        passed, feedback = True, ""
+        json_match = re.search(r"\{.*\}", result.text, re.DOTALL)
         try:
-            json_match = re.search(r'\{.*\}', critique_raw, re.DOTALL)
-            if json_match:
-                critique_data = json.loads(json_match.group(0))
-                passed = bool(critique_data.get("passed", True))
-                feedback = str(critique_data.get("feedback", ""))
-            else:
-                passed = True
-                feedback = ""
-        except Exception:
-            passed = True
-            feedback = ""
+            critique = json.loads(json_match.group(0)) if json_match else None
+        except ValueError:
+            critique = None
+        if isinstance(critique, dict):
+            passed = bool(critique.get("passed", True))
+            feedback = str(critique.get("feedback", ""))
+        else:
+            logger.warning("Auditor output is not valid JSON; the draft is kept unaudited: %r", result.text[:200])
 
         if passed:
-            return {
-                "critique_passed": True,
-                "critique_feedback": "",
-                "final_answer": draft_answer,
-                "model": settings.GEMINI_MODEL
-            }
-        else:
-            logger.info(f"⚠️ Critic Agent rejected draft (iteration {iteration_count}): {feedback}")
-            return {
-                "critique_passed": False,
-                "critique_feedback": feedback,
-                "final_answer": draft_answer,
-                "model": settings.GEMINI_MODEL
-            }
+            return {"critique_passed": True, "critique_feedback": "", "final_answer": draft_answer, "usage": usage}
+
+        logger.info("Critic Agent rejected draft (iteration %d): %s", iteration_count, feedback)
+        return {"critique_passed": False, "critique_feedback": feedback, "final_answer": draft_answer, "usage": usage}
 
     # ------------------------------------------------------------
-    # Node 6: General ChitChat & Service Agent
+    # Node 7: General ChitChat & Service Agent
     # ------------------------------------------------------------
     def _node_chitchat_service(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "")
+        question = _retrieval_query(state.get("question", ""))
         system_instruction = (
             "Bạn là Trợ lý AI Pháp luật Lâm nghiệp Việt Nam. "
             "Hãy trả lời một cách lịch sự, thân thiện, ngắn gọn và giới thiệu bạn có thể giúp người dùng tra cứu các quy định, nghị định, thông tư của Luật Lâm nghiệp 2026."
         )
-        answer = self._call_local_qwen(question, system_instruction=system_instruction, enable_thinking=False, role="chitchat")
-        if not answer:
-            answer = "Xin chào! Tôi là Trợ lý AI chuyên về Luật Lâm nghiệp Việt Nam. Bạn có thể hỏi tôi về quy định bảo vệ rừng, khai thác rừng, xử phạt vi phạm hoặc bất kỳ tình huống pháp lý lâm nghiệp nào!"
-
+        result = llm_service.generate(
+            question,
+            system_instruction=system_instruction,
+            max_tokens=AUX_MAX_TOKENS,
+            role="chitchat",
+        )
+        if not result.text:
+            raise LLMServiceError(
+                f"Mô hình không trả về nội dung (finish_reason={result.finish_reason or 'unknown'})."
+            )
         return {
-            "final_answer": answer,
+            "final_answer": result.text,
             "references": [],
             "retrieved_context": "",
-            "model": settings.GEMINI_MODEL
+            "model": result.model,
+            "usage": _add_usage(state.get("usage"), result),
         }
 
     # ------------------------------------------------------------
@@ -408,8 +405,12 @@ Hãy trả về định dạng JSON duy nhất:
         history: Optional[List[Dict[str, str]]] = None,
     ) -> Dict[str, Any]:
         """
-        Executes the Multi-Agent LangGraph Workflow for a conversational chat turn.
+        Runs one conversational turn through the LangGraph workflow.
+        Errors from retrieval or the LLM propagate to the caller; nothing else answers in their place.
         """
+        if self._graph is None:
+            raise RuntimeError("Multi-agent graph is not initialized.")
+
         initial_state: MultiAgentState = {
             "session_id": session_id,
             "user_tier": user_tier,
@@ -420,76 +421,31 @@ Hãy trả về định dạng JSON duy nhất:
             "retrieved_context": "",
             "analyzed_context": "",
             "thinking_mode": False,
+            "critique_feedback": "",
             "draft_answer": "",
             "final_answer": "",
-            "model": settings.GEMINI_MODEL,
+            "model": settings.ACTIVE_MODEL_NAME,
+            "usage": {},
         }
 
-        # Execute through compiled LangGraph if available
-        if self._graph is not None:
-            try:
-                config = {"configurable": {"thread_id": session_id}}
-                final_state = await self._graph.ainvoke(initial_state, config=config)
-                return {
-                    "answer": final_state.get("final_answer", ""),
-                    "context": final_state.get("analyzed_context") or final_state.get("retrieved_context", ""),
-                    "references": final_state.get("references", []),
-                    "rewritten_query": final_state.get("rewritten_query", question),
-                    "model": final_state.get("model", settings.GEMINI_MODEL),
-                    "session_id": session_id,
-                    "user_tier": user_tier,
-                    "agent_orchestrator": "LANGGRAPH_MULTI_AGENT"
-                }
-            except Exception as e:
-                logger.error(f"LangGraph execution error: {e}, falling back to sequential Multi-Agent execution")
+        final_state = await self._graph.ainvoke(initial_state)
+        usage = final_state.get("usage") or {}
+        return {
+            "answer": final_state.get("final_answer", ""),
+            "context": final_state.get("analyzed_context") or final_state.get("retrieved_context", ""),
+            "references": final_state.get("references", []),
+            "rewritten_query": final_state.get("rewritten_query", question),
+            "model": final_state.get("model", settings.ACTIVE_MODEL_NAME),
+            "session_id": session_id,
+            "user_tier": user_tier,
+            "agent_orchestrator": "LANGGRAPH_MULTI_AGENT",
+            "usage": {
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "total_tokens": usage.get("total_tokens", 0),
+                "llm_calls": usage.get("llm_calls", 0),
+            },
+        }
 
-        # Resilient Sequential Multi-Agent Execution Fallback
-        try:
-            router_out = self._node_supervisor_router(initial_state)
-            initial_state.update(router_out)
-
-            if initial_state.get("intent") == "chitchat":
-                chat_out = self._node_chitchat_service(initial_state)
-                initial_state.update(chat_out)
-            else:
-                rewriter_out = self._node_context_rewriter(initial_state)
-                initial_state.update(rewriter_out)
-
-                retriever_out = self._node_hybrid_retriever(initial_state)
-                initial_state.update(retriever_out)
-
-                analyzer_out = self._node_context_analyzer(initial_state)
-                initial_state.update(analyzer_out)
-
-                synthesis_out = self._node_legal_synthesis(initial_state)
-                initial_state.update(synthesis_out)
-
-                auditor_out = self._node_compliance_auditor(initial_state)
-                initial_state.update(auditor_out)
-
-            return {
-                "answer": initial_state.get("final_answer", ""),
-                "context": initial_state.get("analyzed_context") or initial_state.get("retrieved_context", ""),
-                "references": initial_state.get("references", []),
-                "rewritten_query": initial_state.get("rewritten_query", question),
-                "model": initial_state.get("model", settings.GEMINI_MODEL),
-                "session_id": session_id,
-                "user_tier": user_tier,
-                "agent_orchestrator": "MULTI_AGENT_DIRECT_FALLBACK"
-            }
-        except Exception as e:
-            logger.error(f"Multi-Agent fallback error: {e}")
-            # Final fallback to standard RAG
-            fallback_rag = rag_service.ask(question)
-            return {
-                "answer": fallback_rag.get("answer", ""),
-                "context": fallback_rag.get("context", ""),
-                "references": fallback_rag.get("references", []),
-                "rewritten_query": question,
-                "model": settings.GEMINI_MODEL,
-                "session_id": session_id,
-                "user_tier": user_tier,
-                "agent_orchestrator": "SINGLE_AGENT_RAG_FALLBACK"
-            }
 
 multi_agent_service = MultiAgentGraphService()

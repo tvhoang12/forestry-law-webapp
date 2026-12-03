@@ -15,6 +15,11 @@ for p in env_paths:
     if p.exists():
         load_dotenv(dotenv_path=p)
 
+
+def _env_bool(name: str, default: str) -> bool:
+    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+
+
 class Settings:
     PORT: int = int(os.getenv("PORT", "8000"))
     HOST: str = os.getenv("HOST", "0.0.0.0")
@@ -39,17 +44,23 @@ class Settings:
         if origin.strip()
     ]
 
-    # LLM Provider Configuration ("tunnel" | "local")
-    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "tunnel").strip()
+    # LLM Provider: "tunnel" calls a remote OpenAI-compatible server (Qwen hosted on a GPU server),
+    # "local" loads a GGUF model in-process. Exactly one provider is used; there is no fallback.
+    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "tunnel").strip().lower()
 
-    # Cloudflare Tunnel / Remote OpenAI-Compatible LLM Configuration
-    # (Được cấu hình thông qua biến môi trường .env; không hardcode URL mặc định)
+    # Upper bound on generated tokens for the answer synthesis step.
+    LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "2048"))
+
+    # Remote OpenAI-compatible LLM (vLLM / llama.cpp server / Ollama behind a tunnel or reverse proxy)
     TUNNEL_API_URL: str = os.getenv("TUNNEL_API_URL", "").strip()
     TUNNEL_MODEL_NAME: str = os.getenv("TUNNEL_MODEL_NAME", "Qwen/Qwen3.5-4B").strip()
     TUNNEL_TIMEOUT: int = int(os.getenv("TUNNEL_TIMEOUT", "120"))
     TUNNEL_API_KEY: str = os.getenv("TUNNEL_API_KEY", "").strip()
+    # Sends chat_template_kwargs.enable_thinking so Qwen3 skips <think> reasoning on simple steps.
+    # vLLM and llama.cpp server read it; set to false if your server rejects unknown fields.
+    TUNNEL_SEND_THINKING_FLAG: bool = _env_bool("TUNNEL_SEND_THINKING_FLAG", "true")
 
-    # Local Qwen LLM Configuration (In-Process CPU GGUF)
+    # Local Qwen LLM Configuration (In-Process CPU GGUF), used only when LLM_PROVIDER=local
     LOCAL_MODEL_REPO: str = os.getenv("LOCAL_MODEL_REPO", "Qwen/Qwen3-4B-GGUF")
     LOCAL_MODEL_FILENAME: str = os.getenv("LOCAL_MODEL_FILENAME", "Qwen3-4B-Q4_K_M.gguf")
     LOCAL_MODEL_PATH: str = os.getenv("LOCAL_MODEL_PATH", "")  # Đường dẫn file nếu đã mount sẵn vào /app/models
@@ -60,12 +71,8 @@ class Settings:
 
     @property
     def ACTIVE_MODEL_NAME(self) -> str:
-        if self.LLM_PROVIDER.lower() == "tunnel":
+        if self.LLM_PROVIDER == "tunnel":
             return self.TUNNEL_MODEL_NAME
         return self.LOCAL_MODEL_NAME
-
-    # Google Gemini LLM (BACKUP - COMMENTED OUT IN ACTIVE LOGIC)
-    # GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    # GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 settings = Settings()

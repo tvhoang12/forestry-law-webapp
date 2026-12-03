@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
 from src.services.embedding_service import embedding_service
+from src.services.llm_service import llm_service
+from src.services.multi_agent_graph import multi_agent_service
 from src.services.rag_service import rag_service
 from src.routers.api_v1 import router as api_v1_router
 
@@ -44,13 +46,12 @@ async def lifespan(app: FastAPI):
         logger.error(f"Failed to load embedding model: {e}")
         raise
 
-    # 2. Initialize RAG Connections & Multi-Agent LangGraph
-    try:
-        rag_service.initialize()
-        from src.services.multi_agent_graph import multi_agent_service
-        multi_agent_service.initialize()
-    except Exception as e:
-        logger.warning(f"RAG connections / Multi-Agent init deferred: {e}")
+    # 2. Connect Milvus & Neo4j. Searches reconnect on demand, and fail while they are down.
+    rag_service.initialize()
+
+    # 3. Validate the LLM provider and build the agent graph. A wrong setup stops the service.
+    llm_service.initialize()
+    multi_agent_service.initialize()
 
     logger.info("AI Microservice is ready to accept requests on port %d!", settings.PORT)
     yield
@@ -79,6 +80,7 @@ async def health_check():
     dependencies = {
         "embedding": embedding_service.is_ready,
         **rag_service.health,
+        "llm": llm_service.health,
     }
     required_ready = dependencies["embedding"] and dependencies["milvus"]
     health = {
@@ -89,7 +91,8 @@ async def health_check():
         "model_loaded": dependencies["embedding"],
         "model_loading": embedding_service.is_loading,
         "collection_loaded": dependencies.get("milvus_collection_loaded", False),
-        "model_name": settings.MODEL_NAME
+        "model_name": settings.MODEL_NAME,
+        "llm_model": settings.ACTIVE_MODEL_NAME,
     }
     if not required_ready:
         return JSONResponse(status_code=503, content=health)

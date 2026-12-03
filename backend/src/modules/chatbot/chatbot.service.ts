@@ -1,7 +1,10 @@
 import {
   Injectable,
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
+  GatewayTimeoutException,
+  ServiceUnavailableException,
   NotFoundException,
   OnModuleInit,
   OnModuleDestroy,
@@ -119,7 +122,8 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Calls dedicated Python FastAPI AI Microservice for Conversational Multi-Agent LangGraph RAG
+   * Calls the Python AI Microservice for one conversational Multi-Agent LangGraph RAG turn.
+   * Throws when the service fails; the caller does not try any other answer path.
    */
   private async callAiServiceChat(
     message: string,
@@ -133,17 +137,16 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     rewrittenQuery?: string;
     model: string;
     agentOrchestrator: string;
-    promptTokens?: number;
-    completionTokens?: number;
-    totalTokens?: number;
-  } | null> {
-    try {
-      const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
-      const controller = new AbortController();
-      const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
-      const timeoutId = setTimeout(() => controller.abort(), aiTimeout);
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  }> {
+    const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
+    const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
 
-      const response = await fetch(url, {
+    let response: Response;
+    try {
+      response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -152,141 +155,42 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
           user_tier: userTier,
           history,
         }),
-        signal: controller.signal,
+        signal: AbortSignal.timeout(aiTimeout),
       });
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data: any = await response.json();
-        if (data && data.success && data.answer) {
-          const usage = data.usage || {};
-          const promptTokens = usage.prompt_tokens || data.prompt_tokens || 0;
-          const completionTokens = usage.completion_tokens || data.completion_tokens || 0;
-          const totalTokens = usage.total_tokens || data.total_tokens || data.tokens_used || 0;
-          return {
-            answer: data.answer,
-            context: data.context || '',
-            references: data.references || [],
-            rewrittenQuery: data.rewritten_query || message,
-            model: data.model || 'Qwen/Qwen3.5-4B',
-            agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
-            promptTokens,
-            completionTokens,
-            totalTokens,
-          };
-        }
-      }
     } catch (err: any) {
-      console.warn(`[ChatbotService] AI Microservice (/api/v1/rag/chat) notice: ${err.message}`);
-    }
-    return null;
-  }
-
-  /**
-   * Direct Cloudflare Tunnel call to remote vLLM model (e.g. hosted on Google Colab or GPU server)
-   */
-  private async callDirectTunnelVllm(
-    message: string,
-    history: Array<{ role: string; content: string }> = [],
-  ): Promise<{
-    answer: string;
-    model: string;
-    promptTokens: number;
-    completionTokens: number;
-    totalTokens: number;
-  } | null> {
-    const tunnelUrl = process.env.TUNNEL_API_URL;
-    if (!tunnelUrl || !tunnelUrl.startsWith('http')) return null;
-
-    try {
-      const messages = [
-        {
-          role: 'system',
-          content: 'Bạn là Cố vấn Pháp lý Trợ lý AI chuyên sâu về Luật Lâm nghiệp Việt Nam. Hãy trả lời câu hỏi bằng tiếng Việt rõ ràng, kèm trích dẫn căn cứ điều khoản cụ thể.',
-        },
-        ...history.slice(-6).map((h) => ({ role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content })),
-        { role: 'user', content: message },
-      ];
-
-      const modelName = process.env.TUNNEL_MODEL_NAME || 'Qwen/Qwen3.5-4B';
-      const controller = new AbortController();
-      const timeoutSec = parseInt(process.env.TUNNEL_TIMEOUT || '120', 10);
-      const timeoutId = setTimeout(() => controller.abort(), timeoutSec * 1000);
-
-      const resp = await fetch(tunnelUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(process.env.TUNNEL_API_KEY ? { Authorization: `Bearer ${process.env.TUNNEL_API_KEY}` } : {}),
-        },
-        body: JSON.stringify({
-          model: modelName,
-          messages,
-          max_tokens: 2048,
-          temperature: 0.3,
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (resp.ok) {
-        const data: any = await resp.json();
-        const choice = data.choices?.[0];
-        const answer = choice?.message?.content || choice?.text || '';
-        const usage = data.usage || {};
-        const pTokens = Number(usage.prompt_tokens || 0);
-        const cTokens = Number(usage.completion_tokens || 0);
-        const tTokens = Number(usage.total_tokens || (pTokens + cTokens));
-        return {
-          answer,
-          model: data.model || modelName,
-          promptTokens: pTokens,
-          completionTokens: cTokens,
-          totalTokens: tTokens,
-        };
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+        throw new GatewayTimeoutException(
+          `Dịch vụ AI không phản hồi trong ${Math.round(aiTimeout / 1000)} giây. Vui lòng thử lại.`,
+        );
       }
-    } catch (e: any) {
-      console.warn(`[ChatbotService] Direct Tunnel vLLM notice: ${e.message}`);
+      console.error(`[ChatbotService] Cannot reach AI Microservice at ${url}: ${err?.message}`);
+      throw new ServiceUnavailableException('Không kết nối được dịch vụ AI. Vui lòng thử lại sau.');
     }
-    return null;
-  }
 
-  /**
-   * Calls dedicated Python FastAPI AI Microservice for Hybrid GraphRAG (Milvus + Neo4j + Gemini)
-   */
-  private async callAiServiceRag(
-    question: string,
-    topK = 8,
-  ): Promise<{ answer: string; context: string; references: string[]; model: string } | null> {
-    try {
-      const url = `${this.getAiServiceUrl()}/api/v1/rag/ask`;
-      const controller = new AbortController();
-      const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
-      const timeoutId = setTimeout(() => controller.abort(), aiTimeout);
+    const data: any = await response.json().catch(() => null);
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, top_k: topK }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (response.ok) {
-        const data: any = await response.json();
-        if (data && data.success && data.answer) {
-          return {
-            answer: data.answer,
-            context: data.context || '',
-            references: data.references || [],
-            model: data.model || 'Qwen/Qwen3.5-4B',
-          };
-        }
-      }
-    } catch (err: any) {
-      console.warn(`[ChatbotService] AI Microservice (/api/v1/rag/ask) notice: ${err.message}`);
+    if (!response.ok) {
+      const detail = typeof data?.detail === 'string' ? data.detail : `HTTP ${response.status}`;
+      console.error(`[ChatbotService] AI Microservice error ${response.status}: ${detail}`);
+      throw new BadGatewayException(`Dịch vụ AI gặp lỗi: ${detail}`);
     }
-    return null;
+
+    if (!data?.success || typeof data.answer !== 'string' || !data.answer.trim()) {
+      throw new BadGatewayException('Dịch vụ AI trả về câu trả lời rỗng.');
+    }
+
+    const usage = data.usage || {};
+    return {
+      answer: data.answer,
+      context: data.context || '',
+      references: Array.isArray(data.references) ? data.references : [],
+      rewrittenQuery: data.rewritten_query || message,
+      model: data.model || 'Qwen/Qwen3.5-4B',
+      agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
+      promptTokens: Number(usage.prompt_tokens || 0),
+      completionTokens: Number(usage.completion_tokens || 0),
+      totalTokens: Number(usage.total_tokens || 0),
+    };
   }
 
   /**
@@ -1151,7 +1055,7 @@ ${fullContext}`;
     const isHybridActive = aiServiceOk || (milvusOk && neo4jOk);
 
     return {
-      ok: hasGemini || aiServiceOk,
+      ok: aiServiceOk,
       geminiConfigured: hasGemini,
       aiServiceConnected: aiServiceOk,
       aiServiceUrl: this.getAiServiceUrl(),
@@ -1161,7 +1065,7 @@ ${fullContext}`;
       hybridRagActive: isHybridActive,
       fallbackJsonReady: this.lawData.length > 0,
       jsonLawEntriesLoaded: this.lawData.length,
-      mode: isHybridActive ? 'HYBRID_GRAPHRAG' : 'JSON_KEYWORD_FALLBACK',
+      mode: aiServiceOk ? 'LANGGRAPH_MULTI_AGENT' : 'UNAVAILABLE',
     };
   }
 
@@ -1253,6 +1157,21 @@ ${fullContext}`;
             .query('INSERT INTO `ChatSessions` (id, userId, title, createdAt, updatedAt) VALUES (@id, @userId, @title, NOW(), NOW())');
         }
 
+        // Fetch the 10 most recent messages (before this one) as conversation history, oldest first
+        const historyRes = await pool
+          .request()
+          .input('sessionId', sql.VarChar, sessionId)
+          .query('SELECT role, content FROM `ChatMessages` WHERE sessionId = @sessionId ORDER BY createdAt DESC, id DESC LIMIT 10');
+
+        if (historyRes.recordset && historyRes.recordset.length > 0) {
+          conversationHistory = historyRes.recordset
+            .map((r: any) => ({
+              role: r.role,
+              content: r.content,
+            }))
+            .reverse();
+        }
+
         // Save incoming user message
         await pool
           .request()
@@ -1260,19 +1179,6 @@ ${fullContext}`;
           .input('role', sql.VarChar, 'user')
           .input('content', sql.NVarChar, message)
           .query('INSERT INTO `ChatMessages` (sessionId, role, content, createdAt) VALUES (@sessionId, @role, @content, NOW())');
-
-        // Fetch recent conversation history from MySQL
-        const historyRes = await pool
-          .request()
-          .input('sessionId', sql.VarChar, sessionId)
-          .query('SELECT role, content FROM `ChatMessages` WHERE sessionId = @sessionId ORDER BY createdAt ASC LIMIT 10');
-
-        if (historyRes.recordset && historyRes.recordset.length > 0) {
-          conversationHistory = historyRes.recordset.map((r: any) => ({
-            role: r.role,
-            content: r.content,
-          }));
-        }
       } catch (err: any) {
         if (err instanceof ForbiddenException || err.status === 403) {
           throw err;
@@ -1286,77 +1192,22 @@ ${fullContext}`;
       }));
     }
 
-    // 5. Check Redis Cache for identical queries on free accounts
-    const msgHash = crypto.createHash('md5').update(`${sessionId}:${message.trim().toLowerCase()}`).digest('hex');
-    const answerCacheKey = `cache:ai_answer:${msgHash}`;
+    // 5. Answer through the Multi-Agent LangGraph RAG of the Python AI Microservice.
+    //    There is no other answer path: if it fails, the request fails and no tokens are charged.
+    const aiResult = await this.callAiServiceChat(message, sessionId, userTier, conversationHistory);
+    let reply = aiResult.answer;
+    const references = aiResult.references;
+    const rewrittenQuery = aiResult.rewrittenQuery || message;
+    const retrievalMethod = aiResult.agentOrchestrator;
+    const usedModel = aiResult.model;
+    let measuredPromptTokens = aiResult.promptTokens;
+    let measuredCompletionTokens = aiResult.completionTokens;
+    let measuredTotalTokens = aiResult.totalTokens;
+    console.log(
+      `[ChatbotService] Answered via Multi-Agent AI Microservice (Tier: ${userTier}, References: ${references.length}, Tokens: ${measuredTotalTokens}).`,
+    );
 
-    let reply = '';
-    let references: string[] = [];
-    let rewrittenQuery = message;
-    let retrievalMethod: string = 'LANGGRAPH_MULTI_AGENT';
-    let measuredPromptTokens = 0;
-    let measuredCompletionTokens = 0;
-    let measuredTotalTokens = 0;
-    let usedModel = 'Qwen/Qwen3.5-4B';
-
-    // 6. Primary Execution: Conversational Multi-Agent LangGraph via Python AI Microservice
-    try {
-      const chatAgentResult = await this.callAiServiceChat(message, sessionId, userTier, conversationHistory);
-      if (chatAgentResult && chatAgentResult.answer && !chatAgentResult.answer.startsWith('[Lỗi')) {
-        reply = chatAgentResult.answer;
-        references = chatAgentResult.references || [];
-        rewrittenQuery = chatAgentResult.rewrittenQuery || message;
-        retrievalMethod = chatAgentResult.agentOrchestrator || 'LANGGRAPH_MULTI_AGENT';
-        usedModel = chatAgentResult.model || usedModel;
-        measuredPromptTokens = chatAgentResult.promptTokens || 0;
-        measuredCompletionTokens = chatAgentResult.completionTokens || 0;
-        measuredTotalTokens = chatAgentResult.totalTokens || 0;
-        console.log(`[ChatbotService] Handled query via Multi-Agent AI Microservice (Tier: ${userTier}, Tokens: ${measuredTotalTokens}).`);
-      }
-    } catch (aiErr: any) {
-      console.warn('[ChatbotService] Multi-Agent chat service notice:', aiErr.message);
-    }
-
-    // 7. Secondary Execution: Direct Cloudflare Tunnel to remote vLLM model (Colab)
-    if (!reply) {
-      try {
-        const tunnelResult = await this.callDirectTunnelVllm(message, conversationHistory);
-        if (tunnelResult && tunnelResult.answer) {
-          reply = tunnelResult.answer;
-          usedModel = tunnelResult.model || usedModel;
-          retrievalMethod = 'REMOTE_VLLM_TUNNEL';
-          measuredPromptTokens = tunnelResult.promptTokens || 0;
-          measuredCompletionTokens = tunnelResult.completionTokens || 0;
-          measuredTotalTokens = tunnelResult.totalTokens || 0;
-          console.log(`[ChatbotService] Handled query via Direct Cloudflare Tunnel (vLLM Qwen 3.5-4B, Tokens: ${measuredTotalTokens}).`);
-        }
-      } catch (err: any) {
-        console.warn('[ChatbotService] Direct Tunnel fallback notice:', err.message);
-      }
-    }
-
-    // 8. Fallback to standard RAG if needed
-    if (!reply) {
-      try {
-        const ragResult = await this.callAiServiceRag(message);
-        if (ragResult && ragResult.answer) {
-          reply = ragResult.answer;
-          references = ragResult.references || [];
-          retrievalMethod = 'HYBRID_GRAPHRAG';
-          usedModel = ragResult.model || usedModel;
-        }
-      } catch (err: any) {
-        console.warn('[ChatbotService] Standard RAG fallback notice:', err.message);
-      }
-    }
-
-    // 9. In-Process Node.js Fallback if AI Microservice is offline
-    if (!reply) {
-      reply =
-        '[Phản hồi hệ thống]: Dịch vụ AI Microservice (Mô hình Qwen 3.5-4B) đang kết nối hoặc bận. Vui lòng thử lại sau giây lát.';
-    }
-
-    // 10. Measure and record Token Usage
+    // 6. Record token usage (estimated from text length only if the model server reports none)
     if (!measuredTotalTokens) {
       measuredPromptTokens = Math.max(1, Math.ceil(message.length / 3.5));
       measuredCompletionTokens = Math.max(1, Math.ceil((reply || '').length / 3.5));

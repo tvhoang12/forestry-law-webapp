@@ -108,3 +108,8 @@ ai-engine/models/Qwen3-4B-Q4_K_M.gguf
 create-admin.sh
 deploy.sh
 skills-lock.json
+
+# ============================================================
+# Claude Code (skills, settings local) — không đưa lên git
+# ============================================================
+.claude/

@@ -160,6 +160,9 @@ export class ChatbotController {
   @ApiResponse({ status: 401, description: 'Unauthorized - Missing or invalid authentication' })
   @ApiResponse({ status: 403, description: 'Forbidden - Subscription or API key expired (SUBSCRIPTION_EXPIRED / API_KEY_EXPIRED)' })
   @ApiResponse({ status: 429, description: 'Too Many Requests - Daily query quota exceeded (RESOURCE_EXHAUSTED)' })
+  @ApiResponse({ status: 502, description: 'AI service or its LLM server returned an error; no fallback answer is produced' })
+  @ApiResponse({ status: 503, description: 'AI service is unreachable' })
+  @ApiResponse({ status: 504, description: 'AI service did not answer within AI_SERVICE_TIMEOUT' })
   sendMessage(
     @Body() dto: SendMessageDto,
     @Req() req: RequestWithApiKey & { user?: { id: number; role?: string } },

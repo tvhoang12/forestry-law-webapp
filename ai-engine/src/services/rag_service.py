@@ -5,21 +5,26 @@ from pymilvus import MilvusClient
 from neo4j import GraphDatabase
 from src.config import settings
 from src.services.embedding_service import embedding_service
-from src.services.local_qwen_service import local_qwen_service
+from src.services.llm_service import LLMServiceError, llm_service
 
 logger = logging.getLogger("ai_service.rag")
 # Suppress non-critical missing schema notification warnings from Neo4j
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
+NO_CONTEXT_ANSWER = "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này."
+
+
+class RetrievalUnavailableError(RuntimeError):
+    """Milvus or Neo4j could not be queried, so no legal context can be retrieved."""
+
+
 class RAGService:
     _instance = None
     _milvus_client: Optional[MilvusClient] = None
     _neo4j_driver = None
-    _gemini_client = None
     _milvus_ready = False
     _milvus_collection_loaded = False
     _neo4j_ready = False
-    _gemini_ready = False
 
     def __new__(cls):
         if cls._instance is None:
@@ -80,28 +85,11 @@ class RAGService:
             return False
 
     def initialize(self):
-        """Initializes database connections and LLM client."""
-        # 1. Connect to Milvus
-        self.ensure_milvus_connected()
-
-        # 2. Connect to Neo4j
-        self.ensure_neo4j_connected()
-
-        # 3. Initialize Local Qwen in-process LLM
-        local_qwen_service.initialize_async()
-
-        # ============================================================
-        # BACKUP: GOOGLE GEMINI API INITIALIZATION (COMMENTED OUT)
-        # ============================================================
-        # if settings.GEMINI_API_KEY:
-        #     try:
-        #         from google import genai
-        #         self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        #         self._gemini_ready = True
-        #         logger.info("✅ Google Gemini client initialized!")
-        #     except Exception as e:
-        #         self._gemini_ready = False
-        #         logger.warning(f"Gemini client initialization notice: {e}")
+        """Connects to Milvus and Neo4j. Searches retry the connection until they are up."""
+        if not self.ensure_milvus_connected():
+            logger.warning("Milvus is not reachable yet at %s", settings.MILVUS_URI)
+        if not self.ensure_neo4j_connected():
+            logger.warning("Neo4j is not reachable yet at %s", settings.NEO4J_URI)
 
     @property
     def health(self) -> Dict[str, Any]:
@@ -113,10 +101,6 @@ class RAGService:
             "milvus": self._milvus_ready,
             "milvus_collection_loaded": self._milvus_collection_loaded,
             "neo4j": self._neo4j_ready,
-            "local_qwen": local_qwen_service.is_ready,
-            "llm_ready": local_qwen_service.is_ready,
-            "llm_provider": settings.LLM_PROVIDER,
-            "model": settings.ACTIVE_MODEL_NAME,
         }
 
     def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
@@ -125,8 +109,9 @@ class RAGService:
         1. Exact Legal Entity & Keyword Extraction (Điều, Khoản, Thẩm quyền...).
         2. Vector Similarity Search (Milvus Dense Vectors).
         3. Keyword & Exact Match Boosting with Hybrid Reranking.
-        4. Safe Knowledge Graph Enrichment (Neo4j) with graceful fallback.
+        4. Knowledge Graph Enrichment (Neo4j) with historical amendment notes.
         5. Returns Top 3 - 5 most pertinent articles.
+        Raises RetrievalUnavailableError when Milvus or Neo4j cannot be queried.
         """
         # Step 1: Extract specific legal entities and target article numbers
         target_article_nums = set(re.findall(r'điều\s+(\d+[a-z]?)', question, re.IGNORECASE))
@@ -143,8 +128,11 @@ class RAGService:
 
         # Step 2: Dense Vector Search (Milvus)
         candidate_matches: List[Dict[str, Any]] = []
+        if not self.ensure_milvus_connected() or not self.ensure_collection_loaded():
+            raise RetrievalUnavailableError(
+                f"Milvus chưa sẵn sàng hoặc collection '{settings.MILVUS_COLLECTION}' chưa được nạp."
+            )
         if self._milvus_client:
-            self.ensure_collection_loaded()
             if self._milvus_collection_loaded:
                 try:
                     query_vector = embedding_service.encode(question)
@@ -198,7 +186,7 @@ class RAGService:
                                 "combined_score": combined_score,
                             })
                 except Exception as e:
-                    logger.error(f"Milvus search notice: {e}")
+                    raise RetrievalUnavailableError(f"Truy vấn Milvus thất bại: {e}") from e
 
         # Step 4: Rerank and pick Top unique articles
         candidate_matches.sort(key=lambda x: x["combined_score"], reverse=True)
@@ -214,8 +202,10 @@ class RAGService:
             if len(top_candidates) >= min(top_k, 5):
                 break
 
-        # Step 5: Safe Neo4j Graph Traversal for historical amendment context
+        # Step 5: Neo4j Graph Traversal for historical amendment context
         historical_notes_map: Dict[str, str] = {}
+        if not self.ensure_neo4j_connected():
+            raise RetrievalUnavailableError(f"Không kết nối được Neo4j tại {settings.NEO4J_URI}.")
         if self._neo4j_driver:
             try:
                 with self._neo4j_driver.session() as session:
@@ -236,7 +226,7 @@ class RAGService:
                         if td and hn:
                             historical_notes_map[td] = hn
             except Exception as e:
-                logger.debug(f"Neo4j graph traversal skipped: {e}")
+                raise RetrievalUnavailableError(f"Truy vấn Neo4j thất bại: {e}") from e
 
         # Step 6: Construct high-precision structured legal context
         full_context = ""
@@ -265,9 +255,8 @@ class RAGService:
 
     def ask(self, question: str, top_k: int = 4) -> Dict[str, Any]:
         """
-        High-Precision End-to-End RAG:
-        1. Retrieves targeted legal context via Hybrid Search (Vector + Keyword + Graph).
-        2. Synthesizes legal answer with concise, grounded instruction.
+        Single-turn RAG: Hybrid Search (Vector + Keyword + Graph), then one grounded generation.
+        Raises RetrievalUnavailableError or LLMServiceError instead of answering without context.
         """
         hybrid_data = self.search_hybrid(question, top_k=top_k)
         full_context = hybrid_data.get("context", "")
@@ -275,13 +264,13 @@ class RAGService:
 
         if not full_context:
             return {
-                "answer": "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này.",
+                "answer": NO_CONTEXT_ANSWER,
                 "context": "",
                 "references": [],
-                "model": settings.ACTIVE_MODEL_NAME
+                "model": settings.ACTIVE_MODEL_NAME,
+                "usage": {},
             }
 
-        # Streamlined & High-Precision System Instruction
         system_instruction = f"""Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam.
 Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
 
@@ -298,43 +287,26 @@ QUY TẮC BẮT BUỘC:
 {full_context}
 """
 
-        # Generate Response using Active LLM Model
-        try:
-            answer_text = local_qwen_service.generate(
-                prompt=question,
-                system_instruction=system_instruction,
-                role="synthesis"
+        result = llm_service.generate(
+            prompt=question,
+            system_instruction=system_instruction,
+            role="synthesis",
+        )
+        if not result.text:
+            raise LLMServiceError(
+                f"Mô hình không trả về nội dung câu trả lời (finish_reason={result.finish_reason or 'unknown'})."
             )
-        except Exception as e:
-            logger.error(f"LLM invocation error: {e}")
-            answer_text = f"Trích xuất thông tin luật thành công từ cơ sở dữ liệu:\n\n{full_context}"
-
-        # ============================================================
-        # BACKUP: GOOGLE GEMINI API INVOCATION (COMMENTED OUT)
-        # ============================================================
-        # try:
-        #     if not self._gemini_client and settings.GEMINI_API_KEY:
-        #         from google import genai
-        #         self._gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        #     if self._gemini_client:
-        #         from google.genai import types
-        #         response = self._gemini_client.models.generate_content(
-        #             model=settings.GEMINI_MODEL,
-        #             contents=question,
-        #             config=types.GenerateContentConfig(
-        #                 system_instruction=system_instruction,
-        #                 temperature=0.1,
-        #             )
-        #         )
-        #         answer_text = response.text or ""
-        # except Exception as e:
-        #     logger.error(f"Gemini API invocation error: {e}")
 
         return {
-            "answer": answer_text,
+            "answer": result.text,
             "context": full_context,
             "references": references,
-            "model": settings.ACTIVE_MODEL_NAME
+            "model": result.model,
+            "usage": {
+                "prompt_tokens": result.prompt_tokens,
+                "completion_tokens": result.completion_tokens,
+                "total_tokens": result.total_tokens,
+            },
         }
 
 rag_service = RAGService()

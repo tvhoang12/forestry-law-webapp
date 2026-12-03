@@ -54,10 +54,36 @@ function extractResponse(r) {
   return typeof value === "string" ? value : JSON.stringify(value ?? r);
 }
 
+function toSourceList(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+// The backend returns the cited articles as `references` (and stores them as the
+// JSON string `contextReferences`); older payloads used `sources`.
 function extractSources(r) {
-  const sources =
-    r?.sources ?? r?.data?.sources ?? r?.context?.sources ?? r?.data?.context?.sources;
-  return Array.isArray(sources) ? sources : [];
+  const candidates = [
+    r?.references,
+    r?.sources,
+    r?.contextReferences,
+    r?.data?.references,
+    r?.data?.sources,
+    r?.context?.sources,
+    r?.data?.context?.sources,
+  ];
+  for (const candidate of candidates) {
+    const list = toSourceList(candidate);
+    if (list.length) return list;
+  }
+  return [];
 }
 
 function loadChats() {
@@ -274,7 +300,7 @@ export default function Chatbot() {
                   ? "assistant"
                   : "user",
               text: message.text || message.content || message.message || "",
-              sources: message.sources || [],
+              sources: extractSources(message),
             })),
             remote: true,
           }))
@@ -342,7 +368,7 @@ export default function Chatbot() {
                   ? "assistant"
                   : "user",
               text: message.text || message.content || message.message || "",
-              sources: message.sources || [],
+              sources: extractSources(message),
             })),
           }));
         }

@@ -1,78 +1,79 @@
 #!/usr/bin/env python3
 """
-Test script for Cloudflare Tunnel LLM Integration (Google Colab host)
-Forestry Law AI Engine
+Kiểm tra kết nối tới máy chủ LLM đang cấu hình (LLM_PROVIDER), không qua RAG.
+Chạy từ thư mục ai-engine:  python tests/test_tunnel_llm.py
 """
 
 import sys
 import time
 from pathlib import Path
 
-# Add src to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.config import settings
-from src.services.local_qwen_service import local_qwen_service
+from src.services.llm_service import LLMServiceError, detect_thinking_need, llm_service
 
-def main():
-    print("=" * 60)
-    print("🌲 KIỂM TRA KẾT NỐI AI ENGINE QUA CLOUDFLARE TUNNEL (COLAB)")
-    print("=" * 60)
-    print(f"📌 Chế độ LLM:         {settings.LLM_PROVIDER}")
-    print(f"🌐 Tunnel Endpoint:    {settings.TUNNEL_API_URL}")
-    print(f"🤖 Tên Model:          {settings.ACTIVE_MODEL_NAME}")
-    print(f"⏱️ Timeout:            {settings.TUNNEL_TIMEOUT}s")
-    print("=" * 60)
 
-    # 1. Test basic prompt
-    test_question = "Xin chào! Bạn là ai và bạn hỗ trợ những lĩnh vực gì trong Luật Lâm nghiệp Việt Nam?"
-    print(f"\n[Test 1] Gửi câu hỏi khởi tạo:\n>> {test_question}\n")
-
-    start_time = time.time()
+def ask(prompt: str, system_instruction: str, enable_thinking: bool, max_tokens: int, role: str) -> bool:
+    started = time.time()
     try:
-        reply = local_qwen_service.generate(
-            prompt=test_question,
-            system_instruction="Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam. Hãy trả lời ngắn gọn, lịch sự.",
-            max_tokens=250,
-            role="test_connection"
+        result = llm_service.generate(
+            prompt,
+            system_instruction=system_instruction,
+            enable_thinking=enable_thinking,
+            max_tokens=max_tokens,
+            role=role,
         )
-        elapsed = time.time() - start_time
-        print(f"⚡ Thời gian phản hồi: {elapsed:.2f} giây")
-        print(f"📝 Kết quả phản hồi từ mô hình:\n{reply}\n")
-    except Exception as e:
-        print(f"❌ Lỗi khi gọi Tunnel LLM: {e}")
-        return
+    except LLMServiceError as e:
+        print(f"❌ Lỗi khi gọi LLM: {e}")
+        return False
+    print(f"⚡ Thời gian phản hồi: {time.time() - started:.2f} giây")
+    print(f"🔢 Token: {result.prompt_tokens} prompt + {result.completion_tokens} completion, finish_reason={result.finish_reason}")
+    print(f"📝 Kết quả:\n{result.text or '(rỗng)'}\n")
+    return bool(result.text)
 
-    # 2. Test thinking detection & complex legal reasoning prompt
+
+def main() -> int:
+    print("=" * 60)
+    print(f"📌 Chế độ LLM:   {settings.LLM_PROVIDER}")
+    print(f"🌐 Endpoint:     {settings.TUNNEL_API_URL if settings.LLM_PROVIDER == 'tunnel' else '(in-process)'}")
+    print(f"🤖 Tên Model:    {settings.ACTIVE_MODEL_NAME}")
+    print(f"⏱️ Timeout:      {settings.TUNNEL_TIMEOUT}s")
+    print("=" * 60)
+
+    try:
+        llm_service.initialize()
+    except LLMServiceError as e:
+        print(f"❌ Cấu hình LLM không hợp lệ: {e}")
+        return 1
+
+    print("\n[Test 1] Câu hỏi chào hỏi, tắt chế độ suy nghĩ")
+    ok = ask(
+        "Xin chào! Bạn là ai và bạn hỗ trợ những lĩnh vực gì trong Luật Lâm nghiệp Việt Nam?",
+        "Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm nghiệp Việt Nam. Hãy trả lời ngắn gọn, lịch sự.",
+        enable_thinking=False,
+        max_tokens=256,
+        role="test_connection",
+    )
+
     complex_question = (
         "Hành vi khai thác trái phép 5 m3 gỗ tròn thông thường thuộc rừng phòng hộ "
         "thì bị phạt tiền bao nhiêu theo quy định hiện hành?"
     )
-    needs_thinking = local_qwen_service.detect_thinking_need(complex_question)
-    print("-" * 60)
-    print(f"[Test 2] Kiểm tra câu hỏi nghiệp vụ & Thinking Mode:")
-    print(f">> Câu hỏi: {complex_question}")
-    print(f">> Kích hoạt Thinking Mode: {needs_thinking}\n")
-
-    start_time = time.time()
-    try:
-        reply_complex = local_qwen_service.generate(
-            prompt=complex_question,
-            system_instruction="Bạn là Chuyên gia Pháp lý xử lý vi phạm Luật Lâm nghiệp. Dẫn chứng căn cứ xử phạt rõ ràng.",
-            enable_thinking=needs_thinking,
-            max_tokens=500,
-            role="legal_reasoning"
-        )
-        elapsed = time.time() - start_time
-        print(f"⚡ Thời gian phản hồi: {elapsed:.2f} giây")
-        print(f"📝 Kết quả tư vấn pháp lý:\n{reply_complex}\n")
-    except Exception as e:
-        print(f"❌ Lỗi khi thực hiện kiểm tra pháp lý: {e}")
-        return
+    thinking = detect_thinking_need(complex_question)
+    print(f"[Test 2] Câu hỏi nghiệp vụ, chế độ suy nghĩ = {thinking}")
+    ok = ask(
+        complex_question,
+        "Bạn là Chuyên gia Pháp lý xử lý vi phạm Luật Lâm nghiệp. Dẫn chứng căn cứ xử phạt rõ ràng.",
+        enable_thinking=thinking,
+        max_tokens=settings.LLM_MAX_TOKENS,
+        role="legal_reasoning",
+    ) and ok
 
     print("=" * 60)
-    print("✅ HOÀN TẤT KIỂM TRA: Tunnel hoạt động tốt với AI Engine!")
-    print("=" * 60)
+    print("✅ LLM hoạt động." if ok else "❌ Có bước không trả về nội dung.")
+    return 0 if ok else 1
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

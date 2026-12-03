@@ -4,9 +4,20 @@ from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 from src.config import settings
 from src.services.embedding_service import embedding_service
-from src.services.rag_service import rag_service
+from src.services.llm_service import LLMServiceError
+from src.services.multi_agent_graph import multi_agent_service
+from src.services.rag_service import RetrievalUnavailableError, rag_service
 
 router = APIRouter(prefix="/api/v1", tags=["AI Engine"])
+
+
+def _to_http_error(e: Exception) -> HTTPException:
+    """502 when the LLM server fails, 503 when Milvus/Neo4j cannot be queried, 500 otherwise."""
+    if isinstance(e, LLMServiceError):
+        return HTTPException(status_code=502, detail=f"LLM error: {e}")
+    if isinstance(e, RetrievalUnavailableError):
+        return HTTPException(status_code=503, detail=f"Retrieval error: {e}")
+    return HTTPException(status_code=500, detail=f"AI engine error: {e}")
 
 # ============================================================
 # Request / Response Schemas
@@ -52,6 +63,7 @@ class AskResponse(BaseModel):
     context: str
     references: List[str]
     model: str
+    usage: Dict[str, int] = Field(default_factory=dict)
 
 class ChatMessageItem(BaseModel):
     role: Literal["user", "assistant", "system"] = Field("user", description="Message role")
@@ -73,6 +85,7 @@ class ChatResponse(BaseModel):
     rewritten_query: Optional[str] = None
     model: str
     agent_orchestrator: str
+    usage: Dict[str, int] = Field(default_factory=dict)
 
 # ============================================================
 # API Endpoints
@@ -110,12 +123,12 @@ async def search_legal_context(payload: SearchRequest):
             matches=res.get("matches", [])
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Hybrid search error: {str(e)}")
+        raise _to_http_error(e)
 
 @router.post("/rag/ask", response_model=AskResponse)
 async def ask_legal_question(payload: AskRequest):
     """
-    End-to-End RAG: Vector Search + Graph Traversal + Gemini LLM Answer Generation (Single Query).
+    End-to-End RAG: Vector Search + Graph Traversal + one grounded LLM generation (Single Query).
     """
     try:
         res = await run_in_threadpool(rag_service.ask, payload.question, payload.top_k)
@@ -123,10 +136,11 @@ async def ask_legal_question(payload: AskRequest):
             answer=res.get("answer", ""),
             context=res.get("context", ""),
             references=res.get("references", []),
-            model=res.get("model", "")
+            model=res.get("model", ""),
+            usage=res.get("usage", {}),
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"RAG processing error: {str(e)}")
+        raise _to_http_error(e)
 
 @router.post("/rag/chat", response_model=ChatResponse)
 async def chat_multi_agent_session(payload: ChatRequest):
@@ -137,9 +151,9 @@ async def chat_multi_agent_session(payload: ChatRequest):
     - Hybrid Knowledge Graph & Vector Search Agent
     - Legal Reasoning & Synthesis Agent
     - Compliance & Citation Auditor (Critic Agent)
+    Errors are returned as HTTP errors; there is no fallback answer path.
     """
     try:
-        from src.services.multi_agent_graph import multi_agent_service
         raw_history = [{"role": h.role, "content": h.content} for h in (payload.history or [])]
         res = await multi_agent_service.chat(
             question=payload.message,
@@ -154,8 +168,9 @@ async def chat_multi_agent_session(payload: ChatRequest):
             context=res.get("context", ""),
             references=res.get("references", []),
             rewritten_query=res.get("rewritten_query", payload.message),
-            model=res.get("model", settings.LOCAL_MODEL_NAME),
-            agent_orchestrator=res.get("agent_orchestrator", "LANGGRAPH_MULTI_AGENT")
+            model=res.get("model", settings.ACTIVE_MODEL_NAME),
+            agent_orchestrator=res.get("agent_orchestrator", "LANGGRAPH_MULTI_AGENT"),
+            usage=res.get("usage", {}),
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Multi-Agent chat error: {str(e)}")
+        raise _to_http_error(e)

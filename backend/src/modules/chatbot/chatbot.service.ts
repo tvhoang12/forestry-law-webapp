@@ -181,17 +181,26 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       throw new BadGatewayException('Dịch vụ AI trả về câu trả lời rỗng.');
     }
 
+    // Token được tính theo số máy chủ mô hình báo; không ước lượng thay khi thiếu.
     const usage = data.usage || {};
+    const totalTokens = Number(usage.total_tokens);
+    if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
+      console.error('[ChatbotService] AI Microservice response has no usage.total_tokens; cannot bill the answer.');
+      throw new BadGatewayException('Dịch vụ AI không báo số token đã dùng nên không thể ghi nhận câu trả lời.');
+    }
+    if (typeof data.model !== 'string' || !data.model.trim()) {
+      throw new BadGatewayException('Dịch vụ AI không báo tên mô hình đã dùng.');
+    }
     return {
       answer: data.answer,
       context: data.context || '',
       references: Array.isArray(data.references) ? data.references : [],
       rewrittenQuery: data.rewritten_query || message,
-      model: data.model || 'Qwen/Qwen3.5-4B',
+      model: data.model,
       agentOrchestrator: data.agent_orchestrator || 'LANGGRAPH_MULTI_AGENT',
       promptTokens: Number(usage.prompt_tokens || 0),
       completionTokens: Number(usage.completion_tokens || 0),
-      totalTokens: Number(usage.total_tokens || 0),
+      totalTokens,
     };
   }
 
@@ -1186,20 +1195,15 @@ ${fullContext}`;
     const rewrittenQuery = aiResult.rewrittenQuery || message;
     const retrievalMethod = aiResult.agentOrchestrator;
     const usedModel = aiResult.model;
-    let measuredPromptTokens = aiResult.promptTokens;
-    let measuredCompletionTokens = aiResult.completionTokens;
-    let measuredTotalTokens = aiResult.totalTokens;
+    const measuredPromptTokens = aiResult.promptTokens;
+    const measuredCompletionTokens = aiResult.completionTokens;
+    const measuredTotalTokens = aiResult.totalTokens;
     console.log(
       `[ChatbotService] Answered via Multi-Agent AI Microservice (Tier: ${userTier}, References: ${references.length}, Tokens: ${measuredTotalTokens}).`,
     );
 
-    // 6. Record token usage (estimated from text length only if the model server reports none)
-    if (!measuredTotalTokens) {
-      measuredPromptTokens = Math.max(1, Math.ceil(message.length / 3.5));
-      measuredCompletionTokens = Math.max(1, Math.ceil((reply || '').length / 3.5));
-      measuredTotalTokens = measuredPromptTokens + measuredCompletionTokens;
-    }
-
+    // 6. Trừ token theo số máy chủ mô hình báo. Số dư không đủ thì trừ về 0, không ném lỗi:
+    //    câu trả lời đã tạo vẫn được trả và lưu, kèm thông báo hết token.
     const tokenRecord = await this.subscriptionService.recordTokenUsage(userId, {
       promptTokens: measuredPromptTokens,
       completionTokens: measuredCompletionTokens,
@@ -1211,8 +1215,8 @@ ${fullContext}`;
     });
 
     let outOfTokens = false;
-    // Condition: If user had tokens >= minTokenAsk, but question consumed more than remaining or dropped balance < minTokenAsk:
-    // Still return the full AI answer and append the notice!
+    // Số dư sau khi trừ thấp hơn minTokenAsk (kể cả khi đã về 0): vẫn trả đủ câu trả lời và nối
+    // thông báo hết token; câu hỏi kế tiếp bị checkTokenAllowance chặn.
     if (!isAdmin && tokenRecord.isOutOfTokens) {
       outOfTokens = true;
       reply += this.subscriptionService.buildAppendedOutOfTokensNotice(
@@ -1263,6 +1267,7 @@ ${fullContext}`;
         promptTokens: measuredPromptTokens,
         completionTokens: measuredCompletionTokens,
         totalTokens: measuredTotalTokens,
+        tokensCharged: tokenRecord.tokensCharged,
         tokensBefore: tokenRecord.tokensBefore,
         tokensAfter: tokenRecord.tokensAfter,
       },

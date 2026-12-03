@@ -1,9 +1,12 @@
 -- ============================================================
 -- Migration: Add user activity and saved data tables
 -- Tables: UserSavedNews, UserNewsHistory, UserSavedDocuments, UserDocumentHistory
+--
+-- Chạy trên database đang chọn, không tự chọn database theo tên:
+--   mysql -u root -p <DB_NAME> < database/migrations/2026_add_user_data_tables.sql
+-- Trong Docker Compose, file được gắn vào /docker-entrypoint-initdb.d/ và chạy trên MYSQL_DATABASE
+-- khi volume dữ liệu MySQL còn trống. Chạy lại nhiều lần không lỗi.
 -- ============================================================
-
-USE ForestryLawDB;
 
 -- 1. Bảng Bài viết tin tức đã lưu của người dùng
 CREATE TABLE IF NOT EXISTS `UserSavedNews` (

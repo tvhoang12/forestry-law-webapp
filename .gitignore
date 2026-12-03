@@ -113,3 +113,8 @@ skills-lock.json
 # Claude Code (skills, settings local) — không đưa lên git
 # ============================================================
 .claude/
+
+# ============================================================
+# Docker images exported by build-images.sh (large binary archives)
+# ============================================================
+docker-images/

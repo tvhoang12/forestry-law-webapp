@@ -6,8 +6,10 @@ import {
   Logger,
   HttpException,
   HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import { sql, poolPromise } from '../../core/database/database.provider';
+import { sql, poolPromise, IDbPool } from '../../core/database/database.provider';
+import { readRequiredEnv } from '../../common/utils/env.util';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { SubscriptionPlanEnum } from './dto/upgrade-subscription.dto';
 import { MailService } from '../../core/mail/mail.service';
@@ -102,15 +104,23 @@ export class SubscriptionService {
   private tablesInitialized = false;
 
   /**
-   * Tạo mã đơn hàng chuẩn SePay: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date (YYYYMMDD)
+   * Tạo mã đơn hàng chuẩn SePay: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date (YYYYMMDD).
+   * SEPAY_ORDER_PREFIX là bắt buộc (phải trùng tiền tố cấu hình trên SePay); thiếu thì báo lỗi.
    */
   public generateOrderCode(): string {
-    const orderPrefix = (process.env.SEPAY_ORDER_PREFIX || 'HGHGI').trim();
+    const orderPrefix = readRequiredEnv(['SEPAY_ORDER_PREFIX'] as const, 'Mã đơn hàng SePay').SEPAY_ORDER_PREFIX;
+    if (!/^[A-Za-z0-9]+$/.test(orderPrefix)) {
+      throw new ServiceUnavailableException('SEPAY_ORDER_PREFIX chỉ được chứa chữ cái và chữ số.');
+    }
     const dateStr = getUtcDateString().replace(/-/g, ''); // 8 số date (YYYYMMDD)
     const timeStr = Date.now().toString().slice(-6); // 6 số timestamp
     return `${orderPrefix}${timeStr}${dateStr}`;
   }
 
+  /**
+   * Dữ liệu seed cho bảng SubscriptionPlans khi bảng còn trống. Không dùng để thay thế
+   * dữ liệu trong database khi truy vấn lỗi hoặc không tìm thấy gói.
+   */
   public static readonly DEFAULT_PLANS: Record<string, PlanConfigRecord> = {
     free: {
       code: 'free',
@@ -229,11 +239,18 @@ export class SubscriptionService {
     });
   }
 
+  private async getPool(): Promise<IDbPool> {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new ServiceUnavailableException('Không kết nối được cơ sở dữ liệu MySQL. Vui lòng thử lại sau.');
+    }
+    return pool;
+  }
+
   async ensureTablesExist(): Promise<void> {
     if (this.tablesInitialized) return;
+    const pool = await this.getPool();
     try {
-      const pool = await poolPromise;
-      if (!pool) return;
 
       // 1. SubscriptionPlans table
       await pool.request().query(`
@@ -321,17 +338,25 @@ export class SubscriptionService {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // Add missing columns if migrating from earlier schema
-      try {
-        await pool.request().query(`
-          ALTER TABLE \`UserSubscriptions\` 
-          ADD COLUMN \`lastResetDate\` VARCHAR(10) NULL,
-          ADD COLUMN \`dailyTokensUsed\` INT NOT NULL DEFAULT 0,
-          ADD COLUMN \`upgradedFromPlan\` VARCHAR(50) NULL,
-          ADD COLUMN \`oldPlanExpiresAt\` DATETIME NULL;
-        `);
-      } catch {
-        // Columns already exist
+      // Bổ sung cột còn thiếu khi bảng được tạo từ schema cũ (kiểm tra từng cột, lỗi thì báo lỗi).
+      const extraColumns: Array<[string, string]> = [
+        ['lastResetDate', 'VARCHAR(10) NULL'],
+        ['dailyTokensUsed', 'INT NOT NULL DEFAULT 0'],
+        ['upgradedFromPlan', 'VARCHAR(50) NULL'],
+        ['oldPlanExpiresAt', 'DATETIME NULL'],
+      ];
+      for (const [columnName, definition] of extraColumns) {
+        const exists = await pool
+          .request()
+          .input('columnName', sql.VarChar, columnName)
+          .query(`
+            SELECT COUNT(*) AS total FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = @columnName
+          `);
+        if (Number(exists.recordset?.[0]?.total || 0) === 0) {
+          // columnName và definition lấy từ danh sách cố định ở trên, không từ dữ liệu người dùng.
+          await pool.request().query(`ALTER TABLE \`UserSubscriptions\` ADD COLUMN \`${columnName}\` ${definition}`);
+        }
       }
 
       // 5. Seed default plans if empty
@@ -360,74 +385,71 @@ export class SubscriptionService {
       this.tablesInitialized = true;
     } catch (err: any) {
       this.logger.error(`Error ensuring subscription tables: ${err.message}`);
+      throw new InternalServerErrorException('Không khởi tạo được các bảng gói cước trong cơ sở dữ liệu.');
     }
   }
 
+  private mapPlanRow(row: any): PlanConfigRecord {
+    let parsedFeatures: string[] = [];
+    if (row.features) {
+      try {
+        parsedFeatures = typeof row.features === 'string' ? JSON.parse(row.features) : row.features;
+      } catch {
+        throw new InternalServerErrorException(`Cột features của gói '${row.code}' không phải JSON hợp lệ.`);
+      }
+    }
+    return {
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      price: Number(row.price || 0),
+      currency: row.currency || 'VND',
+      billingCycle: row.billingCycle || 'monthly',
+      tokenQuota: Number(row.tokenQuota || 0),
+      minTokenAsk: Number(row.minTokenAsk || 50),
+      canProposeContent: Boolean(row.canProposeContent),
+      description: row.description || '',
+      features: parsedFeatures,
+      isActive: Boolean(row.isActive),
+      displayOrder: Number(row.displayOrder || 0),
+    };
+  }
+
   /**
-   * Get all active subscription plans from the Database
+   * Danh sách gói đang mở bán, đọc từ bảng SubscriptionPlans. Lỗi database thì báo lỗi.
    */
   async getPlans(): Promise<PlanConfigRecord[]> {
     await this.ensureTablesExist();
-    const pool = await poolPromise;
-    if (!pool) {
-      return Object.values(SubscriptionService.DEFAULT_PLANS);
-    }
-
-    try {
-      const result = await pool.request().query(`
-        SELECT * FROM \`SubscriptionPlans\` 
-        WHERE \`isActive\` = 1 
-        ORDER BY \`displayOrder\` ASC, \`price\` ASC
-      `);
-
-      if (result.recordset && result.recordset.length > 0) {
-        return result.recordset.map((row: any) => {
-          let parsedFeatures: string[] = [];
-          if (row.features) {
-            try {
-              parsedFeatures = typeof row.features === 'string' ? JSON.parse(row.features) : row.features;
-            } catch {
-              parsedFeatures = [];
-            }
-          }
-          return {
-            id: row.id,
-            code: row.code,
-            name: row.name,
-            price: Number(row.price || 0),
-            currency: row.currency || 'VND',
-            billingCycle: row.billingCycle || 'monthly',
-            tokenQuota: Number(row.tokenQuota || 0),
-            minTokenAsk: Number(row.minTokenAsk || 50),
-            canProposeContent: Boolean(row.canProposeContent),
-            description: row.description || '',
-            features: parsedFeatures,
-            isActive: Boolean(row.isActive),
-            displayOrder: Number(row.displayOrder || 0),
-          };
-        });
-      }
-    } catch (err: any) {
-      this.logger.warn(`Failed to fetch plans from database, using defaults: ${err.message}`);
-    }
-
-    return Object.values(SubscriptionService.DEFAULT_PLANS);
+    const pool = await this.getPool();
+    const result = await pool.request().query(`
+      SELECT * FROM \`SubscriptionPlans\`
+      WHERE \`isActive\` = 1
+      ORDER BY \`displayOrder\` ASC, \`price\` ASC
+    `);
+    return (result.recordset || []).map((row: any) => this.mapPlanRow(row));
   }
 
   /**
-   * Get specific plan configuration by code
+   * Cấu hình một gói theo mã, đọc từ bảng SubscriptionPlans.
+   * - Mặc định chỉ trả gói đang mở bán (dùng khi mua hoặc kích hoạt gói mới).
+   * - includeInactive: true để đọc cả gói đã ngừng bán (gói hiện tại của người dùng, đơn đã trả tiền).
+   * Không có gói thì trả null; không thay bằng cấu hình viết cứng trong mã.
    */
-  async getPlanByCode(planCode: string): Promise<PlanConfigRecord | null> {
+  async getPlanByCode(planCode: string, options: { includeInactive?: boolean } = {}): Promise<PlanConfigRecord | null> {
     const normalizedCode = (planCode || '').toLowerCase().trim();
-    const plans = await this.getPlans();
-    const match = plans.find((p) => p.code.toLowerCase() === normalizedCode);
-    if (match) return match;
-
-    // Backwards compatibility - Đã comment out 2 gói premium và business
-    // if (normalizedCode === 'premium') return plans.find((p) => p.code === 'pro') || null;
-    // if (normalizedCode === 'business') return plans.find((p) => p.code === 'max') || null;
-
-    return SubscriptionService.DEFAULT_PLANS[normalizedCode] || null;
+    if (!normalizedCode) return null;
+    await this.ensureTablesExist();
+    const pool = await this.getPool();
+    const result = await pool
+      .request()
+      .input('code', sql.VarChar, normalizedCode)
+      .query(
+        options.includeInactive
+          ? 'SELECT * FROM `SubscriptionPlans` WHERE `code` = @code LIMIT 1'
+          : 'SELECT * FROM `SubscriptionPlans` WHERE `code` = @code AND `isActive` = 1 LIMIT 1',
+      );
+    const row = result.recordset?.[0];
+    return row ? this.mapPlanRow(row) : null;
   }
 
   /**
@@ -551,28 +573,11 @@ export class SubscriptionService {
     }
 
     await this.ensureTablesExist();
-    const pool = await poolPromise;
+    const pool = await this.getPool();
 
     const todayUtc = getUtcDateString();
-    const defaultRecord: UserSubscriptionRecord = {
-      id: Date.now(),
-      userId,
-      plan: 'free',
-      planType: 'personal',
-      monthlyPrice: 0,
-      tokenBalance: 10000,
-      totalTokensUsed: 0,
-      dailyTokensUsed: 0,
-      lastResetDate: todayUtc,
-      minTokenAsk: 50,
-      canProposeContent: false,
-      status: 'active',
-      startDate: new Date(),
-      expiresAt: null,
-    };
 
-    if (!pool) return defaultRecord;
-
+    // Lỗi database thì báo lỗi; không trả bản ghi gói free dựng sẵn thay cho dữ liệu thật.
     try {
       const res = await pool
         .request()
@@ -606,7 +611,10 @@ export class SubscriptionService {
           .input('userId', sql.Int, userId)
           .query('SELECT * FROM `UserSubscriptions` WHERE `userId` = @userId LIMIT 1');
 
-        const row = createdRes.recordset?.[0] || defaultRecord;
+        const row = createdRes.recordset?.[0];
+        if (!row) {
+          throw new Error(`INSERT IGNORE UserSubscriptions cho userId ${userId} không tạo được bản ghi`);
+        }
         return {
           id: row.id,
           userId: row.userId,
@@ -650,10 +658,11 @@ export class SubscriptionService {
       }
 
       // Lấy cấu hình của gói active
-      const planConfig =
-        (await this.getPlanByCode(activePlanCode)) ||
-        SubscriptionService.DEFAULT_PLANS[activePlanCode] ||
-        SubscriptionService.DEFAULT_PLANS.free;
+      // Đọc cả gói đã ngừng bán: người đang dùng gói đó vẫn giữ quyền lợi tới hết chu kỳ.
+      const planConfig = await this.getPlanByCode(activePlanCode, { includeInactive: true });
+      if (!planConfig) {
+        throw new Error(`Gói '${activePlanCode}' của userId ${userId} không có trong bảng SubscriptionPlans`);
+      }
 
       const dailyQuota = Number(planConfig.tokenQuota || 10000);
       const minTokenAsk = Number(planConfig.minTokenAsk || 50);
@@ -720,8 +729,9 @@ export class SubscriptionService {
         oldPlanExpiresAt,
       };
     } catch (err: any) {
-      this.logger.warn(`Error fetching user subscription: ${err.message}`);
-      return defaultRecord;
+      if (err instanceof HttpException) throw err;
+      this.logger.error(`Error fetching user subscription (userId ${userId}): ${err.message}`);
+      throw new InternalServerErrorException('Không đọc được thông tin gói cước của tài khoản. Vui lòng thử lại sau.');
     }
   }
 
@@ -1002,7 +1012,8 @@ export class SubscriptionService {
       return { success: true, message: 'Đơn hàng đã được kích hoạt.', order };
     }
 
-    const plan = await this.getPlanByCode(order.planCode);
+    // Đơn đã trả tiền vẫn được kích hoạt nếu gói vừa ngừng bán sau khi tạo đơn.
+    const plan = await this.getPlanByCode(order.planCode, { includeInactive: true });
     const startDate = new Date();
     const expiresAt = (plan?.price || order.amount) > 0 ? new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
     const tokensGranted = Number(order.tokensGranted || plan?.tokenQuota || 0);
@@ -1100,8 +1111,7 @@ export class SubscriptionService {
    * Lấy chi tiết đơn hàng (Bill) theo mã đơn hàng
    */
   async getOrderByCode(orderCode: string): Promise<any> {
-    const pool = await poolPromise;
-    if (!pool) return null;
+    const pool = await this.getPool();
 
     const res = await pool
       .request()
@@ -1296,18 +1306,12 @@ export class SubscriptionService {
    */
   async getUserOrders(userId: number): Promise<any[]> {
     await this.ensureTablesExist();
-    const pool = await poolPromise;
-    if (!pool) return [];
-
-    try {
-      const res = await pool
-        .request()
-        .input('userId', sql.Int, userId)
-        .query('SELECT * FROM `SubscriptionOrders` WHERE `userId` = @userId ORDER BY `createdAt` DESC');
-      return res.recordset || [];
-    } catch {
-      return [];
-    }
+    const pool = await this.getPool();
+    const res = await pool
+      .request()
+      .input('userId', sql.Int, userId)
+      .query('SELECT * FROM `SubscriptionOrders` WHERE `userId` = @userId ORDER BY `createdAt` DESC');
+    return res.recordset || [];
   }
 
   /**

@@ -13,7 +13,8 @@ export class CreateCheckoutDto {
   @ApiProperty({
     example: 'https://forestrylaw.app',
     required: false,
-    description: 'URL của Frontend để cấu hình success_url redirect sau thanh toán',
+    description:
+      'Origin của Frontend cho success_url sau thanh toán. Bỏ trống thì dùng FRONTEND_URL; nếu gửi thì phải trùng FRONTEND_URL hoặc một mục trong CORS_ORIGINS.',
   })
   @IsOptional()
   @IsString()

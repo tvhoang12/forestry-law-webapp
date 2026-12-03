@@ -46,8 +46,7 @@ export class PaymentController {
       throw new UnauthorizedException('Yêu cầu đăng nhập để khởi tạo thanh toán.');
     }
     const userId = Number(req.user.id);
-    const clientOrigin = dto.clientOrigin || req.headers?.origin || req.headers?.referer;
-    return this.paymentService.createCheckout(userId, dto.planCode, clientOrigin);
+    return this.paymentService.createCheckout(userId, dto.planCode, dto.clientOrigin);
   }
 
   @Get('order/:orderCode')

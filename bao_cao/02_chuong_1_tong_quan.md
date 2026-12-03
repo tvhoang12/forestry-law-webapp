@@ -27,3 +27,31 @@ Hệ thống mà đồ án xây dựng phân biệt bốn nhóm người dùng t
 - **Nhà phát triển** tích hợp khả năng hỏi đáp vào phần mềm của họ qua khóa API.
 
 Các nhóm này là nhóm sử dụng hệ thống được xây dựng, chưa phải kết quả khảo sát nhu cầu bên ngoài.
+
+## 1.3. Khảo sát các hệ thống liên quan {#sec:c1-khao-sat}
+
+Nhóm so sánh các hệ thống theo bảy tiêu chí, mỗi tiêu chí gắn với một nhu cầu của người tra cứu pháp luật lâm nghiệp.
+
+1. **Phạm vi lâm nghiệp.** Hệ thống phải chứa các văn bản lâm nghiệp, gồm cả văn bản hướng dẫn, thì mới trả lời được câu hỏi về lĩnh vực này.
+2. **Tra cứu theo Điều, Khoản.** Người dùng cần đến đúng đơn vị cấu trúc của văn bản, vì quy định được trích dẫn theo Điều, Khoản, Điểm.
+3. **Hiệu lực và tình trạng sửa đổi.** Như mục @sec:c1-van-ban đã nêu, một quy định có thể bị sửa đổi hoặc thay thế, nên người dùng cần biết điều khoản đang áp dụng.
+4. **Hỏi đáp bằng ngôn ngữ tự nhiên.** Người không chuyên chưa biết văn bản hay số Điều cần tìm, nên cần đặt câu hỏi bằng lời thường.
+5. **Câu trả lời dẫn căn cứ pháp lý.** Câu trả lời chỉ kiểm chứng được khi chỉ rõ văn bản và Điều làm căn cứ.
+6. **Giao diện lập trình ứng dụng (API) cho nhà phát triển.** Tiêu chí này cho biết phần mềm khác có dùng lại được dịch vụ hay không.
+7. **Chi phí.** Chi phí quyết định khả năng tiếp cận của hộ gia đình và cộng đồng.
+
+Bốn hệ thống được khảo sát là Cơ sở dữ liệu quốc gia về pháp luật (vbpl.vn) do Bộ Tư pháp quản lý, Bộ pháp điển Việt Nam, LuatVietnam kèm trợ lý AI Luật, và ChatGPT đại diện cho chatbot ngôn ngữ lớn đa năng. Mỗi ô của @tbl:c1-so-sanh chỉ ghi điều nhóm đọc được trên trang công khai của chính hệ thống đó hoặc trên bài giới thiệu chính thức của đơn vị vận hành, truy cập ngày 03/12/2026. Ô nào chưa xác nhận được ghi là chưa xác nhận. Thư viện Pháp luật cũng là hệ thống phổ biến, nhưng máy chủ của họ từ chối truy cập tự động khi nhóm khảo sát, nên chưa có dòng riêng.
+
+: So sánh các hệ thống tra cứu pháp luật theo tiêu chí {#tbl:c1-so-sanh}
+
+| Tiêu chí | vbpl.vn | Bộ pháp điển | LuatVietnam | ChatGPT |
+|---|---|---|---|---|
+| Phạm vi lâm nghiệp | Văn bản quy phạm pháp luật và văn bản hợp nhất, không giới hạn lĩnh vực [@vbpl-gioi-thieu] | 45 chủ đề, 271 đề mục [@phapdien-huong-dan]; đề mục lâm nghiệp: [MISSING: xác nhận trên phapdien.moj.gov.vn] | Khoảng 60 lĩnh vực [@lvn-trang-chu]; Luật Lâm nghiệp xếp vào Nông nghiệp - Lâm nghiệp [@lvn-luat-lam-nghiep] | Đa năng, trang giá không nêu phạm vi pháp luật [@chatgpt-gia] |
+| Tra cứu theo Điều, Khoản | Quản lý dữ liệu đến từng điều, khoản, điểm [@vbpl-khai-truong] | Cấu trúc cây từ chủ đề đến điều [@phapdien-huong-dan] | Điều chia thành khoản, điểm trên trang văn bản [@lvn-luat-lam-nghiep] | Trang giá không nêu |
+| Hiệu lực và sửa đổi | Tự xác định hiệu lực, có lịch sử hiệu lực và văn bản hợp nhất [@vbpl-gioi-thieu] | Ghi chú dưới mỗi Điều cho biết nguồn và việc sửa đổi, bãi bỏ [@phapdien-huong-dan] | Có mục nội dung hợp nhất và lược đồ; ngày áp dụng và tình trạng hiệu lực chỉ hiện cho thành viên trả phí [@lvn-luat-lam-nghiep] | Trang giá không nêu |
+| Hỏi đáp ngôn ngữ tự nhiên | Bài khai trương nêu AI hỗ trợ biên tập dữ liệu, không mô tả hỏi đáp cho người tra cứu [@vbpl-khai-truong] | Tra cứu theo chủ đề, đề mục, từ khóa; không có hỏi đáp trong hướng dẫn [@phapdien-huong-dan] | Có AI Luật, giới thiệu là trợ lý pháp lý thông minh [@lvn-ai-luat] | Có, dạng hội thoại; có tính năng Search [@chatgpt-gia] |
+| Dẫn căn cứ pháp lý | Không áp dụng | Không áp dụng | [MISSING: xác nhận AI Luật có dẫn văn bản và Điều] | Trang giá không đề cập trích dẫn [@chatgpt-gia] |
+| API cho nhà phát triển | Nêu kết nối liên thông với nền tảng số khác, không nêu API [@vbpl-khai-truong] | [MISSING: xác nhận] | Trang dịch vụ không đề cập API [@lvn-dich-vu] | Trang giá không mô tả API [@chatgpt-gia] |
+| Chi phí | [MISSING: xác nhận chính sách phí] | Miễn phí [@phapdien-huong-dan] | Gói trả phí theo thành viên; xem toàn văn không cần đăng nhập, tải về cần đăng nhập [@lvn-luat-lam-nghiep; @lvn-dich-vu] | Gói Free, Go, Plus, Pro tính theo tháng; mức giá: [MISSING: xác nhận] [@chatgpt-gia] |
+
+Bảng cho thấy hai nhóm hệ thống. Vbpl.vn và Bộ pháp điển là nguồn chính thống, có cấu trúc đến Điều và thông tin về hiệu lực hoặc sửa đổi, nhưng trên các trang nhóm đọc được thì chúng tra cứu theo văn bản, chủ đề hoặc từ khóa, không có hỏi đáp bằng ngôn ngữ tự nhiên. LuatVietnam và ChatGPT có hỏi đáp, nhưng với LuatVietnam nhóm chưa xác nhận được việc dẫn căn cứ, còn trang giá của ChatGPT không nói về trích dẫn hay phạm vi pháp luật. Không hệ thống nào trong bảng có dòng phạm vi riêng cho lâm nghiệp mà nhóm xác nhận được, và không hệ thống nào nêu API hỏi đáp pháp luật cho nhà phát triển trên các trang đã đọc.

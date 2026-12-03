@@ -35,6 +35,7 @@ import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
 import { BulkCreateNewsDto } from './dto/bulk-create-news.dto';
 import { ReviewProposalDto } from '../../common/dto/review-proposal.dto';
+import { isAdminUser } from '../../common/utils/admin.util';
 
 @ApiTags('News')
 @Controller('news')
@@ -65,7 +66,7 @@ export class NewsController {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
     const username = req.user?.username || 'Thành viên';
-    return this.newsService.propose(dto, userId, username);
+    return this.newsService.propose(dto, userId, username, isAdminUser(req.user));
   }
 
   @Get('my-proposals')

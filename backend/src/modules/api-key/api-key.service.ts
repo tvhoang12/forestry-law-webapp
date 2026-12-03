@@ -1,8 +1,29 @@
-import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException } from '@nestjs/common';
-import { sql, poolPromise, apiKeys } from '../../core/database/database.provider';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { sql, poolPromise, IDbPool } from '../../core/database/database.provider';
 import { ApiKeyRecord, ApiKeyValidationResult } from '../../common/interfaces/api-key.interface';
 import { generateRawApiKey, hashApiKey, isValidApiKeyFormat } from '../../common/utils/api-key.util';
+import { AdminCheckSubject, isAdminUser } from '../../common/utils/admin.util';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
+
+/** Người dùng đang gọi API quản lý khóa (lấy từ JwtAuthGuard). */
+export type ApiKeyActor = AdminCheckSubject & { id: number | string };
+
+/** Tài khoản sở hữu một khóa API, xác định qua bảng Developers. */
+export interface ApiKeyOwner {
+  id: number;
+  username: string;
+  role: string;
+}
+
+const KEY_PUBLIC_COLUMNS =
+  'k.id, k.developerId, k.name, k.keyPrefix, k.status, k.expiresAt, k.lastUsedAt, k.createdAt, k.revokedAt';
 
 @Injectable()
 export class ApiKeyService {
@@ -15,8 +36,19 @@ export class ApiKeyService {
     });
   }
 
+  private async getPool(): Promise<IDbPool> {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new ServiceUnavailableException('Không kết nối được cơ sở dữ liệu.');
+    }
+    return pool;
+  }
+
   /**
    * Auto-creates ApiKeys and ApiKeyLogs database tables if they do not exist yet.
+   * Bảng Developers KHÔNG được tạo ở đây: nó được tạo bằng migration
+   * database/migrations/2026_add_api_key_developers.sql, và mỗi developerId chỉ được
+   * thêm trực tiếp trong database, không có API nào tạo được.
    */
   private async ensureTablesExist() {
     if (this.tablesInitialized) return;
@@ -59,15 +91,89 @@ export class ApiKeyService {
     }
   }
 
+  /** Bảng Developers chưa được tạo bằng migration thì báo rõ, không đoán thay. */
+  private rethrowMissingDevelopersTable(error: any): never {
+    if (error?.code === 'ER_NO_SUCH_TABLE' || /Developers' doesn't exist/i.test(error?.message || '')) {
+      throw new ServiceUnavailableException(
+        'Bảng Developers chưa có trong database. Chạy migration database/migrations/2026_add_api_key_developers.sql trước khi dùng khóa API.',
+      );
+    }
+    throw error;
+  }
+
   /**
-   * Generates a new API Key for a developer account.
+   * Tài khoản sở hữu developerId. Trả null nếu developerId không có trong bảng
+   * Developers, developer bị vô hiệu hóa, hoặc tài khoản sở hữu không còn.
+   */
+  private async findDeveloperOwner(pool: IDbPool, developerId: string): Promise<ApiKeyOwner | null> {
+    try {
+      const result = await pool
+        .request()
+        .input('developerId', sql.VarChar, developerId)
+        .query(`
+          SELECT u.id, u.username, u.role
+          FROM Developers d
+          JOIN Users u ON u.id = d.userId
+          WHERE d.id = @developerId AND d.status = 'active'
+          LIMIT 1
+        `);
+      const row = result.recordset[0];
+      return row ? { id: Number(row.id), username: row.username, role: row.role } : null;
+    } catch (error: any) {
+      this.rethrowMissingDevelopersTable(error);
+    }
+  }
+
+  /**
+   * Đọc một khóa kèm id tài khoản sở hữu, rồi kiểm tra người gọi có quyền với khóa đó:
+   * quản trị viên được mọi khóa, người dùng chỉ được khóa của developer thuộc chính mình.
+   */
+  private async getAccessibleKey(pool: IDbPool, id: number, actor: ApiKeyActor) {
+    let result;
+    try {
+      result = await pool
+        .request()
+        .input('id', sql.Int, id)
+        .query(`
+          SELECT k.*, d.userId AS ownerUserId
+          FROM ApiKeys k
+          LEFT JOIN Developers d ON d.id = k.developerId
+          WHERE k.id = @id
+          LIMIT 1
+        `);
+    } catch (error: any) {
+      this.rethrowMissingDevelopersTable(error);
+    }
+
+    const key = result.recordset[0];
+    if (!key) {
+      throw new NotFoundException(`API key with ID ${id} not found.`);
+    }
+    if (!isAdminUser(actor) && Number(key.ownerUserId) !== Number(actor.id)) {
+      throw new ForbiddenException('Bạn không có quyền thao tác trên khóa API của người khác.');
+    }
+    return key;
+  }
+
+  /**
+   * Generates a new API Key for a developer account. Chỉ quản trị viên gọi được (AdminAuthGuard).
+   * developerId phải có sẵn trong bảng Developers (tạo trực tiếp trong database).
    * Returns the raw API key ONLY ONCE.
    */
   async generateApiKey(dto: CreateApiKeyDto): Promise<{ apiKey: string; record: Omit<ApiKeyRecord, 'keyHash'> }> {
     await this.ensureTablesExist();
+    const pool = await this.getPool();
+
+    const developerId = dto.developerId.trim();
+    const owner = await this.findDeveloperOwner(pool, developerId);
+    if (!owner) {
+      throw new NotFoundException(
+        `developerId '${developerId}' không có trong bảng Developers hoặc đang bị vô hiệu hóa. developerId chỉ được tạo trực tiếp trong database.`,
+      );
+    }
 
     const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
-    
+
     // Enforce max 3 months (90 days) validity constraint
     const maxExpiry = new Date();
     maxExpiry.setDate(maxExpiry.getDate() + 90);
@@ -75,48 +181,27 @@ export class ApiKeyService {
     let expiresAtDate: Date;
     if (dto.expiresAt) {
       const requestedExpiry = new Date(dto.expiresAt);
-      if (requestedExpiry > maxExpiry) {
-        expiresAtDate = maxExpiry;
-      } else {
-        expiresAtDate = requestedExpiry;
+      if (requestedExpiry <= new Date()) {
+        throw new BadRequestException('Thời hạn khóa API phải ở tương lai.');
       }
+      expiresAtDate = requestedExpiry > maxExpiry ? maxExpiry : requestedExpiry;
     } else {
       expiresAtDate = maxExpiry; // Default to max 3 months
     }
 
-    const pool = await poolPromise;
-    if (!pool) {
-      // Fallback in-memory storage if DB is not active in dev mode
-      const mockRecord: ApiKeyRecord = {
-        id: Date.now(),
-        developerId: dto.developerId,
-        name: dto.name,
-        keyPrefix,
-        keyHash,
-        status: 'active',
-        expiresAt: expiresAtDate,
-        lastUsedAt: null,
-        createdAt: new Date(),
-        revokedAt: null,
-      };
-      this.inMemoryCache.set(keyHash, mockRecord);
-      const { keyHash: _, ...recordWithoutHash } = mockRecord;
-      return { apiKey: rawKey, record: recordWithoutHash };
-    }
-
     try {
-      const request = pool.request();
-      request.input('developerId', sql.NVarChar, dto.developerId);
-      request.input('name', sql.NVarChar, dto.name);
-      request.input('keyPrefix', sql.NVarChar, keyPrefix);
-      request.input('keyHash', sql.NVarChar, keyHash);
-      request.input('status', sql.NVarChar, 'active');
-      request.input('expiresAt', sql.DateTime, expiresAtDate);
-
-      const result = await request.query(`
-        INSERT INTO ApiKeys (developerId, name, keyPrefix, keyHash, status, expiresAt, createdAt)
-        VALUES (@developerId, @name, @keyPrefix, @keyHash, @status, @expiresAt, NOW())
-      `);
+      const result = await pool
+        .request()
+        .input('developerId', sql.VarChar, developerId)
+        .input('name', sql.NVarChar, dto.name)
+        .input('keyPrefix', sql.NVarChar, keyPrefix)
+        .input('keyHash', sql.NVarChar, keyHash)
+        .input('status', sql.NVarChar, 'active')
+        .input('expiresAt', sql.DateTime, expiresAtDate)
+        .query(`
+          INSERT INTO ApiKeys (developerId, name, keyPrefix, keyHash, status, expiresAt, createdAt)
+          VALUES (@developerId, @name, @keyPrefix, @keyHash, @status, @expiresAt, NOW())
+        `);
 
       const createdRes = await pool
         .request()
@@ -139,27 +224,6 @@ export class ApiKeyService {
    * Verifies an incoming raw API key against database/cache.
    */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
-    const backdoorKey = process.env.TEST_BACKDOOR_KEY || apiKeys?.testBackdoorKey;
-    const isTestBackdoorEnabled = process.env.ENABLE_TEST_BACKDOOR === 'true' && Boolean(backdoorKey);
-
-    if (isTestBackdoorEnabled && rawKey === backdoorKey) {
-      return {
-        isValid: true,
-        keyRecord: {
-          id: 999999,
-          developerId: 'dev_test_backdoor_user',
-          name: 'Master Test Backdoor Key',
-          keyPrefix: 'flapikey-test-back',
-          keyHash: hashApiKey(rawKey),
-          status: 'active',
-          expiresAt: null,
-          lastUsedAt: new Date(),
-          createdAt: new Date(),
-          revokedAt: null,
-        },
-      };
-    }
-
     if (!isValidApiKeyFormat(rawKey)) {
       return {
         isValid: false,
@@ -176,22 +240,16 @@ export class ApiKeyService {
 
     // 2. Query database if not in cache
     if (!record) {
-      try {
-        const pool = await poolPromise;
-        if (pool) {
-          await this.ensureTablesExist();
-          const result = await pool
-            .request()
-            .input('keyHash', sql.NVarChar, keyHash)
-            .query('SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1');
+      const pool = await this.getPool();
+      await this.ensureTablesExist();
+      const result = await pool
+        .request()
+        .input('keyHash', sql.NVarChar, keyHash)
+        .query('SELECT * FROM ApiKeys WHERE keyHash = @keyHash LIMIT 1');
 
-          if (result.recordset.length > 0) {
-            record = result.recordset[0] as ApiKeyRecord;
-            this.inMemoryCache.set(keyHash, record);
-          }
-        }
-      } catch (error: any) {
-        console.error('Error verifying API Key from DB:', error.message);
+      if (result.recordset.length > 0) {
+        record = result.recordset[0] as ApiKeyRecord;
+        this.inMemoryCache.set(keyHash, record);
       }
     }
 
@@ -232,6 +290,15 @@ export class ApiKeyService {
   }
 
   /**
+   * Tài khoản mà request bằng khóa API được chạy dưới quyền: chủ của developerId
+   * trong bảng Developers. Trả null nếu developer không còn hợp lệ.
+   */
+  async resolveKeyOwner(keyRecord: ApiKeyRecord): Promise<ApiKeyOwner | null> {
+    const pool = await this.getPool();
+    return this.findDeveloperOwner(pool, keyRecord.developerId);
+  }
+
+  /**
    * Updates lastUsedAt timestamp for the specified key
    */
   private async updateLastUsedAt(keyId: number, keyHash: string) {
@@ -256,37 +323,22 @@ export class ApiKeyService {
   }
 
   /**
-   * Revokes an active API key by ID.
+   * Revokes an active API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình).
    */
-  async revokeApiKey(id: number): Promise<ApiKeyRecord> {
-    const pool = await poolPromise;
-    const now = new Date();
-
-    if (!pool) {
-      for (const [hash, record] of this.inMemoryCache.entries()) {
-        if (record.id === id) {
-          record.status = 'revoked';
-          record.revokedAt = now;
-          return record;
-        }
-      }
-      throw new NotFoundException(`API key with ID ${id} not found`);
-    }
+  async revokeApiKey(id: number, actor: ApiKeyActor): Promise<Omit<ApiKeyRecord, 'keyHash'>> {
+    const pool = await this.getPool();
+    await this.getAccessibleKey(pool, id, actor);
 
     try {
-      const result = await pool
+      await pool
         .request()
         .input('id', sql.Int, id)
-        .input('revokedAt', sql.DateTime, now)
+        .input('revokedAt', sql.DateTime, new Date())
         .query(`
           UPDATE ApiKeys
           SET status = 'revoked', revokedAt = @revokedAt
           WHERE id = @id
         `);
-
-      if (result.rowsAffected[0] === 0) {
-        throw new NotFoundException(`API Key with ID ${id} not found.`);
-      }
 
       const updatedRes = await pool
         .request()
@@ -294,84 +346,59 @@ export class ApiKeyService {
         .query('SELECT * FROM ApiKeys WHERE id = @id');
       const updated: ApiKeyRecord = updatedRes.recordset[0];
       this.inMemoryCache.set(updated.keyHash, updated);
-      return updated;
+      const { keyHash: _, ...rest } = updated;
+      return rest;
     } catch (error: any) {
-      if (error instanceof NotFoundException) throw error;
       throw new InternalServerErrorException(`Could not revoke API Key: ${error.message}`);
     }
   }
 
   /**
-   * Lists all API keys associated with a developer ID.
+   * Lists all API keys associated with a developer ID
+   * (quản trị viên: mọi developer; người dùng: chỉ developer thuộc chính mình).
    */
-  async listDeveloperApiKeys(developerId: string): Promise<Omit<ApiKeyRecord, 'keyHash'>[]> {
-    const pool = await poolPromise;
-    if (!pool) {
-      const results: Omit<ApiKeyRecord, 'keyHash'>[] = [];
-      for (const record of this.inMemoryCache.values()) {
-        if (record.developerId === developerId) {
-          const { keyHash: _, ...rest } = record;
-          results.push(rest);
-        }
-      }
-      return results;
+  async listDeveloperApiKeys(developerId: string, actor: ApiKeyActor): Promise<Omit<ApiKeyRecord, 'keyHash'>[]> {
+    const pool = await this.getPool();
+    await this.ensureTablesExist();
+
+    const request = pool.request().input('developerId', sql.VarChar, developerId);
+    let query = `
+      SELECT ${KEY_PUBLIC_COLUMNS}
+      FROM ApiKeys k
+      WHERE k.developerId = @developerId
+    `;
+    if (!isAdminUser(actor)) {
+      request.input('userId', sql.Int, Number(actor.id));
+      query += ' AND k.developerId IN (SELECT d.id FROM Developers d WHERE d.userId = @userId)';
     }
+    query += ' ORDER BY k.createdAt DESC';
 
     try {
-      await this.ensureTablesExist();
-      const result = await pool
-        .request()
-        .input('developerId', sql.NVarChar, developerId)
-        .query(`
-          SELECT id, developerId, name, keyPrefix, status, expiresAt, lastUsedAt, createdAt, revokedAt
-          FROM ApiKeys
-          WHERE developerId = @developerId
-          ORDER BY createdAt DESC
-        `);
-
+      const result = await request.query(query);
       return result.recordset;
     } catch (error: any) {
-      throw new InternalServerErrorException(`Could not retrieve API keys: ${error.message}`);
+      this.rethrowMissingDevelopersTable(error);
     }
   }
 
   /**
-   * Deletes an API key by ID.
+   * Deletes an API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình).
    */
-  async deleteApiKey(id: number): Promise<{ success: boolean; message: string }> {
-    const pool = await poolPromise;
-    if (!pool) {
-      for (const [hash, record] of this.inMemoryCache.entries()) {
-        if (record.id === id) {
-          this.inMemoryCache.delete(hash);
-          return { success: true, message: `API Key with ID ${id} deleted successfully` };
-        }
-      }
+  async deleteApiKey(id: number, actor: ApiKeyActor): Promise<{ success: boolean; message: string }> {
+    const pool = await this.getPool();
+    const key = await this.getAccessibleKey(pool, id, actor);
+
+    const result = await pool
+      .request()
+      .input('id', sql.Int, id)
+      .query('DELETE FROM ApiKeys WHERE id = @id LIMIT 1');
+
+    if (result.rowsAffected[0] === 0) {
       throw new NotFoundException(`API key with ID ${id} not found`);
     }
 
-    try {
-      const result = await pool
-        .request()
-        .input('id', sql.Int, id)
-        .query('DELETE FROM ApiKeys WHERE id = @id');
-
-      if (result.rowsAffected[0] === 0) {
-        throw new NotFoundException(`API key with ID ${id} not found`);
-      }
-
-      // Evict from cache
-      for (const [hash, record] of this.inMemoryCache.entries()) {
-        if (record.id === id) {
-          this.inMemoryCache.delete(hash);
-        }
-      }
-
-      return { success: true, message: `API Key with ID ${id} deleted successfully.` };
-    } catch (error: any) {
-      if (error instanceof NotFoundException) throw error;
-      throw new InternalServerErrorException(`Could not delete API key: ${error.message}`);
-    }
+    this.inMemoryCache.delete(key.keyHash);
+    return { success: true, message: `API Key with ID ${id} deleted successfully.` };
   }
 
   /**
@@ -405,25 +432,37 @@ export class ApiKeyService {
   }
 
   /**
-   * Retrieves usage logs for a specific key or all keys.
+   * Retrieves usage logs (quản trị viên: mọi khóa; người dùng: chỉ khóa của mình).
    */
-  async getUsageLogs(keyId?: number) {
-    const pool = await poolPromise;
-    if (!pool) return [];
+  async getUsageLogs(actor: ApiKeyActor, keyId?: number) {
+    const pool = await this.getPool();
+    const request = pool.request();
+    const conditions: string[] = [];
+
+    if (keyId) {
+      request.input('keyId', sql.Int, keyId);
+      conditions.push('l.keyId = @keyId');
+    }
+    if (!isAdminUser(actor)) {
+      request.input('userId', sql.Int, Number(actor.id));
+      conditions.push(`l.keyId IN (
+        SELECT k.id FROM ApiKeys k JOIN Developers d ON d.id = k.developerId WHERE d.userId = @userId
+      )`);
+    }
+
+    const query = `
+      SELECT l.*
+      FROM ApiKeyLogs l
+      ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+      ORDER BY l.timestamp DESC
+      LIMIT 100
+    `;
 
     try {
-      const request = pool.request();
-      let query = 'SELECT * FROM ApiKeyLogs';
-      if (keyId) {
-        request.input('keyId', sql.Int, keyId);
-        query += ' WHERE keyId = @keyId';
-      }
-      query += ' ORDER BY timestamp DESC LIMIT 100';
-
       const result = await request.query(query);
       return result.recordset;
     } catch (error: any) {
-      throw new InternalServerErrorException(`Could not retrieve API key logs: ${error.message}`);
+      this.rethrowMissingDevelopersTable(error);
     }
   }
 }

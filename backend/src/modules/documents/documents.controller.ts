@@ -6,6 +6,7 @@ import { UpdateDocumentDto } from './dto/update-document.dto';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 import { ReviewProposalDto } from '../../common/dto/review-proposal.dto';
+import { isAdminUser } from '../../common/utils/admin.util';
 
 @ApiTags('Documents')
 @Controller('documents')
@@ -29,7 +30,7 @@ export class DocumentsController {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);
     const username = req.user?.username || 'Thành viên';
-    return this.documentsService.propose(dto, userId, username);
+    return this.documentsService.propose(dto, userId, username, isAdminUser(req.user));
   }
 
   @Get('my-proposals')

@@ -10,6 +10,7 @@ import {
 import * as crypto from 'crypto';
 import { SePayPgClient } from 'sepay-pg-node';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { isAdminUser } from '../../common/utils/admin.util';
 
 @Injectable()
 export class PaymentService {
@@ -232,7 +233,7 @@ export class PaymentService {
    * Lấy chi tiết đơn hàng (Bill thanh toán) để hiển thị cho người dùng
    * Chặn IDOR: Chỉ chủ đơn hàng hoặc Admin mới có quyền xem
    */
-  async getOrderDetails(orderCode: string, currentUser?: { id: number; role?: string }) {
+  async getOrderDetails(orderCode: string, currentUser?: { id: number; role?: string; isApiKey?: boolean }) {
     const order = await this.subscriptionService.getOrderByCode(orderCode);
     if (!order) {
       throw new NotFoundException(`Không tìm thấy đơn hàng với mã: ${orderCode}`);
@@ -240,7 +241,7 @@ export class PaymentService {
 
     if (currentUser) {
       const isOwner = Number(order.userId) === Number(currentUser.id);
-      const isAdmin = currentUser.role === 'admin' || Number(currentUser.id) === 1 || Number(currentUser.id) === 999999;
+      const isAdmin = isAdminUser(currentUser);
       if (!isOwner && !isAdmin) {
         throw new ForbiddenException('Bạn không có quyền truy cập thông tin hóa đơn đơn hàng của người dùng khác.');
       }

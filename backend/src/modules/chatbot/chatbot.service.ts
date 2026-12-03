@@ -6,6 +6,7 @@ import {
   GatewayTimeoutException,
   ServiceUnavailableException,
   NotFoundException,
+  UnauthorizedException,
   OnModuleInit,
   OnModuleDestroy,
   Optional,
@@ -19,6 +20,7 @@ import { ApiKeyRecord } from '../../common/interfaces/api-key.interface';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { RedisService } from '../../core/redis/redis.service';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
+import { isAdminUser } from '../../common/utils/admin.util';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
@@ -510,7 +512,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   /**
    * Gets details and full message history of a specific session (Anti-IDOR protected)
    */
-  async getSessionDetails(userId: number, sessionId: string) {
+  async getSessionDetails(userId: number, sessionId: string, isAdmin = false) {
     await this.ensureChatTablesInMySQL();
     const pool = await poolPromise;
     if (!pool) return null;
@@ -526,7 +528,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       }
 
       const session = sessionRes.recordset[0];
-      const isAdmin = userId === 1 || userId === 999999;
       if (Number(session.userId) !== Number(userId) && !isAdmin) {
         throw new ForbiddenException('Bạn không có quyền truy cập phiên trò chuyện của người dùng khác.');
       }
@@ -569,7 +570,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   /**
    * Deletes a chat session and its cascade messages (Anti-IDOR protected)
    */
-  async deleteSession(userId: number, sessionId: string) {
+  async deleteSession(userId: number, sessionId: string, isAdmin = false) {
     await this.ensureChatTablesInMySQL();
     const pool = await poolPromise;
     if (!pool) return false;
@@ -585,7 +586,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const session = sessionRes.recordset[0];
-    const isAdmin = userId === 1 || userId === 999999;
     if (Number(session.userId) !== Number(userId) && !isAdmin) {
       throw new ForbiddenException('Bạn không có quyền xóa phiên hội thoại của người dùng khác.');
     }
@@ -614,7 +614,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   /**
    * Updates session title (Anti-IDOR protected)
    */
-  async updateSessionTitle(userId: number, sessionId: string, title: string) {
+  async updateSessionTitle(userId: number, sessionId: string, title: string, isAdmin = false) {
     await this.ensureChatTablesInMySQL();
     const pool = await poolPromise;
     if (!pool) return false;
@@ -629,7 +629,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const session = sessionRes.recordset[0];
-    const isAdmin = userId === 1 || userId === 999999;
     if (Number(session.userId) !== Number(userId) && !isAdmin) {
       throw new ForbiddenException('Bạn không có quyền đổi tên phiên hội thoại của người dùng khác.');
     }
@@ -1073,24 +1072,14 @@ ${fullContext}`;
       throw new BadRequestException('Message is required');
     }
 
-    // 1. Determine User ID and Admin status
-    let userId = webUserId || 1;
-    if (authenticatedKey) {
-      if (authenticatedKey.id === 999999 || authenticatedKey.developerId === 'dev_test_backdoor_user') {
-        userId = 999999;
-      } else {
-        const parsedId = parseInt(authenticatedKey.developerId, 10);
-        if (!isNaN(parsedId)) {
-          userId = parsedId;
-        }
-      }
+    // 1. Determine User ID and Admin status.
+    //    Guard đã xác định người dùng (JWT, hoặc chủ developerId của khóa API); không có thì từ chối.
+    if (!webUserId) {
+      throw new UnauthorizedException('Yêu cầu đăng nhập.');
     }
-
-    const isAdmin =
-      userRole === 'admin' ||
-      userId === 1 ||
-      userId === 999999 ||
-      (authenticatedKey && (authenticatedKey.id === 999999 || authenticatedKey.developerId === 'dev_test_backdoor_user'));
+    const userId = webUserId;
+    // Request bằng khóa API không bao giờ mang quyền quản trị (xem admin.util.ts).
+    const isAdmin = !authenticatedKey && isAdminUser({ id: userId, role: userRole });
 
     // 2. Validate Token Allowance & minTokenAsk (Admin has unlimited ask privilege)
     const allowance = await this.subscriptionService.checkTokenAllowance(userId, isAdmin);

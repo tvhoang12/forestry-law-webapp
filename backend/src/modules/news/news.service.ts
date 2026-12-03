@@ -197,8 +197,8 @@ export class NewsService implements OnModuleInit {
   /**
    * User proposal for News (Only for PRO / MAX subscription tiers or Admin)
    */
-  async propose(dto: CreateNewsDto, userId: number, username: string) {
-    const canPropose = await this.subscriptionService.canUserProposeContent(userId);
+  async propose(dto: CreateNewsDto, userId: number, username: string, isAdmin = false) {
+    const canPropose = await this.subscriptionService.canUserProposeContent(userId, isAdmin);
     if (!canPropose) {
       throw new ForbiddenException(
         'Tính năng đề xuất bài viết tin tức chỉ dành cho thành viên đăng ký gói PRO hoặc MAX trở lên. Vui lòng nâng cấp gói cước để tiếp tục.',

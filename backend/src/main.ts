@@ -8,9 +8,17 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import * as path from 'path';
 import * as fs from 'fs';
 import { AppModule } from './app.module';
+import { getSessionTtlSeconds } from './common/security/session-ttl.util';
 
 async function bootstrap() {
+  // JWT_EXPIRES_IN sai định dạng thì dừng ngay lúc khởi động thay vì lỗi ở lần đăng nhập đầu tiên.
+  getSessionTtlSeconds();
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Backend đứng sau đúng một reverse proxy (nginx). req.ip lấy địa chỉ cuối trong X-Forwarded-For do
+  // nginx ghi, client không tự khai IP được; bộ đếm đăng nhập sai (login-rate-limiter.ts) dùng req.ip.
+  app.set('trust proxy', 1);
 
   const uploadsDir = path.join(process.cwd(), 'uploads');
   const newsUploadsDir = path.join(uploadsDir, 'news');
@@ -73,6 +81,8 @@ async function bootstrap() {
     .setDescription('API documentation for Forestry Law Web Application')
     .setVersion('1.0')
     .addBearerAuth()
+    // Cookie phiên HttpOnly fl_jwt (đặt bởi /api/user/login, /api/auth/signin và callback OAuth).
+    .addCookieAuth('fl_jwt', { type: 'apiKey' }, 'fl_jwt')
     .build();
 
   if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'true') {

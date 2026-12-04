@@ -1,8 +1,6 @@
 import { Injectable, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
-import * as jwt from 'jsonwebtoken';
 import { UserService } from '../user/user.service';
-import { jwtSecret } from '../../core/database/database.provider';
 import { readRequiredEnv, stripTrailingSlash } from '../../common/utils/env.util';
 
 export type OAuthProvider = 'google' | 'github';
@@ -26,8 +24,8 @@ function hasAllEnv(names: readonly string[]): boolean {
  *
  * - `state` ngẫu nhiên cho mỗi lượt đăng nhập, lưu trong cookie HttpOnly của trình duyệt đã bắt đầu
  *   đăng nhập, và callback phải trả về đúng giá trị đó (RFC 6749 mục 10.12, chống CSRF đăng nhập).
- * - JWT không bao giờ nằm trên URL: callback đặt cookie HttpOnly `fl_jwt`, frontend đổi cookie đó
- *   lấy token qua POST /api/auth/session.
+ * - JWT không bao giờ nằm trên URL hay trong body: callback đặt cookie HttpOnly `fl_jwt`
+ *   (SameSite=Strict), frontend lấy thông tin người dùng qua POST /api/auth/session.
  * - Chỉ nhận email đã được nhà cung cấp xác minh, vì tài khoản được liên kết theo email.
  * - Cấu hình đọc từ biến môi trường lúc dùng; thiếu biến nào thì báo lỗi nêu tên biến đó.
  */
@@ -230,33 +228,6 @@ export class OAuthService {
 
     const token = this.userService.generateUserToken(user);
     return { user, token };
-  }
-
-  // ------------------------------------------------------------------ phiên sau đăng nhập
-
-  /**
-   * Đổi JWT trong cookie HttpOnly lấy token và thông tin người dùng (gọi từ trang /auth/callback
-   * sau OAuth). Token chỉ đi trong body của response cùng origin, không đi qua URL.
-   */
-  async getSessionFromToken(token: string | undefined): Promise<{ token: string; user: any }> {
-    if (!token) {
-      throw new UnauthorizedException('Không có phiên đăng nhập.');
-    }
-    let decoded: any;
-    try {
-      decoded = jwt.verify(token, jwtSecret);
-    } catch {
-      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn.');
-    }
-    const userId = Number(decoded?.id);
-    if (!Number.isInteger(userId) || userId <= 0) {
-      throw new UnauthorizedException('Thông tin phiên đăng nhập không hợp lệ.');
-    }
-    const user = await this.userService.getPublicUserById(userId);
-    if (!user) {
-      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.');
-    }
-    return { token, user };
   }
 
   // ------------------------------------------------------------------ URL chuyển hướng về frontend

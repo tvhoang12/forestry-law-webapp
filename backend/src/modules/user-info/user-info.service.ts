@@ -23,6 +23,7 @@ import { verificationCodes, devCodeForResponse } from '../../common/security/ver
 /**
  * Lượt đổi email đang chờ xác minh, lưu trong kho verificationCodes theo id người dùng.
  * Mã gửi về email cũ; tối đa 10 lần nhập sai, quá thì mã bị hủy (429 OTP_ATTEMPTS_EXCEEDED).
+ * Email cũ nhận tối đa 5 mã đổi email trong 24 giờ (429 OTP_DAILY_LIMIT).
  */
 interface PendingEmailChange {
   oldEmail: string;
@@ -359,13 +360,16 @@ export class UserInfoService implements OnModuleInit {
     }
 
     const subject = String(user.id);
-    const code = verificationCodes.issue<PendingEmailChange>('change-email', subject, {
+    // Mã gửi về email cũ, nên giới hạn 5 mã mỗi ngày tính theo email cũ.
+    const code = verificationCodes.issue<PendingEmailChange>(
+      'change-email',
+      subject,
+      { oldEmail, newEmail: cleanNewEmail },
       oldEmail,
-      newEmail: cleanNewEmail,
-    });
+    );
 
-    // Gửi mã xác thực về EMAIL CŨ của tài khoản. Gửi không được thì hủy mã vừa phát để người dùng
-    // không phải chờ hết thời gian giãn cách mới yêu cầu lại được; lỗi gửi mail trả về cho người dùng.
+    // Gửi mã xác thực về EMAIL CŨ của tài khoản. Gửi không được thì hủy mã vừa phát (không tính vào giới
+    // hạn trong ngày) để người dùng không phải chờ hết thời gian giãn cách; lỗi gửi mail trả về cho người dùng.
     try {
       await MailService.getInstance().sendVerificationCode({
         to: oldEmail,
@@ -376,7 +380,7 @@ export class UserInfoService implements OnModuleInit {
         newEmail: cleanNewEmail,
       });
     } catch (err) {
-      verificationCodes.consume('change-email', subject);
+      verificationCodes.discard('change-email', subject);
       throw err;
     }
 
@@ -478,14 +482,20 @@ export class UserInfoService implements OnModuleInit {
 
     const { code, data } = verificationCodes.reissue<PendingEmailChange>('change-email', String(userId));
 
-    await MailService.getInstance().sendVerificationCode({
-      to: data.oldEmail,
-      subject: 'Mã xác thực thay đổi địa chỉ email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp',
-      code,
-      type: 'change-email',
-      userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
-      newEmail: data.newEmail,
-    });
+    try {
+      await MailService.getInstance().sendVerificationCode({
+        to: data.oldEmail,
+        subject: 'Mã xác thực thay đổi địa chỉ email (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp',
+        code,
+        type: 'change-email',
+        userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
+        newEmail: data.newEmail,
+      });
+    } catch (err) {
+      // Mã chưa tới tay người dùng: không tính vào giới hạn 5 mã mỗi ngày.
+      verificationCodes.refundLastDelivery('change-email', String(userId));
+      throw err;
+    }
 
     return {
       success: true,

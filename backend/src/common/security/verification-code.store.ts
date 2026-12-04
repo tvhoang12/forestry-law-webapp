@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { formatWaitVi, httpError } from '../utils/http-error.util';
 
 /**
  * Mã xác minh 6 chữ số gửi qua email cho ba luồng: đăng ký, quên mật khẩu, đổi email.
@@ -12,18 +13,25 @@ import * as crypto from 'crypto';
  *   mới nhận một mã mới.
  * - Gửi lại mã trong cùng lượt thì đổi mã nhưng giữ bộ đếm số lần sai, để gửi lại không mở thêm
  *   lượt đoán. Giữa hai lần phát mã cho cùng một đối tượng phải cách nhau ít nhất 60 giây.
+ * - Mỗi địa chỉ email nhận tối đa 5 mã trong 24 giờ cho mỗi luồng (đăng ký, quên mật khẩu, đổi email),
+ *   tính cả phát mã mới lẫn gửi lại. Quá thì trả HTTP 429 với code OTP_DAILY_LIMIT và retryAfterSeconds.
+ *   Mã gửi mail thất bại không bị tính (bên gọi gọi discard hoặc refundLastDelivery).
  * - So sánh mã bằng crypto.timingSafeEqual.
  *
  * Mã và bộ đếm nằm chung một bản ghi trong bộ nhớ của tiến trình backend (chạy một instance theo
  * docker-compose.yml). Mỗi thao tác kiểm tra và tăng bộ đếm chạy đồng bộ, không xen await, nên
  * nhiều request song song không vượt được giới hạn 10 lần. Khởi động lại backend làm mất cả mã lẫn
  * bộ đếm, nên không thể tiếp tục đoán một mã cũ; người dùng yêu cầu mã mới. Nếu sau này chạy nhiều
- * instance thì phải chuyển kho này sang Redis với thao tác nguyên tử.
+ * instance thì phải chuyển kho này sang Redis với thao tác nguyên tử. Mã hết hạn và nhật ký gửi mã quá
+ * 24 giờ được dọn định kỳ (tối đa mỗi phút một lần, khi có mã mới được phát).
  */
 
 export const VERIFICATION_CODE_MAX_ATTEMPTS = 10;
 export const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 export const VERIFICATION_CODE_RESEND_COOLDOWN_MS = 60 * 1000;
+export const VERIFICATION_CODE_DAILY_LIMIT = 5;
+export const VERIFICATION_CODE_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 60 * 1000;
 
 export type VerificationPurpose = 'register' | 'forgot' | 'change-email';
 
@@ -34,6 +42,7 @@ export const VerificationErrorCode = {
   ATTEMPTS_EXCEEDED: 'OTP_ATTEMPTS_EXCEEDED',
   RESEND_TOO_SOON: 'OTP_RESEND_TOO_SOON',
   NOT_VERIFIED: 'OTP_NOT_VERIFIED',
+  DAILY_LIMIT: 'OTP_DAILY_LIMIT',
 } as const;
 
 interface Entry<T> {
@@ -42,20 +51,18 @@ interface Entry<T> {
   expiresAt: number;
   failedAttempts: number;
   verified: boolean;
+  /** Địa chỉ email nhận mã của lượt này (dùng cho giới hạn số mã mỗi ngày). */
+  recipient: string;
   data: T;
 }
 
-function verificationError(status: HttpStatus, code: string, message: string, extra: Record<string, unknown> = {}) {
-  return new HttpException(
-    {
-      statusCode: status,
-      error: status === HttpStatus.TOO_MANY_REQUESTS ? 'Too Many Requests' : 'Bad Request',
-      code,
-      message,
-      ...extra,
-    },
-    status,
-  );
+function verificationError(
+  status: HttpStatus,
+  code: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+): HttpException {
+  return httpError(status, code, message, extra);
 }
 
 function generateCode(): string {
@@ -70,11 +77,75 @@ function codesMatch(expected: string, provided: unknown): boolean {
 
 export class VerificationCodeStore {
   private readonly entries = new Map<string, Entry<unknown>>();
+  /** `${purpose}:${email}` -> thời điểm các mã đã gửi trong 24 giờ qua, tăng dần. */
+  private readonly deliveries = new Map<string, number[]>();
+  private lastSweep = 0;
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(private readonly now: () => number = () => Date.now()) {}
 
   private key(purpose: VerificationPurpose, subject: string): string {
     return `${purpose}:${subject}`;
+  }
+
+  private deliveryKey(purpose: VerificationPurpose, recipient: string): string {
+    return `${purpose}:${recipient.trim().toLowerCase()}`;
+  }
+
+  /** Các lần gửi mã còn trong cửa sổ 24 giờ (đã bỏ lần cũ hơn). */
+  private recentDeliveries(purpose: VerificationPurpose, recipient: string): number[] {
+    const key = this.deliveryKey(purpose, recipient);
+    const log = this.deliveries.get(key);
+    if (!log) return [];
+    const cutoff = this.now() - VERIFICATION_CODE_DAILY_WINDOW_MS;
+    let drop = 0;
+    while (drop < log.length && log[drop] <= cutoff) drop += 1;
+    if (drop > 0) log.splice(0, drop);
+    if (log.length === 0) this.deliveries.delete(key);
+    return log;
+  }
+
+  /** Email đã nhận đủ 5 mã của luồng này trong 24 giờ qua thì ném 429 OTP_DAILY_LIMIT. */
+  private assertDailyLimit(purpose: VerificationPurpose, recipient: string): void {
+    const log = this.recentDeliveries(purpose, recipient);
+    if (log.length < VERIFICATION_CODE_DAILY_LIMIT) return;
+    const oldestCounted = log[log.length - VERIFICATION_CODE_DAILY_LIMIT];
+    const seconds = Math.max(1, Math.ceil((oldestCounted + VERIFICATION_CODE_DAILY_WINDOW_MS - this.now()) / 1000));
+    throw verificationError(
+      HttpStatus.TOO_MANY_REQUESTS,
+      VerificationErrorCode.DAILY_LIMIT,
+      `Địa chỉ email này đã nhận ${VERIFICATION_CODE_DAILY_LIMIT} mã xác thực trong 24 giờ qua. Vui lòng thử lại sau ${formatWaitVi(seconds)}.`,
+      { retryAfterSeconds: seconds },
+    );
+  }
+
+  private recordDelivery(purpose: VerificationPurpose, recipient: string): void {
+    const key = this.deliveryKey(purpose, recipient);
+    const log = this.deliveries.get(key);
+    if (log) log.push(this.now());
+    else this.deliveries.set(key, [this.now()]);
+  }
+
+  /** Bỏ lần gửi gần nhất khỏi giới hạn trong ngày (mail chứa mã đó không gửi được). */
+  private refund(purpose: VerificationPurpose, recipient: string): void {
+    const key = this.deliveryKey(purpose, recipient);
+    const log = this.deliveries.get(key);
+    if (!log) return;
+    log.pop();
+    if (log.length === 0) this.deliveries.delete(key);
+  }
+
+  /** Dọn mã đã hết hạn và nhật ký gửi mã quá 24 giờ, tối đa mỗi phút một lần. */
+  private sweepIfDue(): void {
+    const now = this.now();
+    if (now - this.lastSweep < SWEEP_INTERVAL_MS) return;
+    this.lastSweep = now;
+    for (const [key, entry] of this.entries) {
+      if (now > entry.expiresAt) this.entries.delete(key);
+    }
+    const cutoff = now - VERIFICATION_CODE_DAILY_WINDOW_MS;
+    for (const [key, log] of this.deliveries) {
+      if (log.length === 0 || log[log.length - 1] <= cutoff) this.deliveries.delete(key);
+    }
   }
 
   private assertCooldown(entry: Entry<unknown> | undefined): void {
@@ -93,9 +164,13 @@ export class VerificationCodeStore {
 
   /**
    * Phát mã cho một lượt xác minh mới. Mã cũ của cùng đối tượng (nếu có) bị hủy và bộ đếm về 0.
+   * `recipient` là email nhận mã (mặc định chính là `subject`, đúng với đăng ký và quên mật khẩu);
+   * email này đã nhận đủ 5 mã của luồng trong 24 giờ thì ném 429 OTP_DAILY_LIMIT.
    */
-  issue<T>(purpose: VerificationPurpose, subject: string, data: T): string {
+  issue<T>(purpose: VerificationPurpose, subject: string, data: T, recipient: string = subject): string {
+    this.sweepIfDue();
     const key = this.key(purpose, subject);
+    this.assertDailyLimit(purpose, recipient);
     this.assertCooldown(this.entries.get(key));
     const now = this.now();
     const code = generateCode();
@@ -105,8 +180,10 @@ export class VerificationCodeStore {
       expiresAt: now + VERIFICATION_CODE_TTL_MS,
       failedAttempts: 0,
       verified: false,
+      recipient,
       data,
     });
+    this.recordDelivery(purpose, recipient);
     return code;
   }
 
@@ -123,12 +200,14 @@ export class VerificationCodeStore {
         'Không có yêu cầu xác thực nào đang chờ. Vui lòng bắt đầu lại để nhận mã mới.',
       );
     }
+    this.assertDailyLimit(purpose, entry.recipient);
     this.assertCooldown(entry);
     const now = this.now();
     entry.code = generateCode();
     entry.issuedAt = now;
     entry.expiresAt = now + VERIFICATION_CODE_TTL_MS;
     entry.verified = false;
+    this.recordDelivery(purpose, entry.recipient);
     return { code: entry.code, data: entry.data };
   }
 
@@ -195,6 +274,26 @@ export class VerificationCodeStore {
   /** Kết thúc lượt: xóa mã. */
   consume(purpose: VerificationPurpose, subject: string): void {
     this.entries.delete(this.key(purpose, subject));
+  }
+
+  /**
+   * Mail chứa mã vừa phát (issue) không gửi được: hủy lượt và không tính mã đó vào giới hạn trong ngày,
+   * vì người dùng chưa nhận được mã nào.
+   */
+  discard(purpose: VerificationPurpose, subject: string): void {
+    const key = this.key(purpose, subject);
+    const entry = this.entries.get(key);
+    if (!entry) return;
+    this.entries.delete(key);
+    this.refund(purpose, entry.recipient);
+  }
+
+  /**
+   * Mail chứa mã gửi lại (reissue) không gửi được: giữ lượt, không tính mã đó vào giới hạn trong ngày.
+   */
+  refundLastDelivery(purpose: VerificationPurpose, subject: string): void {
+    const entry = this.entries.get(this.key(purpose, subject));
+    if (entry) this.refund(purpose, entry.recipient);
   }
 }
 

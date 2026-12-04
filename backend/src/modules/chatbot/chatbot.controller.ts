@@ -27,8 +27,10 @@ export class ChatbotController {
 
   @Get('health')
   @ApiOperation({
-    summary: 'Check Chatbot AI health and status (Gemini, Milvus, Neo4j, Local JSON Fallback)',
-    description: 'Returns availability status for Gemini API Key, Milvus connection, Neo4j connection, and local JSON law entries.',
+    summary: 'Trạng thái dịch vụ AI của chatbot (và Milvus, Neo4j, Redis)',
+    description:
+      'ok = dịch vụ AI (AI_SERVICE_URL/health) báo healthy. Dịch vụ AI là đường trả lời duy nhất; ' +
+      'backend không có đường trả lời dự phòng.',
   })
   @ApiResponse({ status: 200, description: 'AI Health and connection readiness status' })
   getHealth() {
@@ -116,36 +118,14 @@ export class ChatbotController {
           message: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
         },
       },
-      followUpWithHistory: {
-        summary: '2. Câu hỏi nối tiếp để kiểm tra ngữ cảnh',
-        description: 'Gửi request này sau câu hỏi về trường hợp người dân được khai thác rừng.',
+      followUpInSession: {
+        summary: '2. Câu hỏi nối tiếp trong cùng phiên',
+        description:
+          'Gửi sau câu hỏi 1 với sessionId mà câu hỏi 1 trả về. Máy chủ đọc 10 tin nhắn gần nhất của phiên ' +
+          'làm ngữ cảnh; không cần gửi history.',
         value: {
           message: 'Làm sao để được Nhà nước giao rừng hoặc cho thuê rừng?',
           sessionId: '14ed9f59-a6f3-4f6f-9868-c4cda649b456',
-          history: [
-            {
-              role: 'user',
-              content: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
-            },
-            {
-              role: 'assistant',
-              content: 'Người dân có thể khai thác rừng theo điều kiện và hình thức được pháp luật lâm nghiệp quy định.',
-            },
-          ],
-        },
-      },
-      followUpWithoutAssistantTurn: {
-        summary: '3. Câu hỏi nối tiếp chỉ có lượt user trước đó',
-        description: 'Dùng để so sánh với trường hợp history chỉ chứa câu hỏi trước.',
-        value: {
-          message: 'Vậy thủ tục hoặc điều kiện cụ thể là gì?',
-          sessionId: '14ed9f59-a6f3-4f6f-9868-c4cda649b456',
-          history: [
-            {
-              role: 'user',
-              content: 'Trong trường hợp nào người dân được khai thác rừng lâm nghiệp?',
-            },
-          ],
         },
       },
     },
@@ -155,8 +135,18 @@ export class ChatbotController {
   @ApiResponse({ status: 401, description: 'Unauthorized - Missing or invalid authentication' })
   @ApiResponse({ status: 403, description: 'Forbidden - Subscription or API key expired (SUBSCRIPTION_EXPIRED / API_KEY_EXPIRED)' })
   @ApiResponse({ status: 429, description: 'Too Many Requests - Daily query quota exceeded (RESOURCE_EXHAUSTED)' })
+  @ApiResponse({
+    status: 500,
+    description:
+      'CHAT_PERSIST_FAILED: AI đã trả lời nhưng không lưu được câu trả lời / ghi nhận token; giao dịch rollback, ' +
+      'câu trả lời bị hủy và không trừ token',
+  })
   @ApiResponse({ status: 502, description: 'AI service or its LLM server returned an error; no fallback answer is produced' })
-  @ApiResponse({ status: 503, description: 'AI service is unreachable' })
+  @ApiResponse({
+    status: 503,
+    description:
+      'AI service is unreachable, hoặc CHAT_PERSIST_FAILED: không lưu được câu hỏi nên chưa gọi AI và không trừ token',
+  })
   @ApiResponse({ status: 504, description: 'AI service did not answer within AI_SERVICE_TIMEOUT' })
   sendMessage(
     @Body() dto: SendMessageDto,

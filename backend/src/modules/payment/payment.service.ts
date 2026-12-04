@@ -12,6 +12,7 @@ import {
 import * as crypto from 'crypto';
 import { SePayPgClient } from 'sepay-pg-node';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { codedHttpError } from '../subscription/coded-http-error';
 import { isAdminUser } from '../../common/utils/admin.util';
 import { readRequiredEnv, stripTrailingSlash } from '../../common/utils/env.util';
 
@@ -64,7 +65,8 @@ export class PaymentService implements OnModuleInit {
   }
 
   /**
-   * Secret xác thực webhook SePay. Thiếu thì ném lỗi, không dùng secret viết cứng.
+   * Secret xác thực IPN SePay (giá trị X-Secret-Key đặt ở cấu hình IPN, kiểu SECRET_KEY).
+   * Thiếu thì ném lỗi, không dùng secret viết cứng.
    */
   private getWebhookSecret(): string {
     return readRequiredEnv(SEPAY_WEBHOOK_ENV, 'Webhook SePay').SEPAY_WEBHOOK_SECRET;
@@ -170,101 +172,91 @@ export class PaymentService implements OnModuleInit {
   }
 
   /**
-   * Xác thực chữ ký HMAC-SHA256 và xử lý Webhook IPN từ SePay
+   * So sánh X-Secret-Key với SEPAY_WEBHOOK_SECRET trong thời gian hằng. Băm SHA-256 cả hai trước khi
+   * so để độ dài header gửi lên không làm lộ độ dài secret.
    */
-  async processWebhook(
-    rawBody: Buffer | string,
-    signatureHeader?: string,
-    timestampHeader?: string | number,
-  ) {
-    const webhookSecret = this.getWebhookSecret();
+  private secretKeyMatches(received: string | undefined, expected: string): boolean {
+    if (typeof received !== 'string' || received.length === 0) return false;
+    const receivedHash = crypto.createHash('sha256').update(received, 'utf8').digest();
+    const expectedHash = crypto.createHash('sha256').update(expected, 'utf8').digest();
+    return crypto.timingSafeEqual(receivedHash, expectedHash);
+  }
 
-    if (!signatureHeader || !timestampHeader) {
-      this.logger.warn('Webhook SePay bị từ chối: Thiếu X-SePay-Signature hoặc X-SePay-Timestamp');
-      throw new UnauthorizedException('Missing signature or timestamp headers');
-    }
-
-    // 1. Kiểm tra chống Replay Attack (không lệch quá 300 giây)
-    const timestamp = Number(timestampHeader);
-    const currentTimestamp = Math.floor(Date.now() / 1000);
-    if (isNaN(timestamp) || Math.abs(currentTimestamp - timestamp) > 300) {
-      this.logger.warn(`Webhook SePay bị từ chối do lệch timestamp quá lớn: ${timestamp} so với ${currentTimestamp}`);
-      throw new UnauthorizedException('Timestamp drift too large (over 5 minutes)');
-    }
-
-    // 2. Lấy chuỗi raw body dạng utf8
-    const rawString = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
-    if (!rawString) {
-      throw new BadRequestException('Empty webhook payload');
-    }
-
-    // 3. Tái tạo chữ ký HMAC-SHA256
-    const signedPayload = `${timestamp}.${rawString}`;
-    const computedHmac = crypto
-      .createHmac('sha256', webhookSecret)
-      .update(signedPayload, 'utf8')
-      .digest('hex');
-
-    const expectedSignature = `sha256=${computedHmac}`;
-
-    // 4. So sánh chuỗi an toàn chống Timing Attack
-    const signatureBuffer = Buffer.from(signatureHeader);
-    const expectedBuffer = Buffer.from(expectedSignature);
-
-    if (
-      signatureBuffer.length !== expectedBuffer.length ||
-      !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
-    ) {
-      // Không ghi chữ ký mong đợi vào log: ai đọc được log có thể dùng lại nó trong cửa sổ 300 giây.
-      this.logger.warn('Webhook SePay bị từ chối: chữ ký HMAC không hợp lệ.');
-      throw new UnauthorizedException('Invalid HMAC-SHA256 signature');
-    }
-
-    // 5. Parse JSON payload hợp lệ
-    let payload: any;
-    try {
-      payload = JSON.parse(rawString);
-    } catch {
-      throw new BadRequestException('Invalid JSON payload');
-    }
-
-    // 6. Chỉ IPN của cổng thanh toán SePay kích hoạt đơn. Mỗi lần tạo checkout là một đơn
-    //    (order.order_invoice_number); khi đơn được thanh toán trên cổng, SePay gửi ORDER_PAID kèm mã
-    //    giao dịch riêng transaction.transaction_id. Webhook giao dịch ngân hàng (payload.code,
-    //    payload.content do người chuyển tự gõ) không còn được dùng để kích hoạt.
-    const notificationType = payload?.notification_type;
+  /** Mã đơn và mã giao dịch bắt buộc của IPN ORDER_PAID / TRANSACTION_VOID; thiếu thì 400. */
+  private readOrderAndTransaction(payload: any, notificationType: string): { orderCode: string; transactionId: string } {
     const orderCode = payload?.order?.order_invoice_number;
     const transactionId = payload?.transaction?.transaction_id;
-
-    if (notificationType !== 'ORDER_PAID') {
-      // Trả 200 để SePay ghi nhận đã nhận; loại thông báo khác không kích hoạt đơn.
-      this.logger.warn(
-        `Bỏ qua thông báo SePay loại '${notificationType ?? '(không có)'}' (đơn ${orderCode ?? '(không rõ)'}): ` +
-          'chỉ ORDER_PAID của cổng thanh toán kích hoạt đơn.',
-      );
-      return { success: true, message: `Ignored notification type ${notificationType ?? '(none)'}` };
-    }
-
     if (typeof orderCode !== 'string' || !orderCode.trim()) {
-      throw new BadRequestException('IPN ORDER_PAID thiếu order.order_invoice_number.');
+      throw codedHttpError(BadRequestException, 'SEPAY_IPN_INVALID', `IPN ${notificationType} thiếu order.order_invoice_number.`);
     }
-    if (transactionId === undefined || transactionId === null || String(transactionId).trim() === '') {
-      throw new BadRequestException('IPN ORDER_PAID thiếu transaction.transaction_id.');
+    if (
+      (typeof transactionId !== 'string' && typeof transactionId !== 'number') ||
+      String(transactionId).trim() === ''
+    ) {
+      throw codedHttpError(BadRequestException, 'SEPAY_IPN_INVALID', `IPN ${notificationType} thiếu transaction.transaction_id.`);
+    }
+    return { orderCode: orderCode.trim(), transactionId: String(transactionId).trim() };
+  }
+
+  /**
+   * Xử lý IPN của cổng thanh toán SePay (kiểu xác thực SECRET_KEY: header X-Secret-Key).
+   *
+   * - Thiếu SEPAY_WEBHOOK_SECRET trên máy chủ: 503 CONFIG_MISSING. Thiếu/sai X-Secret-Key: 401
+   *   SEPAY_IPN_UNAUTHORIZED, không đọc payload.
+   * - ORDER_PAID: kích hoạt đơn (completePaidOrder). TRANSACTION_VOID: ghi nhận hủy giao dịch
+   *   (recordVoidedTransaction). Loại khác: nhận (200) nhưng không xử lý.
+   * - Thông báo hợp lệ đã xác thực luôn được trả 200, kể cả khi SePay gửi lại.
+   */
+  async processWebhook(payload: unknown, secretKeyHeader?: string) {
+    const webhookSecret = this.getWebhookSecret();
+
+    if (!this.secretKeyMatches(secretKeyHeader, webhookSecret)) {
+      this.logger.warn('IPN SePay bị từ chối: thiếu hoặc sai header X-Secret-Key.');
+      throw codedHttpError(UnauthorizedException, 'SEPAY_IPN_UNAUTHORIZED', 'X-Secret-Key không hợp lệ hoặc bị thiếu.');
     }
 
-    this.logger.log(`Nhận IPN SePay ORDER_PAID: đơn ${orderCode}, giao dịch ${String(transactionId)}.`);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw codedHttpError(
+        BadRequestException,
+        'SEPAY_IPN_INVALID',
+        'Body IPN SePay phải là một JSON object (Content-Type: application/json).',
+      );
+    }
+    const body = payload as Record<string, any>;
 
-    // 7. Kích hoạt đơn: đối chiếu số tiền, loại tiền và cập nhật trong một giao dịch.
-    const result = await this.subscriptionService.completePaidOrder(orderCode.trim(), {
-      transactionId: String(transactionId).trim(),
-      paidAmount: payload.order?.order_amount,
-      currency: payload.order?.order_currency,
-    });
+    // Chỉ IPN của cổng thanh toán SePay được xử lý. Mỗi lần tạo checkout là một đơn
+    // (order.order_invoice_number); mỗi lần thanh toán trên cổng có mã giao dịch riêng
+    // transaction.transaction_id. Webhook giao dịch ngân hàng (payload.code, payload.content do người
+    // chuyển tự gõ) không được dùng.
+    const notificationType = body.notification_type;
 
-    return {
-      success: true,
-      message: result.message,
-    };
+    if (notificationType === 'ORDER_PAID') {
+      const { orderCode, transactionId } = this.readOrderAndTransaction(body, notificationType);
+      this.logger.log(`Nhận IPN SePay ORDER_PAID: đơn ${orderCode}, giao dịch ${transactionId}.`);
+
+      // Kích hoạt đơn: đối chiếu số tiền, loại tiền và cập nhật trong một giao dịch.
+      const result = await this.subscriptionService.completePaidOrder(orderCode, {
+        transactionId,
+        paidAmount: body.order?.order_amount,
+        currency: body.order?.order_currency,
+      });
+      return { success: true, message: result.message };
+    }
+
+    if (notificationType === 'TRANSACTION_VOID') {
+      const { orderCode, transactionId } = this.readOrderAndTransaction(body, notificationType);
+      this.logger.warn(`Nhận IPN SePay TRANSACTION_VOID: đơn ${orderCode}, giao dịch ${transactionId}.`);
+      const result = await this.subscriptionService.recordVoidedTransaction(orderCode, transactionId);
+      return { success: true, message: result.message };
+    }
+
+    // Trả 200 để SePay ghi nhận đã nhận; loại thông báo khác không đổi đơn.
+    const orderCode = body.order?.order_invoice_number;
+    this.logger.warn(
+      `Bỏ qua thông báo SePay loại '${notificationType ?? '(không có)'}' (đơn ${orderCode ?? '(không rõ)'}): ` +
+        'chỉ xử lý ORDER_PAID và TRANSACTION_VOID của cổng thanh toán.',
+    );
+    return { success: true, message: `Ignored notification type ${notificationType ?? '(none)'}` };
   }
 
   /**

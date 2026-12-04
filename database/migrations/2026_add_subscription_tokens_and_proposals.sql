@@ -7,7 +7,8 @@
 -- khi volume dữ liệu MySQL còn trống. Chạy lại nhiều lần không lỗi.
 --
 -- Hạn mức token (tokenQuota) là hạn mức MỖI NGÀY, đặt lại lúc 00:00:00 UTC; chu kỳ gói là 30 ngày.
--- Nội dung seed khớp SubscriptionService.DEFAULT_PLANS trong backend.
+-- Nội dung seed khớp SubscriptionService.DEFAULT_PLANS trong backend. Seed chỉ thêm gói chưa có;
+-- chạy lại không ghi đè giá/hạn mức của gói đã có trong bảng.
 -- ============================================================
 
 -- 1. Bảng Cấu hình các gói cước SubscriptionPlans
@@ -31,6 +32,8 @@ CREATE TABLE IF NOT EXISTS `SubscriptionPlans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Seed các gói cước chuẩn: Plus, Pro, Max (và Free)
+-- Chỉ thêm gói còn thiếu. Gói đã có (theo `code`) giữ nguyên mọi cột: giá, hạn mức, mô tả quản trị
+-- viên đã sửa không bị ghi đè khi chạy lại migration. `code` = `code` là câu cập nhật không đổi gì.
 INSERT INTO `SubscriptionPlans` (`code`, `name`, `price`, `currency`, `billingCycle`, `tokenQuota`, `minTokenAsk`, `canProposeContent`, `description`, `features`, `isActive`, `displayOrder`)
 VALUES
 ('free', 'Gói Khởi Đầu (Free)', 0.00, 'VND', 'monthly', 10000, 50, FALSE,
@@ -50,13 +53,7 @@ VALUES
  '["2.000.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)", "⭐ ĐẶC QUYỀN: Được đề xuất xét duyệt tin tức & tài liệu cho Admin", "Phân tích GraphRAG đa tác tử chuyên sâu", "Tải trích xuất tài liệu pháp lý định dạng cao cấp", "Hỗ trợ riêng qua kênh cố vấn pháp lý chuyên gia", "Chặn dưới câu hỏi: 50 token/lượt"]',
  TRUE, 4)
 ON DUPLICATE KEY UPDATE
-    `name` = VALUES(`name`),
-    `price` = VALUES(`price`),
-    `tokenQuota` = VALUES(`tokenQuota`),
-    `minTokenAsk` = VALUES(`minTokenAsk`),
-    `canProposeContent` = VALUES(`canProposeContent`),
-    `features` = VALUES(`features`),
-    `description` = VALUES(`description`);
+    `code` = `code`;
 
 -- 2. Bảng Log Mua Gói của User: SubscriptionOrders
 CREATE TABLE IF NOT EXISTS `SubscriptionOrders` (

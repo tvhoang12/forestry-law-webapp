@@ -11,7 +11,6 @@ import {
   HttpStatus,
   Logger,
   UnauthorizedException,
-  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -69,8 +68,6 @@ export class PaymentController {
 @ApiTags('Payment Webhooks')
 @Controller('hooks')
 export class SepayWebhookController {
-  private readonly logger = new Logger(SepayWebhookController.name);
-
   constructor(private readonly paymentService: PaymentService) { }
 
   @Post('sepay-payment')
@@ -78,36 +75,30 @@ export class SepayWebhookController {
   @ApiOperation({
     summary: 'Nhận IPN thông báo thanh toán từ cổng thanh toán SePay (PG)',
     description:
-      'Xác thực chữ ký HMAC-SHA256, chống replay. Chỉ notification_type = ORDER_PAID kích hoạt đơn ' +
-      '(order.order_invoice_number, transaction.transaction_id); số tiền và loại tiền phải khớp đơn. ' +
-      'Loại thông báo khác được nhận (200) nhưng không kích hoạt.',
+      'Xác thực header X-Secret-Key (kiểu xác thực SECRET_KEY của IPN SePay), so sánh thời gian hằng với ' +
+      'SEPAY_WEBHOOK_SECRET. notification_type = ORDER_PAID kích hoạt đơn (order.order_invoice_number, ' +
+      'transaction.transaction_id); số tiền và loại tiền phải khớp đơn. TRANSACTION_VOID: đơn đang chờ thì ' +
+      'chuyển sang cancelled; đơn đã kích hoạt bằng chính giao dịch đó thì chuyển sang voided, ghi chú và ' +
+      'ghi log lỗi để quản trị viên xử lý gói đã kích hoạt. Loại thông báo khác được nhận (200) nhưng không xử lý.',
   })
   @ApiHeader({
-    name: 'X-SePay-Signature',
-    description: 'Chữ ký HMAC-SHA256 từ SePay (sha256=...)',
+    name: 'X-Secret-Key',
+    description: 'Secret key đặt ở cấu hình IPN của SePay (kiểu xác thực SECRET_KEY); phải trùng SEPAY_WEBHOOK_SECRET',
     required: true,
   })
-  @ApiHeader({
-    name: 'X-SePay-Timestamp',
-    description: 'Timestamp Unix từ SePay',
-    required: true,
+  @ApiResponse({ status: 200, description: 'Thông báo đã được nhận và xử lý (kể cả gửi lại, loại thông báo không dùng)' })
+  @ApiResponse({ status: 400, description: 'SEPAY_IPN_INVALID: body không phải JSON object hoặc thiếu mã đơn / mã giao dịch / số tiền' })
+  @ApiResponse({ status: 401, description: 'SEPAY_IPN_UNAUTHORIZED: thiếu hoặc sai X-Secret-Key' })
+  @ApiResponse({ status: 404, description: 'ORDER_NOT_FOUND: đơn hàng không tồn tại' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'PAYMENT_AMOUNT_MISMATCH (số tiền/loại tiền không khớp), ORDER_NOT_PAYABLE (đơn không còn chờ thanh toán), ' +
+      'SEPAY_TRANSACTION_DUPLICATE (mã giao dịch đã gắn với đơn khác); đơn không được kích hoạt',
   })
-  @ApiResponse({ status: 200, description: 'Xác thực thành công và đã xử lý' })
-  @ApiResponse({ status: 400, description: 'Body không phải JSON hoặc IPN ORDER_PAID thiếu mã đơn / mã giao dịch' })
-  @ApiResponse({ status: 401, description: 'Chữ ký số không hợp lệ' })
-  @ApiResponse({ status: 404, description: 'Đơn hàng không tồn tại' })
-  @ApiResponse({ status: 409, description: 'Số tiền hoặc loại tiền không khớp đơn; đơn không được kích hoạt' })
-  async handleSepayWebhook(
-    @Req() req: any,
-    @Headers('x-sepay-signature') signature?: string,
-    @Headers('x-sepay-timestamp') timestamp?: string,
-  ) {
-    // Chữ ký tính trên đúng các byte SePay gửi (main.ts lưu req.rawBody khi body là JSON).
-    // Không dựng lại body từ req.body: chuỗi dựng lại có thể khác byte gốc.
-    if (!Buffer.isBuffer(req.rawBody) || req.rawBody.length === 0) {
-      throw new BadRequestException('Webhook SePay phải gửi body JSON (Content-Type: application/json).');
-    }
-    return this.paymentService.processWebhook(req.rawBody, signature, timestamp);
+  @ApiResponse({ status: 503, description: 'CONFIG_MISSING: máy chủ chưa đặt SEPAY_WEBHOOK_SECRET' })
+  async handleSepayWebhook(@Body() payload: unknown, @Headers('x-secret-key') secretKey?: string) {
+    return this.paymentService.processWebhook(payload, secretKey);
   }
 }
 

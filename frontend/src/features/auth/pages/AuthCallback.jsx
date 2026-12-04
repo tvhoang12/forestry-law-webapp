@@ -1,45 +1,50 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { exchangeOAuthSession } from "../api/authApi";
+import { restoreSession } from "../../../services/session";
 
 export default function AuthCallback() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const [status, setStatus] = useState("processing");
   const [errorMessage, setErrorMessage] = useState("");
+  const [errorCode, setErrorCode] = useState("");
 
   useEffect(() => {
     const error = params.get("error");
     if (error) {
       setStatus("error");
       setErrorMessage(error);
+      setErrorCode("OAUTH_PROVIDER_ERROR");
       return;
     }
 
-    // Token không còn nằm trên URL: backend đã đặt cookie HttpOnly ở bước callback,
-    // trang này đổi cookie đó lấy token và thông tin người dùng.
+    // Token không nằm trên URL và không được lưu ở trình duyệt: backend đã đặt cookie HttpOnly ở
+    // bước callback, trang này hỏi POST /api/auth/session để xác nhận phiên và lấy thông tin người dùng.
     let cancelled = false;
     let timer;
-    exchangeOAuthSession()
-      .then((response) => {
-        if (cancelled) return;
-        const data = response?.data || response;
-        if (!data?.token || !data?.user) {
-          throw new Error("Máy chủ không trả về phiên đăng nhập.");
-        }
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user));
+    restoreSession({ force: true }).then((session) => {
+      if (cancelled) return;
+      if (session.status === "authenticated" && session.user) {
         setStatus("success");
-
-        const target = localStorage.getItem("oauth_redirect_intended") || "/";
+        const intended = localStorage.getItem("oauth_redirect_intended") || "/";
         localStorage.removeItem("oauth_redirect_intended");
+        // Chỉ chuyển tới đường dẫn nội bộ của ứng dụng.
+        const target = intended.startsWith("/") && !intended.startsWith("//") ? intended : "/";
         timer = setTimeout(() => nav(target, { replace: true }), 700);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setStatus("error");
-        setErrorMessage(err?.message || "Không thể xác nhận phiên đăng nhập.");
-      });
+        return;
+      }
+      setStatus("error");
+      setErrorCode(
+        [session.error?.status, session.error?.code].filter(Boolean).join(" ") ||
+          (session.status === "anonymous" ? "401" : ""),
+      );
+      setErrorMessage(
+        session.error?.message ||
+          (session.status === "anonymous"
+            ? "Máy chủ không thấy cookie phiên sau bước đăng nhập OAuth."
+            : "Không thể xác nhận phiên đăng nhập."),
+      );
+    });
 
     return () => {
       cancelled = true;
@@ -95,7 +100,7 @@ export default function AuthCallback() {
           {status === "error" && (
             <div>
               <div className="forestry-alert-admin error font-mono">
-                <span className="alert-code">MÃ LỖI: 401 UNAUTHORIZED</span>
+                <span className="alert-code">MÃ LỖI: {errorCode || "KHÔNG XÁC ĐỊNH"}</span>
                 <span className="alert-text">{errorMessage || "Yêu cầu xác thực bị từ chối hoặc token đã hết hạn."}</span>
               </div>
               <div style={{ marginTop: "24px" }}>

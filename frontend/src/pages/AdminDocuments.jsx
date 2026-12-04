@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from "react";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { createDocument, deleteDocument, getDocuments, unwrapDocuments, updateDocument } from "../features/documents/api/documentsApi";
+import { useSessionUser } from "../services/session";
 
 const emptyDocument = { title: "", description: "", fileUrl: "", fileType: "pdf" };
-
-function getUser() {
-  try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
-}
 
 export default function AdminDocuments() {
   const [documents, setDocuments] = useState([]);
@@ -14,7 +11,7 @@ export default function AdminDocuments() {
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const me = getUser();
+  const me = useSessionUser();
 
   const load = async () => {
     try { setDocuments(unwrapDocuments(await getDocuments())); } catch (requestError) { setError(requestError.message); }

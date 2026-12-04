@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { signin } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
+import { confirmLoginSession } from "../../../services/session";
+import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
 
 const HALLMARK_FOREST_PHOTO = "https://upload.wikimedia.org/wikipedia/commons/5/56/Wooden_staircase_steps_in_the_forest_of_Hallasan_Park_Eorimok_Trail_at_dusk_on_Jeju_Island_in_South_Korea.jpg";
 
@@ -10,7 +12,9 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  // Máy chủ trả 429 LOGIN_RATE_LIMITED kèm retryAfterSeconds: khóa nút đăng nhập tới hết thời gian chờ.
+  const [cooldown, startCooldown] = useCooldown();
   const [forgotModal, setForgotModal] = useState(false);
   const [params] = useSearchParams();
   const nav = useNavigate();
@@ -27,26 +31,13 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (cooldown > 0) return;
     setLoading(true);
-    setError("");
+    setError(null);
     try {
-      const response = await signin(form);
-      const r = response?.data || response;
-      const token =
-        r?.token ||
-        r?.access_token ||
-        r?.accessToken ||
-        r?.data?.token ||
-        r?.data?.access_token;
-      const user =
-        r?.user || r?.profile || r?.data?.user || r?.data?.profile || {};
-      if (!token)
-        throw new Error(
-          "API đăng nhập không trả về token. Kiểm tra response của endpoint /api/user/login."
-        );
-
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(user));
+      // Máy chủ đặt cookie HttpOnly fl_jwt; token trong body (nếu có) bị bỏ qua, không lưu ở trình duyệt.
+      await signin(form);
+      await confirmLoginSession();
 
       if (rememberMe) {
         localStorage.setItem("remembered_username", form.username);
@@ -56,7 +47,8 @@ export default function Login() {
 
       nav("/");
     } catch (e) {
-      setError(e.message);
+      setError(e);
+      startCooldown(cooldownSecondsOf(e));
     } finally {
       setLoading(false);
     }
@@ -116,8 +108,11 @@ export default function Login() {
 
           {error && (
             <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">MÃ LỖI: 401 UNAUTHORIZED / TỪ CHỐI TRUY CẬP</span>
-              <span className="alert-text">{error}</span>
+              <span className="alert-code">{apiErrorLabel(error, "TỪ CHỐI TRUY CẬP")}</span>
+              <span className="alert-text">{error.message}</span>
+              {cooldown > 0 && (
+                <span className="alert-text">Có thể đăng nhập lại sau {formatWait(cooldown)}.</span>
+              )}
             </div>
           )}
 
@@ -193,9 +188,13 @@ export default function Login() {
             <button
               type="submit"
               className="forestry-login-btn font-mono"
-              disabled={loading}
+              disabled={loading || cooldown > 0}
             >
-              {loading ? "ĐANG XÁC THỰC PHIÊN..." : "XÁC THỰC VÀ TRUY CẬP CỔNG"}
+              {loading
+                ? "ĐANG XÁC THỰC PHIÊN..."
+                : cooldown > 0
+                  ? `TẠM KHÓA · THỬ LẠI SAU ${formatWait(cooldown).toUpperCase()}`
+                  : "XÁC THỰC VÀ TRUY CẬP CỔNG"}
             </button>
           </form>
 

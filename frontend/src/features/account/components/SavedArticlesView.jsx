@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { getNews } from "../../news/api/newsApi";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const SAVED_NEWS_KEY = "lamluat_saved_news";
 const SAVED_DOCS_KEY = "lam-luat-saved-docs";
@@ -32,6 +33,8 @@ export default function SavedArticlesView() {
   const [savedNews, setSavedNews] = useState(() => readList(SAVED_NEWS_KEY));
   const [savedDocs, setSavedDocs] = useState(() => readList(SAVED_DOCS_KEY));
   const [newsItems, setNewsItems] = useState([]);
+  // Không tải được tin tức thì danh sách đã lưu vẫn hiện từ máy, kèm thông báo lỗi thật của máy chủ.
+  const [newsError, setNewsError] = useState("");
   const [subTab, setSubTab] = useState("news");
 
   useEffect(() => {
@@ -40,7 +43,9 @@ export default function SavedArticlesView() {
       .then((response) => {
         if (alive) setNewsItems(unwrap(response));
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (alive) setNewsError(apiErrorText(error, "Không rõ nguyên nhân."));
+      });
     return () => {
       alive = false;
     };
@@ -92,6 +97,10 @@ export default function SavedArticlesView() {
           VĂN BẢN PHÁP LUẬT ({savedDocs.length})
         </button>
       </div>
+
+      {subTab === "news" && newsError && (
+        <div className="alert error">Không tải được dữ liệu tin tức mới nhất để cập nhật danh sách đã lưu: {newsError}</div>
+      )}
 
       {subTab === "news" && (
         <div className="saved-list-wrapper">

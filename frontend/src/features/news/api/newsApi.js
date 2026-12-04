@@ -1,4 +1,4 @@
-import api from "../../../services/api";
+import api, { UPLOAD_TIMEOUT_MS } from "../../../services/api";
 
 const queryString = (params) => {
   if (!params || typeof params !== "object") return "";
@@ -26,13 +26,13 @@ export const createNewsWithFiles = (payload, { pdfFile = null, imageFiles = [] }
   });
   if (pdfFile) body.append("pdf", pdfFile, pdfFile.name);
   imageFiles.forEach((file) => body.append("images", file, file.name));
-  return api.post("/news", body);
+  return api.post("/news", body, { timeout: UPLOAD_TIMEOUT_MS });
 };
 
 export const uploadNewsImage = (imageFile) => {
   const body = new FormData();
   body.append("image", imageFile);
-  return api.post("/news/upload-image", body);
+  return api.post("/news/upload-image", body, { timeout: UPLOAD_TIMEOUT_MS });
 };
 
 export const createNewsWithPdf = (payload, pdfFile) => createNewsWithFiles(payload, { pdfFile });

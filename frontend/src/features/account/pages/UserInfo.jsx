@@ -5,6 +5,7 @@ import ProfileView from "../components/ProfileView";
 import SecurityView from "../components/SecurityView";
 import SavedArticlesView from "../components/SavedArticlesView";
 import ActivityHistoryView from "../components/ActivityHistoryView";
+import { getSessionUser, updateSessionUser } from "../../../services/session";
 import "./UserInfo.css";
 
 const HERO_CONFIG = {
@@ -30,14 +31,6 @@ const HERO_CONFIG = {
   },
 };
 
-const readUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-};
-
 const dateLabel = (value) => {
   if (!value) return "Chưa cập nhật";
   const date = new Date(value);
@@ -48,18 +41,24 @@ export default function UserInfo() {
   const [params] = useSearchParams();
   const currentTab = params.get("tab") || "profile";
 
-  const [user, setUser] = useState(readUser);
-  const [loading, setLoading] = useState(!user);
+  // Trang nằm sau Guard nên phiên đã được máy chủ xác nhận; hồ sơ đầy đủ lấy từ /user-info/profile.
+  const [user, setUser] = useState(getSessionUser);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     getUserProfile()
       .then((response) => {
         const profile = response?.data || response?.user || response;
-        if (!profile || typeof profile !== "object") return;
+        if (!profile || typeof profile !== "object") {
+          throw new Error("Máy chủ không trả về hồ sơ người dùng.");
+        }
         setUser(profile);
-        localStorage.setItem("user", JSON.stringify(profile));
+        setProfileLoaded(true);
+        updateSessionUser(profile);
       })
-      .catch(() => { })
+      .catch((error) => setLoadError(error.message || "Không tải được hồ sơ người dùng."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -110,7 +109,15 @@ export default function UserInfo() {
 
           {/* Dynamic Template Content */}
           <div className="template-content-container">
-            {currentTab === "profile" && <ProfileView user={user} setUser={setUser} />}
+            {loadError && (
+              <div className="forestry-alert-admin error font-mono">
+                <span className="alert-code">KHÔNG TẢI ĐƯỢC HỒ SƠ</span>
+                <span className="alert-text">{loadError}</span>
+              </div>
+            )}
+            {currentTab === "profile" && loading && <div className="empty">Đang tải hồ sơ…</div>}
+            {/* Biểu mẫu chỉ hiện khi đã có hồ sơ đầy đủ từ máy chủ, tránh lưu đè các trường còn trống. */}
+            {currentTab === "profile" && profileLoaded && <ProfileView user={user} setUser={setUser} />}
             {currentTab === "security" && <SecurityView user={user} />}
             {currentTab === "saved" && <SavedArticlesView />}
             {currentTab === "activity" && <ActivityHistoryView />}

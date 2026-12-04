@@ -3,15 +3,16 @@ import AdminSidebar from "../components/admin/AdminSidebar";
 import TipTapEditor from "../components/TipTapEditor";
 import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
 import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
+import { useSessionUser } from "../services/session";
+import { apiErrorText } from "../utils/apiErrors";
 
 const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
 const emptyNews = { title: "", content: "", mediaUrl: "", categoryName: "Chính sách pháp luật" };
 const DEFAULT_NEWS_CATEGORIES = ["Chính sách pháp luật", "Bảo vệ và phát triển rừng", "Hoạt động lâm nghiệp", "Hướng dẫn pháp luật", "Tin tức khác"].map((name) => ({ name, visible: true }));
 const emptyUser = { username: "", email: "", password: "", firstName: "", lastName: "", phoneNumber: "", role: "lawyer" };
-const getUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 
 export default function AdminDashboard({ mode = "news" }) {
-  const me = getUser();
+  const me = useSessionUser();
   const isAccounts = mode === "accounts";
   const [news, setNews] = useState([]);
   const [users, setUsers] = useState([]);
@@ -21,6 +22,7 @@ export default function AdminDashboard({ mode = "news" }) {
   const [editingUser, setEditingUser] = useState(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [loadErrors, setLoadErrors] = useState([]);
   const [categories, setCategories] = useState(DEFAULT_NEWS_CATEGORIES);
   const [categoryInput, setCategoryInput] = useState("");
   const [pdfFile, setPdfFile] = useState(null);
@@ -28,10 +30,15 @@ export default function AdminDashboard({ mode = "news" }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
 
+  // Lỗi tải danh sách (vd. 403 ADMIN_REQUIRED, 500 DB_UNAVAILABLE) hiện nguyên văn mã và thông báo của máy chủ.
   const load = async () => {
     const results = await Promise.allSettled([getNews(), getUsers()]);
+    const errors = [];
     if (results[0].status === "fulfilled") setNews(arr(results[0].value));
+    else errors.push(`Không tải được danh sách bài báo: ${apiErrorText(results[0].reason, "Không rõ nguyên nhân.")}`);
     if (results[1].status === "fulfilled") setUsers(arr(results[1].value));
+    else errors.push(`Không tải được danh sách tài khoản: ${apiErrorText(results[1].reason, "Không rõ nguyên nhân.")}`);
+    setLoadErrors(errors);
   };
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -122,6 +129,7 @@ export default function AdminDashboard({ mode = "news" }) {
           <div><span className="eyebrow dark">{isAccounts ? "ACCOUNT MANAGEMENT" : "NEWS MANAGEMENT"}</span><h1>{isAccounts ? "Quản lý tài khoản" : "Quản lý bài báo"}</h1><p>{isAccounts ? "Tạo và quản lý các tài khoản nội bộ của hệ thống." : "Thêm, chỉnh sửa hoặc xóa các bài báo trên cổng thông tin."}</p></div>
           <div className="admin-profile">{me?.username}</div>
         </div>
+        {loadErrors.map((text) => <div key={text} className="alert error">{text}</div>)}
         {(msg || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || msg}</div>}
 
         {isAccounts ? (

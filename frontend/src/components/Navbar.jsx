@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { signout } from "../features/auth/api/authApi";
+import { logout as endSession, useSessionUser } from "../services/session";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -10,13 +10,8 @@ export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const user = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user") || "null");
-    } catch {
-      return null;
-    }
-  })();
+  // Thông tin hiển thị của người dùng; phiên hợp lệ hay không do máy chủ xác nhận (services/session.js).
+  const user = useSessionUser();
 
   const avatar = user?.avatarUrl || localStorage.getItem("lamluat_user_avatar") || "";
   const displayName =
@@ -84,10 +79,11 @@ export default function Navbar() {
 
   const logout = async () => {
     try {
-      await signout();
-    } catch { }
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+      await endSession();
+    } catch (error) {
+      window.alert(`Đăng xuất không thành công: ${error.message}`);
+      return;
+    }
     setDropdownOpen(false);
     setOpen(false);
     navigate("/");

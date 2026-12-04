@@ -2,25 +2,29 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { forgotPassword } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
+import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
 
 const HALLMARK_FOREST_PHOTO_3 = "https://upload.wikimedia.org/wikipedia/commons/2/2b/Fanal_%28Madeira%2C_Portugal%29%2C_Lorbeerwald_--_2025_--_1546.jpg";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [info, setInfo] = useState("");
+  // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON kèm retryAfterSeconds: khóa nút gửi mã tới hết thời gian chờ.
+  const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
 
   const submit = async (e) => {
     e.preventDefault();
+    if (cooldown > 0) return;
     if (!email.trim()) {
-      setError("Vui lòng nhập địa chỉ email của bạn.");
+      setError(new Error("Vui lòng nhập địa chỉ email của bạn."));
       return;
     }
 
     setLoading(true);
-    setError("");
+    setError(null);
     setInfo("");
 
     try {
@@ -37,7 +41,8 @@ export default function ForgotPassword() {
       // Navigate to verify code page
       nav(`/verify-code?email=${encodeURIComponent(email.trim())}&flow=forgot`);
     } catch (err) {
-      setError(err.message || "Không thể gửi mã xác thực. Vui lòng kiểm tra lại email.");
+      setError(err instanceof Error ? err : new Error("Không thể gửi mã xác thực. Vui lòng kiểm tra lại email."));
+      startCooldown(cooldownSecondsOf(err));
     } finally {
       setLoading(false);
     }
@@ -78,8 +83,11 @@ export default function ForgotPassword() {
 
           {error && (
             <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">MÃ LỖI: 404 NOT FOUND / HỘP THƯ CHƯA TỒN TẠI</span>
-              <span className="alert-text">{error}</span>
+              <span className="alert-code">{apiErrorLabel(error, "THIẾU THÔNG TIN")}</span>
+              <span className="alert-text">{error.message}</span>
+              {cooldown > 0 && (
+                <span className="alert-text">Có thể yêu cầu mã mới sau {formatWait(cooldown)}.</span>
+              )}
             </div>
           )}
           {info && (
@@ -111,9 +119,13 @@ export default function ForgotPassword() {
             <button
               type="submit"
               className="forestry-login-btn font-mono"
-              disabled={loading}
+              disabled={loading || cooldown > 0}
             >
-              {loading ? "ĐANG PHÁT HÀNH MÃ XÁC THỰC..." : "GỬI MÃ XÁC THỰC OTP"}
+              {loading
+                ? "ĐANG PHÁT HÀNH MÃ XÁC THỰC..."
+                : cooldown > 0
+                  ? `CHỜ ${formatWait(cooldown).toUpperCase()} ĐỂ GỬI MÃ MỚI`
+                  : "GỬI MÃ XÁC THỰC OTP"}
             </button>
           </form>
 

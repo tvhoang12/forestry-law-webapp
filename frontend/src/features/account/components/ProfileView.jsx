@@ -6,6 +6,8 @@ import {
   uploadAvatar as uploadAvatarApi,
   deleteAvatar as deleteAvatarApi,
 } from "../api/userInfoApi";
+import { updateSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const AVATAR_KEY = "lamluat_user_avatar";
 
@@ -111,7 +113,7 @@ export default function ProfileView({ user, setUser }) {
         localStorage.setItem(AVATAR_KEY, updated.avatarUrl);
       }
       setUser(next);
-      localStorage.setItem("user", JSON.stringify(next));
+      updateSessionUser(next);
       setMessage("Hồ sơ cá nhân đã được lưu cập nhật thành công.");
     } catch (e) {
       setError(e.message || "Không thể cập nhật hồ sơ. Vui lòng thử lại.");
@@ -154,7 +156,8 @@ export default function ProfileView({ user, setUser }) {
         )}&flow=change-email`
       );
     } catch (err) {
-      setEmailError(err.message || "Không thể gửi mã xác thực. Vui lòng thử lại.");
+      // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON: hiện mã lỗi và thời gian phải chờ do máy chủ báo.
+      setEmailError(apiErrorText(err, "Không thể gửi mã xác thực. Vui lòng thử lại."));
     } finally {
       setEmailBusy(false);
     }
@@ -188,14 +191,10 @@ export default function ProfileView({ user, setUser }) {
       localStorage.setItem(AVATAR_KEY, savedUrl);
       const next = { ...user, avatarUrl: savedUrl };
       setUser(next);
-      localStorage.setItem("user", JSON.stringify(next));
+      updateSessionUser({ avatarUrl: savedUrl });
       setMessage("Đã tải lên và cập nhật ảnh đại diện thành công.");
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể tải lên ảnh đại diện lên máy chủ. Vui lòng thử lại."
-      );
+      setError(apiErrorText(err, "Không thể tải lên ảnh đại diện lên máy chủ. Vui lòng thử lại."));
     } finally {
       setBusy(false);
       event.target.value = "";
@@ -217,14 +216,10 @@ export default function ProfileView({ user, setUser }) {
       }
       const next = { ...user, avatarUrl: defaultAvatarUrl };
       setUser(next);
-      localStorage.setItem("user", JSON.stringify(next));
+      updateSessionUser({ avatarUrl: defaultAvatarUrl });
       setMessage("Đã gỡ ảnh đại diện và tự động áp dụng avatar mặc định theo họ và tên.");
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-        err?.message ||
-        "Không thể gỡ ảnh đại diện. Vui lòng thử lại."
-      );
+      setError(apiErrorText(err, "Không thể gỡ ảnh đại diện. Vui lòng thử lại."));
     } finally {
       setBusy(false);
     }

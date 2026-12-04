@@ -211,7 +211,3 @@ export const poolPromise: Promise<IDbPool | null> = (async () => {
 })();
 
 export const jwtSecret: string = requiredEnv('JWT_SECRET');
-
-export const apiKeys: Record<string, any> = {
-  gemini: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '',
-};

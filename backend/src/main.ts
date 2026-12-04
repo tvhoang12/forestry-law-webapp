@@ -34,16 +34,9 @@ async function bootstrap() {
   app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
   app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/' });
 
-  // Cấu hình giới hạn payload body parser lên 15MB kèm lưu rawBody để xác thực chữ ký HMAC SePay
+  // Giới hạn payload body parser 15MB. IPN SePay xác thực bằng header X-Secret-Key nên không cần lưu rawBody.
   const express = require('express');
-  app.use(
-    express.json({
-      limit: '15mb',
-      verify: (req: any, _res: any, buf: Buffer) => {
-        req.rawBody = buf;
-      },
-    }),
-  );
+  app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
   // Set global API prefix 'api', excluding root, healthcheck and webhook endpoints

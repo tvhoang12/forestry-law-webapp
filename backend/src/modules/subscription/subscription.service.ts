@@ -9,8 +9,9 @@ import {
   HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { sql, poolPromise, IDbPool, IDbRequest } from '../../core/database/database.provider';
+import { sql, poolPromise, IDbPool, IDbRequest, IDbTransaction } from '../../core/database/database.provider';
 import { readRequiredEnv } from '../../common/utils/env.util';
+import { codedHttpError } from './coded-http-error';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { SubscriptionPlanEnum } from './dto/upgrade-subscription.dto';
 import { MailService } from '../../core/mail/mail.service';
@@ -112,8 +113,33 @@ export interface SepayPaymentConfirmation {
   currency: unknown;
 }
 
+/** Kết quả trừ token cho một câu trả lời AI (xem SubscriptionService.recordTokenUsage). */
+export interface TokenUsageCharge {
+  /** Số token mô hình báo đã dùng cho câu trả lời. */
+  tokensUsed: number;
+  /** Số token thực trừ khỏi số dư (nhỏ hơn tokensUsed khi số dư không đủ). */
+  tokensCharged: number;
+  tokensBefore: number;
+  tokensAfter: number;
+  isOutOfTokens: boolean;
+  plan: string;
+  minTokenAsk: number;
+}
+
 /** Số dư hiển thị cho quản trị viên (không bị trừ token); cũng là giá trị ghi vào TokenUsageLogs. */
 const ADMIN_TOKEN_BALANCE = 999999999;
+
+/** Độ dài tối đa của SubscriptionOrders.sepayTransactionId (VARCHAR(100)). */
+const SEPAY_TRANSACTION_ID_MAX_LENGTH = 100;
+
+/** Định nghĩa cột mã giao dịch SePay; trùng với database/migrations/2026_add_sepay_transaction_id.sql. */
+const SEPAY_TRANSACTION_ID_COLUMN = 'VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL';
+const SEPAY_TRANSACTION_ID_INDEX = 'UX_SubscriptionOrders_sepayTransactionId';
+
+/** Lỗi MySQL vi phạm khóa UNIQUE (ER_DUP_ENTRY). */
+function isDuplicateKeyError(err: any): boolean {
+  return err?.code === 'ER_DUP_ENTRY' || err?.errno === 1062;
+}
 
 @Injectable()
 export class SubscriptionService {
@@ -303,11 +329,13 @@ export class SubscriptionService {
           \`tokensGranted\` INT NOT NULL DEFAULT 0,
           \`paymentStatus\` VARCHAR(50) NOT NULL DEFAULT 'completed',
           \`paymentMethod\` VARCHAR(50) NOT NULL DEFAULT 'direct_activation',
+          \`sepayTransactionId\` ${SEPAY_TRANSACTION_ID_COLUMN},
           \`userEmail\` VARCHAR(255) NULL,
           \`notes\` TEXT NULL,
           \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           INDEX \`IX_SubscriptionOrders_userId\` (\`userId\`),
-          INDEX \`IX_SubscriptionOrders_orderCode\` (\`orderCode\`)
+          INDEX \`IX_SubscriptionOrders_orderCode\` (\`orderCode\`),
+          UNIQUE INDEX \`${SEPAY_TRANSACTION_ID_INDEX}\` (\`sepayTransactionId\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
@@ -356,27 +384,46 @@ export class SubscriptionService {
       `);
 
       // Bổ sung cột còn thiếu khi bảng được tạo từ schema cũ (kiểm tra từng cột, lỗi thì báo lỗi).
-      const extraColumns: Array<[string, string]> = [
-        ['lastResetDate', 'VARCHAR(10) NULL'],
-        ['dailyTokensUsed', 'INT NOT NULL DEFAULT 0'],
-        ['upgradedFromPlan', 'VARCHAR(50) NULL'],
-        ['oldPlanExpiresAt', 'DATETIME NULL'],
+      const extraColumns: Array<[string, string, string]> = [
+        ['UserSubscriptions', 'lastResetDate', 'VARCHAR(10) NULL'],
+        ['UserSubscriptions', 'dailyTokensUsed', 'INT NOT NULL DEFAULT 0'],
+        ['UserSubscriptions', 'upgradedFromPlan', 'VARCHAR(50) NULL'],
+        ['UserSubscriptions', 'oldPlanExpiresAt', 'DATETIME NULL'],
+        // Giống migration 2026_add_sepay_transaction_id.sql.
+        ['SubscriptionOrders', 'sepayTransactionId', SEPAY_TRANSACTION_ID_COLUMN],
       ];
-      for (const [columnName, definition] of extraColumns) {
+      for (const [tableName, columnName, definition] of extraColumns) {
         const exists = await pool
           .request()
+          .input('tableName', sql.VarChar, tableName)
           .input('columnName', sql.VarChar, columnName)
           .query(`
             SELECT COUNT(*) AS total FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'UserSubscriptions' AND COLUMN_NAME = @columnName
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tableName AND COLUMN_NAME = @columnName
           `);
         if (Number(exists.recordset?.[0]?.total || 0) === 0) {
-          // columnName và definition lấy từ danh sách cố định ở trên, không từ dữ liệu người dùng.
-          await pool.request().query(`ALTER TABLE \`UserSubscriptions\` ADD COLUMN \`${columnName}\` ${definition}`);
+          // Tên bảng, cột và definition lấy từ danh sách cố định ở trên, không từ dữ liệu người dùng.
+          await pool.request().query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${columnName}\` ${definition}`);
         }
       }
 
-      // 5. Seed default plans if empty
+      // Mỗi giao dịch SePay chỉ gắn với một đơn: khóa UNIQUE trên sepayTransactionId (NULL không tính trùng).
+      const sepayIndex = await pool
+        .request()
+        .input('indexName', sql.VarChar, SEPAY_TRANSACTION_ID_INDEX)
+        .query(`
+          SELECT COUNT(*) AS total FROM information_schema.STATISTICS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SubscriptionOrders' AND INDEX_NAME = @indexName
+        `);
+      if (Number(sepayIndex.recordset?.[0]?.total || 0) === 0) {
+        await pool
+          .request()
+          .query(`ALTER TABLE \`SubscriptionOrders\` ADD UNIQUE INDEX \`${SEPAY_TRANSACTION_ID_INDEX}\` (\`sepayTransactionId\`)`);
+      }
+
+      // 5. Seed các gói mặc định khi bảng còn trống. Không bao giờ ghi đè gói đã có: giá, hạn mức
+      //    quản trị viên đã sửa được giữ nguyên (ON DUPLICATE KEY UPDATE không đổi cột nào, chỉ để hai
+      //    tiến trình khởi động cùng lúc không làm nhau lỗi khóa trùng).
       const plansCount = await pool.request().query('SELECT COUNT(*) as total FROM `SubscriptionPlans`');
       if (Number(plansCount.recordset?.[0]?.total || 0) === 0) {
         for (const plan of Object.values(SubscriptionService.DEFAULT_PLANS)) {
@@ -395,6 +442,7 @@ export class SubscriptionService {
             .query(`
               INSERT INTO \`SubscriptionPlans\` (\`code\`, \`name\`, \`price\`, \`currency\`, \`billingCycle\`, \`tokenQuota\`, \`minTokenAsk\`, \`canProposeContent\`, \`description\`, \`features\`)
               VALUES (@code, @name, @price, @currency, @billingCycle, @tokenQuota, @minTokenAsk, @canProposeContent, @description, @features)
+              ON DUPLICATE KEY UPDATE \`code\` = \`code\`
             `);
         }
       }
@@ -402,7 +450,11 @@ export class SubscriptionService {
       this.tablesInitialized = true;
     } catch (err: any) {
       this.logger.error(`Error ensuring subscription tables: ${err.message}`);
-      throw new InternalServerErrorException('Không khởi tạo được các bảng gói cước trong cơ sở dữ liệu.');
+      throw codedHttpError(
+        InternalServerErrorException,
+        'SUBSCRIPTION_TABLES_INIT_FAILED',
+        'Không khởi tạo được các bảng gói cước trong cơ sở dữ liệu.',
+      );
     }
   }
 
@@ -1000,93 +1052,209 @@ export class SubscriptionService {
     };
   }
 
+  /** Ghi chú trên đơn cho giao dịch SePay đã kích hoạt đơn (giữ định dạng cũ để đọc được đơn trước migration). */
+  private static sepayPaidNote(transactionId: string): string {
+    return `Mã GD SePay: ${transactionId}`;
+  }
+
+  /** Các phần của cột notes (nối bằng ' | '), để so khớp đúng từng ghi chú thay vì tìm chuỗi con. */
+  private static noteParts(notes: unknown): string[] {
+    return String(notes ?? '')
+      .split(' | ')
+      .map((part) => part.trim())
+      .filter(Boolean);
+  }
+
+  /** Mã giao dịch SePay từ IPN: bắt buộc, tối đa 100 ký tự như cột sepayTransactionId. */
+  private normalizeSepayTransactionId(raw: unknown): string {
+    const transactionId = String(raw ?? '').trim();
+    if (!transactionId) {
+      throw codedHttpError(BadRequestException, 'SEPAY_IPN_INVALID', 'Thiếu mã giao dịch SePay (transaction.transaction_id).');
+    }
+    if (transactionId.length > SEPAY_TRANSACTION_ID_MAX_LENGTH) {
+      throw codedHttpError(
+        BadRequestException,
+        'SEPAY_IPN_INVALID',
+        `Mã giao dịch SePay dài quá ${SEPAY_TRANSACTION_ID_MAX_LENGTH} ký tự.`,
+      );
+    }
+    return transactionId;
+  }
+
+  /** Đọc và khóa dòng đơn trong giao dịch (SELECT ... FOR UPDATE). Không có đơn thì 404. */
+  private async lockOrderForUpdate(tx: IDbTransaction, orderCode: string): Promise<any> {
+    const orderRes = await tx
+      .request()
+      .input('orderCode', sql.VarChar, orderCode)
+      .query('SELECT * FROM `SubscriptionOrders` WHERE `orderCode` = @orderCode LIMIT 1 FOR UPDATE');
+    const order = orderRes.recordset?.[0];
+    if (!order) {
+      throw codedHttpError(NotFoundException, 'ORDER_NOT_FOUND', `Đơn hàng '${orderCode}' không tồn tại.`);
+    }
+    return order;
+  }
+
+  /**
+   * Giao dịch SePay đã gắn với đơn có phải `transactionId` không. Đơn tạo trước migration
+   * 2026_add_sepay_transaction_id.sql chưa có cột này thì đọc ghi chú 'Mã GD SePay: ...'.
+   */
+  private isOrderTransaction(order: any, transactionId: string): boolean {
+    if (order.sepayTransactionId !== null && order.sepayTransactionId !== undefined && order.sepayTransactionId !== '') {
+      return String(order.sepayTransactionId) === transactionId;
+    }
+    return SubscriptionService.noteParts(order.notes).includes(SubscriptionService.sepayPaidNote(transactionId));
+  }
+
+  /**
+   * Chạy câu UPDATE có ghi sepayTransactionId. Mã giao dịch đã gắn với đơn khác (vi phạm khóa UNIQUE)
+   * thì ghi log lỗi để đối soát và trả 409 SEPAY_TRANSACTION_DUPLICATE; giao dịch DB được rollback.
+   */
+  private async updateOrderWithTransactionId(
+    orderCode: string,
+    transactionId: string,
+    update: () => Promise<{ rowsAffected: number[] }>,
+  ): Promise<{ rowsAffected: number[] }> {
+    try {
+      return await update();
+    } catch (err: any) {
+      if (!isDuplicateKeyError(err)) throw err;
+      this.logger.error(
+        `Mã giao dịch SePay ${transactionId} đã gắn với một đơn khác; không cập nhật đơn ${orderCode}. Cần đối soát.`,
+      );
+      throw codedHttpError(
+        ConflictException,
+        'SEPAY_TRANSACTION_DUPLICATE',
+        `Mã giao dịch SePay ${transactionId} đã được ghi nhận cho một đơn hàng khác; đơn '${orderCode}' không được cập nhật.`,
+      );
+    }
+  }
+
+  /** Nối thêm các ghi chú vào đơn đang bị khóa trong giao dịch. */
+  private async appendOrderNotes(tx: IDbTransaction, order: any, notes: string[]): Promise<void> {
+    const updatedNotes = [...SubscriptionService.noteParts(order.notes), ...notes].join(' | ');
+    await tx
+      .request()
+      .input('orderCode', sql.VarChar, order.orderCode)
+      .input('notes', sql.NVarChar, updatedNotes)
+      .query('UPDATE `SubscriptionOrders` SET `notes` = @notes WHERE `orderCode` = @orderCode');
+  }
+
   /**
    * Kích hoạt đơn đã trả tiền khi cổng thanh toán SePay báo ORDER_PAID cho đơn đó.
    *
    * - Mỗi lần tạo checkout là một đơn pending (orderCode = order_invoice_number gửi lên cổng). Đơn
    *   chỉ được kích hoạt khi cổng báo giao dịch của chính đơn đó kèm mã giao dịch SePay.
    * - Số tiền và loại tiền cổng báo phải khớp đơn (VND, đúng số tiền đã gửi lên cổng); lệch thì
-   *   không kích hoạt, trả 409 và ghi log lỗi để đối soát.
+   *   không kích hoạt, trả 409 PAYMENT_AMOUNT_MISMATCH và ghi log lỗi để đối soát.
+   * - Mã giao dịch được lưu vào cột sepayTransactionId (UNIQUE): một giao dịch SePay chỉ kích hoạt
+   *   một đơn. Mã đã gắn với đơn khác thì 409 SEPAY_TRANSACTION_DUPLICATE, ghi log lỗi.
    * - Khóa dòng đơn (SELECT ... FOR UPDATE), đánh dấu completed và cộng gói/token trong cùng một
    *   giao dịch: một bước lỗi thì cả hai cùng rollback, SePay gửi lại IPN vẫn kích hoạt được.
-   * - IPN gửi lại cho đơn đã completed thì không cộng token lần nữa.
+   * - IPN gửi lại cho đơn đã completed thì không cộng token lần nữa. ORDER_PAID của giao dịch đã bị
+   *   hủy (TRANSACTION_VOID đến trước) được nhận nhưng không kích hoạt.
    */
   async completePaidOrder(
     orderCode: string,
     payment: SepayPaymentConfirmation,
   ): Promise<{ success: boolean; message: string; order?: any }> {
-    const transactionId = String(payment?.transactionId ?? '').trim();
-    if (!transactionId) {
-      throw new BadRequestException('Thiếu mã giao dịch SePay (transaction.transaction_id).');
-    }
+    const transactionId = this.normalizeSepayTransactionId(payment?.transactionId);
     const paidAmount = Number(payment.paidAmount);
     if (payment.paidAmount === null || payment.paidAmount === '' || !Number.isFinite(paidAmount)) {
-      throw new BadRequestException(`Số tiền thanh toán SePay không hợp lệ (${String(payment.paidAmount)}).`);
+      throw codedHttpError(
+        BadRequestException,
+        'SEPAY_IPN_INVALID',
+        `Số tiền thanh toán SePay không hợp lệ (${String(payment.paidAmount)}).`,
+      );
     }
     const currency = String(payment.currency ?? '').trim().toUpperCase();
 
     // Tạo bảng (nếu cần) trước khi mở giao dịch, để DDL không chờ khóa của giao dịch.
     await this.ensureTablesExist();
     const pool = await this.getPool();
-    const transactionNote = `Mã GD SePay: ${transactionId}`;
+    const transactionNote = SubscriptionService.sepayPaidNote(transactionId);
 
     const outcome = await pool.transaction(async (tx) => {
-      const orderRes = await tx
-        .request()
-        .input('orderCode', sql.VarChar, orderCode)
-        .query('SELECT * FROM `SubscriptionOrders` WHERE `orderCode` = @orderCode LIMIT 1 FOR UPDATE');
-      const order = orderRes.recordset?.[0];
-      if (!order) {
-        throw new NotFoundException(`Đơn hàng '${orderCode}' không tồn tại.`);
-      }
+      const order = await this.lockOrderForUpdate(tx, orderCode);
+      const sameTransaction = this.isOrderTransaction(order, transactionId);
 
       if (order.paymentStatus === 'completed') {
-        if (!String(order.notes || '').includes(transactionNote)) {
+        if (!sameTransaction) {
+          // Đơn đã kích hoạt bằng giao dịch khác: không kích hoạt lần hai, để lại dấu vết để đối soát.
+          const extraPaidNote = `SePay báo thêm ORDER_PAID: Mã GD ${transactionId} (đơn đã kích hoạt bằng giao dịch khác; cần đối soát hoàn tiền)`;
           this.logger.error(
             `Đơn ${orderCode} đã kích hoạt nhưng SePay báo thêm giao dịch khác (${transactionId}); cần đối soát.`,
           );
+          if (!SubscriptionService.noteParts(order.notes).includes(extraPaidNote)) {
+            await this.appendOrderNotes(tx, order, [extraPaidNote]);
+          }
         }
-        return { activated: false as const, order };
+        return { kind: 'already-completed' as const, order };
+      }
+      if ((order.paymentStatus === 'cancelled' || order.paymentStatus === 'voided') && sameTransaction) {
+        this.logger.warn(
+          `ORDER_PAID của giao dịch ${transactionId} (đơn ${orderCode}) đến khi giao dịch đã bị hủy; không kích hoạt.`,
+        );
+        return { kind: 'transaction-voided' as const, order };
       }
       if (order.paymentStatus !== 'pending') {
-        throw new ConflictException(
+        this.logger.error(
+          `SePay báo ORDER_PAID (giao dịch ${transactionId}) cho đơn ${orderCode} đang ở trạng thái ` +
+            `'${order.paymentStatus}'; không kích hoạt, cần đối soát.`,
+        );
+        throw codedHttpError(
+          ConflictException,
+          'ORDER_NOT_PAYABLE',
           `Đơn hàng '${orderCode}' đang ở trạng thái '${order.paymentStatus}', không thể kích hoạt.`,
         );
       }
 
-      // Cổng nhận số tiền đã làm tròn tới đồng (xem PaymentService.createSepayCheckout).
+      // Cổng nhận số tiền đã làm tròn tới đồng (xem PaymentService.createCheckout).
       const expectedAmount = Math.round(Number(order.amount));
       if (currency !== 'VND' || paidAmount !== expectedAmount) {
         this.logger.error(
           `Đơn ${orderCode}: SePay báo ${String(payment.paidAmount)} ${currency || '(không có loại tiền)'} ` +
             `(giao dịch ${transactionId}), đơn cần ${expectedAmount} VND. Không kích hoạt.`,
         );
-        throw new ConflictException('Số tiền hoặc loại tiền thanh toán không khớp đơn hàng; đơn chưa được kích hoạt.');
+        throw codedHttpError(
+          ConflictException,
+          'PAYMENT_AMOUNT_MISMATCH',
+          'Số tiền hoặc loại tiền thanh toán không khớp đơn hàng; đơn chưa được kích hoạt.',
+        );
       }
 
       // Đơn đã trả tiền vẫn được kích hoạt nếu gói vừa ngừng bán sau khi tạo đơn.
       const plan = await this.getPlanByCode(order.planCode, { includeInactive: true });
       if (!plan) {
-        throw new InternalServerErrorException(`Gói '${order.planCode}' của đơn ${orderCode} không tồn tại.`);
+        throw codedHttpError(
+          InternalServerErrorException,
+          'PLAN_NOT_FOUND',
+          `Gói '${order.planCode}' của đơn ${orderCode} không tồn tại.`,
+        );
       }
       const startDate = new Date();
       const expiresAt = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
       const tokensGranted = Number(order.tokensGranted || plan.tokenQuota || 0);
-      const updatedNotes = [order.notes, transactionNote, 'SePay Notification Type: ORDER_PAID']
-        .filter(Boolean)
+      const updatedNotes = [...SubscriptionService.noteParts(order.notes), transactionNote, 'SePay Notification Type: ORDER_PAID']
         .join(' | ');
 
-      const updateOrderRes = await tx
-        .request()
-        .input('orderCode', sql.VarChar, orderCode)
-        .input('notes', sql.NVarChar, updatedNotes)
-        .query(`
-          UPDATE \`SubscriptionOrders\`
-          SET \`paymentStatus\` = 'completed', \`notes\` = @notes
-          WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
-        `);
+      const updateOrderRes = await this.updateOrderWithTransactionId(orderCode, transactionId, () =>
+        tx
+          .request()
+          .input('transactionId', sql.VarChar, transactionId)
+          .input('notes', sql.NVarChar, updatedNotes)
+          .input('orderCode', sql.VarChar, orderCode)
+          .query(`
+            UPDATE \`SubscriptionOrders\`
+            SET \`paymentStatus\` = 'completed', \`sepayTransactionId\` = @transactionId, \`notes\` = @notes
+            WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
+          `),
+      );
       if ((updateOrderRes.rowsAffected?.[0] || 0) !== 1) {
-        throw new InternalServerErrorException(`Không cập nhật được trạng thái đơn ${orderCode}.`);
+        throw codedHttpError(
+          InternalServerErrorException,
+          'ORDER_UPDATE_FAILED',
+          `Không cập nhật được trạng thái đơn ${orderCode}.`,
+        );
       }
 
       await tx
@@ -1118,12 +1286,19 @@ export class SubscriptionService {
             \`updatedAt\` = NOW()
         `);
 
-      return { activated: true as const, order, plan, tokensGranted };
+      return { kind: 'activated' as const, order, plan, tokensGranted };
     });
 
-    if (!outcome.activated) {
+    if (outcome.kind === 'already-completed') {
       this.logger.log(`Đơn hàng ${orderCode} đã được kích hoạt trước đó.`);
       return { success: true, message: 'Đơn hàng đã được kích hoạt trước đó.', order: outcome.order };
+    }
+    if (outcome.kind === 'transaction-voided') {
+      return {
+        success: true,
+        message: 'Giao dịch SePay này đã bị hủy (TRANSACTION_VOID); đơn không được kích hoạt.',
+        order: outcome.order,
+      };
     }
 
     const { order, plan, tokensGranted } = outcome;
@@ -1158,8 +1333,106 @@ export class SubscriptionService {
     return {
       success: true,
       message: 'Kích hoạt đơn hàng thành công.',
-      order: { ...order, paymentStatus: 'completed' },
+      order: { ...order, paymentStatus: 'completed', sepayTransactionId: transactionId },
     };
+  }
+
+  /**
+   * Ghi nhận IPN TRANSACTION_VOID (SePay báo giao dịch bị hủy) cho một đơn.
+   *
+   * Không tự thu hồi gói đã kích hoạt: gói và số dư trước khi kích hoạt không còn lưu để khôi phục, và
+   * token có thể đã được dùng. Thay vào đó mọi trường hợp đều để lại dấu vết trên đơn và trong log:
+   * - Đơn pending (chưa kích hoạt): chuyển 'cancelled' và lưu mã giao dịch bị hủy; ORDER_PAID của
+   *   chính giao dịch đó đến sau sẽ không kích hoạt đơn.
+   * - Đơn completed bằng chính giao dịch bị hủy: chuyển 'voided' (không còn tính là đã thu tiền), ghi
+   *   chú và ghi log lỗi. Gói đã kích hoạt được giữ cho tới khi quản trị viên xử lý (thu hồi gói hoặc
+   *   liên hệ người dùng).
+   * - Giao dịch bị hủy không phải giao dịch của đơn, hoặc đơn ở trạng thái khác: giữ trạng thái, ghi
+   *   chú và ghi log lỗi để đối soát.
+   * - SePay gửi lại cùng thông báo: không ghi thêm.
+   * Đơn không tồn tại: 404 ORDER_NOT_FOUND. Mã giao dịch đã gắn với đơn khác: 409 SEPAY_TRANSACTION_DUPLICATE.
+   */
+  async recordVoidedTransaction(
+    orderCode: string,
+    rawTransactionId: unknown,
+  ): Promise<{ success: true; message: string; paymentStatus: string }> {
+    const transactionId = this.normalizeSepayTransactionId(rawTransactionId);
+    await this.ensureTablesExist();
+    const pool = await this.getPool();
+    const voidNote = `SePay TRANSACTION_VOID: Mã GD ${transactionId}`;
+
+    return pool.transaction(async (tx) => {
+      const order = await this.lockOrderForUpdate(tx, orderCode);
+      const status = String(order.paymentStatus);
+
+      if (SubscriptionService.noteParts(order.notes).includes(voidNote)) {
+        return { success: true as const, message: 'Hủy giao dịch này đã được ghi nhận trước đó.', paymentStatus: status };
+      }
+      const updatedNotes = [...SubscriptionService.noteParts(order.notes), voidNote].join(' | ');
+
+      if (status === 'pending') {
+        const res = await this.updateOrderWithTransactionId(orderCode, transactionId, () =>
+          tx
+            .request()
+            .input('transactionId', sql.VarChar, transactionId)
+            .input('notes', sql.NVarChar, updatedNotes)
+            .input('orderCode', sql.VarChar, orderCode)
+            .query(`
+              UPDATE \`SubscriptionOrders\`
+              SET \`paymentStatus\` = 'cancelled', \`sepayTransactionId\` = @transactionId, \`notes\` = @notes
+              WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'pending'
+            `),
+        );
+        if ((res.rowsAffected?.[0] || 0) !== 1) {
+          throw codedHttpError(InternalServerErrorException, 'ORDER_UPDATE_FAILED', `Không cập nhật được trạng thái đơn ${orderCode}.`);
+        }
+        this.logger.warn(`Đơn ${orderCode} chuyển 'cancelled': SePay hủy giao dịch ${transactionId} trước khi đơn được kích hoạt.`);
+        return {
+          success: true as const,
+          message: 'Đã hủy đơn chờ thanh toán do giao dịch SePay bị hủy.',
+          paymentStatus: 'cancelled',
+        };
+      }
+
+      if (status === 'completed' && this.isOrderTransaction(order, transactionId)) {
+        const res = await tx
+          .request()
+          .input('notes', sql.NVarChar, updatedNotes)
+          .input('orderCode', sql.VarChar, orderCode)
+          .query(`
+            UPDATE \`SubscriptionOrders\`
+            SET \`paymentStatus\` = 'voided', \`notes\` = @notes
+            WHERE \`orderCode\` = @orderCode AND \`paymentStatus\` = 'completed'
+          `);
+        if ((res.rowsAffected?.[0] || 0) !== 1) {
+          throw codedHttpError(InternalServerErrorException, 'ORDER_UPDATE_FAILED', `Không cập nhật được trạng thái đơn ${orderCode}.`);
+        }
+        this.logger.error(
+          `Giao dịch SePay ${transactionId} của đơn ${orderCode} (userId ${order.userId}, gói ${order.planCode}) bị hủy ` +
+            `sau khi đơn đã kích hoạt. Đơn chuyển sang 'voided'; gói chưa bị thu hồi, cần quản trị viên xử lý.`,
+        );
+        return {
+          success: true as const,
+          message: "Đã ghi nhận hủy giao dịch; đơn chuyển sang 'voided', cần quản trị viên xử lý gói đã kích hoạt.",
+          paymentStatus: 'voided',
+        };
+      }
+
+      // Giao dịch bị hủy không phải giao dịch của đơn, hoặc đơn ở trạng thái khác: chỉ ghi nhận để đối soát.
+      await this.appendOrderNotes(tx, order, [
+        voidNote,
+        `Giao dịch bị hủy không khớp giao dịch của đơn (trạng thái '${status}'); cần đối soát`,
+      ]);
+      this.logger.error(
+        `SePay báo hủy giao dịch ${transactionId} cho đơn ${orderCode} (trạng thái '${status}', giao dịch của đơn: ` +
+          `${order.sepayTransactionId ?? '(chưa có)'}); trạng thái đơn giữ nguyên, cần đối soát.`,
+      );
+      return {
+        success: true as const,
+        message: 'Đã ghi nhận hủy giao dịch; giao dịch không khớp đơn nên trạng thái đơn giữ nguyên.',
+        paymentStatus: status,
+      };
+    });
   }
 
   /**
@@ -1238,7 +1511,10 @@ export class SubscriptionService {
    * một người dùng trừ lần lượt và tokensBefore/tokensAfter trong log khớp số dư thật.
    * dailyTokensUsed và totalTokensUsed cộng số token thực trừ (tokensCharged), để tokenBalance +
    * dailyTokensUsed vẫn bằng hạn mức ngày; TokenUsageLogs.totalTokens giữ số token mô hình báo.
-   * Lỗi cơ sở dữ liệu được ném ra, không bỏ qua.
+   *
+   * `withinTransaction` (nếu có) chạy trong cùng giao dịch, sau khi đã trừ token, và nhận kết quả trừ:
+   * chatbot dùng để lưu câu trả lời. Bước đó lỗi thì toàn bộ giao dịch rollback: không trừ token cho
+   * câu trả lời chưa được lưu. Lỗi cơ sở dữ liệu được ném ra, không bỏ qua.
    */
   async recordTokenUsage(
     userId: number,
@@ -1251,30 +1527,24 @@ export class SubscriptionService {
       userQuestion?: string;
       isAdmin?: boolean;
     },
-  ): Promise<{
-    /** Số token mô hình báo đã dùng cho câu trả lời. */
-    tokensUsed: number;
-    /** Số token thực trừ khỏi số dư (nhỏ hơn tokensUsed khi số dư không đủ). */
-    tokensCharged: number;
-    tokensBefore: number;
-    tokensAfter: number;
-    isOutOfTokens: boolean;
-    plan: string;
-    minTokenAsk: number;
-  }> {
+    withinTransaction?: (tx: IDbTransaction, charge: TokenUsageCharge) => Promise<void>,
+  ): Promise<TokenUsageCharge> {
     const totalTokens = Number(data.totalTokens);
     if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
-      throw new InternalServerErrorException(`Số token đã dùng không hợp lệ (${data.totalTokens}).`);
+      throw codedHttpError(
+        InternalServerErrorException,
+        'TOKEN_USAGE_INVALID',
+        `Số token đã dùng không hợp lệ (${data.totalTokens}).`,
+      );
     }
     if (!data.model) {
-      throw new InternalServerErrorException('Thiếu tên mô hình khi ghi nhận token.');
+      throw codedHttpError(InternalServerErrorException, 'TOKEN_USAGE_INVALID', 'Thiếu tên mô hình khi ghi nhận token.');
     }
     const pool = await this.getPool();
 
     if (data.isAdmin) {
       // Quản trị viên không bị trừ token; vẫn ghi log để kiểm toán.
-      await this.insertTokenUsageLog(pool.request(), userId, data, totalTokens, ADMIN_TOKEN_BALANCE, ADMIN_TOKEN_BALANCE);
-      return {
+      const adminCharge: TokenUsageCharge = {
         tokensUsed: totalTokens,
         tokensCharged: 0,
         tokensBefore: ADMIN_TOKEN_BALANCE,
@@ -1283,20 +1553,29 @@ export class SubscriptionService {
         plan: 'admin',
         minTokenAsk: 0,
       };
+      await pool.transaction(async (tx) => {
+        await this.insertTokenUsageLog(tx.request(), userId, data, totalTokens, ADMIN_TOKEN_BALANCE, ADMIN_TOKEN_BALANCE);
+        if (withinTransaction) await withinTransaction(tx, adminCharge);
+      });
+      return adminCharge;
     }
 
     // Áp dụng reset token ngày (00:00 UTC) và kết thúc chu kỳ trước khi trừ.
     const sub = await this.getUserSubscription(userId);
     const minTokenAsk = sub.minTokenAsk || 50;
 
-    const charge = await pool.transaction(async (tx) => {
+    return pool.transaction(async (tx) => {
       const locked = await tx
         .request()
         .input('userId', sql.Int, userId)
         .query('SELECT `tokenBalance` FROM `UserSubscriptions` WHERE `userId` = @userId FOR UPDATE');
       const row = locked.recordset?.[0];
       if (!row) {
-        throw new InternalServerErrorException('Không tìm thấy gói cước của người dùng để trừ token.');
+        throw codedHttpError(
+          InternalServerErrorException,
+          'SUBSCRIPTION_NOT_FOUND',
+          'Không tìm thấy gói cước của người dùng để trừ token.',
+        );
       }
 
       const tokensBefore = Math.max(0, Number(row.tokenBalance) || 0);
@@ -1318,18 +1597,19 @@ export class SubscriptionService {
         `);
 
       await this.insertTokenUsageLog(tx.request(), userId, data, totalTokens, tokensBefore, tokensAfter);
-      return { tokensBefore, tokensCharged, tokensAfter };
-    });
 
-    return {
-      tokensUsed: totalTokens,
-      tokensCharged: charge.tokensCharged,
-      tokensBefore: charge.tokensBefore,
-      tokensAfter: charge.tokensAfter,
-      isOutOfTokens: charge.tokensAfter < minTokenAsk,
-      plan: sub.plan,
-      minTokenAsk,
-    };
+      const charge: TokenUsageCharge = {
+        tokensUsed: totalTokens,
+        tokensCharged,
+        tokensBefore,
+        tokensAfter,
+        isOutOfTokens: tokensAfter < minTokenAsk,
+        plan: sub.plan,
+        minTokenAsk,
+      };
+      if (withinTransaction) await withinTransaction(tx, charge);
+      return charge;
+    });
   }
 
   private async insertTokenUsageLog(

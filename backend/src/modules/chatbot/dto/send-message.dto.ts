@@ -33,8 +33,11 @@ export class SendMessageDto {
   sessionId?: string;
 
   @ApiPropertyOptional({
-    description: 'Optional recent chat history turns for conversational context',
+    description:
+      'Không dùng. Lịch sử hội thoại gửi cho AI luôn đọc từ phiên đã lưu trên máy chủ (sessionId); ' +
+      'trường này chỉ còn được nhận để client cũ không bị lỗi 400.',
     type: [ChatHistoryItemDto],
+    deprecated: true,
   })
   @IsOptional()
   @IsArray()

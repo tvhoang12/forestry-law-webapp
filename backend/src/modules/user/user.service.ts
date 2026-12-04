@@ -1,6 +1,5 @@
-import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
-import * as jwt from 'jsonwebtoken';
-import { sql, poolPromise, jwtSecret, IDbPool } from '../../core/database/database.provider';
+import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException, HttpStatus } from '@nestjs/common';
+import { sql, poolPromise, IDbPool } from '../../core/database/database.provider';
 import { MailService } from '../../core/mail/mail.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -13,6 +12,9 @@ import { ResendCodeDto } from './dto/resend-code.dto';
 import { generateDefaultAvatarSvg } from '../../common/utils/avatar-generator.util';
 import { hashPassword, verifyPassword } from '../../common/security/password-hash.util';
 import { verificationCodes, devCodeForResponse } from '../../common/security/verification-code.store';
+import { loginRateLimiter, normalizeLoginAccount } from '../../common/security/login-rate-limiter';
+import { signSessionToken } from '../../common/security/session-token.util';
+import { httpError } from '../../common/utils/http-error.util';
 
 /** Các cột của bảng Users được phép trả về client. Không bao giờ chứa `password`. */
 const PUBLIC_USER_COLUMNS =
@@ -31,14 +33,52 @@ interface PendingRegistration {
 /** Sau khi nhập đúng mã quên mật khẩu, người dùng có 15 phút để đặt mật khẩu mới. */
 const RESET_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 
+/** Ngày sinh dạng YYYY-MM-DD (cột DATE có thể về dạng Date hoặc chuỗi); không có thì chuỗi rỗng. */
+function formatDateOnly(value: unknown): string {
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 10);
+  if (value instanceof Date && !isNaN(value.getTime())) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+/**
+ * Thông tin người dùng trả cho client sau đăng nhập và ở POST /api/auth/session.
+ * Nhận một dòng của bảng Users (có thể từ SELECT *) và chỉ chép các trường được phép: không bao giờ có
+ * `password`, `providerId` hay token.
+ */
+export function toSessionUser(row: any) {
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    role: row.role,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    phoneNumber: row.phoneNumber,
+    avatarUrl: row.avatarUrl || null,
+    gender: row.gender || '',
+    dateOfBirth: formatDateOnly(row.dateOfBirth),
+    address: row.address || '',
+    organization: row.organization || '',
+    citizenId: row.citizenId || '',
+    bio: row.bio || '',
+    authProvider: row.authProvider || 'local',
+  };
+}
+
 /**
  * Mã xác minh (đăng ký, quên mật khẩu) dùng kho chung verificationCodes: tối đa 10 lần nhập sai mỗi
- * lượt, quá thì mã bị hủy và trả 429 OTP_ATTEMPTS_EXCEEDED. Mật khẩu băm bằng password-hash.util.
+ * lượt, quá thì mã bị hủy và trả 429 OTP_ATTEMPTS_EXCEEDED; mỗi email nhận tối đa 5 mã mỗi luồng trong
+ * 24 giờ (429 OTP_DAILY_LIMIT). Mật khẩu băm bằng password-hash.util.
+ *
+ * Tài khoản công khai chỉ được tạo qua OTP: POST /api/user/register/send-code rồi
+ * POST /api/user/register/verify. Ngoài ra chỉ có đăng nhập OAuth (email đã được nhà cung cấp xác minh)
+ * và POST /api/user (chỉ quản trị viên, AdminAuthGuard).
  */
 @Injectable()
 export class UserService {
 
-  /** Gửi mail chứa mã vừa phát; gửi lỗi thì hủy mã đó rồi ném lại lỗi. */
+  /** Gửi mail chứa mã vừa phát; gửi lỗi thì hủy mã đó (không tính vào giới hạn trong ngày) rồi ném lại lỗi. */
   private async sendCodeOrDiscard(
     purpose: 'register' | 'forgot',
     email: string,
@@ -47,7 +87,7 @@ export class UserService {
     try {
       await MailService.getInstance().sendVerificationCode(mail);
     } catch (err) {
-      verificationCodes.consume(purpose, email);
+      verificationCodes.discard(purpose, email);
       throw err;
     }
   }
@@ -74,6 +114,20 @@ export class UserService {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
     return this.fetchPublicUser(pool, id);
+  }
+
+  /**
+   * Thông tin phiên của người dùng theo id (cùng dạng `user` mà đăng nhập trả về); không có thì null.
+   * Đọc SELECT * vì các cột hồ sơ mở rộng (gender, bio...) được UserInfoService thêm lúc khởi động.
+   */
+  async getSessionUser(id: number) {
+    const pool = await poolPromise;
+    if (!pool) {
+      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+    }
+    const result = await pool.request().input('id', sql.Int, id).query('SELECT * FROM Users WHERE id = @id');
+    const row = result.recordset[0];
+    return row ? toSessionUser(row) : null;
   }
 
   private validatePasswordStrength(password: string) {
@@ -359,12 +413,18 @@ export class UserService {
         ? 'Mã xác thực đăng ký tài khoản (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp'
         : 'Mã xác thực khôi phục mật khẩu (Gửi lại) - Cổng Pháp Luật Lâm Nghiệp';
 
-    await MailService.getInstance().sendVerificationCode({
-      to: cleanEmail,
-      subject,
-      code,
-      type,
-    });
+    try {
+      await MailService.getInstance().sendVerificationCode({
+        to: cleanEmail,
+        subject,
+        code,
+        type,
+      });
+    } catch (err) {
+      // Mã chưa tới tay người dùng: không tính vào giới hạn 5 mã mỗi ngày.
+      verificationCodes.refundLastDelivery(type, cleanEmail);
+      throw err;
+    }
 
     return {
       message: 'Mã xác thực mới đã được gửi lại vào email của bạn.',
@@ -373,189 +433,104 @@ export class UserService {
     };
   }
 
-  async register(dto: RegisterUserDto) {
-    const { username, firstName, lastName, phoneNumber, email, password, reCheckPassword } = dto;
-
-    if (!username || !firstName || !lastName || !phoneNumber || !email || !password || !reCheckPassword) {
-      throw new BadRequestException('Tất cả các trường thông tin đều là bắt buộc.');
-    }
-
-    if (password !== reCheckPassword) {
-      throw new BadRequestException('Mật khẩu và xác nhận mật khẩu không khớp.');
-    }
-
-    const hasUppercase = /[A-Z]/.test(password);
-    const hasLowercase = /[a-z]/.test(password);
-    const hasNumber = /[0-9]/.test(password);
-    const hasSpecialChar = /[^A-Za-z0-9]/.test(password);
-
-    if (password.length < 8 || !hasUppercase || !hasLowercase || !hasNumber || !hasSpecialChar) {
-      throw new BadRequestException(
-        'Mật khẩu phải dài tối thiểu 8 ký tự, bao gồm ít nhất 1 ký tự in hoa, ít nhất 1 ký tự viết thường, ít nhất 1 ký tự số và ít nhất 1 ký tự đặc biệt.',
-      );
-    }
-
-    let isPhoneValid = false;
-    if (phoneNumber.startsWith('0')) {
-      isPhoneValid = phoneNumber.length === 10 && /^\d+$/.test(phoneNumber);
-    } else if (phoneNumber.startsWith('+84')) {
-      isPhoneValid = phoneNumber.length === 12 && /^\+\d+$/.test(phoneNumber);
-    }
-
-    if (!isPhoneValid) {
-      throw new BadRequestException(
-        'Số điện thoại không đúng định dạng chuẩn (10 chữ số bắt đầu bằng 0, hoặc 12 ký tự bắt đầu bằng +84).',
-      );
-    }
-
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
-    }
-
-    const dupCheck = await pool
-      .request()
-      .input('username', sql.NVarChar, username)
-      .input('email', sql.NVarChar, email)
-      .query('SELECT username, email FROM Users WHERE username = @username OR email = @email');
-
-    if (dupCheck.recordset.length > 0) {
-      const existing = dupCheck.recordset[0];
-      if (existing.username === username) {
-        throw new BadRequestException('Tên đăng nhập đã tồn tại.');
-      }
-      if (existing.email === email) {
-        throw new BadRequestException('Email đã tồn tại.');
-      }
-    }
-
-    const hashedPassword = await hashPassword(password);
-    const customerRole = 'customer';
-
-    const result = await pool
-      .request()
-      .input('username', sql.NVarChar, username)
-      .input('password', sql.NVarChar, hashedPassword)
-      .input('email', sql.NVarChar, email)
-      .input('role', sql.NVarChar, customerRole)
-      .input('firstName', sql.NVarChar, firstName)
-      .input('lastName', sql.NVarChar, lastName)
-      .input('phoneNumber', sql.NVarChar, phoneNumber)
-      .query(`
-        INSERT INTO Users (username, password, email, role, firstName, lastName, phoneNumber, createdAt, updatedAt)
-        VALUES (@username, @password, @email, @role, @firstName, @lastName, @phoneNumber, NOW(), NOW())
-      `);
-
-    const createdUser = await this.fetchPublicUser(pool, result.insertId);
-    if (createdUser?.id) {
-      const defaultAvatar = generateDefaultAvatarSvg(
-        createdUser.id,
-        createdUser.firstName,
-        createdUser.lastName,
-        createdUser.username,
-      );
-      await pool
-        .request()
-        .input('id', sql.Int, createdUser.id)
-        .input('avatarUrl', sql.NVarChar, defaultAvatar)
-        .query('UPDATE Users SET avatarUrl = @avatarUrl WHERE id = @id');
-      createdUser.avatarUrl = defaultAvatar;
-    }
-
-    return {
-      message: 'Đăng ký tài khoản thành công.',
-      user: createdUser,
-    };
-  }
-
-  async login(dto: LoginUserDto) {
+  /**
+   * Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại và mật khẩu.
+   *
+   * Chống dò mật khẩu (login-rate-limiter.ts): tối đa 5 lần sai cho mỗi (tài khoản, IP) và 20 lần sai cho
+   * mỗi IP trong 15 phút. Vượt thì ném 429 LOGIN_RATE_LIMITED trước khi kiểm tra mật khẩu. Đăng nhập đúng
+   * xóa bộ đếm (tài khoản, IP).
+   *
+   * Lỗi 400: LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY (tài khoản chỉ đăng nhập bằng Google/GitHub),
+   * LOGIN_WRONG_PASSWORD. Cả ba đều tính là một lần sai.
+   */
+  async login(dto: LoginUserDto, clientIp: string) {
     const { username, password } = dto;
 
     if (!username || !password) {
       throw new BadRequestException('Tên đăng nhập (hoặc email/số điện thoại) và mật khẩu là bắt buộc.');
     }
 
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
-    }
+    // Giữ chỗ trong bộ đếm của IP ngay từ đầu; finally trả chỗ nếu lượt dừng vì lỗi khác (ví dụ CSDL).
+    const attempt = loginRateLimiter.begin(clientIp);
+    try {
+      const pool = await poolPromise;
+      if (!pool) {
+        throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
+      }
 
-    const identifier = username.trim();
-    let altPhone = identifier;
-    if (identifier.startsWith('0') && identifier.length === 10) {
-      altPhone = '+84' + identifier.slice(1);
-    } else if (identifier.startsWith('+84') && identifier.length === 12) {
-      altPhone = '0' + identifier.slice(3);
-    }
+      const identifier = username.trim();
+      let altPhone = identifier;
+      if (identifier.startsWith('0') && identifier.length === 10) {
+        altPhone = '+84' + identifier.slice(1);
+      } else if (identifier.startsWith('+84') && identifier.length === 12) {
+        altPhone = '0' + identifier.slice(3);
+      }
 
-    const result = await pool
-      .request()
-      .input('identifier', sql.NVarChar, identifier)
-      .input('altPhone', sql.NVarChar, altPhone)
-      .query(`
-        SELECT * FROM Users 
-        WHERE username = @identifier 
-           OR email = @identifier 
-           OR phoneNumber = @identifier 
-           OR phoneNumber = @altPhone
-      `);
-
-    if (result.recordset.length === 0) {
-      throw new BadRequestException('Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập, email hoặc số điện thoại.');
-    }
-
-    const user = result.recordset[0];
-
-    if (!user.password) {
-      throw new BadRequestException(
-        'Tài khoản này được đăng ký qua Google hoặc GitHub. Vui lòng chọn đăng nhập bằng Google hoặc GitHub.',
-      );
-    }
-
-    const passwordCheck = await verifyPassword(password, user.password);
-    if (!passwordCheck.valid) {
-      throw new BadRequestException('Mật khẩu không chính xác.');
-    }
-    // Băm lại mật khẩu đang lưu theo định dạng cũ (1.000 vòng) sang số vòng hiện hành.
-    if (passwordCheck.needsRehash) {
-      await pool
+      const result = await pool
         .request()
-        .input('id', sql.Int, user.id)
-        .input('password', sql.NVarChar, await hashPassword(password))
-        .query('UPDATE Users SET password = @password WHERE id = @id');
+        .input('identifier', sql.NVarChar, identifier)
+        .input('altPhone', sql.NVarChar, altPhone)
+        .query(`
+          SELECT * FROM Users
+          WHERE username = @identifier
+             OR email = @identifier
+             OR phoneNumber = @identifier
+             OR phoneNumber = @altPhone
+        `);
+
+      const user = result.recordset[0];
+
+      // Bộ đếm theo email của tài khoản tìm thấy (đăng nhập bằng username/email/SĐT đều chung một bộ đếm);
+      // không có tài khoản thì theo chuỗi đã nhập. Đã sai quá 5 lần thì 429, kể cả khi mật khẩu đúng.
+      attempt.bindAccount(normalizeLoginAccount(user?.email || identifier));
+
+      if (!user) {
+        attempt.fail();
+        throw httpError(
+          HttpStatus.BAD_REQUEST,
+          'LOGIN_ACCOUNT_NOT_FOUND',
+          'Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập, email hoặc số điện thoại.',
+        );
+      }
+
+      if (!user.password) {
+        attempt.fail();
+        throw httpError(
+          HttpStatus.BAD_REQUEST,
+          'LOGIN_OAUTH_ONLY',
+          'Tài khoản này được đăng ký qua Google hoặc GitHub. Vui lòng chọn đăng nhập bằng Google hoặc GitHub.',
+        );
+      }
+
+      const passwordCheck = await verifyPassword(password, user.password);
+      if (!passwordCheck.valid) {
+        attempt.fail();
+        throw httpError(HttpStatus.BAD_REQUEST, 'LOGIN_WRONG_PASSWORD', 'Mật khẩu không chính xác.');
+      }
+      attempt.succeed();
+
+      // Băm lại mật khẩu đang lưu theo định dạng cũ (1.000 vòng) sang số vòng hiện hành.
+      if (passwordCheck.needsRehash) {
+        await pool
+          .request()
+          .input('id', sql.Int, user.id)
+          .input('password', sql.NVarChar, await hashPassword(password))
+          .query('UPDATE Users SET password = @password WHERE id = @id');
+      }
+
+      return {
+        message: 'Đăng nhập thành công.',
+        token: this.generateUserToken(user),
+        user: toSessionUser(user),
+      };
+    } finally {
+      attempt.release();
     }
-
-    const token = this.generateUserToken(user);
-
-    return {
-      message: 'Đăng nhập thành công.',
-      token,
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        phoneNumber: user.phoneNumber,
-        avatarUrl: user.avatarUrl || null,
-        gender: user.gender || '',
-        dateOfBirth: user.dateOfBirth ? (typeof user.dateOfBirth === 'string' ? user.dateOfBirth.slice(0, 10) : user.dateOfBirth.toISOString?.().slice(0, 10) || String(user.dateOfBirth).slice(0, 10)) : '',
-        address: user.address || '',
-        organization: user.organization || '',
-        citizenId: user.citizenId || '',
-        bio: user.bio || '',
-        authProvider: user.authProvider || 'local',
-      },
-    };
   }
 
+  /** JWT phiên cho người dùng; hạn dùng theo JWT_EXPIRES_IN (mặc định 1 ngày), bằng Max-Age của cookie fl_jwt. */
   generateUserToken(user: any): string {
-    return jwt.sign(
-      { id: user.id, username: user.username, role: user.role },
-      jwtSecret,
-      { expiresIn: '1d' },
-    );
+    return signSessionToken(user);
   }
 
   async findOrCreateOAuthUser(params: {
@@ -676,9 +651,10 @@ export class UserService {
     return newUser;
   }
 
+  /** Cookie fl_jwt do controller xóa; client tự lưu token (gọi API bằng Bearer) thì tự bỏ token đó. */
   async logout() {
     return {
-      message: 'Đăng xuất thành công. Hãy xóa token ở client.',
+      message: 'Đăng xuất thành công.',
     };
   }
 

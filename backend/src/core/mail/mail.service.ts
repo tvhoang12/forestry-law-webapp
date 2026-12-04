@@ -1,7 +1,9 @@
 import * as net from 'net';
 import * as tls from 'tls';
-import { ServiceUnavailableException } from '@nestjs/common';
+import { HttpStatus, ServiceUnavailableException } from '@nestjs/common';
 import { readRequiredEnv } from '../../common/utils/env.util';
+import { escapeHtml } from '../../common/utils/html.util';
+import { httpError } from '../../common/utils/http-error.util';
 
 export interface SendMailOptions {
   to: string;
@@ -52,6 +54,20 @@ function readSmtpConfig(feature: string): SmtpConfig {
   };
 }
 
+/**
+ * Địa chỉ email đi vào lệnh SMTP và header (RCPT TO, To:) nên không được chứa ký tự xuống dòng hay
+ * dấu < >: các ký tự đó cho phép chèn thêm lệnh SMTP hoặc header.
+ */
+function assertMailAddress(address: string, label: string): void {
+  if (typeof address !== 'string' || !address.trim() || /[\r\n<>]/.test(address)) {
+    throw httpError(HttpStatus.BAD_REQUEST, 'MAIL_ADDRESS_INVALID', `Địa chỉ email ${label} không hợp lệ.`);
+  }
+}
+
+/**
+ * Gửi email qua SMTP. Mọi giá trị chèn vào mẫu HTML (tên người dùng, email, tên gói, mã đơn...) đều
+ * được thoát ký tự HTML bằng escapeHtml.
+ */
 export class MailService {
   private static instance: MailService;
 
@@ -76,7 +92,7 @@ export class MailService {
     const subtitle = isRegister
       ? 'Cảm ơn bạn đã đăng ký tài khoản tại Cổng Pháp Luật Lâm Nghiệp. Vui lòng sử dụng mã xác thực dưới đây để hoàn tất kích hoạt tài khoản của bạn:'
       : isChangeEmail
-      ? `Chúng tôi nhận được yêu cầu thay đổi địa chỉ email tài khoản của bạn sang địa chỉ mới (<strong>${options.newEmail || 'Email mới'}</strong>). Để bảo mật, mã xác thực đã được gửi về email hiện tại này. Vui lòng nhập mã để hoàn tất:`
+      ? `Chúng tôi nhận được yêu cầu thay đổi địa chỉ email tài khoản của bạn sang địa chỉ mới (<strong>${escapeHtml(options.newEmail || 'Email mới')}</strong>). Để bảo mật, mã xác thực đã được gửi về email hiện tại này. Vui lòng nhập mã để hoàn tất:`
       : 'Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản của bạn. Vui lòng sử dụng mã xác thực dưới đây để tiến hành đặt lại mật khẩu mới:';
 
     return `
@@ -84,7 +100,7 @@ export class MailService {
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>${title}</title>
+  <title>${escapeHtml(title)}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f4f6f8; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1f2937;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f4f6f8; padding: 40px 10px;">
@@ -113,7 +129,7 @@ export class MailService {
               <div style="background-color: #f0fdf4; border: 2px dashed #86efac; border-radius: 12px; padding: 24px; text-align: center; margin: 28px 0;">
                 <span style="display: block; font-size: 12px; font-weight: 600; color: #166534; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Mã xác thực của bạn (OTP)</span>
                 <span style="display: inline-block; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #15803d; font-family: monospace; background: #ffffff; padding: 8px 24px; border-radius: 8px; border: 1px solid #bbf7d0;">
-                  ${options.code}
+                  ${escapeHtml(options.code)}
                 </span>
                 <p style="margin: 12px 0 0 0; font-size: 12.5px; color: #166534;">
                   Mã này có hiệu lực trong vòng <strong>10 phút</strong>.
@@ -272,6 +288,7 @@ export class MailService {
    * gọi (đăng ký, quên mật khẩu, đổi email) báo lỗi cho người dùng. Mã xác thực không được ghi ra log.
    */
   async sendVerificationCode(options: SendMailOptions): Promise<void> {
+    assertMailAddress(options.to, 'người nhận');
     const smtp = readSmtpConfig('Gửi email xác thực');
     const html = this.buildHtmlTemplate(options);
     const text = `Mã xác thực của bạn là: ${options.code} (hiệu lực 10 phút).`;
@@ -318,7 +335,7 @@ export class MailService {
           <tr>
             <td style="padding: 36px 36px 24px 36px;">
               <h2 style="margin: 0 0 16px 0; color: #111827; font-size: 20px; font-weight: 600;">
-                Xin chào ${options.userName || 'Quý khách'}!
+                Xin chào ${escapeHtml(options.userName || 'Quý khách')}!
               </h2>
               <p style="margin: 0 0 20px 0; color: #4b5563; font-size: 14.5px; line-height: 1.6;">
                 Cảm ơn bạn đã lựa chọn gói dịch vụ trợ lý trí tuệ nhân tạo (AI) tại <strong>Cổng Pháp Luật Lâm Nghiệp</strong>. Yêu cầu đăng ký gói cước của bạn đã được hệ thống kích hoạt thành công.
@@ -332,23 +349,23 @@ export class MailService {
                 <table width="100%" cellpadding="6" cellspacing="0" style="font-size: 14px;">
                   <tr>
                     <td style="color: #64748b; width: 42%;">Mã giao dịch / Đơn hàng:</td>
-                    <td style="color: #0f172a; font-weight: 600; font-family: monospace;">${options.orderCode}</td>
+                    <td style="color: #0f172a; font-weight: 600; font-family: monospace;">${escapeHtml(options.orderCode)}</td>
                   </tr>
                   <tr>
                     <td style="color: #64748b;">Gói cước đã chọn:</td>
-                    <td style="color: #15803d; font-weight: 700; font-size: 15px;">${options.planName} (${options.planCode.toUpperCase()})</td>
+                    <td style="color: #15803d; font-weight: 700; font-size: 15px;">${escapeHtml(options.planName)} (${escapeHtml(String(options.planCode).toUpperCase())})</td>
                   </tr>
                   <tr>
                     <td style="color: #64748b;">Giá cước:</td>
-                    <td style="color: #0f172a; font-weight: 600;">${formattedPrice}</td>
+                    <td style="color: #0f172a; font-weight: 600;">${escapeHtml(formattedPrice)}</td>
                   </tr>
                   <tr>
                     <td style="color: #64748b;">Số lượng Token cấp:</td>
-                    <td style="color: #0284c7; font-weight: 700;">+${formattedTokens} Tokens</td>
+                    <td style="color: #0284c7; font-weight: 700;">+${escapeHtml(formattedTokens)} Tokens</td>
                   </tr>
                   <tr>
                     <td style="color: #64748b;">Chặn dưới tối thiểu (minTokenAsk):</td>
-                    <td style="color: #0f172a; font-weight: 600;">${options.minTokenAsk} tokens/lượt hỏi</td>
+                    <td style="color: #0f172a; font-weight: 600;">${escapeHtml(options.minTokenAsk)} tokens/lượt hỏi</td>
                   </tr>
                   <tr>
                     <td style="color: #64748b;">Đặc quyền đề xuất bài viết & tài liệu:</td>
@@ -397,6 +414,7 @@ export class MailService {
    * (SubscriptionService) gửi không chờ và ghi cảnh báo khi lỗi, đơn hàng vẫn giữ trạng thái đã kích hoạt.
    */
   async sendSubscriptionEmail(options: SubscriptionMailOptions): Promise<void> {
+    assertMailAddress(options.to, 'người nhận');
     const smtp = readSmtpConfig('Gửi email xác nhận gói cước');
     const html = this.buildSubscriptionHtmlTemplate(options);
     const subject = `[Cổng Pháp Luật Lâm Nghiệp] Xác nhận đăng ký thành công gói cước AI ${options.planName}`;

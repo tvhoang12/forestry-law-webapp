@@ -1,67 +1,58 @@
-import { Controller, Post, Get, Body, Query, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Query, Req, Res, HttpCode, HttpStatus, UseInterceptors } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth, ApiCookieAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { OAuthService, OAuthProvider, OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_MS } from './oauth.service';
-import { SignupDto } from './dto/signup.dto';
 import { SigninDto } from './dto/signin.dto';
-import { parseCookies } from '../../common/utils/cookie.util';
+import {
+  clearAuthCookie,
+  oauthStateCookieOptions,
+  parseCookies,
+  setAuthCookie,
+} from '../../common/utils/cookie.util';
+import { extractSessionToken } from '../../common/security/session-token.util';
+import { getClientIp } from '../../common/security/client-ip.util';
+import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.interceptor';
 
-const AUTH_COOKIE = 'fl_jwt';
-const cookieOptions = {
-  httpOnly: true,
-  sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
-  maxAge: 24 * 60 * 60 * 1000,
-  path: '/',
-};
-/** Thuộc tính chung của cookie HttpOnly do controller này đặt (SameSite=Lax vẫn gửi kèm khi
- *  nhà cung cấp OAuth chuyển hướng trình duyệt về callback bằng GET). */
-const baseCookie = {
-  httpOnly: true,
-  sameSite: 'lax' as const,
-  secure: process.env.NODE_ENV === 'production',
-  path: '/',
-};
 const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google', github: 'GitHub' };
 
+/**
+ * Không có POST /api/auth/signup: tài khoản công khai chỉ tạo qua OTP
+ * (POST /api/user/register/send-code rồi /api/user/register/verify).
+ */
 @ApiTags('Auth')
 @Controller('auth')
+@UseInterceptors(RetryAfterInterceptor)
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly oauthService: OAuthService,
   ) {}
 
-  @Post('signup')
-  @ApiOperation({ summary: 'User signup' })
-  @ApiResponse({ status: 201, description: 'Signup successful' })
-  signup(@Body() dto: SignupDto) {
-    return this.authService.signup(dto);
-  }
-
   @Post('signin')
-  @ApiOperation({ summary: 'User signin' })
-  @ApiResponse({ status: 200, description: 'Signin successful' })
-  async signin(@Body() dto: SigninDto, @Res({ passthrough: true }) response: Response) {
-    const result = await this.authService.signin(dto);
-    if (result?.token) {
-      response.header(
-        'Set-Cookie',
-        `${AUTH_COOKIE}=${encodeURIComponent(result.token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`,
-      );
-    }
+  @ApiOperation({
+    summary: 'User signin',
+    description:
+      'Như POST /api/user/login: đặt cookie HttpOnly fl_jwt (SameSite=Strict) và trả { message, token, user }.',
+  })
+  @ApiResponse({ status: 201, description: 'Signin successful; header Set-Cookie: fl_jwt=...' })
+  @ApiResponse({ status: 400, description: 'code LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY hoặc LOGIN_WRONG_PASSWORD' })
+  @ApiResponse({
+    status: 429,
+    description:
+      'code LOGIN_RATE_LIMITED: quá 5 lần sai cho (tài khoản, IP) hoặc 20 lần sai cho IP trong 15 phút; kèm retryAfterSeconds và header Retry-After',
+  })
+  async signin(@Body() dto: SigninDto, @Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.signin(dto, getClientIp(req));
+    setAuthCookie(response, result.token);
     return result;
   }
 
   @Post('signout')
-  @ApiOperation({ summary: 'User signout' })
-  @ApiResponse({ status: 200, description: 'Signout successful' })
+  @ApiOperation({ summary: 'User signout (xóa cookie fl_jwt)' })
+  @ApiResponse({ status: 201, description: 'Signout successful; header Set-Cookie xóa fl_jwt' })
   signout(@Res({ passthrough: true }) response: Response) {
-    response.header(
-      'Set-Cookie',
-      `${AUTH_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`,
-    );
+    clearAuthCookie(response);
     return this.authService.signout();
   }
 
@@ -76,15 +67,24 @@ export class AuthController {
 
   @Post('session')
   @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
   @ApiOperation({
-    summary: 'Đổi cookie phiên HttpOnly lấy token và thông tin người dùng',
+    summary: 'Thông tin phiên đăng nhập hiện tại (không trả token)',
     description:
-      'Trang /auth/callback gọi endpoint này sau đăng nhập OAuth. Token chỉ trả trong body của response, không bao giờ đi qua URL.',
+      'Đọc JWT từ cookie HttpOnly fl_jwt hoặc header Authorization: Bearer. Frontend gọi khi tải trang để khôi phục phiên và sau đăng nhập OAuth. Dùng được cho đăng nhập thường, OAuth và quản trị viên. Body không bao giờ chứa token.',
   })
-  @ApiResponse({ status: 200, description: '{ token, user }' })
-  @ApiResponse({ status: 401, description: 'Không có cookie phiên hoặc phiên không hợp lệ' })
+  @ApiResponse({
+    status: 200,
+    description:
+      '{ user: { id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, gender, dateOfBirth, address, organization, citizenId, bio, authProvider } }',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'code AUTH_REQUIRED (không có phiên), AUTH_SESSION_INVALID (token sai/hết hạn) hoặc AUTH_ACCOUNT_NOT_FOUND',
+  })
   session(@Req() req: Request) {
-    return this.oauthService.getSessionFromToken(parseCookies(req.headers.cookie)[AUTH_COOKIE]);
+    return this.authService.getSession(extractSessionToken(req.headers));
   }
 
   @Get('google')
@@ -130,15 +130,15 @@ export class AuthController {
   }
 
   /**
-   * Bắt đầu đăng nhập OAuth: sinh `state` ngẫu nhiên, giữ trong cookie HttpOnly của trình duyệt
-   * này (sống OAUTH_STATE_TTL_MS), rồi chuyển hướng sang nhà cung cấp.
+   * Bắt đầu đăng nhập OAuth: sinh `state` ngẫu nhiên, giữ trong cookie HttpOnly SameSite=Lax của trình
+   * duyệt này (sống OAUTH_STATE_TTL_MS), rồi chuyển hướng sang nhà cung cấp.
    */
   private startOAuth(provider: OAuthProvider, res: Response) {
     try {
       const { state, cookieValue } = this.oauthService.createState(provider);
       const url =
         provider === 'google' ? this.oauthService.getGoogleAuthUrl(state) : this.oauthService.getGithubAuthUrl(state);
-      res.cookie(OAUTH_STATE_COOKIE, cookieValue, { ...baseCookie, maxAge: OAUTH_STATE_TTL_MS });
+      res.cookie(OAUTH_STATE_COOKIE, cookieValue, oauthStateCookieOptions(OAUTH_STATE_TTL_MS));
       return res.redirect(url);
     } catch (err: any) {
       return res.redirect(
@@ -149,8 +149,8 @@ export class AuthController {
 
   /**
    * Callback OAuth: kiểm tra `state` khớp cookie trước mọi bước khác (cookie bị xóa ngay, mỗi
-   * `state` chỉ dùng một lần), đổi `code` lấy tài khoản, đặt cookie phiên HttpOnly rồi chuyển về
-   * /auth/callback của frontend mà KHÔNG kèm token trên URL.
+   * `state` chỉ dùng một lần), đổi `code` lấy tài khoản, đặt cookie phiên HttpOnly fl_jwt rồi chuyển về
+   * /auth/callback của frontend mà KHÔNG kèm token trên URL. Trang đó gọi POST /api/auth/session.
    */
   private async finishOAuth(
     provider: OAuthProvider,
@@ -160,7 +160,7 @@ export class AuthController {
   ) {
     const label = PROVIDER_LABEL[provider];
     const stateCookie = parseCookies(req.headers.cookie)[OAUTH_STATE_COOKIE];
-    res.clearCookie(OAUTH_STATE_COOKIE, baseCookie);
+    res.clearCookie(OAUTH_STATE_COOKIE, oauthStateCookieOptions());
 
     try {
       this.oauthService.verifyState(provider, query.state, stateCookie);
@@ -178,7 +178,7 @@ export class AuthController {
         provider === 'google'
           ? await this.oauthService.handleGoogleCallback(query.code)
           : await this.oauthService.handleGithubCallback(query.code);
-      res.cookie(AUTH_COOKIE, token, { ...baseCookie, maxAge: cookieOptions.maxAge });
+      setAuthCookie(res, token);
       return res.redirect(this.oauthService.buildFrontendSuccessUrl());
     } catch (err: any) {
       return res.redirect(

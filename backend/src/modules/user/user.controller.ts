@@ -1,6 +1,6 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe, Res, UseGuards } from '@nestjs/common';
-import { Response } from 'express';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Request, Response } from 'express';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
@@ -11,28 +11,32 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendCodeDto } from './dto/resend-code.dto';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
+import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.interceptor';
+import { clearAuthCookie, setAuthCookie } from '../../common/utils/cookie.util';
+import { getClientIp } from '../../common/security/client-ip.util';
 
-const AUTH_COOKIE = 'fl_jwt';
-const cookieOptions = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', maxAge: 24 * 60 * 60 * 1000, path: '/' };
-
+/**
+ * Tài khoản công khai chỉ tạo qua OTP (register/send-code rồi register/verify). Không có
+ * POST /api/user/register: tạo tài khoản không qua xác minh email đã bị bỏ (trả 404).
+ * POST /api/user (tạo tài khoản bất kỳ) chỉ dành cho quản trị viên.
+ */
 @ApiTags('Users')
 @Controller('user')
+@UseInterceptors(RetryAfterInterceptor)
 export class UserController {
   constructor(private readonly userService: UserService) {}
-
-  @Post('register')
-  @ApiTags('Authentication')
-  @ApiOperation({ summary: 'Register a new customer' })
-  @ApiResponse({ status: 201, description: 'Account successfully registered' })
-  @ApiResponse({ status: 400, description: 'Invalid inputs or duplicate user' })
-  register(@Body() dto: RegisterUserDto) {
-    return this.userService.register(dto);
-  }
 
   @Post('register/send-code')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Send registration verification OTP to email' })
-  @ApiResponse({ status: 200, description: 'OTP sent to email' })
+  @ApiResponse({ status: 201, description: 'OTP sent to email' })
+  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ, tên đăng nhập hoặc email đã tồn tại' })
+  @ApiResponse({
+    status: 429,
+    description:
+      'code OTP_RESEND_TOO_SOON (cách lần trước chưa đủ 60 giây) hoặc OTP_DAILY_LIMIT (email đã nhận 5 mã đăng ký trong 24 giờ); kèm retryAfterSeconds và header Retry-After',
+  })
+  @ApiResponse({ status: 503, description: 'Không gửi được email (SMTP chưa cấu hình hoặc lỗi)' })
   requestRegisterCode(@Body() dto: RegisterUserDto) {
     return this.userService.requestRegisterCode(dto);
   }
@@ -40,7 +44,9 @@ export class UserController {
   @Post('register/verify')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Verify email OTP code and complete user registration' })
-  @ApiResponse({ status: 200, description: 'Account verified and registered' })
+  @ApiResponse({ status: 201, description: 'Account verified and registered' })
+  @ApiResponse({ status: 400, description: 'code OTP_NOT_FOUND, OTP_EXPIRED hoặc OTP_INVALID (kèm remainingAttempts)' })
+  @ApiResponse({ status: 429, description: 'code OTP_ATTEMPTS_EXCEEDED: nhập sai 10 lần, mã bị hủy' })
   verifyRegister(@Body() dto: VerifyCodeDto) {
     return this.userService.verifyRegisterCode(dto);
   }
@@ -48,7 +54,11 @@ export class UserController {
   @Post('forgot-password')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Request password reset verification OTP' })
-  @ApiResponse({ status: 200, description: 'Reset code sent to email' })
+  @ApiResponse({ status: 201, description: 'Reset code sent to email' })
+  @ApiResponse({
+    status: 429,
+    description: 'code OTP_RESEND_TOO_SOON hoặc OTP_DAILY_LIMIT (5 mã quên mật khẩu mỗi email trong 24 giờ); kèm retryAfterSeconds',
+  })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.userService.forgotPassword(dto);
   }
@@ -56,7 +66,9 @@ export class UserController {
   @Post('forgot-password/verify')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Verify OTP code for password reset' })
-  @ApiResponse({ status: 200, description: 'Reset OTP is valid' })
+  @ApiResponse({ status: 201, description: 'Reset OTP is valid' })
+  @ApiResponse({ status: 400, description: 'code OTP_NOT_FOUND, OTP_EXPIRED hoặc OTP_INVALID' })
+  @ApiResponse({ status: 429, description: 'code OTP_ATTEMPTS_EXCEEDED' })
   verifyForgotCode(@Body() dto: VerifyCodeDto) {
     return this.userService.verifyForgotCode(dto);
   }
@@ -64,7 +76,8 @@ export class UserController {
   @Post('reset-password')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Set a new password using verified OTP' })
-  @ApiResponse({ status: 200, description: 'Password reset successful' })
+  @ApiResponse({ status: 201, description: 'Password reset successful' })
+  @ApiResponse({ status: 400, description: 'code OTP_NOT_VERIFIED, OTP_NOT_FOUND, OTP_EXPIRED hoặc OTP_INVALID' })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.userService.resetPassword(dto);
   }
@@ -72,62 +85,86 @@ export class UserController {
   @Post('resend-code')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Resend OTP code for register or forgot password' })
-  @ApiResponse({ status: 200, description: 'OTP resent successfully' })
+  @ApiResponse({ status: 201, description: 'OTP resent successfully' })
+  @ApiResponse({ status: 400, description: 'code OTP_NOT_FOUND: không có lượt nào đang chờ' })
+  @ApiResponse({ status: 429, description: 'code OTP_RESEND_TOO_SOON hoặc OTP_DAILY_LIMIT; kèm retryAfterSeconds' })
   resendCode(@Body() dto: ResendCodeDto) {
     return this.userService.resendCode(dto);
   }
 
   @Post('login')
   @ApiTags('Authentication')
-  @ApiOperation({ summary: 'Log in to the application' })
-  @ApiResponse({ status: 200, description: 'Successful login' })
-  @ApiResponse({ status: 400, description: 'Invalid inputs or incorrect credentials' })
-  async login(@Body() dto: LoginUserDto, @Res({ passthrough: true }) response: Response) {
-    const result = await this.userService.login(dto);
-    response.header('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(result.token)}; Max-Age=${cookieOptions.maxAge / 1000}; Path=/; HttpOnly; SameSite=Lax${cookieOptions.secure ? '; Secure' : ''}`);
+  @ApiOperation({
+    summary: 'Log in to the application',
+    description:
+      'Đặt cookie HttpOnly fl_jwt (SameSite=Strict, Path=/, Secure khi production) và trả { message, token, user } cho client gọi API bằng Bearer.',
+  })
+  @ApiResponse({ status: 201, description: 'Successful login; header Set-Cookie: fl_jwt=...' })
+  @ApiResponse({ status: 400, description: 'code LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY hoặc LOGIN_WRONG_PASSWORD' })
+  @ApiResponse({
+    status: 429,
+    description:
+      'code LOGIN_RATE_LIMITED: quá 5 lần sai cho (tài khoản, IP) hoặc 20 lần sai cho IP trong 15 phút; kèm retryAfterSeconds và header Retry-After',
+  })
+  async login(@Body() dto: LoginUserDto, @Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.userService.login(dto, getClientIp(req));
+    setAuthCookie(response, result.token);
     return result;
   }
 
   @Post('logout')
   @ApiTags('Authentication')
-  @ApiOperation({ summary: 'Log out of the application' })
-  @ApiResponse({ status: 200, description: 'Successful logout' })
+  @ApiOperation({ summary: 'Log out of the application (xóa cookie fl_jwt)' })
+  @ApiResponse({ status: 201, description: 'Successful logout; header Set-Cookie xóa fl_jwt' })
   logout(@Res({ passthrough: true }) response: Response) {
-    response.header('Set-Cookie', `${AUTH_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+    clearAuthCookie(response);
     return this.userService.logout();
   }
 
   @Get()
   @UseGuards(AdminAuthGuard)
-  @ApiOperation({ summary: 'Get all users' })
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
+  @ApiOperation({ summary: 'Get all users (Admin only)' })
   findAll() {
     return this.userService.findAll();
   }
 
   @Get(':id')
   @UseGuards(AdminAuthGuard)
-  @ApiOperation({ summary: 'Get user by ID' })
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
+  @ApiOperation({ summary: 'Get user by ID (Admin only)' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.userService.findOne(id);
   }
 
   @Post()
   @UseGuards(AdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
   @ApiOperation({ summary: 'Create a user (Admin only)' })
+  @ApiResponse({ status: 201, description: 'Tạo tài khoản thành công' })
+  @ApiResponse({ status: 401, description: 'code AUTH_REQUIRED, AUTH_SESSION_INVALID, ADMIN_ACCOUNT_INVALID...' })
+  @ApiResponse({ status: 403, description: 'code ADMIN_REQUIRED: phiên hợp lệ nhưng không phải quản trị viên' })
   create(@Body() dto: CreateUserDto) {
     return this.userService.create(dto);
   }
 
   @Put(':id')
   @UseGuards(AdminAuthGuard)
-  @ApiOperation({ summary: 'Update user details' })
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
+  @ApiOperation({ summary: 'Update user details (Admin only)' })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateUserDto) {
     return this.userService.update(id, dto);
   }
 
   @Delete(':id')
   @UseGuards(AdminAuthGuard)
-  @ApiOperation({ summary: 'Delete a user' })
+  @ApiBearerAuth()
+  @ApiCookieAuth('fl_jwt')
+  @ApiOperation({ summary: 'Delete a user (Admin only)' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.userService.remove(id);
   }

@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiConsumes,
+  ApiCookieAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -31,6 +32,7 @@ import { RequestChangeEmailDto } from './dto/request-change-email.dto';
 import { VerifyChangeEmailDto } from './dto/verify-change-email.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.interceptor';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -41,8 +43,15 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
+/**
+ * Mọi endpoint cần đăng nhập (JwtAuthGuard): JWT qua header Authorization: Bearer hoặc cookie HttpOnly
+ * fl_jwt. Lỗi 401 có code AUTH_REQUIRED, AUTH_SESSION_INVALID hoặc AUTH_ACCOUNT_NOT_FOUND.
+ */
 @ApiTags('User Info')
+@ApiCookieAuth('fl_jwt')
+@ApiResponse({ status: 401, description: 'code AUTH_REQUIRED, AUTH_SESSION_INVALID hoặc AUTH_ACCOUNT_NOT_FOUND' })
 @Controller('user-info')
+@UseInterceptors(RetryAfterInterceptor)
 export class UserInfoController {
   constructor(private readonly userInfoService: UserInfoService) {}
 
@@ -72,6 +81,11 @@ export class UserInfoController {
   @ApiOperation({ summary: 'Yêu cầu đổi email mới - Hệ thống sẽ gửi OTP về email cũ hiện tại của tài khoản' })
   @ApiResponse({ status: 200, description: 'Mã OTP đã được gửi về email cũ' })
   @ApiResponse({ status: 400, description: 'Email trùng lặp hoặc không hợp lệ' })
+  @ApiResponse({
+    status: 429,
+    description:
+      'code OTP_RESEND_TOO_SOON (cách lần trước chưa đủ 60 giây) hoặc OTP_DAILY_LIMIT (email hiện tại đã nhận 5 mã đổi email trong 24 giờ); kèm retryAfterSeconds và header Retry-After',
+  })
   requestChangeEmail(@Req() req: AuthenticatedRequest, @Body() dto: RequestChangeEmailDto) {
     return this.userInfoService.requestChangeEmail(req.user!.id, dto);
   }
@@ -93,7 +107,11 @@ export class UserInfoController {
   @ApiOperation({ summary: 'Gửi lại mã xác thực đổi email về email cũ (cho yêu cầu đổi email đang chờ)' })
   @ApiResponse({ status: 200, description: 'Đã gửi lại mã xác thực' })
   @ApiResponse({ status: 400, description: 'Không có yêu cầu đổi email nào đang chờ' })
-  @ApiResponse({ status: 429, description: 'Gửi lại quá sớm (cách nhau tối thiểu 60 giây)' })
+  @ApiResponse({
+    status: 429,
+    description:
+      'code OTP_RESEND_TOO_SOON (cách nhau tối thiểu 60 giây) hoặc OTP_DAILY_LIMIT (5 mã mỗi 24 giờ); kèm retryAfterSeconds và header Retry-After',
+  })
   resendChangeEmailCode(@Req() req: AuthenticatedRequest) {
     return this.userInfoService.resendChangeEmailCode(req.user!.id);
   }

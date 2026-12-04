@@ -1,8 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import * as jwt from 'jsonwebtoken';
-import { jwtSecret } from '../../core/database/database.provider';
 import { ApiKeyService } from '../../modules/api-key/api-key.service';
 import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.util';
+import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
 
 @Injectable()
 export class OptionalUserAuthGuard implements CanActivate {
@@ -30,31 +29,11 @@ export class OptionalUserAuthGuard implements CanActivate {
       }
     }
 
-    // 2. Try JWT Auth
-    let jwtToken = '';
-    const rawAuth = request.headers['authorization'];
-    if (typeof rawAuth === 'string') {
-      const match = rawAuth.match(/^Bearer\s+(.+)$/i);
-      if (match) {
-        jwtToken = match[1].trim();
-      }
-    }
-
-    if (!jwtToken) {
-      const header = request.headers['cookie'] || '';
-      const headerStr = Array.isArray(header) ? header.join(';') : String(header);
-      const cookies: Record<string, string> = {};
-      for (const part of headerStr.split(';')) {
-        const sep = part.indexOf('=');
-        if (sep >= 0) cookies[part.slice(0, sep).trim()] = part.slice(sep + 1).trim();
-      }
-      jwtToken = cookies['fl_jwt'] || '';
-    }
-
+    // 2. JWT: header Authorization: Bearer <jwt> nếu có, nếu không thì cookie fl_jwt.
+    const jwtToken = extractSessionToken(request.headers);
     if (jwtToken) {
       try {
-        const decoded: any = jwt.verify(jwtToken, jwtSecret);
-        request.user = decoded;
+        request.user = verifySessionToken(jwtToken);
       } catch {
         // Token invalid or expired: gracefully leave request.user undefined
         request.user = undefined;

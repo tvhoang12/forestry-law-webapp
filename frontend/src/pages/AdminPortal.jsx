@@ -3,6 +3,8 @@ import AdminSidebar from "../components/admin/AdminSidebar";
 import { getNews } from "../features/news/api/newsApi";
 import { getUsers } from "../features/user/api/userApi";
 import { getSystemHealth } from "../services/appApi";
+import { useSessionUser } from "../services/session";
+import { apiErrorText } from "../utils/apiErrors";
 
 const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
 
@@ -57,10 +59,6 @@ function makeLinePoints(data, width = 760, height = 250, padX = 28, padY = 22) {
   });
 }
 
-function getUser() {
-  try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
-}
-
 export default function AdminPortal() {
   const [news, setNews] = useState([]);
   const [users, setUsers] = useState([]);
@@ -68,15 +66,21 @@ export default function AdminPortal() {
   const [period, setPeriod] = useState("7days");
   const [systemHealth, setSystemHealth] = useState(null);
   const [healthError, setHealthError] = useState("");
-  const me = getUser();
+  // Lỗi tải tin tức/tài khoản (vd. 403 ADMIN_REQUIRED khi phiên không phải quản trị viên): hiện nguyên văn, không đăng xuất.
+  const [loadErrors, setLoadErrors] = useState([]);
+  const me = useSessionUser();
 
   useEffect(() => {
     Promise.allSettled([getNews(), getUsers()]).then(([a, b]) => {
+      const errors = [];
       if (a.status === "fulfilled") setNews(arr(a.value));
+      else errors.push(`Không tải được tin tức: ${apiErrorText(a.reason, "Không rõ nguyên nhân.")}`);
       if (b.status === "fulfilled") setUsers(arr(b.value));
+      else errors.push(`Không tải được danh sách tài khoản: ${apiErrorText(b.reason, "Không rõ nguyên nhân.")}`);
+      setLoadErrors(errors);
     });
     setVisits(readVisits());
-    getSystemHealth().then(setSystemHealth).catch((error) => setHealthError(error.message || "Không lấy được trạng thái hệ thống."));
+    getSystemHealth().then(setSystemHealth).catch((error) => setHealthError(apiErrorText(error, "Không lấy được trạng thái hệ thống.")));
   }, []);
 
   const chart = useMemo(() => buildChart(period, visits.daily), [period, visits.daily]);
@@ -108,6 +112,7 @@ export default function AdminPortal() {
           </div>
           <div className="admin-profile">{me?.username || "admin"}</div>
         </header>
+        {loadErrors.map((text) => <div key={text} className="alert error">{text}</div>)}
 
         <section className="admin-dashboard-head">
           <div><div><h2>Trạng thái backend</h2><p>{healthError ? `Chưa kiểm tra được: ${healthError}` : systemHealth ? "API health đã phản hồi" : "Đang kiểm tra kết nối API…"}</p></div></div>

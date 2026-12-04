@@ -1,29 +1,55 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getOrderDetails } from "../api/subscriptionApi";
+import { ORDER_STATUS, isFinalOrderStatus, normalizeOrderStatus, orderStatusLabel } from "../orderStatus";
+import { apiErrorText } from "../../../utils/apiErrors";
 import "./PaymentModal.css";
 
 export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
-  const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | completed | failed
+  const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | completed | cancelled | voided
+  // Lỗi lần hỏi trạng thái gần nhất (thông báo thật của máy chủ); polling vẫn tiếp tục.
+  const [checkError, setCheckError] = useState("");
   const [checking, setChecking] = useState(false);
   const [timeLeft, setTimeLeft] = useState(900); // 15 phút đếm ngược
   const [completedOrder, setCompletedOrder] = useState(null);
 
   const orderCode = orderData?.orderCode;
 
+  const isFinal = isFinalOrderStatus(paymentStatus);
+
+  /** Áp trạng thái đơn do máy chủ trả về: thành công, hoặc đơn bị hủy (cancelled/voided) thì dừng chờ. */
+  const applyOrder = (order) => {
+    const status = normalizeOrderStatus(order?.paymentStatus);
+    if (status === ORDER_STATUS.COMPLETED) {
+      setPaymentStatus(ORDER_STATUS.COMPLETED);
+      setCompletedOrder(order);
+      if (onSuccess) onSuccess(order);
+    } else if (status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.VOIDED) {
+      setPaymentStatus(status);
+    }
+  };
+
+  // Đơn mới: bắt đầu lại từ trạng thái chờ thanh toán.
+  useEffect(() => {
+    setPaymentStatus(ORDER_STATUS.PENDING);
+    setCompletedOrder(null);
+    setCheckError("");
+    setTimeLeft(900);
+  }, [orderCode]);
+
   // Countdown timer
   useEffect(() => {
-    if (!isOpen || paymentStatus === "completed") return;
+    if (!isOpen || isFinal) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isOpen, paymentStatus]);
+  }, [isOpen, isFinal]);
 
   // Polling lắng nghe webhook SePay cập nhật trạng thái đơn hàng
   useEffect(() => {
-    if (!isOpen || !orderCode || paymentStatus === "completed") return;
+    if (!isOpen || !orderCode || isFinal) return;
 
     let isSubscribed = true;
 
@@ -31,13 +57,12 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
       try {
         const res = await getOrderDetails(orderCode);
         const order = res?.order || res?.data?.order || res?.data || res;
-        if (order && order.paymentStatus === "completed" && isSubscribed) {
-          setPaymentStatus("completed");
-          setCompletedOrder(order);
-          if (onSuccess) onSuccess(order);
-        }
+        if (!isSubscribed) return;
+        setCheckError("");
+        applyOrder(order);
       } catch (err) {
-        // Lỗi tạm thời không chặn polling
+        // Lỗi tạm thời không chặn polling, nhưng hiện thông báo thật của máy chủ.
+        if (isSubscribed) setCheckError(apiErrorText(err, "Không kiểm tra được trạng thái đơn hàng."));
       }
     };
 
@@ -49,7 +74,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
       isSubscribed = false;
       clearInterval(interval);
     };
-  }, [isOpen, orderCode, paymentStatus, onSuccess]);
+  }, [isOpen, orderCode, isFinal, onSuccess]);
 
   if (!isOpen || !orderData) return null;
 
@@ -84,13 +109,10 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
     try {
       const res = await getOrderDetails(orderCode);
       const order = res?.order || res?.data?.order || res?.data || res;
-      if (order && order.paymentStatus === "completed") {
-        setPaymentStatus("completed");
-        setCompletedOrder(order);
-        if (onSuccess) onSuccess(order);
-      }
+      setCheckError("");
+      applyOrder(order);
     } catch (err) {
-      console.warn("Chưa ghi nhận thanh toán:", err);
+      setCheckError(apiErrorText(err, "Không kiểm tra được trạng thái đơn hàng."));
     } finally {
       setTimeout(() => setChecking(false), 600);
     }
@@ -195,7 +217,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                 </div>
               </div>
 
-              {checkoutReady ? (
+              {isFinal ? null : checkoutReady ? (
                 <button
                   type="button"
                   className="btn-modal-primary font-mono whitespace-nowrap"
@@ -210,13 +232,29 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
               )}
             </div>
 
-            {/* Thanh trạng thái kiểm tra tự động */}
-            <div className="payment-listening-bar">
-              <div className="listening-spinner"></div>
-              <span>
-                Hệ thống đang tự động lắng nghe phản hồi từ SePay. Gói cước sẽ được kích hoạt ngay khi nhận được tiền.
-              </span>
-            </div>
+            {paymentStatus === ORDER_STATUS.CANCELLED || paymentStatus === ORDER_STATUS.VOIDED ? (
+              <div className="alert error" role="alert">
+                <strong>{orderStatusLabel(paymentStatus)}</strong>
+                <div>
+                  {paymentStatus === ORDER_STATUS.VOIDED
+                    ? "SePay đã hủy giao dịch thanh toán của đơn này sau khi gói được kích hoạt. Đơn không còn được tính là đã thanh toán; quản trị viên sẽ xử lý gói cước liên quan."
+                    : "Giao dịch của đơn này đã bị hủy trước khi gói được kích hoạt. Vui lòng tạo đơn mới nếu muốn thanh toán lại."}
+                </div>
+              </div>
+            ) : (
+              /* Thanh trạng thái kiểm tra tự động */
+              <div className="payment-listening-bar">
+                <div className="listening-spinner"></div>
+                <span>
+                  Hệ thống đang tự động lắng nghe phản hồi từ SePay. Gói cước sẽ được kích hoạt ngay khi nhận được tiền.
+                </span>
+              </div>
+            )}
+            {checkError && (
+              <div className="alert error" role="alert">
+                {checkError}
+              </div>
+            )}
 
             {/* Các nút hành động */}
             <div className="payment-modal-footer">

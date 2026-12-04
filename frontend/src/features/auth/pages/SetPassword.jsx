@@ -1,22 +1,21 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { resetPassword } from "../api/authApi";
 
 const HALLMARK_FOREST_PHOTO_5 = "https://upload.wikimedia.org/wikipedia/commons/9/91/Slezsk%C3%A9_Beskydy_-_Ryt%C3%AD%C5%99sk%C3%A1_stezka_%28cesta_N%C3%BDdek_-_Velk%C3%A1_%C4%8Cantoryje%29.JPG";
 
 export default function SetPassword() {
   const [params] = useSearchParams();
+  const location = useLocation();
   const nav = useNavigate();
 
   const queryEmail = params.get("email") || "";
-  const queryToken = params.get("token") || params.get("code") || "";
 
   const [email] = useState(() => {
     return queryEmail || sessionStorage.getItem("auth_flow_email") || "";
   });
-  const [token] = useState(() => {
-    return queryToken || sessionStorage.getItem("auth_reset_token") || "";
-  });
+  // Mã đã xác minh ở trang nhập mã, chuyển sang qua state của router (không qua URL hay Web Storage).
+  const [resetCode] = useState(() => location.state?.resetCode || "");
 
   const [form, setForm] = useState({
     password: "",
@@ -34,7 +33,7 @@ export default function SetPassword() {
       return;
     }
 
-    if (!token) {
+    if (!resetCode) {
       setError("Mã xác thực không hợp lệ. Vui lòng xác thực lại mã OTP.");
       return;
     }
@@ -73,7 +72,7 @@ export default function SetPassword() {
     try {
       await resetPassword({
         email,
-        code: token,
+        code: resetCode,
         password: form.password,
         reCheckPassword: form.reCheckPassword,
       });
@@ -82,7 +81,6 @@ export default function SetPassword() {
         sessionStorage.removeItem("auth_flow_email");
         sessionStorage.removeItem("auth_flow_type");
         sessionStorage.removeItem("auth_dev_code");
-        sessionStorage.removeItem("auth_reset_token");
       } catch {}
 
       nav("/login?reset=1");

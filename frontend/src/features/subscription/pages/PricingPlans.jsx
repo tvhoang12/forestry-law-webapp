@@ -3,6 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getPlans, getMyPlan, upgradePlan, getMyOrders, createSepayCheckout } from "../api/subscriptionApi";
 import PaymentModal from "../components/PaymentModal";
 import "./PricingPlans.css";
+import { useSessionUser } from "../../../services/session";
+import { orderStatusLabel } from "../orderStatus";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const PLAN_TIERS = {
   free: 0,
@@ -11,18 +14,12 @@ const PLAN_TIERS = {
   max: 3,
 };
 
-function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-}
-
 export default function PricingPlans() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [user, setUser] = useState(getUser());
+  // Người dùng của phiên do máy chủ xác nhận; đổi khi phiên được khôi phục hoặc kết thúc.
+  const user = useSessionUser();
+  const userId = user?.id ?? null;
   const [plans, setPlans] = useState([]);
   const [myPlan, setMyPlan] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -47,14 +44,24 @@ export default function PricingPlans() {
         setPlans(Array.isArray(rawPlans) ? rawPlans : []);
       }
 
-      if (myPlanRes.status === "fulfilled" && myPlanRes.value) {
-        setMyPlan(myPlanRes.value);
-      }
-
-      if (ordersRes.status === "fulfilled" && ordersRes.value) {
+      // Chưa đăng nhập (hoặc phiên vừa kết thúc) thì không còn gói/lịch sử của tài khoản để hiển thị.
+      setMyPlan(myPlanRes.status === "fulfilled" ? myPlanRes.value || null : null);
+      if (ordersRes.status === "fulfilled") {
         const rawOrders = ordersRes.value?.orders || ordersRes.value?.data || [];
         setOrders(Array.isArray(rawOrders) ? rawOrders : []);
+      } else {
+        setOrders([]);
       }
+
+      // Hiện mã lỗi và thông báo thật của từng yêu cầu thất bại (vd. 500 DB_UNAVAILABLE, 503 CONFIG_MISSING).
+      const failures = [
+        ["danh sách gói", plansRes],
+        ["gói hiện tại", myPlanRes],
+        ["lịch sử đơn hàng", ordersRes],
+      ]
+        .filter(([, result]) => result.status === "rejected")
+        .map(([name, result]) => `Không tải được ${name}: ${apiErrorText(result.reason, "Không rõ nguyên nhân.")}`);
+      if (failures.length) setError(failures.join(" "));
     } catch (err) {
       setError("Không thể tải thông tin gói cước. Vui lòng thử lại sau.");
     } finally {
@@ -71,7 +78,7 @@ export default function PricingPlans() {
     } else if (searchParams.get("payment") === "cancel") {
       setError("Giao dịch thanh toán đã được hủy bỏ.");
     }
-  }, [searchParams]);
+  }, [searchParams, userId]);
 
   const handlePaymentSuccess = async (completedOrder) => {
     setMsg(
@@ -131,11 +138,7 @@ export default function PricingPlans() {
       setIsModalOpen(true);
       setSubmittingPlan(null);
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-        err?.message ||
-        "Lỗi khi khởi tạo cổng thanh toán SePay. Vui lòng thử lại.",
-      );
+      setError(apiErrorText(err, "Lỗi khi khởi tạo cổng thanh toán SePay. Vui lòng thử lại."));
       setSubmittingPlan(null);
     }
   };
@@ -318,7 +321,7 @@ export default function PricingPlans() {
                     <td style={{ color: "var(--color-accent)", fontWeight: "700" }}>+{Number(ord.tokensGranted).toLocaleString("vi-VN")}</td>
                     <td>
                       <span className="pricing-badge active-plan font-mono">
-                        {ord.paymentStatus === "completed" ? "THÀNH CÔNG" : ord.paymentStatus}
+                        {orderStatusLabel(ord.paymentStatus)}
                       </span>
                     </td>
                     <td>{new Date(ord.createdAt).toLocaleDateString("vi-VN")} {new Date(ord.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</td>

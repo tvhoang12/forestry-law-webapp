@@ -26,24 +26,62 @@ import DocumentDetail from "./features/documents/pages/DocumentDetail";
 // import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
 import UserInfo from "./features/account/pages/UserInfo";
+import { getUserRole, restoreSession, useSession } from "./services/session";
 import "./index.css";
 import "./theme-editorial.css";
 
-function Guard({ children }) {
-  return localStorage.getItem("token") && localStorage.getItem("user") ? children : <Navigate to="/login" replace />;
+/**
+ * Chặn trang cần đăng nhập cho tới khi máy chủ xác nhận phiên (POST /api/auth/session).
+ * Phiên hết hạn hoặc chưa đăng nhập thì chuyển về trang đăng nhập; không kiểm tra được phiên
+ * (mạng, lỗi máy chủ) thì hiện lỗi thật kèm nút thử lại.
+ */
+function SessionGate({ children, loginPath, roles }) {
+  const { status, user, error } = useSession();
+  if (status === "checking") {
+    return (
+      <div className="page">
+        <div className="container">
+          <div className="empty">Đang kiểm tra phiên đăng nhập với máy chủ…</div>
+        </div>
+      </div>
+    );
+  }
+  if (status === "error") {
+    return (
+      <div className="page">
+        <div className="container">
+          <div className="forestry-alert-admin error font-mono">
+            <span className="alert-code">
+              KHÔNG KIỂM TRA ĐƯỢC PHIÊN ĐĂNG NHẬP{error?.status ? ` · HTTP ${error.status}` : ""}
+            </span>
+            <span className="alert-text">{error?.message || "Máy chủ không trả lời yêu cầu kiểm tra phiên."}</span>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => restoreSession({ markChecking: true })}>
+            Thử lại
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (status !== "authenticated" || !user) return <Navigate to={loginPath} replace />;
+  if (roles && !roles.includes(getUserRole(user))) return <Navigate to={loginPath} replace />;
+  return children;
 }
 
-function getUser() {
-  try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; }
+function Guard({ children }) {
+  return <SessionGate loginPath="/login">{children}</SessionGate>;
 }
 
 function AdminGuard({ children, roles = ["admin", "lawyer"] }) {
-  const user = getUser();
-  if (localStorage.getItem("token") && roles.includes(String(user?.role || user?.roleName || user?.userRole || "").toLowerCase())) return children;
-  return <Navigate to="/admin/login" replace />;
+  return <SessionGate loginPath="/admin/login" roles={roles}>{children}</SessionGate>;
 }
 
 export default function App() {
+  // Khôi phục phiên từ cookie HttpOnly khi tải ứng dụng; kết quả nằm trong services/session.js.
+  React.useEffect(() => {
+    restoreSession();
+  }, []);
+
   React.useEffect(() => {
     if (window.location.pathname.startsWith("/admin")) return;
     const today = new Date().toISOString().slice(0, 10);

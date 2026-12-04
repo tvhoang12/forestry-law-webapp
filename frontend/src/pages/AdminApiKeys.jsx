@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import { generateApiKey, getDeveloperApiKeys, revokeApiKey, deleteApiKey, getApiKeyLogs } from "../features/user/api/apiKeysApi";
+import { useSessionUser } from "../services/session";
 
-const getMe = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 const unwrap = (r) => {
   const source = r?.data ?? r;
   if (Array.isArray(source)) return source;
@@ -11,7 +11,7 @@ const unwrap = (r) => {
 };
 
 export default function AdminApiKeys() {
-  const me = getMe();
+  const me = useSessionUser();
   const developerId = String(me?.id || me?._id || me?.userId || "");
   const [keys, setKeys] = useState([]);
   const [logs, setLogs] = useState([]);

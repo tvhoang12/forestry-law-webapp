@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
+      // Trình duyệt chỉ nói chuyện với origin của Vite (localhost:5173); /api được proxy sang backend
+      // nên cookie phiên HttpOnly fl_jwt (SameSite=Strict, không đặt Domain) vẫn là cookie cùng origin.
       proxy: {
         '/api': {
           target: backendTarget,

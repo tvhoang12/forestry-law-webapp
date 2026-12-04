@@ -1,23 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AdminSidebar from "../components/admin/AdminSidebar";
-import { signout } from "../features/auth/api/authApi";
+import { logout as endSession, useSessionUser } from "../services/session";
 import { getAdminNewsProposals, reviewNewsProposal } from "../features/news/api/newsApi";
 import { getAdminDocumentProposals, reviewDocumentProposal } from "../features/documents/api/documentsApi";
+import { apiErrorText } from "../utils/apiErrors";
 
 const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
 
-function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-}
-
 export default function AdminReviews() {
   const navigate = useNavigate();
-  const me = getUser();
+  const me = useSessionUser();
 
   const [activeTab, setActiveTab] = useState("news"); // 'news' | 'documents'
   const [filterStatus, setFilterStatus] = useState("pending"); // 'pending' | 'approved' | 'rejected' | 'all'
@@ -36,20 +29,28 @@ export default function AdminReviews() {
   const loadProposals = async () => {
     setLoading(true);
     setMsg("");
+    setError("");
     try {
       const [newsRes, docRes] = await Promise.allSettled([
         getAdminNewsProposals({ status: filterStatus }),
         getAdminDocumentProposals({ status: filterStatus }),
       ]);
 
+      // Lỗi từng nguồn (vd. 403 ADMIN_REQUIRED) hiện nguyên văn; phiên không bị đăng xuất.
+      const errors = [];
       if (newsRes.status === "fulfilled") {
         setNewsProposals(arr(newsRes.value));
+      } else {
+        setNewsProposals([]);
+        errors.push(`Không tải được đề xuất tin tức: ${apiErrorText(newsRes.reason, "Không rõ nguyên nhân.")}`);
       }
       if (docRes.status === "fulfilled") {
         setDocProposals(arr(docRes.value));
+      } else {
+        setDocProposals([]);
+        errors.push(`Không tải được đề xuất văn bản: ${apiErrorText(docRes.reason, "Không rõ nguyên nhân.")}`);
       }
-    } catch (err) {
-      setError("Không thể tải danh sách đề xuất.");
+      if (errors.length) setError(errors.join(" "));
     } finally {
       setLoading(false);
     }
@@ -61,10 +62,11 @@ export default function AdminReviews() {
 
   const logout = async () => {
     try {
-      await signout();
-    } catch {}
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+      await endSession();
+    } catch (error) {
+      window.alert(`Đăng xuất không thành công: ${error.message}`);
+      return;
+    }
     navigate("/admin/login", { replace: true });
   };
 
@@ -103,7 +105,7 @@ export default function AdminReviews() {
       setActionType(null);
       await loadProposals();
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || "Lỗi khi xử lý xét duyệt.");
+      setError(apiErrorText(err, "Lỗi khi xử lý xét duyệt."));
     } finally {
       setSubmitting(false);
     }

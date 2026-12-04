@@ -1,4 +1,4 @@
-import api from "../../../services/api";
+import api, { UPLOAD_TIMEOUT_MS } from "../../../services/api";
 
 /**
  * Lấy thông tin tài khoản người dùng hiện tại
@@ -33,7 +33,7 @@ export const changeUserPassword = (payload) => api.post("/user-info/change-passw
 /**
  * Tải lên ảnh đại diện (file tối đa 10MB)
  */
-export const uploadAvatar = (formData) => api.post("/user-info/avatar", formData);
+export const uploadAvatar = (formData) => api.post("/user-info/avatar", formData, { timeout: UPLOAD_TIMEOUT_MS });
 
 /**
  * Gỡ ảnh đại diện và tự động tạo avatar tạm thời theo 2 ký tự đầu Họ và Tên

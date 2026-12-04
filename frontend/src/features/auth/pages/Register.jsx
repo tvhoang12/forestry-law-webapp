@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signup, requestRegisterCode } from "../api/authApi";
+import { requestRegisterCode } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
+import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
 
 const HALLMARK_FOREST_PHOTO_2 = "https://upload.wikimedia.org/wikipedia/commons/4/4e/Beech_Forest_%28AU%29%2C_Great_Otway_National_Park%2C_Beauchamp_Falls_--_2019_--_1271.jpg";
 
@@ -21,7 +22,9 @@ export default function Register() {
   const [termsAgreed, setTermsAgreed] = useState(true);
   const [termsModal, setTermsModal] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON kèm retryAfterSeconds: khóa nút gửi mã tới hết thời gian chờ.
+  const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
 
   const update = (key) => (e) =>
@@ -47,8 +50,9 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (cooldown > 0) return;
     setLoading(true);
-    setError("");
+    setError(null);
     try {
       if (!termsAgreed) {
         throw new Error("Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật để tiếp tục.");
@@ -106,7 +110,8 @@ export default function Register() {
 
       nav(`/verify-code?email=${encodeURIComponent(form.email.trim())}&flow=register`);
     } catch (e) {
-      setError(e.message);
+      setError(e);
+      startCooldown(cooldownSecondsOf(e));
     } finally {
       setLoading(false);
     }
@@ -142,8 +147,11 @@ export default function Register() {
 
           {error && (
             <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">MÃ LỖI: 400 BAD REQUEST · HỒ SƠ KHÔNG HỢP LỆ</span>
-              <span className="alert-text">{error}</span>
+              <span className="alert-code">{apiErrorLabel(error, "HỒ SƠ KHÔNG HỢP LỆ")}</span>
+              <span className="alert-text">{error.message}</span>
+              {cooldown > 0 && (
+                <span className="alert-text">Có thể yêu cầu mã mới sau {formatWait(cooldown)}.</span>
+              )}
             </div>
           )}
 
@@ -316,9 +324,13 @@ export default function Register() {
             <button
               type="submit"
               className="forestry-login-btn font-mono"
-              disabled={loading}
+              disabled={loading || cooldown > 0}
             >
-              {loading ? "ĐANG XỬ LÝ HỒ SƠ..." : "ĐĂNG KÝ HỒ SƠ THÀNH VIÊN"}
+              {loading
+                ? "ĐANG XỬ LÝ HỒ SƠ..."
+                : cooldown > 0
+                  ? `CHỜ ${formatWait(cooldown).toUpperCase()} ĐỂ GỬI MÃ MỚI`
+                  : "ĐĂNG KÝ HỒ SƠ THÀNH VIÊN"}
             </button>
           </form>
 

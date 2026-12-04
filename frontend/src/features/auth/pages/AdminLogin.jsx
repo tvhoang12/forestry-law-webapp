@@ -1,37 +1,51 @@
 import React, { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { signin, signout } from "../api/authApi";
+import { signin } from "../api/authApi";
+import { confirmLoginSession, getUserRole, logout, useSession } from "../../../services/session";
+import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
+
+const ADMIN_AREA_ROLES = ["admin", "lawyer"];
 
 export default function AdminLogin() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: "", password: "" });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  let currentUser = null;
-  try { currentUser = JSON.parse(localStorage.getItem("user") || "null"); } catch { currentUser = null; }
+  // Máy chủ trả 429 LOGIN_RATE_LIMITED kèm retryAfterSeconds: khóa nút đăng nhập tới hết thời gian chờ.
+  const [cooldown, startCooldown] = useCooldown();
+  const { status, user: currentUser } = useSession();
 
-  const currentRole = String(currentUser?.role || currentUser?.roleName || currentUser?.userRole || "").toLowerCase();
-  if (localStorage.getItem("token") && ["admin", "lawyer"].includes(currentRole)) {
+  const currentRole = getUserRole(currentUser);
+  if (status === "authenticated" && ADMIN_AREA_ROLES.includes(currentRole)) {
     return <Navigate to={currentRole === "admin" ? "/admin" : "/admin/news"} replace />;
   }
 
   const submit = async (e) => {
     e.preventDefault();
-    setError("");
+    if (cooldown > 0) return;
+    setError(null);
     setLoading(true);
     try {
-      const response = await signin({ username: form.username.trim(), password: form.password });
-      const result = response?.data || response;
-      const token = result?.token || result?.access_token || result?.accessToken || result?.data?.token || result?.data?.access_token;
-      const user = result?.user || result?.profile || result?.data?.user || result?.data?.profile || result?.data || {};
-      const role = String(user.role || user.roleName || user.userRole || "").toLowerCase();
-      if (!token) throw new Error("API đăng nhập không trả về token hợp lệ.");
-      if (!["admin", "lawyer"].includes(role)) throw new Error("Tài khoản này không có quyền truy cập khu vực quản trị.");
-      localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(user));
+      // Máy chủ đặt cookie HttpOnly fl_jwt; token trong body (nếu có) bị bỏ qua, không lưu ở trình duyệt.
+      await signin({ username: form.username.trim(), password: form.password });
+      const user = await confirmLoginSession();
+      const role = getUserRole(user);
+      if (!ADMIN_AREA_ROLES.includes(role)) {
+        // Tài khoản thường vừa nhận cookie phiên: đăng xuất ngay để không giữ phiên trên cổng quản trị.
+        let message = "Tài khoản này không có quyền truy cập khu vực quản trị.";
+        try {
+          await logout();
+        } catch (logoutError) {
+          message += ` Đăng xuất phiên vừa tạo không thành công: ${logoutError.message}`;
+        }
+        const roleError = new Error(message);
+        roleError.status = 403;
+        throw roleError;
+      }
       navigate(role === "admin" ? "/admin" : "/admin/news", { replace: true });
     } catch (apiError) {
-      setError(apiError?.message || "Không thể đăng nhập.");
+      setError(apiError instanceof Error ? apiError : new Error(String(apiError)));
+      startCooldown(cooldownSecondsOf(apiError));
     } finally {
       setLoading(false);
     }
@@ -53,8 +67,11 @@ export default function AdminLogin() {
 
           {error && (
             <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">MÃ LỖI: 403 FORBIDDEN · TRUY CẬP GIỚI HẠN</span>
-              <span className="alert-text">{error}</span>
+              <span className="alert-code">{apiErrorLabel(error, "TRUY CẬP GIỚI HẠN")}</span>
+              <span className="alert-text">{error.message}</span>
+              {cooldown > 0 && (
+                <span className="alert-text">Có thể đăng nhập lại sau {formatWait(cooldown)}.</span>
+              )}
             </div>
           )}
 
@@ -92,9 +109,13 @@ export default function AdminLogin() {
             <button
               type="submit"
               className="forestry-login-btn font-mono"
-              disabled={loading}
+              disabled={loading || cooldown > 0}
             >
-              {loading ? "ĐANG XÁC THỰC QUYỀN HẠN..." : "XÁC THỰC ĐĂNG NHẬP NỘI BỘ"}
+              {loading
+                ? "ĐANG XÁC THỰC QUYỀN HẠN..."
+                : cooldown > 0
+                  ? `TẠM KHÓA · THỬ LẠI SAU ${formatWait(cooldown).toUpperCase()}`
+                  : "XÁC THỰC ĐĂNG NHẬP NỘI BỘ"}
             </button>
           </form>
         </div>

@@ -1,29 +1,22 @@
 import React from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { signout } from "../features/auth/api/authApi";
-
-function getCurrentUser() {
-  try {
-    return JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    return null;
-  }
-}
+import { logout as endSession, useSessionUser } from "../services/session";
 
 export default function AdminSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const me = getCurrentUser();
+  const me = useSessionUser();
   const role = String(me?.role || me?.roleName || me?.userRole || "").toLowerCase();
   const isAdmin = role === "admin";
 
   const linkClass = ({ isActive }) => `admin-side-link${isActive ? " active" : ""}`;
   const logout = async () => {
     try {
-      await signout();
-    } catch { }
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+      await endSession();
+    } catch (error) {
+      window.alert(`Đăng xuất không thành công: ${error.message}`);
+      return;
+    }
     navigate("/admin/login", { replace: true });
   };
 

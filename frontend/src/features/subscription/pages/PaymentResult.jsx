@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { getOrderDetails } from "../api/subscriptionApi";
+import { ORDER_STATUS, isFinalOrderStatus, normalizeOrderStatus, orderStatusLabel } from "../orderStatus";
+import { apiErrorText } from "../../../utils/apiErrors";
 import "./PaymentResult.css";
 
 export default function PaymentResult() {
@@ -23,8 +25,10 @@ export default function PaymentResult() {
       const res = await getOrderDetails(code);
       const data = res?.data || res;
       setOrder(data);
+      setErrorMsg("");
     } catch (err) {
-      setErrorMsg("Không tìm thấy thông tin đơn hàng hoặc đơn hàng chưa được tạo.");
+      // Hiện thông báo thật của máy chủ (404 không có đơn, 503 CONFIG_MISSING, 500 DB_UNAVAILABLE...).
+      setErrorMsg(apiErrorText(err, "Không lấy được thông tin đơn hàng."));
     } finally {
       setLoading(false);
     }
@@ -34,17 +38,17 @@ export default function PaymentResult() {
     if (orderCode) {
       fetchOrder(orderCode);
 
-      // Polling nhẹ nếu đơn hàng đang ở trạng thái pending (chờ webhook hoàn tất)
+      // Polling nhẹ khi đơn còn pending (chờ IPN của SePay); dừng khi đơn đã kết thúc
+      // (completed, cancelled hoặc voided).
       const interval = setInterval(async () => {
         try {
           const res = await getOrderDetails(orderCode);
           const data = res?.data || res;
-          if (data?.paymentStatus === "completed") {
-            setOrder(data);
-            clearInterval(interval);
-          }
-        } catch {
-          // ignore
+          setOrder(data);
+          setErrorMsg("");
+          if (isFinalOrderStatus(data?.paymentStatus)) clearInterval(interval);
+        } catch (err) {
+          setErrorMsg(apiErrorText(err, "Không lấy được thông tin đơn hàng."));
         }
       }, 3000);
 
@@ -58,13 +62,12 @@ export default function PaymentResult() {
     }
   }, [orderCode]);
 
-  const isCompleted =
-    order?.paymentStatus === "completed" ||
-    initialStatus === "success";
-
-  const isCancelled =
-    initialStatus === "cancel" ||
-    order?.paymentStatus === "cancelled";
+  // Trạng thái hiển thị theo đơn do máy chủ trả về. Tham số trên URL (cổng SePay chuyển về) không đủ để
+  // báo thành công: chưa lấy được đơn thì hiện "đang xác nhận" kèm lỗi thật.
+  const status = normalizeOrderStatus(order?.paymentStatus);
+  const isCompleted = status === ORDER_STATUS.COMPLETED;
+  const isVoided = status === ORDER_STATUS.VOIDED;
+  const isCancelled = status === ORDER_STATUS.CANCELLED || (!order && initialStatus === "cancel");
 
   return (
     <div className="payment-result-page">
@@ -82,6 +85,20 @@ export default function PaymentResult() {
                   <span>
                     GÓI CƯỚC ĐÃ ĐƯỢC KÍCH HOẠT VÀ TOKEN ĐÃ CỘNG VÀO TÀI KHOẢN
                   </span>
+                </div>
+              </>
+            ) : isVoided ? (
+              <>
+                <h1>Giao dịch bị hủy sau khi thanh toán</h1>
+                <div className="bill-status-badge cancel font-mono">
+                  GIAO DỊCH BỊ HỦY SAU THANH TOÁN
+                </div>
+                <p>
+                  SePay đã hủy giao dịch thanh toán của đơn này sau khi gói được kích hoạt. Đơn không còn được
+                  tính là đã thanh toán; quản trị viên sẽ xử lý gói cước liên quan.
+                </p>
+                <div className="bill-success-banner error font-mono">
+                  <span>VUI LÒNG LIÊN HỆ BAN QUẢN TRỊ ĐỂ ĐƯỢC HỖ TRỢ VỀ GÓI CƯỚC CỦA ĐƠN NÀY</span>
                 </div>
               </>
             ) : isCancelled ? (
@@ -108,6 +125,12 @@ export default function PaymentResult() {
               </>
             )}
           </div>
+
+          {errorMsg && (
+            <div className="bill-success-banner error font-mono" role="alert">
+              <span>{errorMsg}</span>
+            </div>
+          )}
 
           {/* Bill Details */}
           <div className="bill-details">
@@ -150,7 +173,13 @@ export default function PaymentResult() {
               <span className="bill-label">Trạng thái đơn hàng</span>
               <span className="bill-value">
                 <span className={`bill-badge ${isCompleted ? "success" : "pending"} font-mono`}>
-                  {isCompleted ? "THÀNH CÔNG · ĐÃ KÍCH HOẠT" : isCancelled ? "ĐÃ HỦY" : "ĐANG XỬ LÝ"}
+                  {isCompleted
+                    ? "THÀNH CÔNG · ĐÃ KÍCH HOẠT"
+                    : order
+                      ? orderStatusLabel(order.paymentStatus)
+                      : isCancelled
+                        ? "ĐÃ HỦY"
+                        : "CHƯA XÁC ĐỊNH"}
                 </span>
               </span>
             </div>

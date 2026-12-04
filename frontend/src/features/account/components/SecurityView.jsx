@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { changeUserPassword } from "../api/userInfoApi";
-import { signout } from "../../auth/api/authApi";
+import { logout as endSession } from "../../../services/session";
 
 export default function SecurityView({ user }) {
   const [passwordForm, setPasswordForm] = useState({
@@ -50,11 +50,13 @@ export default function SecurityView({ user }) {
   };
 
   const logout = async () => {
+    setError("");
     try {
-      await signout();
-    } catch {}
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+      await endSession();
+    } catch (err) {
+      setError(`Đăng xuất không thành công: ${err.message}`);
+      return;
+    }
     window.location.href = "/";
   };
 
@@ -72,7 +74,7 @@ export default function SecurityView({ user }) {
         <div className="security-status-content">
           <h4>Phiên làm việc an toàn</h4>
           <p>
-            Tài khoản hiện đang được bảo vệ bằng JSON Web Token (JWT) và mã hóa mật khẩu PBKDF2
+            Phiên đăng nhập dùng JSON Web Token (JWT) trong cookie HttpOnly và mật khẩu được băm PBKDF2
             chuẩn công nghiệp.
           </p>
         </div>

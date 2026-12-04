@@ -6,11 +6,11 @@ import {
   upgradePlan,
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
+import { getSessionUser, updateSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 export default function Account() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user") || "null"),
-  );
+  const [user, setUser] = useState(getSessionUser);
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [form, setForm] = useState({});
@@ -30,15 +30,15 @@ export default function Account() {
           phoneNumber: x.phoneNumber || "",
         });
         setUser(x);
-        localStorage.setItem("user", JSON.stringify(x));
+        updateSessionUser(x);
       })
-      .catch(() => {});
+      .catch((e) => setError(e.message));
     getMyPlan()
       .then(setPlan)
       .catch((e) => setError(e.message));
     getPlans()
       .then((r) => setPlans(r?.plans || r?.data || []))
-      .catch(() => {});
+      .catch((e) => setError(`Không tải được danh sách gói: ${apiErrorText(e, "Không rõ nguyên nhân.")}`));
   }, []);
   if (!user)
     return (
@@ -54,7 +54,7 @@ export default function Account() {
       const r = await updateUser(user.id, form);
       const x = r?.user || r?.data || r;
       setUser({ ...user, ...x });
-      localStorage.setItem("user", JSON.stringify({ ...user, ...x }));
+      updateSessionUser(x);
       setMsg("Đã cập nhật tài khoản.");
     } catch (e) {
       setError(e.message);

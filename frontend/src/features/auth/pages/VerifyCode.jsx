@@ -2,13 +2,14 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
 import { resendChangeEmailCode } from "../../account/api/userInfoApi";
+import { updateSessionUser } from "../../../services/session";
+import { apiErrorLabel, cooldownSecondsOf, formatWait } from "../../../utils/apiErrors";
 
 const FLOW_STORAGE_KEYS = [
   "auth_flow_email",
   "auth_flow_new_email",
   "auth_flow_type",
   "auth_dev_code",
-  "auth_reset_token",
 ];
 
 function clearFlowStorage() {
@@ -42,7 +43,7 @@ export default function VerifyCode() {
   });
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState("");
   const [countdown, setCountdown] = useState(60);
   const [showCode, setShowCode] = useState(true);
@@ -86,7 +87,7 @@ export default function VerifyCode() {
     if (countdown > 0 || resending || locked) return;
     if (flow !== "change-email" && !email) return;
     setResending(true);
-    setError("");
+    setError(null);
     setSuccessMsg("");
 
     try {
@@ -103,10 +104,10 @@ export default function VerifyCode() {
       }
       setCountdown(60);
     } catch (err) {
-      if (err.code === "OTP_RESEND_TOO_SOON" && err.data?.retryAfterSeconds) {
-        setCountdown(err.data.retryAfterSeconds);
-      }
-      setError(err.message || "Gửi lại mã thất bại. Vui lòng thử lại sau.");
+      // 429 OTP_RESEND_TOO_SOON hoặc OTP_DAILY_LIMIT: khóa nút gửi lại theo retryAfterSeconds của máy chủ.
+      const wait = cooldownSecondsOf(err);
+      if (wait) setCountdown(wait);
+      setError(err instanceof Error ? err : new Error("Gửi lại mã thất bại. Vui lòng thử lại sau."));
     } finally {
       setResending(false);
     }
@@ -117,12 +118,12 @@ export default function VerifyCode() {
     if (locked) return;
     const cleanCode = code.trim();
     if (!cleanCode) {
-      setError("Vui lòng nhập mã xác thực OTP.");
+      setError(new Error("Vui lòng nhập mã xác thực OTP."));
       return;
     }
 
     setLoading(true);
-    setError("");
+    setError(null);
     setSuccessMsg("");
 
     try {
@@ -142,10 +143,8 @@ export default function VerifyCode() {
           email,
           newEmail,
         });
+        updateSessionUser({ ...(res?.data || {}), email: newEmail });
         try {
-          const stored = JSON.parse(localStorage.getItem("user") || "{}");
-          const nextUser = { ...stored, ...(res?.data || {}), email: newEmail };
-          localStorage.setItem("user", JSON.stringify(nextUser));
           sessionStorage.removeItem("auth_flow_email");
           sessionStorage.removeItem("auth_flow_new_email");
           sessionStorage.removeItem("auth_flow_type");
@@ -155,14 +154,13 @@ export default function VerifyCode() {
       } else {
         // Verify code for forgot password flow
         const res = await verifyForgotCode({ email, code: cleanCode });
-        const token = res?.token || cleanCode;
-        try {
-          sessionStorage.setItem("auth_reset_token", token);
-        } catch {}
-        nav(`/set-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`);
+        const resetCode = res?.token || cleanCode;
+        // Mã đặt lại mật khẩu chỉ đi qua state của router (bộ nhớ lịch sử của tab), không lên URL
+        // (tránh lọt vào nhật ký truy cập nginx) và không ghi vào localStorage/sessionStorage.
+        nav(`/set-password?email=${encodeURIComponent(email)}`, { state: { resetCode } });
       }
     } catch (err) {
-      setError(err.message || "Mã xác thực không hợp lệ hoặc đã hết hạn.");
+      setError(err instanceof Error ? err : new Error("Mã xác thực không hợp lệ hoặc đã hết hạn."));
       if (err.code === "OTP_ATTEMPTS_EXCEEDED") {
         lockAndRestart();
         return;
@@ -220,9 +218,11 @@ export default function VerifyCode() {
           {error && (
             <div className="forestry-alert-admin error font-mono">
               <span className="alert-code">
-                {locked ? "ĐÃ KHÓA: NHẬP SAI QUÁ 10 LẦN, ĐANG CHUYỂN TRANG" : "MÃ XÁC THỰC SAI HOẶC QUÁ HẠN"}
+                {locked
+                  ? "ĐÃ KHÓA: NHẬP SAI QUÁ 10 LẦN, ĐANG CHUYỂN TRANG"
+                  : apiErrorLabel(error, "MÃ XÁC THỰC SAI HOẶC QUÁ HẠN")}
               </span>
-              <span className="alert-text">{error}</span>
+              <span className="alert-text">{error.message}</span>
             </div>
           )}
           {successMsg && (
@@ -294,7 +294,7 @@ export default function VerifyCode() {
                 {resending
                   ? "ĐANG GỬI..."
                   : countdown > 0
-                  ? `GỬI LẠI SAU ${countdown}S`
+                  ? `GỬI LẠI SAU ${formatWait(countdown).toUpperCase()}`
                   : "GỬI LẠI MÃ MỚI"}
               </button>
             </div>

@@ -1,184 +1,367 @@
+#!/usr/bin/env python3
+"""
+Nạp kho rag_corpus_v2 vào Milvus, chia cửa sổ theo token để không đoạn nào bị cắt khi nhúng (B16).
+
+Mô hình embedding (EMBEDDING_MODEL_NAME, mặc định paraphrase-multilingual-MiniLM-L12-v2) chỉ đọc
+max_seq_length token (128) và bỏ qua phần sau mà không báo. Script dùng chính tokenizer của mô hình:
+- đoạn vừa giới hạn: một cửa sổ = tiêu đề ngữ cảnh + toàn bộ nội dung;
+- đoạn dài: chia nội dung thành nhiều cửa sổ, cửa sổ nào cũng lặp lại tiêu đề (văn bản | Điều | Khoản),
+  hai cửa sổ liền nhau gối lên nhau --overlap token; mỗi cửa sổ kiểm lại bằng tokenizer cho chắc vừa giới hạn.
+Mỗi cửa sổ là một dòng Milvus mang chunk_id của đoạn cha và đủ các trường của đoạn (dịch vụ truy hồi
+đọc các dòng window_index = 0 để dựng kho trong bộ nhớ cho BM25 và ghép ngữ cảnh).
+
+Collection lấy tên từ MILVUS_COLLECTION (khuyến nghị tên mới, ví dụ luat_lam_nghiep_v2). Collection đã tồn tại
+thì dừng với lỗi, trừ khi có --recreate. Chỉ mục HNSW, độ đo COSINE (M=8, efConstruction=64).
+Mô tả collection chứa manifest JSON (schema, corpus_sha256, số đoạn, số cửa sổ, mô hình, max_seq_length)
+để dịch vụ kiểm tra collection khớp kho và mô hình đang chạy.
+
+Chạy:  python -X utf8 scripts/json_to_milvus.py [--corpus PATH] [--recreate] [--overlap 32]
+       python -X utf8 scripts/json_to_milvus.py --count-only [--legacy-json data/processed/all_documents_5w1h.json]
+Biến môi trường bắt buộc: MILVUS_URL, MILVUS_COLLECTION, EMBEDDING_MODEL_NAME (HF_HOME cho bộ đệm mô hình).
+"""
+
+import argparse
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
-from dotenv import load_dotenv
-from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Collection, utility
-from sentence_transformers import SentenceTransformer
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-# Load environment variables
-for env_path in [
-    Path(__file__).resolve().parents[2] / ".env",
-    Path(__file__).resolve().parents[2] / "backend" / ".env",
-]:
-    if env_path.exists():
-        load_dotenv(env_path)
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
-def build_vector_db(json_path: str):
-    milvus_url = os.environ.get("MILVUS_URL", "http://localhost:19530")
-    milvus_address = milvus_url.replace("http://", "").replace("https://", "")
-    milvus_host, milvus_port = milvus_address.rsplit(":", 1)
+from src.services.legal_text import (  # noqa: E402
+    CORPUS_SCHEMA,
+    MILVUS_VARCHAR_LIMITS,
+    embedding_header,
+    text_bytes,
+)
 
-    print(f"⏳ Bước 1: Kết nối tới Milvus ({milvus_url})...")
-    connections.connect("default", host=milvus_host, port=milvus_port)
+DEFAULT_CORPUS = BASE_DIR / "data" / "processed" / "rag_corpus_v2.json"
+DEFAULT_OVERLAP = 32
+MAX_HEADER_TOKENS = 48
+INSERT_BATCH = 256
+ENCODE_BATCH = 32
+HNSW_PARAMS = {"M": 8, "efConstruction": 64}
 
-    embedding_model_name = os.environ.get("EMBEDDING_MODEL_NAME", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
-    DIMENSION = 384
-    print(f"⏳ Bước 2: Chuẩn bị Mô hình AI Embedding ({embedding_model_name}) - Kích thước: {DIMENSION}...")
+# Trường cấp đoạn lưu ở mọi cửa sổ (VARCHAR trừ position). Thứ tự này là thứ tự cột khi insert.
+CHUNK_VARCHAR_FIELDS = (
+    "chunk_id", "document_id", "document_type", "document_number", "document_label", "document_title",
+    "issuing_authority", "effective_date", "legal_status", "chapter",
+    "article_no", "article_key", "article_title", "article_source_doc",
+    "clause_id", "clause_key", "citation", "text",
+)
 
-    # Kiểm tra xem AI Service endpoint có sẵn sàng không để tăng tốc
-    import requests
-    ai_service_url = os.environ.get("AI_SERVICE_URL", "http://localhost:8001")
-    use_api = False
-    model = None
-    try:
-        test_resp = requests.post(
-            f"{ai_service_url}/api/v1/embeddings",
-            json={"texts": ["embedding health check"]},
-            timeout=10,
+
+class IngestError(RuntimeError):
+    pass
+
+
+# ------------------------------------------------------------
+# Chia cửa sổ theo token (thuần Python, kiểm thử bằng tokenizer giả)
+# ------------------------------------------------------------
+
+class TokenizerAdapter:
+    """Giao diện tokenizer tối thiểu: vị trí ký tự của từng token và số token kể cả token đặc biệt."""
+
+    def spans(self, text: str) -> List[Tuple[int, int]]:
+        raise NotImplementedError
+
+    def count(self, text: str) -> int:
+        raise NotImplementedError
+
+
+class HFTokenizerAdapter(TokenizerAdapter):
+    """Bọc tokenizer Hugging Face (fast) của mô hình sentence-transformers."""
+
+    def __init__(self, tokenizer):
+        if not getattr(tokenizer, "is_fast", False):
+            raise IngestError("Cần tokenizer 'fast' của Hugging Face để lấy offset_mapping.")
+        self._tok = tokenizer
+
+    def spans(self, text: str) -> List[Tuple[int, int]]:
+        encoded = self._tok(text, add_special_tokens=False, return_offsets_mapping=True)
+        return [(int(a), int(b)) for a, b in encoded["offset_mapping"] if b > a]
+
+    def count(self, text: str) -> int:
+        return len(self._tok(text, add_special_tokens=True)["input_ids"])
+
+
+def split_windows(
+    header: str,
+    body: str,
+    tokenizer: TokenizerAdapter,
+    max_tokens: int,
+    overlap: int = DEFAULT_OVERLAP,
+    max_header_tokens: int = MAX_HEADER_TOKENS,
+) -> List[str]:
+    """
+    Chia `body` thành các cửa sổ `header\\nphần nội dung` sao cho mỗi cửa sổ <= max_tokens token
+    (đếm bằng tokenizer, gồm token đặc biệt). Hai cửa sổ liền nhau gối lên nhau `overlap` token.
+    Tiêu đề quá max_header_tokens token thì rút ngắn (đủ trường đầy đủ vẫn nằm trong dòng Milvus).
+    """
+    body = body.strip()
+    if not body:
+        raise IngestError("Nội dung đoạn rỗng, không nhúng được.")
+    whole = f"{header}\n{body}"
+    if tokenizer.count(whole) <= max_tokens:
+        return [whole]
+
+    header_spans = tokenizer.spans(header)
+    if len(header_spans) > max_header_tokens:
+        header = header[: header_spans[max_header_tokens - 1][1]].rstrip() + "…"
+    special = tokenizer.count("")
+    header_tokens = tokenizer.count(f"{header}\n") - special
+    budget = max_tokens - special - header_tokens
+    if budget <= overlap:
+        raise IngestError(
+            f"Tiêu đề chiếm {header_tokens} token, chỉ còn {budget} token cho nội dung (overlap={overlap}); "
+            "giảm --overlap hoặc rút ngắn tiêu đề."
         )
-        if test_resp.ok and test_resp.json().get("embeddings"):
-            use_api = True
-            print(f"   => Sử dụng AI Service trực tiếp tại {ai_service_url} để tạo embedding siêu tốc!")
-    except Exception:
-        pass
 
-    if not use_api:
-        cache_dir = os.environ.get("HF_HOME", "/root/.cache/huggingface")
-        print(f"   => Khởi tạo SentenceTransformer từ cache '{cache_dir}'...")
-        model = SentenceTransformer(embedding_model_name, cache_folder=cache_dir)
-        DIMENSION = model.get_sentence_embedding_dimension() or 384
+    spans = tokenizer.spans(body)
+    windows: List[str] = []
+    start = 0
+    while start < len(spans):
+        end = min(start + budget, len(spans))
+        while True:
+            text = f"{header}\n{body[spans[start][0]:spans[end - 1][1]]}"
+            if tokenizer.count(text) <= max_tokens:
+                break
+            end -= 1  # tách từ ở chỗ nối có thể sinh thêm token; lùi đến khi vừa
+            if end <= start:
+                raise IngestError("Không tạo được cửa sổ vừa giới hạn token.")
+        windows.append(text)
+        if end >= len(spans):
+            break
+        start = max(end - overlap, start + 1)
+    return windows
 
-    print("⏳ Bước 3: Định nghĩa cấu trúc Database (Schema)...")
-    collection_name = os.environ.get("MILVUS_COLLECTION", "luat_lam_nghiep_2026")
 
-    fields = [
-        FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True),
-        FieldSchema(name="document_id", dtype=DataType.VARCHAR, max_length=100),
-        FieldSchema(name="document_title", dtype=DataType.VARCHAR, max_length=500),
-        FieldSchema(name="chapter", dtype=DataType.VARCHAR, max_length=250),
-        FieldSchema(name="article", dtype=DataType.VARCHAR, max_length=500),
-        FieldSchema(name="clause_id", dtype=DataType.VARCHAR, max_length=100),
-        FieldSchema(name="search_text", dtype=DataType.VARCHAR, max_length=10000),
-        FieldSchema(name="parent_context", dtype=DataType.VARCHAR, max_length=40000),
-        FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=DIMENSION)
+def chunk_windows(
+    chunk: Dict[str, Any],
+    tokenizer: TokenizerAdapter,
+    max_tokens: int,
+    overlap: int,
+) -> List[str]:
+    header = embedding_header(chunk["document_label"], chunk["article_title"], chunk["clause_id"])
+    expected = f"{header}\n{chunk['text']}"
+    if chunk.get("embedding_text") != expected:
+        raise IngestError(f"{chunk['chunk_id']}: embedding_text không khớp tiêu đề + text; hãy dựng lại kho.")
+    return split_windows(header, chunk["text"], tokenizer, max_tokens, overlap)
+
+
+def plan_windows(
+    chunks: Sequence[Dict[str, Any]],
+    tokenizer: TokenizerAdapter,
+    max_tokens: int,
+    overlap: int,
+) -> Tuple[List[Tuple[Dict[str, Any], int, int, str]], Dict[str, Any]]:
+    """Trả về [(đoạn, window_index, window_count, window_text)] và thống kê token."""
+    plan: List[Tuple[Dict[str, Any], int, int, str]] = []
+    over_limit = 0
+    window_counts: Dict[int, int] = {}
+    token_lengths: List[int] = []
+    for chunk in chunks:
+        length = tokenizer.count(chunk["embedding_text"])
+        token_lengths.append(length)
+        if length > max_tokens:
+            over_limit += 1
+        windows = chunk_windows(chunk, tokenizer, max_tokens, overlap)
+        window_counts[len(windows)] = window_counts.get(len(windows), 0) + 1
+        for idx, text in enumerate(windows):
+            if text_bytes(text) > MILVUS_VARCHAR_LIMITS["window_text"]:
+                raise IngestError(f"{chunk['chunk_id']}: cửa sổ {idx} vượt giới hạn byte của window_text.")
+            plan.append((chunk, idx, len(windows), text))
+    token_lengths.sort()
+    stats = {
+        "chunks": len(chunks),
+        "windows": len(plan),
+        "max_seq_length": max_tokens,
+        "overlap": overlap,
+        "chunks_over_limit": over_limit,
+        "windows_per_chunk": dict(sorted(window_counts.items())),
+        "embedding_text_tokens": {
+            "p50": token_lengths[len(token_lengths) // 2] if token_lengths else 0,
+            "max": token_lengths[-1] if token_lengths else 0,
+        },
+    }
+    return plan, stats
+
+
+# ------------------------------------------------------------
+# Kho
+# ------------------------------------------------------------
+
+def load_corpus(path: Path) -> Dict[str, Any]:
+    if not path.is_file():
+        raise IngestError(f"Không tìm thấy kho {path}. Chạy bước build trước.")
+    with path.open(encoding="utf-8") as stream:
+        corpus = json.load(stream)
+    if corpus.get("schema") != CORPUS_SCHEMA or not corpus.get("chunks"):
+        raise IngestError(f"{path} không phải kho {CORPUS_SCHEMA} hợp lệ.")
+    return corpus
+
+
+def row_values(chunk: Dict[str, Any], window_index: int, window_count: int, window_text: str) -> Dict[str, Any]:
+    row: Dict[str, Any] = {}
+    for name in CHUNK_VARCHAR_FIELDS:
+        value = str(chunk.get(name) or "")
+        if text_bytes(value) > MILVUS_VARCHAR_LIMITS[name]:
+            raise IngestError(f"{chunk['chunk_id']}: trường '{name}' vượt {MILVUS_VARCHAR_LIMITS[name]} byte.")
+        row[name] = value
+    row["position"] = int(chunk["position"])
+    row["window_index"] = window_index
+    row["window_count"] = window_count
+    row["window_text"] = window_text
+    return row
+
+
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise IngestError(f"Thiếu biến môi trường {name}.")
+    return value
+
+
+def load_embedding_model():
+    from sentence_transformers import SentenceTransformer
+
+    model_name = _require_env("EMBEDDING_MODEL_NAME")
+    cache_dir = os.environ.get("HF_HOME") or None
+    print(f"⏳ Nạp mô hình embedding {model_name} (bộ đệm: {cache_dir or 'mặc định'})...")
+    model = SentenceTransformer(model_name, cache_folder=cache_dir, device="cpu")
+    max_tokens = getattr(model, "max_seq_length", None)
+    if not isinstance(max_tokens, int) or max_tokens <= 0:
+        raise IngestError("Mô hình không khai báo max_seq_length.")
+    dimension = model.get_sentence_embedding_dimension()
+    if not dimension:
+        raise IngestError("Mô hình không khai báo số chiều vector.")
+    return model_name, model, HFTokenizerAdapter(model.tokenizer), max_tokens, int(dimension)
+
+
+def count_legacy(path: Path, tokenizer: TokenizerAdapter, max_tokens: int) -> Dict[str, Any]:
+    """Số bản ghi của kho cũ có embedding_text (đã cắt 2.000 ký tự như script cũ) dài hơn giới hạn token."""
+    with path.open(encoding="utf-8") as stream:
+        records = json.load(stream)
+    over = sum(1 for r in records if tokenizer.count(str(r.get("embedding_text") or r.get("search_text") or "")[:2000]) > max_tokens)
+    return {"legacy_file": str(path), "records": len(records), "embedding_text_over_limit": over}
+
+
+# ------------------------------------------------------------
+# Milvus
+# ------------------------------------------------------------
+
+def build_schema(dimension: int, manifest: Dict[str, Any]):
+    from pymilvus import CollectionSchema, DataType, FieldSchema
+
+    fields = [FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True)]
+    for name in CHUNK_VARCHAR_FIELDS:
+        fields.append(FieldSchema(name=name, dtype=DataType.VARCHAR, max_length=MILVUS_VARCHAR_LIMITS[name]))
+    fields += [
+        FieldSchema(name="position", dtype=DataType.INT64),
+        FieldSchema(name="window_index", dtype=DataType.INT64),
+        FieldSchema(name="window_count", dtype=DataType.INT64),
+        FieldSchema(name="window_text", dtype=DataType.VARCHAR, max_length=MILVUS_VARCHAR_LIMITS["window_text"]),
+        FieldSchema(name="vector", dtype=DataType.FLOAT_VECTOR, dim=dimension),
     ]
-    schema = CollectionSchema(fields, description="Vector DB Toàn Bộ Văn Bản Pháp Luật Lâm Nghiệp 5W1H")
+    return CollectionSchema(fields, description=json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
 
+
+def ingest(corpus_path: Path, recreate: bool, overlap: int) -> Dict[str, Any]:
+    from pymilvus import Collection, connections, utility
+
+    corpus = load_corpus(corpus_path)
+    chunks = corpus["chunks"]
+    milvus_url = _require_env("MILVUS_URL")
+    collection_name = _require_env("MILVUS_COLLECTION")
+
+    model_name, model, tokenizer, max_tokens, dimension = load_embedding_model()
+    plan, stats = plan_windows(chunks, tokenizer, max_tokens, overlap)
+    print(
+        f"   => {stats['chunks']} đoạn, {stats['chunks_over_limit']} đoạn dài hơn {max_tokens} token, "
+        f"chia thành {stats['windows']} cửa sổ (overlap {overlap}); phân bố số cửa sổ/đoạn: {stats['windows_per_chunk']}"
+    )
+
+    print(f"⏳ Kết nối Milvus {milvus_url}...")
+    connections.connect(alias="default", uri=milvus_url)
     if utility.has_collection(collection_name):
-        print(f"   => Xóa collection hiện hữu '{collection_name}' để nạp thay thế...")
-        Collection(collection_name).release()
+        if not recreate:
+            raise IngestError(
+                f"Collection '{collection_name}' đã tồn tại. Thêm --recreate để xóa và nạp lại, "
+                "hoặc đặt MILVUS_COLLECTION sang tên mới."
+            )
+        print(f"   => Xóa collection '{collection_name}' (--recreate)...")
         utility.drop_collection(collection_name)
 
-    print(f"   => Tạo collection '{collection_name}'...")
-    collection = Collection(collection_name, schema)
+    manifest = {
+        "schema": CORPUS_SCHEMA,
+        "corpus_sha256": corpus["corpus_sha256"],
+        "chunks": stats["chunks"],
+        "windows": stats["windows"],
+        "embedding_model": model_name,
+        "max_seq_length": max_tokens,
+        "window_overlap": overlap,
+        "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    collection = Collection(collection_name, build_schema(dimension, manifest))
+    print(f"   => Đã tạo collection '{collection_name}'.")
 
-    print(f"⏳ Bước 4: Đọc file '{json_path}'...")
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+    print("⏳ Nhúng và nạp các cửa sổ...")
+    column_names = list(CHUNK_VARCHAR_FIELDS) + ["position", "window_index", "window_count", "window_text"]
+    for start in range(0, len(plan), INSERT_BATCH):
+        batch = plan[start:start + INSERT_BATCH]
+        rows = [row_values(chunk, idx, count, text) for chunk, idx, count, text in batch]
+        vectors = model.encode(
+            [r["window_text"] for r in rows],
+            batch_size=ENCODE_BATCH,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+        ).tolist()
+        columns = [[r[name] for r in rows] for name in column_names] + [vectors]
+        collection.insert(columns)
+        print(f"   => {min(start + len(batch), len(plan))}/{len(plan)} cửa sổ")
 
-    total_items = len(data)
-    print(f"   => Tổng số chunks cần nhúng và nạp: {total_items}")
-
-    # Chuẩn bị dữ liệu theo cột, xử lý null an toàn
-    doc_ids, doc_titles = [], []
-    chapters, articles, clause_ids = [], [], []
-    search_texts, parent_contexts, texts_to_embed = [], [], []
-
-    for item in data:
-        meta = item.get("document_metadata") or {}
-        doc_ids.append(str(meta.get("document_id") or "")[:100])
-        doc_titles.append(str(meta.get("document_title") or "")[:500])
-
-        chapters.append(str(item.get("chapter") or "")[:250])
-        articles.append(str(item.get("article") or "")[:500])
-        clause_ids.append(str(item.get("clause_id") or "")[:100])
-
-        search_text = str(item.get("search_text") or "")[:10000]
-        parent_context = str(item.get("parent_context") or "")[:40000]
-
-        # Đảm bảo nếu có ghi chú lịch sử sửa đổi thì đưa vào parent_context của vector
-        hist_amend = item.get("historical_amendment")
-        if hist_amend and isinstance(hist_amend, dict) and hist_amend.get("historical_note"):
-            hist_note = hist_amend["historical_note"]
-            if "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】" not in parent_context:
-                parent_context = f"{parent_context}\n\n{hist_note}"
-
-        search_texts.append(search_text)
-        parent_contexts.append(parent_context)
-
-        # Ưu tiên embedding_text có làm giàu 5W1H và lịch sử sửa đổi, fallback search_text
-        text_for_vector = str(item.get("embedding_text") or search_text or parent_context)[:2000]
-        texts_to_embed.append(text_for_vector)
-
-    print("⏳ Bước 5: Tiến hành mã hóa Vector (Batch Embedding)...")
-    batch_size = 16
-    for i in range(0, total_items, batch_size):
-        batch = texts_to_embed[i:i + batch_size]
-        if use_api:
-            resp = requests.post(
-                f"{ai_service_url}/api/v1/embeddings",
-                json={"texts": batch},
-                timeout=30
-            )
-            batch_vectors = resp.json().get("embeddings", [])
-        else:
-            batch_vectors = model.encode(batch, show_progress_bar=False).tolist()
-        end_idx = min(i + len(batch), total_items)
-        collection.insert([
-            doc_ids[i:end_idx],
-            doc_titles[i:end_idx],
-            chapters[i:end_idx],
-            articles[i:end_idx],
-            clause_ids[i:end_idx],
-            search_texts[i:end_idx],
-            parent_contexts[i:end_idx],
-            batch_vectors,
-        ])
-        if (i + batch_size) % 128 == 0 or (i + len(batch)) == total_items:
-            print(f"   => Đã mã hóa {min(i + len(batch), total_items)}/{total_items} chunks...")
-
-    print("⏳ Bước 6.5: Flush dữ liệu vào Milvus lưu trữ an toàn...")
     collection.flush()
-    print(f"   => Flush hoàn tất! Tổng số thực thể đã lưu: {collection.num_entities}")
-
-    print("⏳ Bước 7: Tạo Index HNSW để tối ưu hóa tốc độ tìm kiếm siêu tốc...")
-    if not collection.has_index():
-        index_params = {
-            "metric_type": "COSINE",
-            "index_type": "HNSW",
-            "params": {"M": 8, "efConstruction": 64}
-        }
-        collection.create_index(field_name="vector", index_params=index_params)
-        print("   => Đã tạo Index HNSW mới thành công.")
-    else:
-        print("   => Collection đã có sẵn Index HNSW hợp lệ.")
-
-    # Load collection vào RAM để sẵn sàng query
-    print("⏳ Bước 8: Nạp collection vào RAM (load)...")
+    if collection.num_entities != len(plan):
+        raise IngestError(f"Milvus báo {collection.num_entities} dòng, mong đợi {len(plan)}.")
+    collection.create_index(
+        field_name="vector",
+        index_params={"metric_type": "COSINE", "index_type": "HNSW", "params": HNSW_PARAMS},
+    )
     collection.load()
-    print("=" * 60)
-    print(f"✅ HOÀN TẤT! Đã nạp thành công {collection.num_entities} chunks vào Milvus collection '{collection_name}'.")
-    print("=" * 60)
+    print(f"✅ Đã nạp {len(plan)} cửa sổ của {len(chunks)} đoạn vào '{collection_name}'.")
+    return {"collection": collection_name, **stats}
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Nạp kho rag_corpus_v2 vào Milvus theo cửa sổ token.")
+    parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
+    parser.add_argument("--recreate", action="store_true", help="Xóa collection cùng tên nếu đã có rồi nạp lại.")
+    parser.add_argument("--overlap", type=int, default=DEFAULT_OVERLAP, help="Số token gối giữa hai cửa sổ liền nhau.")
+    parser.add_argument("--count-only", action="store_true", help="Chỉ đếm token và cửa sổ, không ghi Milvus.")
+    parser.add_argument("--legacy-json", type=Path, help="Kèm --count-only: đếm bản ghi kho cũ có embedding_text vượt giới hạn token.")
+    args = parser.parse_args(argv)
+    if args.overlap < 0:
+        parser.error("--overlap phải >= 0")
+
+    try:
+        if args.count_only:
+            corpus = load_corpus(args.corpus)
+            _, _, tokenizer, max_tokens, _ = load_embedding_model()
+            _, stats = plan_windows(corpus["chunks"], tokenizer, max_tokens, args.overlap)
+            if args.legacy_json:
+                stats["legacy"] = count_legacy(args.legacy_json, tokenizer, max_tokens)
+            print(json.dumps(stats, ensure_ascii=False, indent=1))
+            return 0
+        ingest(args.corpus, args.recreate, args.overlap)
+        return 0
+    except IngestError as exc:
+        print(f"LỖI: {exc}", file=sys.stderr)
+        return 1
+
 
 if __name__ == "__main__":
-    possible_paths = [
-        # Tệp tổng hợp mới nhất
-        Path(__file__).resolve().parent.parent / "data" / "processed" / "all_documents_5w1h.json",
-        Path(__file__).resolve().parent / "luatlamnghiep_2026.json",
-        Path(__file__).resolve().parent.parent / "data" / "luatlamnghiep_2026.json"
-    ]
-    target_path = None
-    for p in possible_paths:
-        if p.exists():
-            target_path = str(p)
-            break
-
-    if len(sys.argv) > 1 and os.path.exists(sys.argv[1]):
-        target_path = sys.argv[1]
-
-    if target_path:
-        print(f"🎯 Sử dụng nguồn dữ liệu: {target_path}")
-        build_vector_db(target_path)
-    else:
-        print("❌ Không tìm thấy tệp dữ liệu JSON phù hợp để nạp vào Milvus!")
+    sys.exit(main())

@@ -234,4 +234,17 @@ async function run() {
   process.exit(0);
 }
 
-run();
+/**
+ * Script này đã bị thay thế, không chạy nữa: nó ghi lược đồ Milvus cũ (một vector cho mỗi đoạn, cắt ở 128 token)
+ * vào MILVUS_COLLECTION và tạo nút Dieu với id chỉ gồm số Điều (trùng giữa các văn bản, lỗi B13), nên sẽ phá
+ * collection luat_lam_nghiep_v2 và đồ thị mới. Nạp dữ liệu RAG bằng chu trình của ai-engine:
+ *   docker compose --profile ingest run --rm rag-ingest all
+ * (xem ai-engine/README.md). Hàm run() giữ lại để tham khảo.
+ */
+console.error(
+  '[seed:rag] Script cũ đã bị thay bằng ai-engine/scripts/rag_pipeline.py. ' +
+    'Chạy: docker compose --profile ingest run --rm rag-ingest all (xem ai-engine/README.md).',
+);
+process.exit(1);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+void run;

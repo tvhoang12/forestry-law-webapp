@@ -1,174 +1,207 @@
-# Module Documentation: API Key Management & Authentication (`api-key`)
+# Khóa API cho nhà phát triển (module `api-key`)
 
-## Overview
+Cập nhật 2026-12-05 theo mã trên nhánh `main`. Bản trước của tài liệu này mô tả lược đồ SQL Server và để các
+endpoint quản lý khóa mở cho mọi người; cả hai đã thay đổi (MySQL 8, endpoint có guard, bảng `Developers`).
 
-The `api-key` module provides a secure, developer-focused API Key management and authentication mechanism for the Forestry Law Web Application. It enforces strict prefix formatting, SHA-256 secure hash storage, priority execution middleware, database indexing, and comprehensive key lifecycle management (generation, listing, revocation, deletion, and usage auditing).
-
----
-
-## Key Features & Specifications
-
-1. **Strict Key Prefix Formatting**:
-   - Every generated API key strictly starts with the prefix `flapikey-` (e.g., `flapikey-a453a41326b780d156fc4538bfb150244ac5671da780f626`).
-   - Requests containing keys without the `flapikey-` prefix are immediately rejected with `401 Unauthorized`.
-
-2. **Secure Hashing & Storage**:
-   - Raw API keys are displayed **only once** upon creation.
-   - The database (`ApiKeys` table) stores only the **SHA-256 hash** (`keyHash`) and public prefix (`keyPrefix`), ensuring zero plain-text leaks even in data breach scenarios.
-
-3. **Priority Execution Middleware Order**:
-   - Express middleware (`ApiKeyAuthMiddleware`) intercepts requests to protected endpoints (e.g., `/chatbot/*`) as the **very first step**.
-   - Key validation executes **before** request body parsing, input validation pipes, or AI processing logic.
-
-4. **Header Authentication**:
-   - Keys can be passed via:
-     - `Authorization: Bearer flapikey-...`
-     - `X-API-Key: flapikey-...`
-
-5. **Lifecycle & Usage Auditing**:
-   - Keys support statuses: `active`, `revoked`, and `expired`.
-   - Asynchronous request logging tracks usage in `ApiKeyLogs` without blocking HTTP response cycles.
+Khóa API cho phép ứng dụng của bên thứ ba gọi chatbot và một số API của người dùng mà không cần đăng nhập
+bằng trình duyệt. Mỗi khóa thuộc một **developer** (bảng `Developers`), mỗi developer thuộc một tài khoản
+trong bảng `Users`. Request dùng khóa chạy dưới quyền tài khoản đó và **không bao giờ** mang quyền quản trị,
+kể cả khi developer thuộc tài khoản quản trị.
 
 ---
 
-## Directory & File Structure
+## Đặc điểm
+
+- **Định dạng:** `flapikey-` + 48 ký tự hex (24 byte ngẫu nhiên từ `crypto.randomBytes`). Khóa không bắt đầu
+  bằng `flapikey-` bị từ chối với 401.
+- **Lưu trữ:** khóa gốc chỉ trả về **một lần** lúc tạo. Database chỉ lưu SHA-256 (`keyHash`) và 16 ký tự
+  đầu (`keyPrefix`, tức `flapikey-` + 7 ký tự hex) để hiển thị.
+- **Thời hạn:** tối đa 90 ngày. Không gửi `expiresAt` thì khóa hết hạn sau 90 ngày; gửi ngày xa hơn thì bị
+  cắt về 90 ngày; gửi ngày trong quá khứ thì 400.
+- **Header:** `Authorization: Bearer flapikey-...` hoặc `X-API-Key: flapikey-...`.
+- **Bộ nhớ đệm:** backend giữ bản ghi khóa đã kiểm tra trong bộ nhớ tiến trình; thu hồi hoặc xóa khóa qua
+  API cập nhật bộ nhớ đệm ngay.
+
+### Khóa API được nhận ở đâu
+
+| Nơi | Cơ chế |
+|---|---|
+| Mọi route của `/api/chatbot` (trừ `health`) | `ApiKeyAuthMiddleware` kiểm tra khóa trước khi vào controller và ghi nhật ký `ApiKeyLogs`; sau đó `ChatbotAuthGuard` (`OptionalChatbotAuthGuard` ở `GET sessions`) xác định tài khoản sở hữu |
+| Các route dùng `UserAuthGuard` / `OptionalUserAuthGuard`: `/api/payment/*`, `/api/subscription/my-plan`, `upgrade`, `orders`, `propose` và `my-proposals` của `/api/news`, `/api/documents`, `GET /api/news/:id`, `GET /api/documents/:id` và `:id/download` | **Không** nhận khóa API: request gửi khóa (hợp lệ hay không) nhận 403 `PERMISSION_DENIED`, reason `API_KEY_NOT_ALLOWED` |
+| `/api/user-info/*`, `/api/api-keys/*` (`JwtAuthGuard`) và mọi route quản trị (`AdminAuthGuard`) | **Không** nhận khóa API, chỉ nhận JWT |
+
+Khóa API chỉ dùng cho chatbot (chú thích đầu `common/utils/admin.util.ts`): một khóa bị lộ không mở được
+thanh toán, gói cước hay đề xuất nội dung của chủ khóa.
+
+`ChatbotAuthGuard` từ chối khóa (401) khi developer của khóa không còn trong bảng `Developers`, có
+`status` khác `active`, hoặc tài khoản sở hữu đã bị xóa. `common/guards/api-key.guard.ts` (`ApiKeyGuard`)
+có trong mã nhưng không route nào dùng.
+
+---
+
+## Cấu trúc mã (`backend/src`)
 
 ```
-src/
-├── common/                               # Shared utilities and scripts across modules
-│   ├── interfaces/
-│   │   └── api-key.interface.ts          # ApiKeyRecord, ApiKeyValidationResult & Request interfaces
-│   ├── utils/
-│   │   └── api-key.util.ts               # Key generation, SHA-256 hashing, format validation & header extraction
-│   ├── middleware/
-│   │   └── api-key-auth.middleware.ts    # Priority Express middleware enforcing early auth check
-│   └── guards/
-│       └── api-key.guard.ts              # NestJS CanActivate guard for route-level authorization
-└── Modules/
-    └── api-key/                          # API Key Feature Module
-        ├── dto/
-        │   └── create-api-key.dto.ts     # DTO for key generation
-        ├── entities/
-        │   └── api-key.entity.ts         # ApiKey entity definition for Swagger & responses
-        ├── api-key.service.ts            # Business logic, SQL table auto-init, cache & verification
-        ├── api-key.controller.ts         # REST API endpoints for key management & audit logs
-        ├── api-key.module.ts             # NestJS module definition
-        └── README.md                     # Module documentation
+common/
+├── interfaces/api-key.interface.ts       # ApiKeyRecord, ApiKeyLogRecord, ApiKeyValidationResult, RequestWithApiKey
+├── utils/api-key.util.ts                 # sinh khóa, băm SHA-256, kiểm tra tiền tố, đọc header
+├── utils/admin.util.ts                   # isAdminUser: khóa API không bao giờ là quản trị viên
+├── middleware/api-key-auth.middleware.ts # áp cho ChatbotController (chatbot.module.ts)
+└── guards/
+    ├── user-auth.guard.ts                # JWT hoặc khóa API; khóa API chạy dưới quyền chủ developer
+    ├── jwt-auth.guard.ts                 # chỉ JWT (dùng cho /api/api-keys)
+    ├── admin-auth.guard.ts               # quản trị viên (dùng cho POST /api/api-keys/generate)
+    └── api-key.guard.ts                  # không được dùng
+modules/api-key/
+├── dto/create-api-key.dto.ts             # developerId, name, expiresAt (tùy chọn)
+├── entities/api-key.entity.ts            # mô tả phản hồi cho Swagger
+├── api-key.service.ts                    # tạo, kiểm tra, thu hồi, xóa khóa; nhật ký; kiểm tra quyền
+├── api-key.controller.ts                 # /api/api-keys
+└── api-key.module.ts
 ```
 
 ---
 
-## Database Schema (SQL Server)
+## Lược đồ (MySQL 8)
 
-### `ApiKeys` Table
+Bảng `ApiKeys` và `ApiKeyLogs` có trong `database/init.sql`; `ApiKeyService` cũng tự tạo chúng
+(`CREATE TABLE IF NOT EXISTS`) nếu thiếu. Bảng `Developers` **chỉ** được tạo bằng migration
+`database/migrations/2026_add_api_key_developers.sql`; thiếu bảng này thì các endpoint khóa API trả 503 và
+nêu tên migration cần chạy.
 
-| Column Name | Data Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `INT` | `IDENTITY(1,1), PRIMARY KEY` | Unique API Key ID |
-| `developerId` | `NVARCHAR(100)` | `NOT NULL` | Developer or client identifier |
-| `name` | `NVARCHAR(200)` | `NOT NULL` | Descriptive label (e.g., "Production Key") |
-| `keyPrefix` | `NVARCHAR(50)` | `NOT NULL` | Key prefix for display (e.g., `flapikey-a453a413`) |
-| `keyHash` | `NVARCHAR(64)` | `NOT NULL, UNIQUE` | SHA-256 hex digest of full key |
-| `status` | `NVARCHAR(20)` | `DEFAULT 'active'` | `'active'`, `'revoked'`, or `'expired'` |
-| `expiresAt` | `DATETIME` | `NULL` | Optional expiration date |
-| `lastUsedAt` | `DATETIME` | `NULL` | Timestamp of last successful usage |
-| `createdAt` | `DATETIME` | `DEFAULT GETDATE()` | Key creation timestamp |
-| `revokedAt` | `DATETIME` | `NULL` | Revocation timestamp |
+### `Developers`
 
-### Indexes
-- `IX_ApiKeys_keyHash` on `ApiKeys(keyHash)` for O(1) key verification.
-- `IX_ApiKeys_developerId` on `ApiKeys(developerId)` for developer key listing.
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `VARCHAR(100)` | `PRIMARY KEY` | developerId, ghi trong `ApiKeys.developerId` |
+| `userId` | `INT` | `NOT NULL`, khóa ngoại `Users(id)` `ON DELETE CASCADE`, chỉ mục `IX_Developers_userId` | Tài khoản sở hữu developer |
+| `name` | `VARCHAR(200)` | `NULL` | Tên hiển thị |
+| `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'active'` | `'active'` hoặc `'disabled'` |
+| `createdAt` | `DATETIME` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | |
 
-### `ApiKeyLogs` Table
+### `ApiKeys`
 
-| Column Name | Data Type | Constraints | Description |
-| :--- | :--- | :--- | :--- |
-| `id` | `INT` | `IDENTITY(1,1), PRIMARY KEY` | Log entry ID |
-| `keyId` | `INT` | `NOT NULL` | Associated API Key ID |
-| `endpoint` | `NVARCHAR(255)` | `NOT NULL` | Target request endpoint |
-| `ipAddress` | `NVARCHAR(50)` | `NULL` | Client IP address |
-| `userAgent` | `NVARCHAR(255)` | `NULL` | Client User-Agent header |
-| `statusCode` | `INT` | `NOT NULL` | HTTP Response Status Code |
-| `timestamp` | `DATETIME` | `DEFAULT GETDATE()` | Log timestamp |
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` | |
+| `developerId` | `VARCHAR(100)` | `NOT NULL`, chỉ mục `IX_ApiKeys_developerId` | Developer sở hữu khóa (không có khóa ngoại) |
+| `name` | `VARCHAR(200)` | `NOT NULL` | Nhãn mô tả |
+| `keyPrefix` | `VARCHAR(50)` | `NOT NULL` | 16 ký tự đầu của khóa |
+| `keyHash` | `VARCHAR(64)` | `NOT NULL UNIQUE`, chỉ mục `IX_ApiKeys_keyHash` | SHA-256 dạng hex của khóa |
+| `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'active'` | `'active'` hoặc `'revoked'` |
+| `expiresAt` | `DATETIME` | `NULL` | Hết hạn thì bị từ chối (403) |
+| `lastUsedAt` | `DATETIME` | `NULL` | Cập nhật bất đồng bộ mỗi lần dùng |
+| `createdAt` | `DATETIME` | `DEFAULT CURRENT_TIMESTAMP` | |
+| `revokedAt` | `DATETIME` | `NULL` | |
+
+### `ApiKeyLogs`
+
+| Cột | Kiểu | Ràng buộc | Ý nghĩa |
+|---|---|---|---|
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` | |
+| `keyId` | `INT` | `NOT NULL`, chỉ mục `IX_ApiKeyLogs_keyId` | `ApiKeys.id` |
+| `endpoint` | `VARCHAR(255)` | `NOT NULL` | URL được gọi |
+| `ipAddress` | `VARCHAR(50)` | `NULL` | `req.ip`: với `trust proxy = 1` là IP do nginx ghi vào `X-Forwarded-For`, client không tự khai được |
+| `userAgent` | `VARCHAR(255)` | `NULL` | |
+| `statusCode` | `INT` | `NOT NULL` | Mã HTTP thật của response (ghi khi response kết thúc); `499` nếu client ngắt kết nối trước khi nhận xong |
+| `timestamp` | `DATETIME` | `DEFAULT CURRENT_TIMESTAMP` | |
+
+Chỉ request vào `/api/chatbot` mới được ghi nhật ký (middleware chỉ áp cho chatbot).
 
 ---
 
-## API Endpoints Reference
+## Tạo developer (trực tiếp trong database)
 
-### Key Management Endpoints (`/api-keys`)
+Backend không có API nào thêm, sửa hay xóa dòng của bảng `Developers`. Quản trị viên chạy SQL:
 
-#### 1. Generate API Key
-- **`POST /api-keys/generate`**
-- **Body**:
-  ```json
-  {
-    "developerId": "dev_user_123",
-    "name": "Chatbot Integration Key",
-    "expiresAt": "2027-12-31T23:59:59.000Z"
+```sql
+-- Developer 'dev_congty_abc' thuộc tài khoản Users.id = 15
+INSERT INTO `Developers` (`id`, `userId`, `name`) VALUES ('dev_congty_abc', 15, 'Công ty ABC');
+
+-- Vô hiệu hóa developer: mọi khóa của developer này bị từ chối ngay
+UPDATE `Developers` SET `status` = 'disabled' WHERE `id` = 'dev_congty_abc';
+```
+
+Khóa tạo trước khi có migration (khi endpoint tạo khóa còn mở) không dùng được cho tới khi `developerId` của
+nó có dòng tương ứng trong `Developers`.
+
+---
+
+## Endpoint quản lý khóa (`/api/api-keys`)
+
+Mọi endpoint cần JWT của người dùng (`JwtAuthGuard`: cookie `fl_jwt` hoặc `Authorization: Bearer <jwt>`);
+khóa API không quản lý được khóa API.
+
+| Endpoint | Quyền | Ghi chú |
+|---|---|---|
+| `POST /api/api-keys/generate` | Chỉ quản trị viên (`AdminAuthGuard`) | `developerId` phải có trong `Developers` và đang `active`, nếu không 404. nginx trả 404 cho route này ở cổng công khai; gọi qua trang quản trị (cổng 8081, SSH tunnel) |
+| `GET /api/api-keys/developer/:developerId` | Quản trị viên: mọi developer. Người dùng: chỉ developer thuộc mình | Developer của người khác trả danh sách rỗng. Không trả `keyHash` |
+| `POST /api/api-keys/:id/revoke` | Quản trị viên: mọi khóa. Người dùng: chỉ khóa của mình | Khóa của người khác: 403. Không tồn tại: 404 |
+| `DELETE /api/api-keys/:id` | Như trên | Xóa hẳn khóa |
+| `GET /api/api-keys/logs?keyId=<id>` | Quản trị viên: mọi khóa. Người dùng: chỉ khóa của mình | 100 dòng mới nhất |
+
+Ví dụ tạo khóa (quản trị viên):
+
+```http
+POST /api/api-keys/generate
+Content-Type: application/json
+
+{
+  "developerId": "dev_congty_abc",
+  "name": "Khóa tích hợp chatbot",
+  "expiresAt": "2027-01-31T23:59:59.000Z"
+}
+```
+
+Phản hồi `201`: `{ "apiKey": "flapikey-<48 hex>", "record": { "id", "developerId", "name", "keyPrefix",
+"status", "expiresAt", "lastUsedAt", "createdAt", "revokedAt" } }`. Lưu `apiKey` ngay; không lấy lại được.
+
+---
+
+## Lỗi khi gọi bằng khóa API
+
+Middleware chatbot và các guard (`ChatbotAuthGuard`, `UserAuthGuard`) trả lỗi cùng dạng:
+
+```json
+{
+  "error": {
+    "code": 401,
+    "message": "Invalid API Key provided.",
+    "status": "UNAUTHENTICATED",
+    "details": [{ "reason": "INVALID_API_KEY", "domain": "forestry-law-ai" }]
   }
-  ```
-- **Response** (`201 Created`):
-  ```json
-  {
-    "apiKey": "flapikey-9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a",
-    "record": {
-      "id": 1,
-      "developerId": "dev_user_123",
-      "name": "Chatbot Integration Key",
-      "keyPrefix": "flapikey-9f8e7d6c",
-      "status": "active",
-      "expiresAt": "2027-12-31T23:59:59.000Z",
-      "lastUsedAt": null,
-      "createdAt": "2026-07-23T10:00:00.000Z",
-      "revokedAt": null
-    }
-  }
-  ```
+}
+```
 
-#### 2. List Developer API Keys
-- **`GET /api-keys/developer/:developerId`**
-- **Response** (`200 OK`): List of keys associated with the developer (sensitive `keyHash` omitted).
+| Tình huống | HTTP | `status` |
+|---|---|---|
+| Khóa không bắt đầu bằng `flapikey-` | 401 | `UNAUTHENTICATED` |
+| Khóa không có trong database | 401 | `UNAUTHENTICATED` |
+| Developer không còn hợp lệ (không có, `disabled`, tài khoản bị xóa) | 401 | `UNAUTHENTICATED` |
+| Khóa đã bị thu hồi | 403 | `PERMISSION_DENIED` |
+| Khóa đã hết hạn | 403 | `PERMISSION_DENIED` |
+| Gửi khóa tới endpoint ngoài chatbot | 403 | `PERMISSION_DENIED` (reason `API_KEY_NOT_ALLOWED`) |
 
-#### 3. Revoke API Key
-- **`POST /api-keys/:id/revoke`**
-- **Response** (`200 OK`): Updated key object with `status: "revoked"`.
-
-#### 4. Delete API Key
-- **`DELETE /api-keys/:id`**
-- **Response** (`200 OK`): Confirmation message.
-
-#### 5. View Usage Logs
-- **`GET /api-keys/logs?keyId=1`**
-- **Response** (`200 OK`): Array of audit log entries.
+Trường `details[].reason` khác nhau giữa middleware (`INVALID_API_KEY_FORMAT`, `INVALID_API_KEY`,
+`API_KEY_EXPIRED`) và `ChatbotAuthGuard` (`UNAUTHENTICATED`, `API_KEY_EXPIRED`); ngoài chatbot là `API_KEY_NOT_ALLOWED`.
 
 ---
 
-## Error Handling & Error Responses
+## Ví dụ gọi chatbot
 
-| Scenario | HTTP Status Code | Response Body Example |
-| :--- | :--- | :--- |
-| Missing API Key header | `401 Unauthorized` | `{"statusCode": 401, "error": "Unauthorized", "message": "API key is missing..."}` |
-| Prefix does not start with `flapikey-` | `401 Unauthorized` | `{"statusCode": 401, "error": "Unauthorized", "message": "Invalid API key format..."}` |
-| Unrecognized / invalid hash | `401 Unauthorized` | `{"statusCode": 401, "error": "Unauthorized", "message": "Invalid API Key provided."}` |
-| Revoked API Key | `403 Forbidden` | `{"statusCode": 403, "error": "Forbidden", "message": "This API Key has been revoked."}` |
-| Expired API Key | `403 Forbidden` | `{"statusCode": 403, "error": "Forbidden", "message": "This API Key has expired."}` |
-
----
-
-## Usage Example (cURL)
-
-### Call Protected Chatbot Endpoint with `X-API-Key`:
 ```bash
-curl -X POST http://localhost:3000/chatbot/message \
+# Qua trang công khai (nginx chuyển /api sang backend)
+curl -X POST "https://<tên miền>/api/chatbot/message" \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: flapikey-9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a" \
+  -H "X-API-Key: flapikey-<48 hex>" \
+  -d '{"message": "Bảo vệ rừng đặc dụng như thế nào?"}'
+
+# Backend chạy trực tiếp trên máy (PORT=3000)
+curl -X POST "http://localhost:3000/api/chatbot/message" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer flapikey-<48 hex>" \
   -d '{"message": "Bảo vệ rừng đặc dụng như thế nào?"}'
 ```
 
-### Call Protected Chatbot Endpoint with `Authorization: Bearer`:
-```bash
-curl -X POST http://localhost:3000/chatbot/message \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer flapikey-9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a" \
-  -d '{"message": "Bảo vệ rừng đặc dụng như thế nào?"}'
-```
+Câu hỏi gửi bằng khóa API trừ token vào gói cước của tài khoản sở hữu developer, như khi chính tài khoản đó
+hỏi trên trang web.

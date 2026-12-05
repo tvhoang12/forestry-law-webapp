@@ -2,7 +2,7 @@
 
 > **Dự án:** Forestry Law WebApp (`forestry-law-webapp`)  
 > **Repository:** https://github.com/tvhoang12/forestry-law-webapp.git  
-> **Môi trường:** Node.js / Express / Frontend Web
+> **Môi trường:** NestJS (`backend/`), React + Vite (`frontend/`), Python FastAPI (`ai-engine/`); chạy đầy đủ bằng Docker Compose (xem [README.md](../README.md))
 
 ---
 
@@ -53,16 +53,20 @@ git clone https://github.com/tvhoang12/forestry-law-webapp.git
 ```
 
 ### 2.2 Di Chuyển Vào Thư Mục & Cài Đặt Package
+Mỗi phần có thư viện riêng; cài trong từng thư mục con:
 ```bash
 cd forestry-law-webapp
-npm install
+cd backend && npm install && cd ..
+cd frontend && npm install && cd ..
+# ai-engine (Python 3.11): tạo virtualenv rồi pip install -r ai-engine/requirements.txt (xem README.md)
 ```
-*Lệnh `npm install` sẽ tự động đọc file `package.json` và tải tất cả thư viện cần thiết vào thư mục `node_modules`.*
+*`package.json` ở thư mục gốc là phần còn lại của bản cũ (backend từng đặt ở gốc), không dùng để chạy hệ thống; không cần `npm install` ở gốc.*
 
 ### 2.3 Cấu Hình Biến Môi Trường (Environment Variables)
-Nếu dự án có file mẫu `.env.example`:
-* Tạo một file mới tên là `.env` ở cùng cấp thư mục gốc.
-* Sao chép toàn bộ nội dung từ `.env.example` sang `.env` và điền các giá trị thích hợp nếu có.
+Mỗi file mẫu `.env.example` được sao chép thành `.env` cùng thư mục rồi điền giá trị thật:
+* `.env.example` ở thư mục gốc: biến cho Docker Compose.
+* `backend/.env.example`, `frontend/.env.example`, `ai-engine/.env.example`: khi chạy từng phần trực tiếp.
+* Ý nghĩa từng biến: xem [README.md](../README.md) và [ai-engine/README.md](../ai-engine/README.md).
 * *Lưu ý: Không bao giờ commit file `.env` chứa mật khẩu/key riêng tư lên GitHub.*
 
 ---
@@ -161,13 +165,14 @@ git push -u origin feature/giao-dien-tim-kiem
 ## 7. Các Lưu Ý Quan Trọng & Xử Lý Sự Cố Thường Gặp
 
 ### 7.1 Luôn giữ file `.gitignore`
-Đảm bảo file `.gitignore` trong project luôn chứa:
+Đảm bảo file `.gitignore` trong project luôn chứa (cùng các dòng khác đã có):
 ```text
 node_modules/
-.env
-.DS_Store
 dist/
-build/
+.env
+backend/.env
+frontend/.env
+.DS_Store
 ```
 
 ### 7.2 Xử lý khi bị Merge Conflict (Xung đột Code)

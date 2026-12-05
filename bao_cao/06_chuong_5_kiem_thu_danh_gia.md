@@ -34,3 +34,46 @@ Mức thứ năm chưa có bộ kiểm thử. Kho mã chưa có bộ hội tho�
 - lưu nguyên đầu ra của lần chạy, ví dụ trong thư mục `evidence/logs/<thẻ>/`;
 - ghi ca không đạt cùng nguyên nhân. Không chạy lại nhiều lần rồi chỉ giữ lần đạt;
 - ghi mỗi số đo đưa vào đồ án thành một dòng trong `evidence/claims.csv`.
+
+## 5.2. Truy vết yêu cầu và ca kiểm thử {#sec:c5-truy-vet}
+
+@tbl:c5-truy-vet gắn mỗi yêu cầu ở [mục 3.1](#sec:c3-tac-nhan) và [mục 3.2](#sec:c3-phi-chuc-nang) với cách kiểm thử và các ca kiểm thử đã có. Cột cuối ghi tên lớp kiểm thử đơn vị, số ca tích hợp (ví dụ 1.2), hoặc tên mục của bộ kiểm thử API (ví dụ `chatbot`).
+
+| Mã | Yêu cầu | Cách kiểm thử | Ca kiểm thử đã có |
+|---|---|---|---|
+| R1.1 | Kho Luật Lâm nghiệp theo Điều, Khoản | Đơn vị; đối chiếu mẫu thủ công | `CommittedCorpusTest`, `RebuildTest`, `ConsolidatedFixesTest`; đối chiếu mẫu: chưa có |
+| R1.2 | Toàn văn 28 văn bản khác | Đơn vị; đối chiếu mẫu thủ công | `CommittedCorpusTest`, `ParseDocumentTest`; đối chiếu mẫu: chưa có |
+| R1.3 | Ghi chú sửa đổi đúng | Đối chiếu thủ công với văn bản sửa đổi | Chưa có |
+| R2.1 | Trả các đoạn liên quan nhất | Đánh giá truy hồi; đơn vị | 32 câu hỏi theo nội dung; `FusionTest` |
+| R2.2 | Câu hỏi nêu "Điều N" trả đúng Điều N | Đánh giá truy hồi; đơn vị | 4 câu hỏi nêu số Điều; `CitationTest` |
+| R2.3 | So sánh cấu hình truy hồi | Đánh giá truy hồi | Chế độ `lexical` và `service`; chưa có chế độ chỉ vector |
+| R3.1 | Trích dẫn đúng, không thêm ngoài ngữ cảnh | Chấm thủ công | Chưa có |
+| R3.2 | Câu hỏi ngoài phạm vi nhận "không tìm thấy" | Đánh giá truy hồi; đơn vị; đầu cuối | 6 câu hỏi ngoài phạm vi; `EvidenceThresholdTest`; `RagServiceTest`; chưa có ca đầu cuối |
+| R3.3 | Ghi đường xử lý của câu trả lời | Thống kê bảng `ChatMessages` | Chưa có |
+| R3.4 | Không có đường trả lời dự phòng | API; đơn vị | `chatbot` (502, 503, 504); `RagServiceTest` |
+| R4.1 | Viết lại câu hỏi phụ thuộc lượt trước | Hội thoại nhiều lượt | Chưa có |
+| R4.2 | Kiểm duyệt và sinh lại bản nháp | Đếm lần kiểm duyệt từ chối | Chưa có |
+| R5.1 | Tài khoản, mã xác minh, OAuth | API | `auth`, `user`; OAuth chỉ kiểm tra bước chuyển hướng |
+| R5.2 | Tra cứu văn bản, tin tức | API | `news`, `documents` |
+| R5.4 | Phiên hội thoại | API | `chatbot` |
+| R5.5 | Quản trị | API | `admin`, `news`, `documents`, `api-key` |
+| R5.6 | Khóa API | API | `api-key` |
+| R5.7 | Hồ sơ cá nhân | API | `user-info`, `user` |
+| R5.8 | Đề xuất và duyệt nội dung | API | `news`, `documents` |
+| R6.1 | Hạn mức token mỗi ngày | Tích hợp; API | 1.1, 1.2; `chatbot`, `subscription`; đặt lại lúc 00:00 UTC: chưa có |
+| R6.2 | Kích hoạt gói khi SePay xác nhận | Tích hợp; API | 1.3, 1.4; `payment` |
+| R6.3 | Không trừ sai, không mất cập nhật | Tích hợp; API | 1.2; `chatbot` |
+| R7.1 | Chống truy cập dữ liệu người khác | Tích hợp; API | 2.1 đến 2.3; `chatbot`, `payment` |
+| R7.2 | Chống SQL injection | Tích hợp; API | 3.1, 3.2; `security` |
+| R7.3 | Không có bí mật trong mã nguồn | Rà soát cấu hình | Chưa có |
+| R7.4 | Đăng xuất thu hồi JWT | API | `auth` |
+| R7.5 | Hạn chế dò mật khẩu và mã xác minh | API | `ratelimit`, `user` |
+| R8.1 | Chạy bằng Docker Compose | Nhật ký triển khai | Chưa có |
+| R8.2 | Thời gian phản hồi | Đo trên máy chủ | Chưa có |
+| R8.3 | Bộ nhớ trong giới hạn | Đo trên máy chủ | Chưa có |
+
+: Truy vết yêu cầu tới ca kiểm thử {#tbl:c5-truy-vet}
+
+Ngoài các yêu cầu trên, mục `nginx` của bộ kiểm thử API kiểm tra thiết kế tách cổng quản trị ở [mục 3.4](#sec:c3-kien-truc).
+
+Chín yêu cầu chưa có ca kiểm thử nào: R1.3, R3.1, R3.3, R4.1, R4.2, R7.3, R8.1, R8.2 và R8.3. Ba yêu cầu R8.1 đến R8.3 cần đo trên máy chủ ([mục 5.7](#sec:c5-trien-khai)). Năm yêu cầu R1.3, R3.1, R3.3, R4.1 và R4.2 cần người kiểm tra hoặc chấm ([mục 5.6](#sec:c5-cau-tra-loi)). R7.3 cần một lần rà soát cấu hình và lịch sử git. [MISSING: nhóm quyết định bổ sung ca kiểm thử cho các yêu cầu này, hay ghi chúng là chưa được kiểm chứng]

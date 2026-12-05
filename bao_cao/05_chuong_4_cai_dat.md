@@ -38,3 +38,89 @@ Máy chủ backend còn khai báo ba thư viện `@zilliz/milvus2-sdk-node`, `ne
 **Mô hình.** Mô hình embedding được chọn bằng biến `EMBEDDING_MODEL_NAME`. Các tệp cấu hình mẫu đặt biến này là `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` ([mục 2.2](#sec:c2-vector)). Mô hình embedding chạy trên CPU ngay trong dịch vụ AI, nên image chỉ cài bản PyTorch cho CPU. Mô hình ngôn ngữ chạy trên máy chủ riêng của nhóm và được gọi qua API tương thích OpenAI ([mục 2.4](#sec:c2-llm)). Tên mô hình mặc định trong tệp Compose là `Qwen/Qwen3.5-4B`. [MISSING: giá trị `EMBEDDING_MODEL_NAME` và `TUNNEL_MODEL_NAME` trên máy chủ thật; phần mềm phục vụ mô hình ngôn ngữ (vLLM, llama.cpp server hay phần mềm khác) và phiên bản; GPU và cấu hình của máy chủ mô hình]
 
 [MISSING: hệ điều hành và công cụ nhóm dùng khi phát triển, nếu khoa yêu cầu nêu môi trường phát triển]
+
+## 4.2. Dịch vụ AI {#sec:c4-ai}
+
+Mã của dịch vụ AI nằm trong thư mục `ai-engine/`, gồm ba phần: mã phục vụ yêu cầu trong `src/`, các script dữ liệu và đánh giá trong `scripts/`, và tệp kho `corpus/rag_corpus.json`. @tbl:c4-ai-tep liệt kê các tệp của phần phục vụ.
+
+| Tệp | Nội dung |
+|---|---|
+| `src/config.py` | Đọc và kiểm tra biến môi trường |
+| `src/main.py` | Khởi động dịch vụ; endpoint `/health` |
+| `src/routers/api_v1.py` | Bốn endpoint `/api/v1/...`; kiểm tra thân yêu cầu; đổi lỗi thành mã HTTP |
+| `src/services/embedding_service.py` | Nạp mô hình embedding, tính vector |
+| `src/services/rag_service.py` | Kết nối Milvus và Neo4j; dựng kho BM25; truy hồi lai |
+| `src/services/hybrid_ranker.py` | BM25, hợp nhất RRF, ngưỡng bằng chứng, ưu tiên Điều được nêu đích danh |
+| `src/services/corpus_store.py`, `legal_text.py` | Đọc và kiểm tra tệp kho; ghép đoạn văn bản thành ngữ cảnh |
+| `src/services/llm_service.py` | Gọi mô hình ngôn ngữ |
+| `src/services/multi_agent_graph.py` | Đồ thị tác tử LangGraph |
+
+: Các tệp mã phục vụ của dịch vụ AI {#tbl:c4-ai-tep}
+
+**Cấu hình.** `config.py` đọc biến môi trường một lần, khi dịch vụ khởi động. Thiếu một biến bắt buộc thì dịch vụ không khởi động. Các biến bắt buộc gồm tên mô hình embedding, địa chỉ Milvus, tên collection và thông tin kết nối Neo4j. Các tham số truy hồi có miền giá trị cho phép: số đoạn đưa vào ngữ cảnh từ 1 đến 20, các ngưỡng bằng chứng từ 0 đến 1, số ứng viên và hằng số k của RRF từ 1 đến 1.000. Giá trị ngoài miền cũng làm dịch vụ dừng ngay khi khởi động, thay vì chạy với một cấu hình sai.
+
+**Khởi động.** Khi khởi động, dịch vụ làm ba bước theo thứ tự:
+
+1. nạp mô hình embedding, chờ tối đa 120 giây;
+2. kết nối Milvus và Neo4j, nạp collection, kiểm tra lược đồ của collection, rồi đọc các đoạn văn bản trong collection để dựng kho BM25 trong bộ nhớ ([mục 3.5.2](#sec:c3-du-lieu-milvus));
+3. kiểm tra cấu hình nhà cung cấp mô hình ngôn ngữ, rồi dựng đồ thị tác tử.
+
+Nếu mô hình embedding không nạp được, hoặc cấu hình nhà cung cấp mô hình sai, dịch vụ dừng. Nếu Milvus hay Neo4j chưa sẵn sàng, dịch vụ vẫn chạy và kết nối lại khi có yêu cầu truy hồi. Nếu máy chủ mô hình ngôn ngữ không trả lời lúc khởi động, dịch vụ chỉ ghi cảnh báo, và các lượt hỏi đáp lỗi cho tới khi máy chủ mô hình chạy lại.
+
+Endpoint `/health` trả mã 200 chỉ khi bốn thành phần đều sẵn sàng: mô hình embedding, kết nối Milvus, collection và kho BM25. Nếu không, nó trả 503 kèm trạng thái của từng thành phần. Trạng thái của Neo4j và của máy chủ mô hình có trong phản hồi nhưng không nằm trong điều kiện trên. Vì vậy dịch vụ vẫn báo sẵn sàng khi Neo4j ngừng, còn các lượt hỏi đáp khi đó lỗi với mã 503 (@tbl:c3-loi-hoi-dap). Docker dùng endpoint này để kiểm tra sức khỏe container, và máy chủ backend chỉ khởi động sau khi dịch vụ AI khỏe ([mục 4.5](#sec:c4-trien-khai)).
+
+**Mô hình embedding.** `embedding_service.py` nạp mô hình bằng thư viện sentence-transformers trên CPU, và chuẩn hóa mỗi vector về độ dài 1. PyTorch được đặt dùng 2 luồng tính toán. Dịch vụ chạy một tiến trình Uvicorn duy nhất (`--workers 1`), và mô hình cùng kho BM25 nằm trong bộ nhớ của tiến trình này.
+
+**Gọi mô hình ngôn ngữ.** `llm_service.py` gửi yêu cầu `POST /v1/chat/completions` tới máy chủ mô hình bằng mô-đun `urllib` của thư viện chuẩn Python. Mỗi lần gọi chờ tối đa `TUNNEL_TIMEOUT` giây, mặc định 120 giây. Yêu cầu mang danh sách tin nhắn, nhiệt độ, số token sinh tối đa, và tùy chọn `chat_template_kwargs.enable_thinking` để bật hay tắt chế độ suy nghĩ của Qwen. Phần suy nghĩ nằm trong thẻ `<think>` bị bỏ khỏi câu trả lời. Số token được lấy từ trường `usage` của phản hồi, và máy chủ backend dùng tổng số này để trừ token ([mục 3.9](#sec:c3-goi)). Lỗi HTTP, lỗi kết nối, quá thời gian chờ và phản hồi sai định dạng đều được gom thành một loại lỗi, mà endpoint đổi thành mã 502.
+
+Mã còn một chế độ chạy mô hình ngay trong tiến trình (`LLM_PROVIDER=local`), dùng thư viện llama-cpp-python. Tuy nhiên, dòng cài thư viện này trong `requirements.txt` đang bị chú thích, nên trong image chỉ chế độ gọi máy chủ từ xa chạy được. Nếu chọn chế độ `local` khi chạy từ image, dịch vụ dừng ngay lúc khởi động.
+
+**Đồ thị tác tử.** `multi_agent_graph.py` dựng đồ thị một lần khi khởi động, như @lst:c4-do-thi.
+
+```{#lst:c4-do-thi .python caption="Dựng đồ thị tác tử (rút gọn từ multi_agent_graph.py)"}
+workflow = StateGraph(MultiAgentState)
+workflow.add_node("supervisor_router", self._node_supervisor_router)
+workflow.add_node("context_rewriter", self._node_context_rewriter)
+workflow.add_node("hybrid_retriever", self._node_hybrid_retriever)
+workflow.add_node("context_analyzer", self._node_context_analyzer)
+workflow.add_node("legal_synthesis", self._node_legal_synthesis)
+workflow.add_node("compliance_auditor", self._node_compliance_auditor)
+workflow.add_node("chitchat_service", self._node_chitchat_service)
+
+workflow.add_edge(START, "supervisor_router")
+workflow.add_conditional_edges("supervisor_router", route_by_intent, {...})
+workflow.add_edge("context_rewriter", "hybrid_retriever")
+workflow.add_edge("hybrid_retriever", "context_analyzer")
+workflow.add_edge("context_analyzer", "legal_synthesis")
+workflow.add_edge("legal_synthesis", "compliance_auditor")
+
+def route_after_audit(state):
+    passed = state.get("critique_passed", True)
+    iteration = state.get("iteration_count", 1)
+    if not passed and iteration < 2 and state.get("user_tier", "free") == "paid":
+        return "legal_synthesis"
+    return END
+
+workflow.add_conditional_edges("compliance_auditor", route_after_audit, {...})
+workflow.add_edge("chitchat_service", END)
+self._graph = workflow.compile()
+```
+
+Tên nút trong mã ứng với các vai trò ở [mục 3.7.2](#sec:c3-do-thi-tac-tu) như sau:
+
+- `supervisor_router`: tác tử định tuyến;
+- `context_rewriter`: tác tử viết lại câu hỏi;
+- `hybrid_retriever`: bước truy hồi lai;
+- `context_analyzer`: bước phân tích ngữ cảnh;
+- `legal_synthesis`: tác tử tổng hợp;
+- `compliance_auditor`: tác tử kiểm duyệt;
+- `chitchat_service`: tác tử trò chuyện.
+
+Hàm `route_after_audit` chỉ cho quay lại tác tử tổng hợp khi đủ ba điều kiện: bản nháp không đạt, đang ở vòng đầu, và gói là trả phí. Vì vậy mỗi lượt có nhiều nhất hai vòng tổng hợp. Đồ thị được biên dịch mà không kèm bộ lưu trạng thái ([mục 3.7.2](#sec:c3-do-thi-tac-tu)).
+
+**Script dữ liệu.** `scripts/rag_pipeline.py` là điểm vào của luồng nạp ở [mục 3.6](#sec:c3-kho). Nó có các lệnh `extract`, `build`, `validate`, `milvus`, `neo4j`, và hai lệnh gộp: `ingest` chạy `validate`, `milvus`, `neo4j`; `all` chạy `build` rồi ba bước đó. Lệnh này gọi năm script khác:
+
+- `build_rag_corpus.py`, `legal_parser.py` và `normalize_rag_data.py` để dựng tệp kho;
+- `json_to_milvus.py` và `corpus_to_neo4j.py` để nạp tệp kho vào Milvus và Neo4j.
+
+Script đánh giá truy hồi `evaluate_retrieval.py` dùng lại cách nhúng của `json_to_milvus.py`. Mười bốn script còn lại trong thư mục `scripts/` không được luồng nạp gọi tới; ví dụ `crawl_tvpl_documents.py` là script thu thập văn bản.

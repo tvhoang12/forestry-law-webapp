@@ -1,6 +1,7 @@
 # AI Engine — Forestry Law Web App
 
-Bộ scripts Python để xử lý dữ liệu pháp luật và tích hợp AI (Gemini, Milvus, Neo4j).
+Dịch vụ FastAPI (cổng 8001) và các script dữ liệu cho chatbot pháp luật: truy hồi lai Milvus + BM25,
+đồ thị Neo4j, mô hình ngôn ngữ Qwen qua API tương thích OpenAI (`LLM_PROVIDER`). Không dùng Gemini.
 
 ## Cấu trúc
 
@@ -14,7 +15,7 @@ ai-engine/
 │   ├── corpus_to_neo4j.py      # Nạp đồ thị VanBan/Chuong/Dieu/Khoan, id Điều {document_id}::D{n}
 │   ├── evaluate_retrieval.py   # hit@k, MRR, quét ngưỡng trên eval/retrieval_eval.jsonl
 │   ├── luatlamnghiep_2026.json # Ghi chú lịch sử sửa đổi của Luật Lâm nghiệp (đầu vào của build)
-│   └── json_to_neo4j.py, update_neo4j_comprehensive.py  # Script cũ, đã ngừng dùng (thoát với lỗi)
+│   └── json_to_neo4j.py, update_neo4j_comprehensive.py, hybrid_gemini_cli.py  # Script cũ, đã ngừng dùng (thoát với lỗi)
 ├── src/services/
 │   ├── legal_text.py           # Chuẩn hóa văn bản, định danh Điều/Khoản, tách từ (thuần Python)
 │   ├── hybrid_ranker.py        # BM25 + vector + RRF, ưu tiên trích dẫn, ngưỡng bằng chứng (thuần Python)
@@ -78,12 +79,17 @@ docker compose exec ai-service python -X utf8 scripts/evaluate_retrieval.py --js
 python -X utf8 scripts/evaluate_retrieval.py --mode lexical
 ```
 
-### CLI Tìm kiếm
+### Thử truy hồi và hỏi đáp
 
 ```bash
-# Tìm kiếm hybrid (vector + keyword) qua Gemini
-python scripts/hybrid_gemini_cli.py
+# Chỉ truy hồi (không gọi mô hình ngôn ngữ): trả ngữ cảnh, danh sách căn cứ và điểm từng đoạn
+curl -s -X POST http://localhost:8001/api/v1/rag/search -H 'Content-Type: application/json' \n  -d '{"query": "Điều 5 Luật Lâm nghiệp quy định gì?", "top_k": 5}'
+
+# Hỏi đáp qua toàn bộ đồ thị tác tử (gọi máy chủ Qwen)
+curl -s -X POST http://localhost:8001/api/v1/rag/chat -H 'Content-Type: application/json' \n  -d '{"message": "Chủ rừng có những quyền gì?", "user_tier": "free"}'
 ```
+
+`scripts/hybrid_gemini_cli.py` (trả lời bằng Gemini) đã ngừng dùng và thoát với lỗi.
 
 ### Chạy Tests
 

@@ -124,3 +124,84 @@ Hàm `route_after_audit` chỉ cho quay lại tác tử tổng hợp khi đủ b
 - `json_to_milvus.py` và `corpus_to_neo4j.py` để nạp tệp kho vào Milvus và Neo4j.
 
 Script đánh giá truy hồi `evaluate_retrieval.py` dùng lại cách nhúng của `json_to_milvus.py`. Mười bốn script còn lại trong thư mục `scripts/` không được luồng nạp gọi tới; ví dụ `crawl_tvpl_documents.py` là script thu thập văn bản.
+
+## 4.3. Máy chủ backend {#sec:c4-backend}
+
+Mã của máy chủ backend nằm trong `backend/src/`, chia ba lớp:
+
+- `core/`: kết nối MySQL (`database/`), kết nối Redis (`redis/`) và gửi thư (`mail/`);
+- `common/`: các guard, tiện ích bảo mật, bộ lọc lỗi và tiện ích dùng chung;
+- `modules/`: chín module nghiệp vụ, mỗi module gồm controller, service và các lớp DTO. Thư mục `modules/appointments/` của tính năng đặt lịch tư vấn còn trong mã nhưng không được nạp ([mục 3.1](#sec:c3-tac-nhan)).
+
+**Khởi động.** Trước khi nhận yêu cầu, `main.ts` cấu hình ứng dụng như sau:
+
+- kiểm tra biến `JWT_EXPIRES_IN`: giá trị sai định dạng làm máy chủ dừng ngay, thay vì lỗi ở lần đăng nhập đầu tiên;
+- đặt `trust proxy` bằng 1, để địa chỉ IP của người dùng được lấy từ giá trị cuối của tiêu đề `X-Forwarded-For` do Nginx ghi;
+- phục vụ các tệp tải lên trong thư mục `uploads/` kèm tiêu đề `X-Content-Type-Options: nosniff`. Trừ tệp PDF, các tệp này còn kèm một chính sách nội dung (Content-Security-Policy) chặn mọi script;
+- giới hạn thân yêu cầu 15 MB;
+- gắn tiền tố `/api` cho mọi đường dẫn, trừ `/`, `/health` và `/hooks/...`;
+- bật `ValidationPipe` toàn cục, CORS và Swagger theo các quy ước ở [mục 3.10.1](#sec:c3-api-backend).
+
+Ngoài ra, `app.module.ts` đăng ký một bộ lọc lỗi toàn cục. Bộ lọc này trả lỗi `AiQuotaException` dưới dạng đối tượng `error` đã nêu ở [mục 3.10.1](#sec:c3-api-backend).
+
+**Truy cập MySQL.** Máy chủ backend không dùng ORM. Tệp `core/database/database.provider.ts` là một lớp bọc quanh `mysql2` ([mục 2.6](#sec:c2-web)), gọi theo dạng `request().input(tên, kiểu, giá trị).query(câu SQL)`. Lớp bọc đổi mỗi tham số `@tên` trong câu SQL thành dấu `?` của `mysql2`, theo thứ tự xuất hiện. Nó báo lỗi trong bốn trường hợp:
+
+- câu SQL dùng một tham số chưa được truyền giá trị. Ở MySQL, `@tên` chưa gán là một biến phiên có giá trị NULL, nên nếu không chặn thì câu lệnh vẫn chạy nhưng sai nghĩa;
+- tham số là số không hữu hạn hoặc ngày không hợp lệ;
+- tham số là object hoặc mảng (R7.2);
+- câu SQL còn cú pháp của SQL Server.
+
+Hàm `transaction(work)` chạy `work` trên cùng một kết nối. Nó gọi `COMMIT` khi `work` chạy xong, và `ROLLBACK` khi `work` ném lỗi.
+
+**Trừ token.** @lst:c4-tru-token trích hàm `recordTokenUsage` của module gói dịch vụ. Đây là nơi cài đặt yêu cầu R6.3.
+
+```{#lst:c4-tru-token .typescript caption="Trừ token có khóa dòng trong transaction (rút gọn từ subscription.service.ts)"}
+return pool.transaction(async (tx) => {
+  const locked = await tx
+    .request()
+    .input('userId', sql.Int, userId)
+    .query('SELECT `tokenBalance` FROM `UserSubscriptions` WHERE `userId` = @userId FOR UPDATE');
+  const row = locked.recordset?.[0];
+  // ... không có dòng gói thì ném lỗi SUBSCRIPTION_NOT_FOUND
+
+  const tokensBefore = Math.max(0, Number(row.tokenBalance) || 0);
+  const tokensCharged = Math.min(tokensBefore, totalTokens);
+  const tokensAfter = tokensBefore - tokensCharged;
+
+  await tx.request()
+    .input('userId', sql.Int, userId)
+    .input('tokenBalance', sql.Int, tokensAfter)
+    .input('tokensCharged', sql.Int, tokensCharged)
+    .query(`UPDATE \`UserSubscriptions\`
+            SET \`tokenBalance\` = @tokenBalance,
+                \`dailyTokensUsed\` = \`dailyTokensUsed\` + @tokensCharged, ...
+            WHERE \`userId\` = @userId`);
+  await this.insertTokenUsageLog(tx.request(), userId, data, totalTokens, tokensBefore, tokensAfter);
+
+  const charge = { tokensCharged, tokensBefore, tokensAfter,
+                   isOutOfTokens: tokensAfter < minTokenAsk, ... };
+  if (withinTransaction) await withinTransaction(tx, charge);
+  return charge;
+});
+```
+
+Câu `SELECT ... FOR UPDATE` khóa dòng số dư của người dùng cho tới khi transaction kết thúc. Nhờ vậy, hai câu trả lời đồng thời của cùng một người dùng được trừ lần lượt, không ghi đè lên nhau. Số token bị trừ không vượt quá số dư (`Math.min`), nên số dư không bao giờ âm. Hàm `withinTransaction` do module chatbot truyền vào, và lưu câu trả lời trong cùng transaction. Nếu việc lưu lỗi, cả lần trừ token bị hoàn tác, và người dùng nhận lỗi `CHAT_PERSIST_FAILED`.
+
+**Gọi dịch vụ AI.** Module chatbot gọi `POST /api/v1/rag/chat` bằng hàm `fetch` của Node.js, và hủy yêu cầu sau `AI_SERVICE_TIMEOUT` mili giây, mặc định 300.000. Loại gói gửi cho dịch vụ AI được suy ra từ tên gói của người dùng. Tên gói chứa `plus`, `pro` hoặc `max`, hoặc một trong ba chuỗi `enterprise`, `unlimited`, `paid`, thì gửi `paid`. Quản trị viên cũng được gửi `paid`. Các trường hợp còn lại gửi `free`.
+
+**Phiên và bảo mật.** Các tiện ích trong `common/security/` cài đặt những cơ chế ở [mục 3.8](#sec:c3-xac-thuc): băm mật khẩu PBKDF2, phát hành và kiểm tra JWT có `jti`, đọc danh sách thu hồi, đếm số lần đăng nhập sai và lưu mã xác minh. Bộ đếm đăng nhập sai và kho mã xác minh nằm trong bộ nhớ của tiến trình backend, không ở Redis hay MySQL. Chú thích trong mã nêu hai hệ quả của cách này:
+
+- cách này chỉ đúng khi chạy một bản backend, như tệp Compose hiện khai báo;
+- khởi động lại backend làm mất mọi mã xác minh đang chờ cùng các bộ đếm.
+
+**Gửi thư.** Tệp `core/mail/mail.service.ts` tự cài giao thức SMTP trên socket của Node.js, không dùng thư viện gửi thư nào. Cổng mặc định là 465. Với cổng này, dịch vụ mở kết nối TLS nhưng tắt việc kiểm tra chứng chỉ của máy chủ thư (`rejectUnauthorized: false`). Với cổng khác, mã không dùng lệnh `STARTTLS`, nên mọi lệnh SMTP, kể cả lệnh đăng nhập `AUTH LOGIN`, đi trên kết nối không mã hóa. Mỗi kết nối chờ tối đa 15 giây.
+
+**Thanh toán.** Thư viện `sepay-pg-node` ký các trường của biểu mẫu thanh toán ([mục 2.8](#sec:c2-sepay)). Thông báo IPN đi vào `POST /hooks/sepay-payment`, một đường dẫn không mang tiền tố `/api`, và được xử lý như ở [mục 3.9.2](#sec:c3-thanh-toan).
+
+**Script nạp dữ liệu cũ.** `package.json` của máy chủ backend khai báo ba script, chạy bằng ts-node từ mã nguồn:
+
+- `seed:news` nạp tin tức mẫu vào bảng `News`;
+- `seed:mysql` ghi các đoạn của Luật Lâm nghiệp vào bảng `LegalChunks`;
+- `seed:rag` dựng một collection Milvus và một đồ thị Neo4j, bằng mô hình embedding chạy trong Node.js (`@xenova/transformers`).
+
+Cả ba script không thuộc luồng nạp của dịch vụ AI. Image của máy chủ backend chỉ cài thư viện chạy, không có ts-node, nên các script này không chạy được trong container. Hệ quả khi chạy `seed:rag` với cấu hình hiện tại được nêu ở [mục 4.6](#sec:c4-khac-biet).

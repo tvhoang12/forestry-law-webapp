@@ -3,14 +3,15 @@ import { poolPromise, sql } from '../../core/database/database.provider';
 
 import { getAdminUserId } from '../utils/admin.util';
 import { httpError } from '../utils/http-error.util';
-import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
+import { extractSessionToken, verifyActiveSessionToken } from '../security/session-token.util';
 
 /**
  * Chỉ cho quản trị viên (id = ADMIN_USER_ID và role 'admin', kiểm tra cả trong JWT lẫn bảng Users).
  * JWT gửi qua header `Authorization: Bearer <jwt>` hoặc cookie HttpOnly `fl_jwt`. Khóa API không bao
  * giờ mang quyền quản trị.
  *
- * Lỗi (đều 401 trừ khi ghi khác): ADMIN_NOT_CONFIGURED, AUTH_REQUIRED, AUTH_SESSION_INVALID,
+ * Lỗi (đều 401 trừ khi ghi khác): ADMIN_NOT_CONFIGURED, AUTH_REQUIRED, AUTH_SESSION_INVALID (kể cả
+ * phiên đã đăng xuất),
  * 403 ADMIN_REQUIRED (phiên hợp lệ nhưng không phải quản trị viên: không xóa phiên của người dùng),
  * ADMIN_ACCOUNT_INVALID (tài khoản quản trị không còn hợp lệ), 500 DB_UNAVAILABLE.
  */
@@ -23,7 +24,7 @@ export class AdminAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    const claims = verifySessionToken(extractSessionToken(request.headers), {
+    const claims = await verifyActiveSessionToken(extractSessionToken(request.headers), {
       required: 'Yêu cầu đăng nhập quản trị.',
       invalid: 'Phiên quản trị không hợp lệ hoặc đã hết hạn.',
     });

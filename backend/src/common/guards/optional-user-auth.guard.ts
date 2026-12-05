@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { ApiKeyService } from '../../modules/api-key/api-key.service';
 import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.util';
 import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
+import { isSessionRevoked } from '../security/session-revocation.util';
 import { AiQuotaException } from '../exceptions/ai-quota.exception';
 import { API_KEY_NOT_ALLOWED_MESSAGE } from './user-auth.guard';
 
@@ -42,14 +43,17 @@ export class OptionalUserAuthGuard implements CanActivate {
     }
 
     // 2. JWT: header Authorization: Bearer <jwt> nếu có, nếu không thì cookie fl_jwt.
+    // Token sai, hết hạn hoặc đã đăng xuất: chạy như khách. Lỗi cơ sở dữ liệu khi kiểm tra đăng xuất
+    // thì ném nguyên (500), không lặng lẽ hạ người dùng đã đăng nhập xuống khách.
     const jwtToken = extractSessionToken(request.headers);
     if (jwtToken) {
+      let claims;
       try {
-        request.user = verifySessionToken(jwtToken);
+        claims = verifySessionToken(jwtToken);
       } catch {
-        // Token invalid or expired: gracefully leave request.user undefined
-        request.user = undefined;
+        claims = undefined;
       }
+      request.user = claims && !(await isSessionRevoked(claims.jti)) ? claims : undefined;
     }
 
     return true;

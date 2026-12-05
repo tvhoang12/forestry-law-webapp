@@ -65,8 +65,13 @@ Không có `POST /api/auth/signup` hay `POST /api/user/register`. Tài khoản O
 - Client không phải trình duyệt gửi `Authorization: Bearer <jwt>`. Có header Bearer thì backend dùng header,
   kể cả khi token trong header sai (trả 401, không chuyển sang cookie).
 - `POST /api/auth/session`: frontend gọi khi tải trang để khôi phục phiên; trả `{ user }`, không trả token.
-- `POST /api/user/logout` hoặc `POST /api/auth/signout`: xóa cookie `fl_jwt`. JWT không bị thu hồi phía máy
-  chủ; client nào tự giữ token (Bearer) thì tự bỏ token đó.
+- Mỗi JWT mang claim `jti` (UUID ngẫu nhiên). `POST /api/user/logout` hoặc `POST /api/auth/signout` thu hồi
+  JWT trong cookie `fl_jwt` và header Bearer (ghi `jti` vào bảng `RevokedSessions`, migration
+  `2026_add_revoked_sessions.sql`) rồi xóa cookie. Mọi guard và `/api/auth/session` từ chối token đã thu hồi
+  (401 `AUTH_SESSION_INVALID`) dù chưa hết hạn; guard tùy chọn coi token đó như khách. Đăng xuất một phiên
+  không ảnh hưởng phiên khác của cùng tài khoản. Không có token hoặc token đã hết hạn vẫn đăng xuất thành
+  công. Không ghi được vào cơ sở dữ liệu thì trả 500 và giữ cookie.
+- JWT cấp trước khi có `jti` bị từ chối: người dùng đăng nhập lại một lần sau khi cập nhật.
 - OAuth: `state` ngẫu nhiên cho mỗi lượt, lưu trong cookie HttpOnly `fl_oauth_state` (`SameSite=Lax` vì phải
   đi kèm lần Google/GitHub chuyển hướng về callback).
 

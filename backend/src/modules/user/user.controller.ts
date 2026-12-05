@@ -14,6 +14,7 @@ import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.interceptor';
 import { clearAuthCookie, setAuthCookie } from '../../common/utils/cookie.util';
 import { getClientIp } from '../../common/security/client-ip.util';
+import { revokeRequestSessions } from '../../common/security/session-token.util';
 
 /**
  * Tài khoản công khai chỉ tạo qua OTP (register/send-code rồi register/verify). Không có
@@ -117,9 +118,15 @@ export class UserController {
 
   @Post('logout')
   @ApiTags('Authentication')
-  @ApiOperation({ summary: 'Log out of the application (xóa cookie fl_jwt)' })
+  @ApiOperation({
+    summary: 'Log out of the application (thu hồi JWT phiên, xóa cookie fl_jwt)',
+    description:
+      'Thu hồi JWT trong cookie fl_jwt và header Authorization: Bearer (nếu có): token đó không dùng lại được dù chưa hết hạn. Không có token hoặc token đã hết hạn vẫn trả 201.',
+  })
   @ApiResponse({ status: 201, description: 'Successful logout; header Set-Cookie xóa fl_jwt' })
-  logout(@Res({ passthrough: true }) response: Response) {
+  @ApiResponse({ status: 500, description: 'code DB_UNAVAILABLE: không ghi được thu hồi, cookie chưa bị xóa' })
+  async logout(@Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    await revokeRequestSessions(req.headers);
     clearAuthCookie(response);
     return this.userService.logout();
   }

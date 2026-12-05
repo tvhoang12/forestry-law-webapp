@@ -1,3 +1,13 @@
+import sys
+
+# Script cũ: ghi nút Điều với id không kèm văn bản ("D23") nên Điều cùng số của các văn bản khác nhau
+# bị gộp làm một (B13). Đồ thị hiện nạp bằng scripts/corpus_to_neo4j.py qua chu trình rag_pipeline.
+sys.exit(
+    "json_to_neo4j.py đã ngừng dùng. Nạp đồ thị Neo4j bằng: "
+    "python -X utf8 scripts/rag_pipeline.py neo4j --recreate "
+    "(hoặc docker compose --profile ingest run --rm rag-ingest neo4j --recreate)."
+)
+
 import json
 import os
 from pathlib import Path

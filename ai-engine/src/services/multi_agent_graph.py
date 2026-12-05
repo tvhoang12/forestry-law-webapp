@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from typing_extensions import TypedDict
 
 from src.config import settings
+from src.services.hybrid_ranker import top_k_for_tier
 from src.services.llm_service import LLMResult, LLMServiceError, detect_thinking_need, llm_service
 from src.services.rag_service import NO_CONTEXT_ANSWER, rag_service
 
@@ -243,7 +244,8 @@ class MultiAgentGraphService:
     # ------------------------------------------------------------
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
         query = _retrieval_query(state.get("rewritten_query") or state.get("question", ""))
-        top_k = 10 if state.get("user_tier") == "paid" else 8
+        # Gói trả phí nhận nhiều đoạn ngữ cảnh hơn; search_hybrid giữ đúng top_k này (B14).
+        top_k = top_k_for_tier(state.get("user_tier"), settings.RAG_TOP_K_FREE, settings.RAG_TOP_K_PAID)
 
         search_res = rag_service.search_hybrid(query, top_k=top_k)
         return {

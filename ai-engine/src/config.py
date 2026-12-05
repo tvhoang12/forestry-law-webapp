@@ -1,6 +1,16 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from src.services.hybrid_ranker import (
+    DEFAULT_DENSE_CANDIDATES,
+    DEFAULT_DOCUMENT_ID,
+    DEFAULT_LEXICAL_CANDIDATES,
+    DEFAULT_MIN_LEXICAL_COVERAGE,
+    DEFAULT_MIN_SIMILARITY,
+    DEFAULT_RRF_K,
+    DEFAULT_TOP_K_FREE,
+    DEFAULT_TOP_K_PAID,
+)
 
 # Try loading .env from multiple candidate paths
 base_dir = Path(__file__).resolve().parent.parent
@@ -20,6 +30,20 @@ def _env_bool(name: str, default: str) -> bool:
     return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    value = int(os.getenv(name, str(default)))
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name}={value} nằm ngoài khoảng [{minimum}, {maximum}].")
+    return value
+
+
+def _env_float(name: str, default: float, minimum: float, maximum: float) -> float:
+    value = float(os.getenv(name, str(default)))
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name}={value} nằm ngoài khoảng [{minimum}, {maximum}].")
+    return value
+
+
 class Settings:
     PORT: int = int(os.getenv("PORT", "8000"))
     HOST: str = os.getenv("HOST", "0.0.0.0")
@@ -28,9 +52,28 @@ class Settings:
     MODEL_NAME: str = os.environ["EMBEDDING_MODEL_NAME"]
     MODEL_CACHE_DIR: str = os.getenv("HF_HOME", "/root/.cache/huggingface")
 
-    # Milvus Vector Database
+    # Milvus Vector Database (collection theo lược đồ rag_corpus_v2, nạp bằng scripts/rag_pipeline.py)
     MILVUS_URI: str = os.environ["MILVUS_URL"]
     MILVUS_COLLECTION: str = os.environ["MILVUS_COLLECTION"]
+
+    # Truy hồi lai (src/services/hybrid_ranker.py, giá trị mặc định ở các hằng DEFAULT_* trong đó)
+    # Số đoạn (Khoản) đưa vào ngữ cảnh theo gói; không còn trần cứng nào khác (B14).
+    RAG_TOP_K_FREE: int = _env_int("RAG_TOP_K_FREE", DEFAULT_TOP_K_FREE, 1, 20)
+    RAG_TOP_K_PAID: int = _env_int("RAG_TOP_K_PAID", DEFAULT_TOP_K_PAID, 1, 20)
+    # Ngưỡng cosine thô (câu hỏi so với cửa sổ tốt nhất của đoạn) để đoạn được tính là có bằng chứng ngữ nghĩa (B15).
+    # 0.45 là điểm xuất phát cho paraphrase-multilingual-MiniLM-L12-v2; hiệu chỉnh trên máy chủ bằng
+    # scripts/evaluate_retrieval.py (in hit@k, MRR và tỉ lệ từ chối câu ngoài phạm vi theo từng ngưỡng).
+    RAG_MIN_SIMILARITY: float = _env_float("RAG_MIN_SIMILARITY", DEFAULT_MIN_SIMILARITY, 0.0, 1.0)
+    # Ngưỡng độ phủ từ khóa có trọng số IDF (0..1) để đoạn được tính là có bằng chứng từ vựng.
+    # 0.5 hiệu chỉnh ngoại tuyến (evaluate_retrieval.py --mode lexical): đoạn đúng có độ phủ trung vị 0.70,
+    # câu ngoài phạm vi cao nhất 0.27.
+    RAG_MIN_LEXICAL_COVERAGE: float = _env_float("RAG_MIN_LEXICAL_COVERAGE", DEFAULT_MIN_LEXICAL_COVERAGE, 0.0, 1.0)
+    # Số cửa sổ lấy từ Milvus và số đoạn lấy từ BM25 trước khi hợp nhất bằng RRF (hằng số k của RRF).
+    RAG_DENSE_CANDIDATES: int = _env_int("RAG_DENSE_CANDIDATES", DEFAULT_DENSE_CANDIDATES, 1, 1000)
+    RAG_LEXICAL_CANDIDATES: int = _env_int("RAG_LEXICAL_CANDIDATES", DEFAULT_LEXICAL_CANDIDATES, 1, 1000)
+    RAG_RRF_K: int = _env_int("RAG_RRF_K", DEFAULT_RRF_K, 1, 1000)
+    # Văn bản áp dụng khi câu hỏi nêu "Điều N" mà không nêu văn bản nào; để trống thì không ưu tiên.
+    RAG_DEFAULT_DOCUMENT_ID: str = os.getenv("RAG_DEFAULT_DOCUMENT_ID", DEFAULT_DOCUMENT_ID).strip()
 
     # Neo4j Graph Database
     NEO4J_URI: str = os.environ["NEO4J_URI"]

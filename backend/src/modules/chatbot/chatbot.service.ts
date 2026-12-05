@@ -21,6 +21,7 @@ import { codedHttpError } from '../subscription/coded-http-error';
 import { RedisService } from '../../core/redis/redis.service';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { isAdminUser } from '../../common/utils/admin.util';
+import { readRequiredEnv } from '../../common/utils/env.util';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
@@ -176,22 +177,18 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Kết nối Milvus và Neo4j cho GET /chatbot/health. Thiếu NEO4J_PASSWORD thì báo lỗi trước khi
-   * tạo kết nối nào, để mỗi lần kiểm tra không mở thêm kết nối Milvus.
+   * Kết nối Milvus và Neo4j cho GET /chatbot/health. Thiếu biến môi trường nào thì báo lỗi nêu tên biến
+   * trước khi tạo kết nối nào (không dùng địa chỉ mặc định viết cứng).
    */
   private initConnections() {
     if (this.hasInitializedConnections) return;
-    const neo4jPassword = process.env.NEO4J_PASSWORD;
-    if (!neo4jPassword) {
-      throw new Error('NEO4J_PASSWORD must be configured');
-    }
-    const milvusUrl = process.env.MILVUS_URL || 'http://localhost:19530';
-    const address = milvusUrl.replace('http://', '').replace('https://', '');
+    const env = readRequiredEnv(
+      ['MILVUS_URL', 'NEO4J_URI', 'NEO4J_USER', 'NEO4J_PASSWORD'] as const,
+      'Kiểm tra Milvus/Neo4j',
+    );
+    const address = env.MILVUS_URL.replace('http://', '').replace('https://', '');
     this.milvusClient = new MilvusClient({ address });
-
-    const neo4jUri = process.env.NEO4J_URI || 'bolt://localhost:7687';
-    const neo4jUser = process.env.NEO4J_USER || 'neo4j';
-    this.neo4jDriver = neo4j.driver(neo4jUri, neo4j.auth.basic(neo4jUser, neo4jPassword));
+    this.neo4jDriver = neo4j.driver(env.NEO4J_URI, neo4j.auth.basic(env.NEO4J_USER, env.NEO4J_PASSWORD));
 
     this.hasInitializedConnections = true;
     console.log('Successfully initialized connections to Milvus and Neo4j');
@@ -446,6 +443,14 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     let aiServiceOk = false;
     let milvusOk = false;
     let neo4jOk = false;
+    // Lý do một thành phần không sẵn sàng (lỗi cấu hình, hết thời gian, collection chưa nạp...).
+    let aiServiceError: string | null = null;
+    let milvusError: string | null = null;
+    let neo4jError: string | null = null;
+    const errorText = (err: unknown) => {
+      const response = (err as { getResponse?: () => unknown })?.getResponse?.() as { message?: unknown } | undefined;
+      return String(response?.message ?? (err as Error)?.message ?? err);
+    };
 
     // 1. Check Python FastAPI AI Microservice
     try {
@@ -453,23 +458,30 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       if (resp.ok) {
         const data: any = await resp.json();
         aiServiceOk = data.status === 'healthy';
+        if (!aiServiceOk) aiServiceError = `ai-service báo trạng thái "${data.status}".`;
+      } else {
+        aiServiceError = `ai-service trả HTTP ${resp.status}.`;
       }
-    } catch {
+    } catch (err) {
       aiServiceOk = false;
+      aiServiceError = errorText(err);
     }
 
-    // 2. Check Milvus
+    // 2. Check Milvus: collection phải trùng collection của ai-service (MILVUS_COLLECTION, bắt buộc).
     try {
       this.initConnections();
+      const { MILVUS_COLLECTION } = readRequiredEnv(['MILVUS_COLLECTION'] as const, 'Kiểm tra Milvus');
       if (this.milvusClient) {
         const collCheck = await Promise.race([
-          this.milvusClient.hasCollection({ collection_name: process.env.MILVUS_COLLECTION || 'luat_lam_nghiep_2026' }),
+          this.milvusClient.hasCollection({ collection_name: MILVUS_COLLECTION }),
           new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Milvus ping timeout')), 1000)),
         ]);
         milvusOk = collCheck?.value === true;
+        if (!milvusOk) milvusError = `Milvus chưa có collection "${MILVUS_COLLECTION}".`;
       }
-    } catch {
+    } catch (err) {
       milvusOk = false;
+      milvusError = errorText(err);
     }
 
     // 3. Check Neo4j
@@ -485,9 +497,12 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
         } finally {
           await session.close();
         }
+      } else {
+        neo4jError = 'Chưa khởi tạo được kết nối Neo4j.';
       }
-    } catch {
+    } catch (err) {
       neo4jOk = false;
+      neo4jError = errorText(err);
     }
 
     return {
@@ -496,6 +511,9 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       aiServiceUrl: this.getAiServiceUrl(),
       milvusConnected: milvusOk,
       neo4jConnected: neo4jOk,
+      aiServiceError,
+      milvusError,
+      neo4jError,
       redisConnected: this.redisService?.isAvailable() ?? false,
       mode: aiServiceOk ? 'LANGGRAPH_MULTI_AGENT' : 'UNAVAILABLE',
     };

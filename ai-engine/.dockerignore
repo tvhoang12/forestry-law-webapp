@@ -11,9 +11,14 @@ env
 *.md
 tests
 scripts/*.py
-!scripts/json_to_milvus.py
-!scripts/update_neo4j_comprehensive.py
+# Chu trình dữ liệu RAG (scripts/rag_pipeline.py) và các module nó dùng
+!scripts/rag_pipeline.py
+!scripts/build_rag_corpus.py
+!scripts/batch_generate_all_5w1h.py
 !scripts/normalize_rag_data.py
+!scripts/json_to_milvus.py
+!scripts/corpus_to_neo4j.py
+!scripts/evaluate_retrieval.py
 scripts/*.md
 scripts/*.sh
 scripts/*.csv

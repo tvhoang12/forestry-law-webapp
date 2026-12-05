@@ -39,6 +39,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Copy source code and data files
 COPY src/ ./src/
 COPY scripts/ ./scripts/
+# Dữ liệu nguồn của kho RAG đi kèm image, để dịch vụ rag-ingest (scripts/rag_pipeline.py) không phụ thuộc file trên máy chủ.
+COPY data_RAG_new.zip ./data_RAG_new.zip
 
 # Expose FastAPI port
 EXPOSE 8001

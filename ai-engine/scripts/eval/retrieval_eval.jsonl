@@ -1,0 +1,42 @@
+{"id": "s01", "kind": "semantic", "question": "Rừng được phân thành những loại nào theo mục đích sử dụng chủ yếu?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "5"}]}
+{"id": "s02", "kind": "semantic", "question": "Những hành vi nào bị nghiêm cấm trong hoạt động lâm nghiệp?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "9"}]}
+{"id": "s03", "kind": "semantic", "question": "Chủ rừng gồm những đối tượng nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "8"}]}
+{"id": "s04", "kind": "semantic", "question": "Nhà nước có những chính sách gì đối với lâm nghiệp?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "4"}]}
+{"id": "s05", "kind": "semantic", "question": "Khi chuyển mục đích sử dụng rừng sang mục đích khác thì có phải trồng rừng thay thế không?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "21"}]}
+{"id": "s06", "kind": "semantic", "question": "Nhà nước thu hồi rừng trong những trường hợp nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "22"}]}
+{"id": "s07", "kind": "semantic", "question": "Trách nhiệm phòng cháy và chữa cháy rừng của chủ rừng là gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "39"}]}
+{"id": "s08", "kind": "semantic", "question": "Có những loại dịch vụ môi trường rừng nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "61"}]}
+{"id": "s09", "kind": "semantic", "question": "Bên sử dụng dịch vụ môi trường rừng có quyền và nghĩa vụ gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "64"}]}
+{"id": "s10", "kind": "semantic", "question": "Khai thác lâm sản trong rừng sản xuất là rừng trồng được quy định như thế nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "59"}]}
+{"id": "s11", "kind": "semantic", "question": "Kiểm lâm có những nhiệm vụ và quyền hạn gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "104"}]}
+{"id": "s12", "kind": "semantic", "question": "Phương án quản lý rừng bền vững gồm những nội dung gì và ai phải xây dựng?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "27"}]}
+{"id": "s13", "kind": "semantic", "question": "Quỹ bảo vệ và phát triển rừng có địa vị pháp lý như thế nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "95"}]}
+{"id": "s14", "kind": "semantic", "question": "Những trường hợp nào phải định giá rừng?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "91"}]}
+{"id": "s15", "kind": "semantic", "question": "Hộ gia đình, cá nhân được Nhà nước giao rừng sản xuất có những quyền gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "82"}]}
+{"id": "s16", "kind": "semantic", "question": "Cộng đồng dân cư được giao rừng tín ngưỡng có quyền và nghĩa vụ gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "86"}]}
+{"id": "s17", "kind": "semantic", "question": "Việc kiểm tra nguồn gốc lâm sản được thực hiện như thế nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "42"}]}
+{"id": "s18", "kind": "semantic", "question": "Rừng tự nhiên bị đóng cửa trong những trường hợp nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "30"}]}
+{"id": "s19", "kind": "semantic", "question": "Cơ sở dữ liệu rừng được xây dựng và quản lý ra sao?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "36"}]}
+{"id": "s20", "kind": "semantic", "question": "Thanh lý rừng trồng được thực hiện khi nào?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "26a"}]}
+{"id": "s21", "kind": "semantic", "question": "Điều kiện để chuyển mục đích sử dụng rừng sang mục đích khác là gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "19"}]}
+{"id": "s22", "kind": "semantic", "question": "Rừng tự nhiên phải đạt độ tàn che và diện tích liền vùng tối thiểu bao nhiêu?", "expected": [{"document_id": "nd_156_2018_nd_cp", "article_no": "4"}]}
+{"id": "s23", "kind": "semantic", "question": "Tiêu chí để xác định một diện tích là rừng trồng?", "expected": [{"document_id": "nd_156_2018_nd_cp", "article_no": "5"}]}
+{"id": "s24", "kind": "semantic", "question": "Gỗ nhập khẩu vào Việt Nam được quản lý theo nguyên tắc chung nào?", "expected": [{"document_id": "nd_102_2020_nd_cp", "article_no": "4"}]}
+{"id": "s25", "kind": "semantic", "question": "Rừng trồng bị thiệt hại do thiên tai thì được hỗ trợ bao nhiêu tiền mỗi héc-ta?", "expected": [{"document_id": "nd_9_2025_nd_cp", "article_no": "5"}]}
+{"id": "s26", "kind": "semantic", "question": "Kiểm lâm cấp tỉnh có nhiệm vụ, quyền hạn gì?", "expected": [{"document_id": "nd_01_2019_nd_cp", "article_no": "4"}]}
+{"id": "s27", "kind": "semantic", "question": "Loài nguy cấp, quý, hiếm được chia thành mấy nhóm và tiêu chí xác định thế nào?", "expected": [{"document_id": "tt_85_2025_tt_bnnmt", "article_no": "4"}]}
+{"id": "s28", "kind": "semantic", "question": "Hồ sơ của cá nhân đề nghị chuyển mục đích sử dụng rừng sang mục đích khác gồm những gì?", "expected": [{"document_id": "tt_16_2025_tt_bnnmt", "article_no": "5"}]}
+{"id": "s29", "kind": "semantic", "question": "Khoanh nuôi xúc tiến tái sinh tự nhiên áp dụng cho những đối tượng nào?", "expected": [{"document_id": "tt_29_2018_tt_bnnptnt", "article_no": "4"}]}
+{"id": "s30", "kind": "semantic", "question": "Nguyên tắc định giá rừng và định khung giá rừng là gì?", "expected": [{"document_id": "tt_20_2023_tt_bnnptnt", "article_no": "4"}]}
+{"id": "s31", "kind": "semantic", "question": "Đối tượng nào được cấp kinh phí bảo vệ rừng đặc dụng?", "expected": [{"document_id": "nd_58_2024_nd_cp", "article_no": "5"}]}
+{"id": "s32", "kind": "semantic", "question": "Đo, tính khối lượng gỗ và đánh số hiệu lâm sản thực hiện theo quy định nào?", "expected": [{"document_id": "tt_26_2025_tt_bnnmt", "article_no": "4"}]}
+{"id": "c01", "kind": "citation", "question": "Điều 19 Luật Lâm nghiệp quy định những gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "19"}]}
+{"id": "c02", "kind": "citation", "question": "Khoản 2 Điều 20 quy định nội dung gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "20"}]}
+{"id": "c03", "kind": "citation", "question": "Điều 4 Nghị định 156/2018/NĐ-CP quy định gì?", "expected": [{"document_id": "nd_156_2018_nd_cp", "article_no": "4"}]}
+{"id": "c04", "kind": "citation", "question": "Nội dung Điều 3 Nghị định số 01/2019/NĐ-CP là gì?", "expected": [{"document_id": "nd_01_2019_nd_cp", "article_no": "3"}]}
+{"id": "o01", "kind": "out_of_scope", "question": "Thủ tục đăng ký kết hôn với người nước ngoài gồm những bước nào?", "expected": []}
+{"id": "o02", "kind": "out_of_scope", "question": "Mức phạt khi điều khiển xe máy vượt đèn đỏ là bao nhiêu?", "expected": []}
+{"id": "o03", "kind": "out_of_scope", "question": "Cách tính thuế thu nhập cá nhân đối với tiền lương, tiền công?", "expected": []}
+{"id": "o04", "kind": "out_of_scope", "question": "Lao động nữ được nghỉ chế độ thai sản bao nhiêu tháng?", "expected": []}
+{"id": "o05", "kind": "out_of_scope", "question": "Công thức nấu phở bò ngon tại nhà?", "expected": []}
+{"id": "o06", "kind": "out_of_scope", "question": "Điều kiện để được cấp giấy phép lái xe hạng B2 là gì?", "expected": []}

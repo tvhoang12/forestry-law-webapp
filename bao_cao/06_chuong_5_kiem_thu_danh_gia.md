@@ -99,3 +99,94 @@ Các bộ kiểm thử ghi dữ liệu vào hệ thống được thử, nên c�
 - kiểm thử API tạo người dùng thử. Đơn hàng, dòng gói dịch vụ và nhật ký token của người dùng thử không có API để xóa, nên vẫn nằm lại trong cơ sở dữ liệu;
 - chế độ giả lập thông báo thanh toán của kiểm thử API tự ký thông báo bằng khóa bí mật của máy chủ backend. Chế độ này cấp gói và token thật mà không có giao dịch thật;
 - mục `ratelimit` khóa địa chỉ IP của máy chạy kiểm thử trong 15 phút.
+
+## 5.4. Kiểm thử tự động {#sec:c5-tu-dong}
+
+### 5.4.1. Kiểm thử đơn vị của dịch vụ AI {#sec:c5-don-vi}
+
+Bộ kiểm thử đơn vị gồm 94 ca trong chín tệp, chạy bằng mô-đun `unittest` của Python. Các ca dùng Milvus, Neo4j và mô hình ngôn ngữ giả, nên không kiểm tra kết nối thật tới ba thành phần này. @tbl:c5-don-vi liệt kê nội dung từng tệp.
+
+| Tệp | Số ca | Nội dung kiểm tra |
+|---|---|---|
+| `test_build_rag_corpus.py` | 24 | Tệp kho trong git: số đoạn, mã đoạn không trùng, thứ tự, các lỗi đã sửa của bản hợp nhất; dựng lại từ dữ liệu nguồn ra đúng mã băm |
+| `test_legal_text.py` | 13 | Chuẩn hóa văn bản, mã định danh, đọc số Điều và từ khóa trong câu hỏi |
+| `test_hybrid_ranker.py` | 15 | Hợp nhất RRF, ngưỡng bằng chứng, ưu tiên Điều được nêu đích danh, số đoạn theo gói |
+| `test_json_to_milvus.py` | 10 | Chia đoạn thành cửa sổ vừa giới hạn của mô hình embedding, giá trị của từng dòng Milvus |
+| `test_corpus_to_neo4j.py` | 8 | Dựng đồ thị từ tệp kho; không ghi đè đồ thị đã có nếu không có tùy chọn nạp lại |
+| `test_rag_service.py` | 8 | Từ chối collection sai lược đồ hoặc sai mô hình; câu hỏi ngoài phạm vi không gọi mô hình; Neo4j lỗi thì báo lỗi |
+| `test_legal_parser.py` | 7 | Tách Điều, Khoản từ văn bản thô; báo lỗi khi dãy Điều đứt quãng |
+| `test_evaluate_retrieval.py` | 6 | Bộ câu hỏi hợp lệ và nhãn có trong kho. Hai ca chạy truy hồi theo từ khóa trên chính bộ câu hỏi đánh giá, và đòi câu ngoài phạm vi nhận ngữ cảnh rỗng, câu nêu số Điều xếp Điều đó lên đầu |
+| `test_multi_agent_top_k.py` | 3 | Số đoạn theo gói; bỏ dòng chế độ yêu cầu khỏi câu truy vấn |
+| **Tổng** | **94** | |
+
+: Nội dung bộ kiểm thử đơn vị của dịch vụ AI {#tbl:c5-don-vi}
+
+Lệnh chạy, trong thư mục `ai-engine/`:
+
+```bash
+python -X utf8 -m unittest discover -s tests/unit -v
+```
+
+Kết quả: [MISSING: số ca đạt, không đạt, lỗi; thời gian chạy; tên và nguyên nhân của từng ca không đạt; đường dẫn tệp nhật ký]
+
+### 5.4.2. Kiểm thử tích hợp của máy chủ backend {#sec:c5-tich-hop}
+
+Bộ kiểm thử tích hợp gọi trực tiếp các service đã biên dịch của máy chủ backend, trên cơ sở dữ liệu MySQL cấu hình trong `backend/.env`. Trước khi chạy, lệnh `npm test` xóa bản biên dịch cũ và biên dịch lại từ mã nguồn. Không kết nối được MySQL thì bộ kiểm thử dừng với lỗi, không bỏ qua ca nào. @tbl:c5-tich-hop liệt kê chín ca.
+
+| Ca | Nội dung | Yêu cầu | Kết quả |
+|---|---|---|---|
+| 1.1 | 15 yêu cầu đồng thời đọc gói của cùng một người dùng mới chỉ tạo đúng một dòng `UserSubscriptions` | R6.1 | [MISSING] |
+| 1.2 | Số dư 150 token, 5 câu trả lời đồng thời, mỗi câu 100 token: tổng bị trừ đúng 150, số dư cuối bằng 0, nhật ký ghi số dư trước giảm dần | R6.3 | [MISSING] |
+| 1.3 | 5 thông báo `ORDER_PAID` trùng nhau gửi đồng thời chỉ kích hoạt đơn một lần | R6.2 | [MISSING] |
+| 1.4 | Thông báo trả thiếu tiền không kích hoạt đơn, số dư không đổi | R6.2 | [MISSING] |
+| 2.1 | Người dùng 2 không xem được đơn hàng của người dùng 1 | R7.1 | [MISSING] |
+| 2.2 | Người dùng 2 không xóa được phiên hội thoại của người dùng 1 | R7.1 | [MISSING] |
+| 2.3 | Người dùng 2 không đọc được lịch sử hội thoại của người dùng 1 khi dùng mã phiên của người đó | R7.1 | [MISSING] |
+| 3.1 | Địa chỉ email chứa `@` trong tham số không làm hỏng việc đổi tham số đặt tên | R7.2 | [MISSING] |
+| 3.2 | Chuỗi tấn công SQL injection được lưu nguyên văn như dữ liệu | R7.2 | [MISSING] |
+
+: Các ca kiểm thử tích hợp của máy chủ backend {#tbl:c5-tich-hop}
+
+Các ca 1.1 đến 1.3 kiểm tra tính đúng khi có từ 5 đến 15 yêu cầu đồng thời. Chúng không phải phép đo tải, nên không cho biết hệ thống chịu được bao nhiêu yêu cầu mỗi giây.
+
+Lệnh chạy, trong thư mục `backend/`:
+
+```bash
+npm test
+```
+
+Kết quả: [MISSING: kết quả từng ca, thời gian chạy, nhật ký]
+
+### 5.4.3. Kiểm thử API đầu cuối {#sec:c5-api}
+
+Bộ kiểm thử API gửi yêu cầu HTTP tới máy chủ backend, trực tiếp hoặc qua Nginx, rồi in `PASS`, `FAIL` hoặc `SKIP` cho từng ca và tổng kết theo mục. Hai trình giả lập đi kèm thay cho dịch vụ AI và máy chủ thư:
+
+- trình giả lập dịch vụ AI trả câu trả lời, số token và các lỗi theo lệnh chèn trong câu hỏi, ví dụ lỗi 502 hay chờ quá thời gian;
+- trình giả lập máy chủ thư giữ thư trong bộ nhớ, để bộ kiểm thử đọc lại mã xác minh.
+
+Vì dịch vụ AI là giả lập, các ca của mục `chatbot` kiểm tra cách máy chủ backend xử lý câu trả lời, lỗi và token, không kiểm tra chất lượng câu trả lời. Bộ kiểm thử có 15 mục: `health`, `auth`, `user`, `news`, `documents`, `user-info`, `subscription`, `payment`, `api-key`, `chatbot`, `admin`, `security`, `ai-engine`, `nginx` và `ratelimit`. Yêu cầu mà từng mục kiểm tra đã nêu ở @tbl:c5-truy-vet.
+
+Một số ca chỉ chạy khi được bật riêng, nếu không thì bị bỏ qua (`SKIP`):
+
+- ca gửi tin nhắn cho chatbot chỉ chạy khi máy chủ backend trỏ tới trình giả lập dịch vụ AI;
+- luồng mã xác minh chỉ chạy khi có trình giả lập máy chủ thư;
+- giả lập thông báo thanh toán, ca 504, vòng đời khóa API và mục `ratelimit` đều cần biến bật riêng;
+- mục `nginx` cần cả địa chỉ cổng công khai lẫn cổng quản trị.
+
+Hướng dẫn chạy đầy đủ nằm trong `tools/api-test/README.md`. Ví dụ chạy qua Nginx của bản triển khai thử:
+
+```bash
+BASE_URL=http://localhost:8080 ADMIN_BASE_URL=http://127.0.0.1:8081 \
+PUBLIC_URL=http://localhost:8080 ADMIN_URL=http://127.0.0.1:8081 \
+MAIL_SINK_URL=http://127.0.0.1:8025 MOCK_AI_URL=http://127.0.0.1:8011 \
+ADMIN_EMAIL=... ADMIN_PASSWORD=... \
+bash tools/api-test/api-test.sh
+```
+
+| Lần chạy | Các biến bật thêm | PASS | FAIL | SKIP |
+|---|---|---|---|---|
+| [MISSING] | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+
+: Kết quả kiểm thử API đầu cuối {#tbl:c5-api}
+
+[MISSING: danh sách ca FAIL kèm nguyên nhân, và lý do của từng nhóm ca SKIP trong lần chạy được dùng làm kết quả]

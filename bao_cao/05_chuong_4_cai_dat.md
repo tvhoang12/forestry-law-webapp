@@ -324,3 +324,14 @@ Kho mã còn dấu vết của một số thay đổi lớn trong quá trình c�
 Từ commit `ef20a44` đến `c65bc37`, mã được sửa 16 lỗi phát hiện qua một lần rà soát (B1 đến B16). Cùng giai đoạn, mã có thêm cơ chế thu hồi phiên khi đăng xuất và kho dữ liệu `rag_corpus_v3`. Lần rà soát này được làm bằng công cụ AI, như ghi trong `docs/proposal/ra_soat_ma_ef20a44.md`. [MISSING: nhóm ghi rõ phần sửa mã nào từ `ef20a44` đến `c65bc37` do nhóm làm, phần nào có công cụ AI hỗ trợ, và bổ sung các dòng tương ứng vào docs/ai-log.md]
 
 [MISSING: các khó khăn chính nhóm gặp khi cài đặt và cách nhóm giải quyết, theo lời nhóm; có thể dẫn tới các thay đổi ở trên nếu đó là khó khăn thật của nhóm]
+
+## 4.8. Tiểu kết chương 4 {#sec:c4-tieu-ket}
+
+Chương này trình bày cách cài đặt ba dịch vụ ứng dụng của hệ thống tại commit `c65bc37`, và cách đóng gói, triển khai chúng.
+
+- **Dịch vụ AI** dựng kho BM25 và đồ thị tác tử khi khởi động. Dịch vụ chỉ báo sẵn sàng khi mô hình embedding, collection Milvus và kho BM25 đều đã nạp.
+- **Máy chủ backend** truy cập MySQL qua một lớp bọc có tham số đặt tên và transaction. Token được trừ có khóa dòng, trong cùng transaction lưu câu trả lời.
+- **Ứng dụng web** giữ phiên bằng cookie HttpOnly. Thời gian chờ được đặt giảm dần từ trình duyệt vào trong, để lỗi hết thời gian chờ của máy chủ backend về tới giao diện.
+- **Triển khai.** Hệ thống được đóng gói thành ba image và chạy bằng Docker Compose. Lần cài đầu phải nạp dữ liệu trước khi khởi động máy chủ backend.
+
+Bảy điểm mã khác với thiết kế được liệt kê ở @tbl:c4-khac-biet để nhóm quyết định trước khi gắn thẻ. Chương 5 kiểm thử hệ thống theo các yêu cầu đã lập ở Chương 3.

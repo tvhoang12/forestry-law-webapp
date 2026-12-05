@@ -304,3 +304,76 @@ Luồng có hai phần, chạy ở hai nơi:
 - **Nạp kho**, trên máy chủ, bằng dịch vụ `rag-ingest` với lệnh `docker compose --profile ingest run --rm rag-ingest ingest`. Bước `validate` đọc lại tệp kho có sẵn trong image và kiểm tra mã băm. Bước `milvus` chia mỗi đoạn thành các cửa sổ vừa giới hạn đầu vào của mô hình embedding (@sec:c2-vector), nhúng từng cửa sổ, nạp vào collection và ghi bản kê vào mô tả collection. Bước `neo4j` nạp đồ thị theo lược đồ ở @sec:c2-neo4j.
 
 Collection Milvus hoặc đồ thị Neo4j đã có dữ liệu thì bước tương ứng dừng với lỗi, trừ khi chạy kèm tùy chọn `--recreate` để xóa và nạp lại. Sau khi nạp lại, dịch vụ AI phải được khởi động lại để dựng lại kho đoạn trong bộ nhớ từ collection mới. [MISSING: số cửa sổ đã nạp vào Milvus trên máy chủ, đọc từ bản kê của collection]
+
+## 3.7. Truy hồi lai và điều phối đa tác tử {#sec:c3-truy-hoi}
+
+Mục này trình bày đường đi của một câu hỏi: từ máy chủ backend sang dịch vụ AI, qua đồ thị tác tử, tới khi câu trả lời được lưu và trừ token. Cách tính điểm truy hồi và các tham số đã được trình bày ở @sec:c2-vector, chế độ suy nghĩ của mô hình ở @sec:c2-llm.
+
+### 3.7.1. Một lượt hỏi đáp {#sec:c3-luot-hoi-dap}
+
+@fig:c3-tuan-tu-hoi-dap trình bày một lượt hỏi đáp thành công, với trình duyệt là bên gửi; yêu cầu bằng khóa API đi theo cùng luồng.
+
+![Biểu đồ tuần tự một lượt hỏi đáp với chatbot](hinh/out/c3_tuan_tu_hoi_dap.svg){#fig:c3-tuan-tu-hoi-dap width=16cm}
+
+Máy chủ backend làm bốn việc theo thứ tự:
+
+1. Kiểm tra số dư token của người hỏi (@sec:c3-goi). Thiếu thì trả 429 và dừng.
+2. Lưu câu hỏi vào phiên, rồi đọc 10 tin nhắn gần nhất trước câu hỏi làm lịch sử hội thoại.
+3. Gọi `POST /api/v1/rag/chat` của dịch vụ AI, gửi câu hỏi, mã phiên, lịch sử và hạng gói. Hạng gói là `paid` khi người hỏi là quản trị viên hoặc mã gói chứa một trong các chuỗi `plus`, `pro`, `max`, `enterprise`, `unlimited`, `paid`; ngược lại là `free`. Với bốn gói đang có, mọi gói trừ `free` đều thuộc hạng `paid`.
+4. Kiểm tra phản hồi của dịch vụ AI, rồi lưu câu trả lời và trừ token trong cùng một transaction.
+
+Phản hồi của dịch vụ AI gồm câu trả lời, ngữ cảnh đã dùng, danh sách trích dẫn, câu hỏi đã viết lại, tên mô hình và số token. Máy chủ backend chỉ chấp nhận phản hồi có câu trả lời khác rỗng, có tên mô hình và có tổng số token lớn hơn 0, vì token được trừ theo đúng số máy chủ mô hình báo về, không ước lượng.
+
+### 3.7.2. Đồ thị tác tử {#sec:c3-do-thi-tac-tu}
+
+Trong dịch vụ AI, câu hỏi đi qua đồ thị LangGraph bảy nút ở @fig:c3-do-thi-tac-tu.
+
+![Biểu đồ hoạt động của đồ thị tác tử trong dịch vụ AI](hinh/out/c3_do_thi_tac_tu.svg){#fig:c3-do-thi-tac-tu width=16cm}
+
+Các nút làm việc như sau:
+
+- **Tác tử định tuyến** quyết định câu hỏi đi nhánh pháp lý hay nhánh trò chuyện. Câu chứa một trong sáu cụm chào hỏi cố định, như "xin chào" hay "bạn là ai", đi nhánh trò chuyện mà không gọi mô hình. Với các câu khác, gói `free` luôn đi nhánh pháp lý, còn gói trả phí gọi mô hình để phân loại.
+- **Tác tử viết lại câu hỏi** chỉ gọi mô hình ở gói trả phí và khi có lịch sử hội thoại. Nó đọc 6 tin nhắn gần nhất và viết câu hỏi mới thành một câu tự đủ nghĩa, ví dụ thay "quy định trên" bằng tên quy định đã nói tới. Trước khi tìm kiếm, dòng `[Chế độ yêu cầu: ...]` mà giao diện gắn vào câu hỏi bị bỏ đi.
+- **Bước truy hồi lai** không gọi mô hình. Nó lấy 40 cửa sổ gần nhất từ Milvus và 40 đoạn có điểm BM25 cao nhất, hợp nhất thứ hạng bằng RRF, xếp Điều được nêu đích danh lên trước, lọc theo ngưỡng bằng chứng và giữ 5 đoạn cho gói `free` hoặc 8 đoạn cho gói trả phí. Sau đó nó lấy ghi chú sửa đổi trong Neo4j của các Điều chứa những đoạn đã giữ, và ghép thành ngữ cảnh: mỗi đoạn có dòng tiêu đề gồm văn bản, Chương và Điều, rồi đến nội dung Khoản, ghi chú sửa đổi đặt sau Điều tương ứng.
+- **Bước phân tích ngữ cảnh** không gọi mô hình. Nó chuyển ngữ cảnh sang bước sau và bật chế độ suy nghĩ khi câu hỏi khớp một trong các mẫu đã nêu ở @sec:c2-llm.
+- **Tác tử tổng hợp** gọi mô hình với ngữ cảnh, câu hỏi, câu hỏi đã viết lại và 4 tin nhắn gần nhất. Lời nhắc hệ thống yêu cầu trích dẫn số Điều, Khoản và tên văn bản, đối chiếu quy định gốc với quy định sau sửa đổi khi có ghi chú sửa đổi, và chỉ dùng dữ liệu trong ngữ cảnh. Lịch sử hội thoại chỉ dùng để hiểu câu hỏi, không làm căn cứ pháp lý. Nếu ngữ cảnh rỗng, tác tử trả câu cố định "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này." mà không gọi mô hình.
+- **Tác tử kiểm duyệt** chỉ gọi mô hình ở gói trả phí, ở vòng tổng hợp đầu và khi ngữ cảnh khác rỗng. Nó đối chiếu bản nháp với ngữ cảnh và trả về một đối tượng JSON gồm kết luận đạt hay không và góp ý. Bản nháp không đạt thì quay lại tác tử tổng hợp kèm góp ý; vòng thứ hai là vòng cuối, không kiểm duyệt nữa. Kết quả kiểm duyệt không phải JSON hợp lệ thì bản nháp được giữ.
+- **Tác tử trò chuyện** gọi mô hình để trả lời lời chào và giới thiệu chức năng tra cứu, không truy hồi.
+
+Mỗi tin nhắn lịch sử đưa cho tác tử được cắt còn tối đa 1.200 ký tự. Đồ thị không dùng bộ lưu trạng thái, nên mỗi lượt bắt đầu từ trạng thái rỗng cùng lịch sử do máy chủ backend gửi.
+
+@tbl:c3-free-tra-phi so sánh hai hạng gói với một câu hỏi đi nhánh pháp lý.
+
+| Bước | Gói `free` | Gói trả phí |
+|---|---|---|
+| Định tuyến | Không gọi mô hình | 1 lần gọi |
+| Viết lại câu hỏi | Không | 1 lần gọi khi có lịch sử |
+| Số đoạn trong ngữ cảnh | Tối đa 5 | Tối đa 8 |
+| Tổng hợp | 1 lần gọi, hoặc 0 khi ngữ cảnh rỗng | 1 hoặc 2 lần gọi, hoặc 0 khi ngữ cảnh rỗng |
+| Kiểm duyệt | Không | 1 lần gọi khi ngữ cảnh khác rỗng |
+| Số lần gọi mô hình nhiều nhất | 1 | 5 |
+
+: Các bước của nhánh câu hỏi pháp lý theo hạng gói {#tbl:c3-free-tra-phi}
+
+Lời gọi tổng hợp được sinh tối đa 2.048 token, các lời gọi còn lại tối đa 512 token. Với gói trả phí, năm lần gọi mô hình, mỗi lần chờ tối đa 120 giây, có thể vượt thời gian chờ 300 giây của máy chủ backend (@sec:c3-kien-truc); khi đó máy chủ backend trả 504.
+
+[MISSING: nhóm xác nhận và nêu lý do cho các quyết định về đồ thị tác tử: D-10 (giữ kiến trúc đa tác tử), D-11 (gói `free` chỉ một lượt sinh, không viết lại, không kiểm duyệt), D-20 (tác tử tổng hợp nhận 4 tin nhắn gần nhất), D-21 (bỏ dòng chế độ yêu cầu khi tìm kiếm); xem docs/proposal/decisions.md]
+
+### 3.7.3. Xử lý lỗi {#sec:c3-loi-hoi-dap}
+
+Hệ thống không có đường trả lời dự phòng: khi một bước lỗi, lượt hỏi đáp thất bại và người dùng nhận mã lỗi, không nhận câu trả lời sinh ra mà không có ngữ cảnh. @tbl:c3-loi-hoi-dap liệt kê các trường hợp.
+
+| Tình huống | Dịch vụ AI trả | Máy chủ backend trả |
+|---|---|---|
+| Máy chủ Qwen lỗi, quá thời gian hoặc không trả nội dung | 502 | 502 |
+| Không truy vấn được Milvus hoặc Neo4j, hoặc collection không dùng được | 503 | 502 |
+| Lỗi khác trong dịch vụ AI | 500 | 502 |
+| Phản hồi thiếu câu trả lời, tên mô hình hoặc số token | 200 | 502 |
+| Không kết nối được dịch vụ AI | | 503 |
+| Dịch vụ AI không trả lời trong 300 giây | | 504 |
+
+: Các trường hợp lỗi của một lượt hỏi đáp {#tbl:c3-loi-hoi-dap}
+
+Trong mọi trường hợp ở @tbl:c3-loi-hoi-dap, người dùng không bị trừ token. Câu hỏi đã được lưu ở bước 2 vẫn nằm trong phiên, không có câu trả lời đi kèm.
+
+[MISSING: mã tại c65bc37 có một trường hợp lệch với thiết kế: với gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng đi qua đồ thị mà không gọi mô hình lần nào, nên tổng số token bằng 0 và máy chủ backend trả 502 thay vì câu "không tìm thấy"; nhóm sửa mã trước khi gắn thẻ, hoặc mô tả hành vi này ở Chương 4 và Chương 5]

@@ -181,3 +181,79 @@ Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để
 - D-05: truy hồi trên Milvus và lấy ghi chú sửa đổi từ Neo4j.
 
 [MISSING: lý do của nhóm cho D-03, D-04 và D-05, và các phương án đã cân nhắc cho D-05, ví dụ chỉ dùng truy hồi vector hoặc truy hồi từ khóa trên MySQL; xem docs/proposal/decisions.md]
+
+## 3.5. Thiết kế dữ liệu {#sec:c3-du-lieu}
+
+Dữ liệu của hệ thống nằm trong ba kho. MySQL giữ dữ liệu nghiệp vụ: tài khoản, nội dung, hội thoại, gói dịch vụ, đơn thanh toán và khóa API. Milvus giữ kho văn bản pháp luật đã chia đoạn, kèm vector của từng cửa sổ. Neo4j giữ đồ thị văn bản, Điều và ghi chú sửa đổi, đã trình bày ở @sec:c2-neo4j. Redis không giữ dữ liệu nghiệp vụ nào (@sec:c2-web).
+
+### 3.5.1. Cơ sở dữ liệu MySQL {#sec:c3-du-lieu-mysql}
+
+**Cách tạo lược đồ.** Lược đồ được tạo theo hai đường:
+
+- khi volume dữ liệu của MySQL còn trống, container MySQL chạy `database/init.sql` rồi sáu tệp trong `database/migrations/` theo thứ tự tên. Volume đã có dữ liệu thì các tệp này không chạy lại; migration còn thiếu phải chạy tay;
+- khi máy chủ backend khởi động, một số module tự tạo bảng hoặc cột còn thiếu. Hai bảng `ChatSessions` và `ChatMessages` chỉ được tạo theo đường này. Module gói dịch vụ bổ sung cột cho `UserSubscriptions` và `SubscriptionOrders`, module tin tức bổ sung hai cột cho `News`, module thông tin cá nhân bổ sung sáu cột hồ sơ cho `Users`.
+
+Một số bảng, như `ApiKeys`, `UserSubscriptions` và `SubscriptionPlans`, được khai báo ở cả hai đường.
+
+**Các bảng được dùng.** Hai đường trên khai báo tổng cộng 27 bảng. Các module được nạp vào máy chủ backend dùng 17 bảng, chia theo chức năng trong @tbl:c3-bang-mysql.
+
+| Nhóm chức năng | Bảng |
+|---|---|
+| Tài khoản và phiên đăng nhập | `Users`, `RevokedSessions` |
+| Nội dung | `News`, `LegalDocuments` |
+| Dữ liệu cá nhân của người dùng | `UserSavedNews`, `UserNewsHistory`, `UserSavedDocuments`, `UserDocumentHistory` |
+| Hội thoại với chatbot | `ChatSessions`, `ChatMessages` |
+| Gói dịch vụ và thanh toán | `SubscriptionPlans`, `UserSubscriptions`, `SubscriptionOrders`, `TokenUsageLogs` |
+| Khóa API | `Developers`, `ApiKeys`, `ApiKeyLogs` |
+
+: Các bảng MySQL được dùng, theo nhóm chức năng {#tbl:c3-bang-mysql}
+
+@fig:c3-erd-tai-khoan và @fig:c3-erd-goi trình bày các bảng này bằng ký hiệu chân chim. Mỗi hình chỉ ghi khóa và các cột được nhắc tới trong chương; định nghĩa đầy đủ nằm trong các tệp SQL và mã đã nêu. Đường liền chỉ liên kết có ràng buộc khóa ngoại. Đường nét đứt chỉ liên kết qua giá trị của cột, không có ràng buộc trong cơ sở dữ liệu.
+
+![Sơ đồ thực thể liên kết của nhóm tài khoản, nội dung và hội thoại](hinh/out/c3_erd_tai_khoan.svg){#fig:c3-erd-tai-khoan width=15.1cm}
+
+Trong @fig:c3-erd-tai-khoan:
+
+- `Users.password` để trống với tài khoản chỉ đăng nhập bằng Google hoặc GitHub; khi đó `authProvider` và `providerId` cho biết nhà cung cấp và mã tài khoản bên đó.
+- `News` và `LegalDocuments` có cột `status` nhận một trong ba giá trị `pending`, `approved`, `rejected`, cùng người gửi `submittedBy` và người duyệt `reviewedBy`. Các cột này phục vụ ca sử dụng đề xuất và duyệt nội dung (@tbl:c3-uc-de-xuat).
+- Bốn bảng dữ liệu cá nhân là bảng nối giữa `Users` với `News` hoặc `LegalDocuments`. Mỗi bảng có ràng buộc duy nhất trên cặp người dùng và nội dung, nên một người lưu hoặc xem một nội dung chỉ tạo một dòng; với lịch sử xem, lần xem sau cập nhật cột `viewedAt`.
+- Mã của `ChatSessions` là chuỗi UUID do máy chủ backend sinh. Mỗi dòng `ChatMessages` có vai trò người gửi, nội dung, và ba cột do dịch vụ AI trả về cho câu trả lời: các đoạn được trích dẫn (`contextReferences`), cách truy hồi (`retrievalMethod`) và câu hỏi đã viết lại (`rewrittenQuery`).
+
+![Sơ đồ thực thể liên kết của nhóm phiên, khóa API, gói dịch vụ và thanh toán](hinh/out/c3_erd_goi.svg){#fig:c3-erd-goi width=16cm}
+
+Trong @fig:c3-erd-goi:
+
+- `RevokedSessions` có khóa chính là mã phiên `jti` của JWT. Cột `expiresAt` bằng thời điểm hết hạn của token; mỗi lần ghi một phiên bị thu hồi, máy chủ backend xóa tối đa 1.000 dòng đã quá `expiresAt`.
+- Mỗi người dùng có nhiều nhất một dòng `UserSubscriptions`, vì `userId` là duy nhất. Cột `plan` chứa mã gói, khớp với `SubscriptionPlans.code`. Các cột về token và chu kỳ được trình bày ở @sec:c3-goi.
+- `SubscriptionOrders.paymentStatus` nhận một trong bốn giá trị `pending`, `completed`, `cancelled`, `voided`. Cột `sepayTransactionId` có ràng buộc duy nhất, nên một giao dịch SePay gắn với nhiều nhất một đơn.
+- `TokenUsageLogs` ghi số token của từng câu trả lời và số dư trước, sau khi trừ.
+- Khóa API thuộc một nhà phát triển (`ApiKeys.developerId`), và nhà phát triển thuộc một tài khoản (`Developers.userId`). Bảng `ApiKeys` chỉ lưu tiền tố và giá trị băm của khóa (@sec:c2-bao-mat).
+
+**Ràng buộc khóa ngoại.** Ràng buộc khóa ngoại chỉ có ở bảy bảng: bốn bảng dữ liệu cá nhân, `SubscriptionOrders`, `TokenUsageLogs` và `Developers`; tất cả đều xóa theo khi dòng được tham chiếu bị xóa. Khi quản trị viên xóa một tài khoản, máy chủ backend chỉ xóa dòng trong `Users`. Các dòng của tài khoản đó trong bảy bảng trên bị xóa theo, còn các dòng trong `ChatSessions`, `ChatMessages`, `UserSubscriptions`, `RevokedSessions` và `ApiKeys` vẫn nằm lại. Khóa API còn lại không dùng được nữa, vì khi xác thực khóa, máy chủ backend đòi hỏi nhà phát triển và tài khoản sở hữu đều còn tồn tại.
+
+**Các bảng không được dùng.** Mười bảng còn lại không được module nào đang nạp đọc hay ghi:
+
+- `Appointments`, của tính năng đặt lịch tư vấn nằm ngoài phạm vi (@sec:c3-tac-nhan);
+- `UserDailyUsage`;
+- tám bảng mô tả cấu trúc văn bản pháp luật trong MySQL: `Documents`, `Chapters`, `Sections`, `Articles`, `Clauses`, `Points`, `LegalUnits` và `LegalChunks`. Trong kho mã, chỉ có một script nạp dữ liệu chạy riêng của máy chủ backend ghi vào `LegalChunks`; bảy bảng kia chỉ được tạo, không có mã nào ghi vào. Văn bản pháp luật mà chatbot dùng được lấy từ Milvus và Neo4j.
+
+### 3.5.2. Collection Milvus {#sec:c3-du-lieu-milvus}
+
+Mỗi dòng của collection là một cửa sổ của một đoạn văn bản. Cách chia văn bản thành đoạn và đoạn thành cửa sổ được trình bày ở @sec:c3-kho. @tbl:c3-milvus liệt kê các trường theo nhóm.
+
+| Nhóm | Trường | Kiểu |
+|---|---|---|
+| Khóa | `id` | INT64, tự sinh |
+| Văn bản | `document_id`, `document_type`, `document_number`, `document_label`, `document_title`, `issuing_authority`, `effective_date`, `legal_status` | VARCHAR |
+| Vị trí trong văn bản | `chapter`, `article_no`, `article_key`, `article_title`, `article_source_doc`, `clause_id`, `clause_key`, `citation` | VARCHAR |
+| | `position` | INT64 |
+| Đoạn | `chunk_id`, `text` | VARCHAR |
+| Cửa sổ | `window_index`, `window_count` | INT64 |
+| | `window_text` | VARCHAR |
+| Vector | `vector` | FLOAT_VECTOR, số chiều bằng số chiều của mô hình embedding |
+
+: Các trường của collection Milvus {#tbl:c3-milvus}
+
+Các trường của đoạn được chép vào mọi cửa sổ của đoạn đó. Khi khởi động, dịch vụ AI đọc các dòng có `window_index` bằng 0, mỗi đoạn một dòng, để dựng kho đoạn trong bộ nhớ dùng cho truy hồi theo từ khóa (@sec:c3-truy-hoi). Vì vậy Milvus là nơi duy nhất dịch vụ AI lấy văn bản của đoạn, cho cả truy hồi vector lẫn truy hồi theo từ khóa.
+
+Phần mô tả của collection chứa một bản kê (manifest) dạng JSON, ghi tên lược đồ `rag_corpus_v3`, tên mô hình embedding, số đoạn, số cửa sổ và mã băm SHA-256 của danh sách văn bản và đoạn trong kho dữ liệu. Dịch vụ AI từ chối dùng collection trong bốn trường hợp: thiếu trường so với @tbl:c3-milvus; lược đồ trong bản kê khác `rag_corpus_v3`; mô hình embedding trong bản kê khác mô hình đang chạy; số dòng có `window_index` bằng 0 khác số đoạn trong bản kê, tức dữ liệu nạp dở dang. Khi đó dịch vụ AI ghi lý do và báo kho chưa sẵn sàng, thay vì trả lời bằng một kho sai.

@@ -85,3 +85,4 @@ c3-nginx-chat-timeout,310 giây,main@c65bc37:frontend/nginx-common.conf#location
 c3-ai-timeout,300 giây,main@c65bc37:backend/src/modules/chatbot/chatbot.service.ts (dòng 119; AI_SERVICE_TIMEOUT mặc định 300000 ms; docker-compose.yml dòng 348),
 c3-llm-timeout,120 giây mỗi lần gọi,main@c65bc37:ai-engine/src/config.py#TUNNEL_TIMEOUT; docker-compose.yml dòng 235,
 c3-nginx-chat-margin,10 giây,suy ra: c3-nginx-chat-timeout − c3-ai-timeout = 310 − 300,
+c3-revoked-purge,1.000 dòng mỗi lần thu hồi,main@c65bc37:backend/src/common/security/session-revocation.util.ts (dòng 58; DELETE ... LIMIT 1000),

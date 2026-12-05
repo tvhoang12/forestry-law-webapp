@@ -1,0 +1,109 @@
+@startuml c3_erd_goi
+!include style.puml
+' ERD nhom phien, khoa API, goi dich vu va thanh toan. Nguon: database/init.sql, database/migrations/*.sql,
+' backend/src/modules/subscription/subscription.service.ts (cot bo sung) tai main@c65bc37.
+' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
+hide circle
+hide empty methods
+left to right direction
+skinparam linetype ortho
+
+entity "Users" as Users {
+  * id <<PK>>
+  --
+  role
+}
+
+entity "RevokedSessions" as Revoked {
+  * jti <<PK>>
+  --
+  userId
+  expiresAt
+  revokedAt
+}
+
+entity "Developers" as Devs {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  name, status
+}
+
+entity "ApiKeys" as Keys {
+  * id <<PK>>
+  --
+  developerId
+  keyPrefix
+  keyHash <<UQ>>
+  status
+  expiresAt
+  revokedAt
+}
+
+entity "ApiKeyLogs" as KeyLogs {
+  * id <<PK>>
+  --
+  keyId
+  endpoint
+  statusCode
+  timestamp
+}
+
+entity "UserSubscriptions" as Subs {
+  * id <<PK>>
+  --
+  userId <<UQ>>
+  plan, status
+  tokenBalance
+  dailyTokensUsed
+  lastResetDate
+  startDate, expiresAt
+  upgradedFromPlan
+  oldPlanExpiresAt
+}
+
+entity "SubscriptionPlans" as Plans {
+  * id <<PK>>
+  --
+  code <<UQ>>
+  price, currency
+  tokenQuota
+  minTokenAsk
+  canProposeContent
+  isActive
+}
+
+entity "SubscriptionOrders" as Orders {
+  * id <<PK>>
+  --
+  orderCode <<UQ>>
+  userId <<FK>>
+  planCode
+  amount
+  tokensGranted
+  paymentStatus
+  sepayTransactionId <<UQ>>
+}
+
+entity "TokenUsageLogs" as Usage {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  sessionId
+  promptTokens
+  completionTokens
+  totalTokens
+  tokensBefore
+  tokensAfter
+}
+
+Users ||..o{ Revoked
+Users ||--o{ Devs
+Devs ||..o{ Keys
+Keys ||..o{ KeyLogs
+Users ||..o| Subs
+Subs }o..|| Plans
+Users ||--o{ Orders
+Orders }o..|| Plans
+Users ||--o{ Usage
+@enduml

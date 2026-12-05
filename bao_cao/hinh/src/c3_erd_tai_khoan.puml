@@ -1,0 +1,100 @@
+@startuml c3_erd_tai_khoan
+!include style.puml
+' ERD nhom tai khoan, noi dung, hoi thoai (RevokedSessions o hinh c3_erd_goi). Nguon: database/init.sql, database/migrations/*.sql,
+' backend/src/modules/chatbot/chatbot.service.ts (ChatSessions, ChatMessages) tai main@c65bc37.
+' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
+hide circle
+hide empty methods
+left to right direction
+skinparam linetype ortho
+
+entity "Users" as Users {
+  * id <<PK>>
+  --
+  username <<UQ>>
+  email
+  password NULL
+  authProvider
+  providerId
+  role
+}
+
+entity "News" as News {
+  * id <<PK>>
+  --
+  title, content
+  status
+  submittedBy
+  reviewedBy
+}
+
+entity "LegalDocuments" as Docs {
+  * id <<PK>>
+  --
+  title
+  documentNumber
+  fileUrl, status
+  submittedBy
+  reviewedBy
+}
+
+entity "UserSavedNews" as SavedNews {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  newsId <<FK>>
+}
+
+entity "UserNewsHistory" as NewsHist {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  newsId <<FK>>
+  viewedAt
+}
+
+entity "UserSavedDocuments" as SavedDocs {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  documentId <<FK>>
+}
+
+entity "UserDocumentHistory" as DocHist {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  documentId <<FK>>
+  viewedAt
+}
+
+entity "ChatSessions" as Sessions {
+  * id <<PK>>
+  --
+  userId
+  title
+}
+
+entity "ChatMessages" as Messages {
+  * id <<PK>>
+  --
+  sessionId
+  role, content
+  contextReferences
+  retrievalMethod
+  rewrittenQuery
+}
+
+Users ||--o{ SavedNews
+Users ||--o{ NewsHist
+Users ||--o{ SavedDocs
+Users ||--o{ DocHist
+SavedNews }o--|| News
+NewsHist }o--|| News
+SavedDocs }o--|| Docs
+DocHist }o--|| Docs
+Users ||..o{ Sessions
+Sessions ||..o{ Messages
+Users |o..o{ News : đề xuất
+Users |o..o{ Docs : đề xuất
+@enduml

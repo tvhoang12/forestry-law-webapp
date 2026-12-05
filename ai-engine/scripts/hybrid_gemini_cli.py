@@ -1,3 +1,14 @@
+import sys
+
+# Script cũ: trả lời bằng Gemini và đọc collection theo lược đồ trước rag_corpus_v2. Hệ thống chỉ dùng
+# Qwen qua ai-service (LLM_PROVIDER), không có đường trả lời nào khác.
+sys.exit(
+    "hybrid_gemini_cli.py đã ngừng dùng. Thử truy hồi bằng ai-service đang chạy: "
+    "POST http://localhost:8001/api/v1/rag/search {\"query\": \"...\", \"top_k\": 5} "
+    "hoặc hỏi đáp: POST /api/v1/rag/chat {\"message\": \"...\"}; "
+    "đánh giá truy hồi: python -X utf8 scripts/evaluate_retrieval.py."
+)
+
 import os
 import re
 from pathlib import Path

@@ -19,8 +19,7 @@ pymilvus==2.5.6
 # Graph Database (Neo4j)
 neo4j==5.28.1
 
-# Google Gemini LLM SDK & LangChain / LangGraph Multi-Agent
-google-genai==1.1.0
+# LangChain / LangGraph Multi-Agent (mô hình ngôn ngữ: Qwen qua API tương thích OpenAI, xem LLM_PROVIDER)
 langchain-core==0.3.40
 langgraph==0.2.74
 

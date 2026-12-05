@@ -522,7 +522,7 @@ Endpoint công khai duy nhất của module thanh toán là `POST /hooks/sepay-p
 Các quy ước chung của API:
 
 - **Kiểm tra dữ liệu vào.** Với các endpoint khai báo lớp DTO, thân yêu cầu được kiểm tra theo các ràng buộc `class-validator` của lớp đó. Trường không khai báo trong DTO làm yêu cầu bị từ chối với mã 400, thay vì bị bỏ qua. Thân yêu cầu JSON tối đa 15 MB, và Nginx nhận tối đa 25 MB cho mỗi yêu cầu, để chứa tệp tải lên.
-- **Định dạng lỗi.** Có hai định dạng. Phần lớn lỗi theo định dạng mặc định của NestJS, gồm `statusCode` và `message`; các lỗi mà ứng dụng web cần phân biệt có thêm trường `code`, ví dụ `AUTH_SESSION_INVALID`, `OTP_ATTEMPTS_EXCEEDED`, `CHAT_PERSIST_FAILED`. Lỗi từ `UserAuthGuard`, `ChatbotAuthGuard` và lỗi hết hạn mức token nằm trong một đối tượng `error` gồm `code`, `message`, `status` và danh sách `details` ghi lý do, ví dụ `API_KEY_NOT_ALLOWED`.
+- **Định dạng lỗi.** Có hai định dạng. Phần lớn lỗi theo định dạng mặc định của NestJS, gồm `statusCode` và `message`; các lỗi mà ứng dụng web cần phân biệt có thêm trường `code`, ví dụ `AUTH_SESSION_INVALID`, `OTP_ATTEMPTS_EXCEEDED`, `CHAT_PERSIST_FAILED`. Lỗi từ `UserAuthGuard`, `ChatbotAuthGuard`, lỗi gửi khóa API tới endpoint không nhận khóa, và lỗi hết hạn mức token nằm trong một đối tượng `error` gồm `code`, `message`, `status` và danh sách `details` ghi lý do, ví dụ `API_KEY_NOT_ALLOWED`.
 - **CORS.** Máy chủ backend chỉ chấp nhận yêu cầu khác nguồn từ các địa chỉ trong biến `CORS_ORIGINS`, có gửi kèm cookie. Ở môi trường production mà biến này để trống thì không nguồn nào được chấp nhận.
 - **Tài liệu API.** Trang Swagger `/api-docs` được sinh từ chú thích trong mã. Ở môi trường production, trang chỉ bật khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị (@sec:c3-kien-truc).
 
@@ -540,3 +540,23 @@ Dịch vụ AI có năm endpoint, đều không có xác thực riêng; chúng c
 : Thân yêu cầu của `POST /api/v1/rag/chat` {#tbl:c3-api-chat}
 
 Phản hồi thành công gồm câu trả lời, mã phiên, hạng gói, ngữ cảnh, danh sách trích dẫn, câu hỏi đã viết lại, tên mô hình, tên bộ điều phối và số token (`prompt_tokens`, `completion_tokens`, `total_tokens`, `llm_calls`). Mã lỗi theo @tbl:c3-loi-hoi-dap.
+
+## 3.11. Tiểu kết chương 3 {#sec:c3-tieu-ket}
+
+Chương này lập lại yêu cầu của hệ thống từ mã nguồn phiên bản c65bc37, gồm 20 yêu cầu chức năng (@tbl:c3-yeu-cau) và 10 yêu cầu phi chức năng (@tbl:c3-phi-chuc-nang). Chương cũng đặc tả bốn ca sử dụng chính. Thiết kế đáp ứng các yêu cầu này gồm năm phần:
+
+- **Kiến trúc.** Ba dịch vụ ứng dụng là ứng dụng web sau Nginx, máy chủ backend NestJS và dịch vụ AI FastAPI. Chúng chạy cùng bốn kho dữ liệu trên một máy chủ bằng Docker Compose. Chỉ cổng công khai của Nginx mở ra ngoài; trang quản trị đi qua một cổng riêng chỉ nghe trên 127.0.0.1 (@sec:c3-kien-truc).
+- **Dữ liệu.** MySQL giữ dữ liệu nghiệp vụ, Milvus giữ các đoạn văn bản pháp luật kèm vector, và Neo4j giữ ghi chú sửa đổi (@sec:c3-du-lieu). Kho dữ liệu pháp luật là một tệp JSON trong git, được nạp vào Milvus và Neo4j bằng một dịch vụ nạp riêng (@sec:c3-kho).
+- **Hỏi đáp.** Câu hỏi đi qua đồ thị tác tử bảy nút. Bước truy hồi lai hợp nhất kết quả của tìm kiếm vector và BM25 bằng RRF. Câu trả lời chỉ được sinh từ ngữ cảnh truy hồi. Gói `free` gọi mô hình ngôn ngữ nhiều nhất một lần, gói trả phí nhiều nhất năm lần. Khi một bước lỗi, người dùng nhận mã lỗi, không nhận câu trả lời thay thế và không bị trừ token (@sec:c3-truy-hoi).
+- **Xác thực.** JWT mang mã phiên `jti` và nằm trong cookie HttpOnly. Khi đăng xuất, `jti` được ghi vào danh sách thu hồi, và mọi guard đều đọc danh sách này. Trang và API quản trị cần đồng thời vai trò quản trị và đúng mã tài khoản quản trị (@sec:c3-xac-thuc).
+- **Gói và thanh toán.** Mỗi gói có hạn mức token mỗi ngày, đặt lại lúc 00:00 UTC. Token được trừ trong cùng transaction lưu câu trả lời, có khóa dòng số dư. Gói trả phí được kích hoạt khi SePay gửi thông báo thanh toán có khóa bí mật đúng và số tiền khớp với đơn (@sec:c3-goi).
+
+Khi đối chiếu thiết kế với mã c65bc37, chương này ghi nhận ba chỗ mã chưa khớp với yêu cầu đã nêu:
+
+- Ở gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng nhận mã 502 thay vì câu "không tìm thấy" của R3.2 (@sec:c3-loi-hoi-dap).
+- Thời gian chờ xấu nhất của gói trả phí vượt thời gian chờ 300 giây của máy chủ backend (@sec:c3-do-thi-tac-tu).
+- Hai đường kích hoạt gói khác nhau ở hạn chu kỳ, bảo lưu gói cũ và kiểm tra thứ bậc gói (@sec:c3-han-muc).
+
+[MISSING: nhóm quyết định sửa mã trước khi gắn thẻ hay giữ nguyên và mô tả ở Chương 4, Chương 5]
+
+Chương 4 trình bày cách cài đặt từng thành phần. Chương 5 kiểm thử các yêu cầu theo mã đã lập ở chương này.

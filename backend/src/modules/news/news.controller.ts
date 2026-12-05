@@ -30,12 +30,14 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
+import { OptionalUserAuthGuard } from '../../common/guards/optional-user-auth.guard';
 import { NewsService } from './news.service';
 import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
 import { BulkCreateNewsDto } from './dto/bulk-create-news.dto';
 import { ReviewProposalDto } from '../../common/dto/review-proposal.dto';
 import { isAdminUser } from '../../common/utils/admin.util';
+import { ALLOWED_IMAGE_LABEL, assertUploadedImage, imageExtensionFor, imageFileFilter } from '../../common/utils/image-upload.util';
 
 @ApiTags('News')
 @Controller('news')
@@ -101,16 +103,20 @@ export class NewsController {
     @Body() dto: ReviewProposalDto,
     @Req() req: any,
   ) {
-    const adminId = req.user?.id || 1;
-    return this.newsService.reviewProposal(id, adminId, dto.action, dto.reviewNote);
+    // AdminAuthGuard đã gắn req.user là quản trị viên.
+    return this.newsService.reviewProposal(id, Number(req.user.id), dto.action, dto.reviewNote);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết một bài viết tin tức theo ID' })
+  @UseGuards(OptionalUserAuthGuard)
+  @ApiOperation({
+    summary: 'Lấy thông tin chi tiết một bài viết tin tức theo ID',
+    description: 'Bài chưa duyệt chỉ quản trị viên và người đề xuất xem được; người khác nhận 404.',
+  })
   @ApiResponse({ status: 200, description: 'Chi tiết bài viết' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy bài viết' })
-  findOne(@Param('id') id: string) {
-    return this.newsService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Không tìm thấy bài viết (hoặc bài chưa duyệt)' })
+  findOne(@Param('id') id: string, @Req() req: any) {
+    return this.newsService.findOne(id, req.user);
   }
 
   @Post('upload-image')
@@ -125,14 +131,17 @@ export class NewsController {
         image: {
           type: 'string',
           format: 'binary',
-          description: 'File ảnh (jpg, jpeg, png, gif, webp, svg)',
+          description: `File ảnh (${ALLOWED_IMAGE_LABEL}; không nhận SVG)`,
         },
       },
       required: ['image'],
     },
   })
   @ApiResponse({ status: 201, description: 'Upload ảnh thành công' })
-  @ApiResponse({ status: 400, description: 'File không hợp lệ hoặc quá kích thước cho phép' })
+  @ApiResponse({
+    status: 400,
+    description: 'code UPLOAD_TYPE_NOT_ALLOWED, UPLOAD_INVALID_IMAGE, hoặc quá kích thước cho phép',
+  })
   @UseInterceptors(
     FileInterceptor('image', {
       storage: diskStorage({
@@ -144,7 +153,8 @@ export class NewsController {
           cb(null, dir);
         },
         filename: (req, file, cb) => {
-          const ext = path.extname(file.originalname).toLowerCase() || '.png';
+          // Đuôi tệp theo kiểu ảnh đã kiểm tra, không theo tên tệp client gửi.
+          const ext = imageExtensionFor(file.mimetype);
           const safeName = `news-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
           cb(null, safeName);
         },
@@ -152,18 +162,14 @@ export class NewsController {
       limits: {
         fileSize: 10 * 1024 * 1024, // Tối đa 10MB
       },
-      fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png|gif|webp|svg\+xml)$/)) {
-          return cb(new BadRequestException('Chỉ cho phép tải lên file ảnh (jpg, jpeg, png, gif, webp, svg)'), false);
-        }
-        cb(null, true);
-      },
+      fileFilter: imageFileFilter,
     }),
   )
   uploadImage(@UploadedFile() file: any) {
     if (!file) {
       throw new BadRequestException('Vui lòng chọn hoặc dán (paste) file ảnh hợp lệ');
     }
+    assertUploadedImage(file);
     return {
       message: 'Upload ảnh bài viết thành công',
       url: `/api/uploads/news/${file.filename}`,

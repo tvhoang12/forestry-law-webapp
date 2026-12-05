@@ -4,8 +4,8 @@ import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { CreateSessionDto, UpdateSessionDto } from './dto/session.dto';
 import { RequestWithApiKey } from '../../common/interfaces/api-key.interface';
-import { UserAuthGuard } from '../../common/guards/user-auth.guard';
-import { OptionalUserAuthGuard } from '../../common/guards/optional-user-auth.guard';
+import { ChatbotAuthGuard } from '../../common/guards/user-auth.guard';
+import { OptionalChatbotAuthGuard } from '../../common/guards/optional-user-auth.guard';
 import { isAdminUser } from '../../common/utils/admin.util';
 
 type ChatRequest = RequestWithApiKey & { user?: { id: number; role?: string; isApiKey?: boolean } };
@@ -38,7 +38,7 @@ export class ChatbotController {
   }
 
   @Get('sessions')
-  @UseGuards(OptionalUserAuthGuard)
+  @UseGuards(OptionalChatbotAuthGuard)
   @ApiOperation({ summary: 'Get all chat sessions for the logged-in user' })
   @ApiResponse({ status: 200, description: 'List of chat sessions' })
   getUserSessions(@Req() req: RequestWithApiKey & { user?: { id: number } }) {
@@ -50,7 +50,7 @@ export class ChatbotController {
   }
 
   @Post('sessions')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(ChatbotAuthGuard)
   @ApiOperation({ summary: 'Create a new chat session' })
   @ApiResponse({ status: 201, description: 'Created chat session' })
   createSession(
@@ -63,7 +63,7 @@ export class ChatbotController {
   }
 
   @Get('sessions/:id')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(ChatbotAuthGuard)
   @ApiOperation({ summary: 'Get details and full message history of a chat session' })
   @ApiResponse({ status: 200, description: 'Chat session details and messages' })
   getSessionDetails(
@@ -76,7 +76,7 @@ export class ChatbotController {
   }
 
   @Delete('sessions/:id')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(ChatbotAuthGuard)
   @ApiOperation({ summary: 'Delete a chat session' })
   @ApiResponse({ status: 200, description: 'Chat session deleted successfully' })
   deleteSession(
@@ -89,7 +89,7 @@ export class ChatbotController {
   }
 
   @Patch('sessions/:id')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(ChatbotAuthGuard)
   @ApiOperation({ summary: 'Update title of a chat session' })
   @ApiResponse({ status: 200, description: 'Chat session title updated' })
   updateSessionTitle(
@@ -103,7 +103,7 @@ export class ChatbotController {
   }
 
   @Post('message')
-  @UseGuards(UserAuthGuard)
+  @UseGuards(ChatbotAuthGuard)
   @ApiOperation({
     summary: 'Send message to Forestry Law Chatbot AI (Multi-Agent & Tiered Memory)',
     description:

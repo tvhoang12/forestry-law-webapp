@@ -168,7 +168,7 @@ export default function AdminDashboard({ mode = "news" }) {
               {/* PHẦN ẢNH MINH HỌA NGOÀI — TẠM ẨN VÌ ĐÃ CÓ TIPTAP EDITOR HỖ TRỢ COPY/PASTE VÀ CHÈN ẢNH TRỰC TIẾP
               <div className="admin-pdf-upload admin-image-upload">
                 <label htmlFor="news-images">Ảnh minh họa (chọn file ảnh, tối đa 10 ảnh)</label>
-                <input id="news-images" type="file" accept="image/*" multiple disabled={pdfBusy} onChange={(e) => {
+                <input id="news-images" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple disabled={pdfBusy} onChange={(e) => {
                   const chosen = Array.from(e.target.files || []);
                   setError("");
                   if (chosen.length > 10) { setError("Bạn chỉ được chọn tối đa 10 ảnh cho một bài báo."); e.target.value = ""; return; }

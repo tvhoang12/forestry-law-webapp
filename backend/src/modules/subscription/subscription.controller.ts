@@ -69,6 +69,7 @@ export class SubscriptionController {
   @ApiResponse({ status: 200, description: 'Kích hoạt gói cước thành công' })
   @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
   @ApiResponse({ status: 402, description: 'Gói trả phí: cần thanh toán qua cổng SePay trước khi nâng gói' })
+  @ApiResponse({ status: 409, description: 'code SUBSCRIPTION_ALREADY_ACTIVE: đang dùng đúng gói này (kích hoạt lại không cấp thêm token)' })
   async upgrade(@Body() dto: UpgradeSubscriptionDto, @Req() req: any) {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     const userId = Number(req.user.id);

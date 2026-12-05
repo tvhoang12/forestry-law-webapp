@@ -88,6 +88,21 @@ export class AiQuotaException extends HttpException {
     );
   }
 
+  /** Khóa API gửi tới endpoint ngoài chatbot: khóa API chỉ dùng cho chatbot. */
+  static apiKeyNotAllowed(message: string): AiQuotaException {
+    return new AiQuotaException(
+      message,
+      'PERMISSION_DENIED',
+      HttpStatus.FORBIDDEN,
+      [
+        {
+          reason: 'API_KEY_NOT_ALLOWED',
+          domain: 'forestry-law-ai',
+        },
+      ],
+    );
+  }
+
   static unauthenticated(message: string): AiQuotaException {
     return new AiQuotaException(
       message,

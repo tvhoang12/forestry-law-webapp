@@ -2,16 +2,28 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { ApiKeyService } from '../../modules/api-key/api-key.service';
 import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.util';
 import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
+import { AiQuotaException } from '../exceptions/ai-quota.exception';
+import { API_KEY_NOT_ALLOWED_MESSAGE } from './user-auth.guard';
 
+/**
+ * Không bắt buộc đăng nhập: có phiên hợp lệ thì gắn request.user, không có thì chạy như khách.
+ * Khóa API chỉ dùng cho chatbot: request gửi khóa API tới endpoint dùng guard này nhận 403
+ * API_KEY_NOT_ALLOWED (không lặng lẽ coi như khách). Chatbot dùng OptionalChatbotAuthGuard.
+ */
 @Injectable()
 export class OptionalUserAuthGuard implements CanActivate {
+  protected readonly allowApiKey: boolean = false;
+
   constructor(private readonly apiKeyService: ApiKeyService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    // 1. Try API Key auth if header contains 'flapikey-'
+    // 1. Khóa API: chỉ nhận ở chatbot.
     const apiKey = extractApiKeyFromHeader(request.headers);
+    if (apiKey && !this.allowApiKey) {
+      throw AiQuotaException.apiKeyNotAllowed(API_KEY_NOT_ALLOWED_MESSAGE);
+    }
     if (apiKey && isValidApiKeyFormat(apiKey)) {
       try {
         const validation = await this.apiKeyService.verifyApiKey(apiKey);
@@ -42,4 +54,10 @@ export class OptionalUserAuthGuard implements CanActivate {
 
     return true;
   }
+}
+
+/** Không bắt buộc đăng nhập; nhận cả khóa API. Chỉ dùng cho endpoint của chatbot. */
+@Injectable()
+export class OptionalChatbotAuthGuard extends OptionalUserAuthGuard {
+  protected readonly allowApiKey: boolean = true;
 }

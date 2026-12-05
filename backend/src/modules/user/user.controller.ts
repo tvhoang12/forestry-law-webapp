@@ -54,7 +54,10 @@ export class UserController {
   @Post('forgot-password')
   @ApiTags('Authentication')
   @ApiOperation({ summary: 'Request password reset verification OTP' })
-  @ApiResponse({ status: 201, description: 'Reset code sent to email' })
+  @ApiResponse({
+    status: 201,
+    description: 'Câu trả lời giống nhau dù email có tài khoản hay không (chống dò tài khoản); chỉ email có tài khoản mới nhận thư',
+  })
   @ApiResponse({
     status: 429,
     description: 'code OTP_RESEND_TOO_SOON hoặc OTP_DAILY_LIMIT (5 mã quên mật khẩu mỗi email trong 24 giờ); kèm retryAfterSeconds',
@@ -100,7 +103,7 @@ export class UserController {
       'Đặt cookie HttpOnly fl_jwt (SameSite=Strict, Path=/, Secure khi production) và trả { message, token, user } cho client gọi API bằng Bearer.',
   })
   @ApiResponse({ status: 201, description: 'Successful login; header Set-Cookie: fl_jwt=...' })
-  @ApiResponse({ status: 400, description: 'code LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY hoặc LOGIN_WRONG_PASSWORD' })
+  @ApiResponse({ status: 400, description: 'code LOGIN_INVALID_CREDENTIALS (chung cho không có tài khoản, sai mật khẩu, tài khoản chỉ dùng OAuth)' })
   @ApiResponse({
     status: 429,
     description:

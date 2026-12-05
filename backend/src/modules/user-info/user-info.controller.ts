@@ -33,6 +33,7 @@ import { VerifyChangeEmailDto } from './dto/verify-change-email.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.interceptor';
+import { ALLOWED_IMAGE_LABEL, assertUploadedImage, imageExtensionFor, imageFileFilter } from '../../common/utils/image-upload.util';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -140,7 +141,8 @@ export class UserInfoController {
           cb(null, dir);
         },
         filename: (req: any, file, cb) => {
-          const ext = path.extname(file.originalname).toLowerCase() || '.png';
+          // Đuôi tệp theo kiểu ảnh đã kiểm tra, không theo tên tệp client gửi.
+          const ext = imageExtensionFor(file.mimetype);
           const userId = req.user?.id || 'user';
           const safeName = `avatar-${userId}-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
           cb(null, safeName);
@@ -149,21 +151,16 @@ export class UserInfoController {
       limits: {
         fileSize: 10 * 1024 * 1024, // Giới hạn ảnh đại diện tối đa 10MB
       },
-      fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png|gif|webp|svg\+xml)$/)) {
-          return cb(
-            new BadRequestException('Chỉ cho phép tải lên file ảnh (jpg, jpeg, png, gif, webp, svg)'),
-            false,
-          );
-        }
-        cb(null, true);
-      },
+      fileFilter: imageFileFilter,
     }),
   )
-  @ApiOperation({ summary: 'Tải lên ảnh đại diện cho người dùng (tối đa 10MB)' })
+  @ApiOperation({ summary: `Tải lên ảnh đại diện cho người dùng (${ALLOWED_IMAGE_LABEL}, tối đa 10MB)` })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({ status: 200, description: 'Upload ảnh đại diện thành công' })
-  @ApiResponse({ status: 400, description: 'File không hợp lệ hoặc kích thước vượt quá 10MB' })
+  @ApiResponse({
+    status: 400,
+    description: 'code UPLOAD_TYPE_NOT_ALLOWED (không phải jpg/png/gif/webp, SVG bị từ chối), UPLOAD_INVALID_IMAGE (nội dung không phải ảnh), hoặc vượt 10MB',
+  })
   async uploadAvatar(
     @Req() req: AuthenticatedRequest,
     @UploadedFile() file: any,
@@ -171,6 +168,7 @@ export class UserInfoController {
     if (!file) {
       throw new BadRequestException('Vui lòng chọn file ảnh hợp lệ');
     }
+    assertUploadedImage(file);
     const avatarUrl = `/api/uploads/avatars/${file.filename}`;
     await this.userInfoService.updateProfile(req.user!.id, { avatarUrl });
     return {

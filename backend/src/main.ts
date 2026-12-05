@@ -31,8 +31,17 @@ async function bootstrap() {
   }
 
   // Phục vụ static files cho ảnh upload
-  app.useStaticAssets(uploadsDir, { prefix: '/uploads/' });
-  app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/' });
+  // Tệp do người dùng tải lên, phục vụ cùng origin: cấm trình duyệt đoán kiểu nội dung, và (trừ PDF, để
+  // trình xem PDF của trình duyệt vẫn chạy) chặn mọi script nếu một tệp độc hại đã lọt vào trước đây
+  // (ví dụ SVG/HTML tải lên khi chưa kiểm tra kiểu ảnh).
+  const uploadHeaders = (res: any, filePath: string) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!filePath.toLowerCase().endsWith('.pdf')) {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+    }
+  };
+  app.useStaticAssets(uploadsDir, { prefix: '/uploads/', setHeaders: uploadHeaders });
+  app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/', setHeaders: uploadHeaders });
 
   // Giới hạn payload body parser 15MB. IPN SePay xác thực bằng header X-Secret-Key nên không cần lưu rawBody.
   const express = require('express');

@@ -919,11 +919,14 @@ sec_auth() {
 
     # Mỗi lần chạy chỉ có vài lần đăng nhập sai để không chạm giới hạn 20 lần/IP/15 phút.
     api POST /user/login --json "$(jo username "$UA_EMAIL" password "Sai#${RUN_ID}x")"
-    if expect "Đăng nhập sai mật khẩu trả 400 LOGIN_WRONG_PASSWORD" 400 'r.code==="LOGIN_WRONG_PASSWORD" && !r.token'; then
+    # Không có tài khoản và sai mật khẩu trả cùng mã, cùng câu: không dò được email nào đã đăng ký.
+    local login_msg=""
+    if expect "Đăng nhập sai mật khẩu trả 400 LOGIN_INVALID_CREDENTIALS" 400 'r.code==="LOGIN_INVALID_CREDENTIALS" && !r.token'; then
+      login_msg=$(jg 'r.message')
       if has_cookie fl_jwt && ck fl_jwt 'c.value!==""'; then fail "Đăng nhập sai không đặt cookie phiên" "" nobody; else pass "Đăng nhập sai không đặt cookie phiên"; fi
     fi
     api POST /user/login --json "$(jo username "$(mk_email khongco)" password "Sai#${RUN_ID}x")"
-    expect "Đăng nhập tài khoản không tồn tại trả 400 LOGIN_ACCOUNT_NOT_FOUND" 400 'r.code==="LOGIN_ACCOUNT_NOT_FOUND" && !r.token'
+    expect "Đăng nhập tài khoản không tồn tại trả đúng mã và câu như sai mật khẩu (chống dò tài khoản)" 400 'r.code==="LOGIN_INVALID_CREDENTIALS" && r.message===E.V && !r.token' "$login_msg"
     api POST /user/login --json "$(jo username "$UA_EMAIL" password "$UA_PASS" '#isAdmin' true)"
     expect "Đăng nhập kèm trường lạ (isAdmin) bị từ chối (400)" 400 '!r.token'
   fi
@@ -1039,7 +1042,19 @@ sec_user() {
   else
     sink_clear "$UA_EMAIL"
     api POST /user/forgot-password --json "$(jo email "$UA_EMAIL")"
-    if ! expect "Quên mật khẩu: gửi mã về email" 2xx; then
+    local fp_ok=0
+    if expect "Quên mật khẩu: gửi mã về email" 2xx; then
+      fp_ok=1
+      local fp_msg ghost
+      fp_msg=$(jg 'r.message'); ghost=$(mk_email quenmk)
+      sink_clear "$ghost"
+      api POST /user/forgot-password --json "$(jo email "$ghost")"
+      expect "Quên mật khẩu với email chưa đăng ký: cùng mã HTTP và câu trả lời (chống dò tài khoản)" 2xx 'r.message===E.V' "$fp_msg"
+      sleep 1
+      http GET "$MAIL_SINK_URL/messages?to=$(urlenc "$ghost")"
+      expect "Quên mật khẩu với email chưa đăng ký: không gửi thư" 200 'r.count===0'
+    fi
+    if [ "$fp_ok" = 0 ]; then
       :
     elif mail_otp_or_mark "$UA_EMAIL" "Quên mật khẩu: thư chứa mã tới hộp thư giả lập"; then
       code=$OTP; newp=$(mk_pass rs)
@@ -1056,7 +1071,7 @@ sec_user() {
         api POST /user/reset-password --json "$(jo email "$UA_EMAIL" code "$code" password "$newp" reCheckPassword "$newp")"
         expect "Mã đặt lại mật khẩu chỉ dùng được một lần (400)" 400
         api POST /user/login --json "$(jo username "$UA_EMAIL" password "$UA_PASS")"
-        expect "Mật khẩu cũ không còn đăng nhập được (400 LOGIN_WRONG_PASSWORD)" 400 'r.code==="LOGIN_WRONG_PASSWORD" && !r.token'
+        expect "Mật khẩu cũ không còn đăng nhập được (400 LOGIN_INVALID_CREDENTIALS)" 400 'r.code==="LOGIN_INVALID_CREDENTIALS" && !r.token'
         if do_login "$API" "$UA_EMAIL" "$newp"; then
           pass "Đăng nhập bằng mật khẩu mới"
           UA_PASS=$newp; UA_TOKEN=$LOGIN_TOKEN
@@ -1198,6 +1213,10 @@ sec_news() {
   adm POST /news/propose --bearer "$ADMIN_TOKEN" --json "$(jo title "Apitest de xuat quan tri $RUN_ID" content "Noi dung de xuat")"
   if expect "Quản trị viên đề xuất bài viết (trạng thái pending)" 2xx 'r.data && r.data.status==="pending"'; then
     pid=$(jg 'r.data.id'); add_clean CLEAN_NEWS "$pid"
+    api GET "/news/$pid"
+    expect "Bài viết chờ duyệt không xem được khi chưa đăng nhập (404)" 404
+    adm GET "/news/$pid" --bearer "$ADMIN_TOKEN"
+    expect "Quản trị viên xem được bài viết chờ duyệt" 200 'r.data && String(r.data.id)===E.V' "$pid"
     adm GET '/news/admin/proposals?status=pending' --bearer "$ADMIN_TOKEN"
     expect "Danh sách đề xuất chờ duyệt có bài vừa đề xuất" 200 'Array.isArray(r.data) && r.data.some(n=>String(n.id)===E.V)' "$pid"
     adm PATCH "/news/admin/proposals/$pid/review" --bearer "$ADMIN_TOKEN" --json '{"action":"bogus"}'
@@ -1274,6 +1293,10 @@ sec_documents() {
   adm POST /documents/propose --bearer "$ADMIN_TOKEN" --json "$(jo title "Apitest de xuat van ban $RUN_ID" description "Mo ta")"
   if expect "Quản trị viên đề xuất văn bản (pending)" 2xx 'r.data && r.data.id'; then
     pid=$(jg 'r.data.id'); add_clean CLEAN_DOCS "$pid"
+    api GET "/documents/$pid"
+    expect "Văn bản chờ duyệt không xem được khi chưa đăng nhập (404)" 404
+    api GET "/documents/$pid/download"
+    expect "Văn bản chờ duyệt không tải được khi chưa đăng nhập (404)" 404
     adm GET '/documents/admin/proposals?status=pending' --bearer "$ADMIN_TOKEN"
     expect "Danh sách văn bản chờ duyệt có đề xuất vừa gửi" 200 'Array.isArray(r.data) && r.data.some(d=>String(d.id)===E.V)' "$pid"
     adm PATCH "/documents/admin/proposals/$pid/review" --bearer "$ADMIN_TOKEN" --json '{"action":"reject","reviewNote":"apitest"}'
@@ -1322,6 +1345,14 @@ sec_user_info() {
   fi
   api POST /user-info/avatar --bearer "$UA_TOKEN" --form "file=@$TMPD/avatar.txt;type=text/plain;filename=avatar.txt"
   expect "Tải tệp không phải ảnh bị từ chối (400)" 400
+  printf '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>\n' >"$TMPD/avatar.svg"
+  api POST /user-info/avatar --bearer "$UA_TOKEN" --form "file=@$TMPD/avatar.svg;type=image/svg+xml;filename=avatar.svg"
+  expect "Tải ảnh SVG bị từ chối (400 UPLOAD_TYPE_NOT_ALLOWED)" 400 'r.code==="UPLOAD_TYPE_NOT_ALLOWED"'
+  printf '<html><script>alert(1)</script></html>\n' >"$TMPD/fake.html"
+  api POST /user-info/avatar --bearer "$UA_TOKEN" --form "file=@$TMPD/fake.html;type=image/png;filename=x.html"
+  expect "Tệp HTML khai là image/png bị từ chối (400 UPLOAD_INVALID_IMAGE)" 400 'r.code==="UPLOAD_INVALID_IMAGE"'
+  api POST /user-info/avatar --bearer "$UA_TOKEN" --form "file=@$TMPD/avatar.png;type=image/png;filename=x.html"
+  expect "Ảnh PNG gửi kèm tên .html được lưu với đuôi .png" 2xx 'r.data && /\.png$/.test(r.data.avatarUrl)'
   api POST /user-info/avatar --bearer "$UA_TOKEN"
   expect "Tải ảnh không kèm tệp bị từ chối (400)" 400
   api DELETE /user-info/avatar --bearer "$UA_TOKEN"
@@ -1582,6 +1613,8 @@ sec_api_key() {
   expect "Khóa API không tồn tại bị từ chối (401)" 401
   api GET /api-keys/logs -H "X-API-Key: $fake"
   expect "Khóa API không dùng để quản lý khóa API (401)" 401
+  api GET /subscription/my-plan -H "X-API-Key: $fake"
+  expect "Khóa API không dùng được ngoài chatbot (403 API_KEY_NOT_ALLOWED)" 403 'r.error && r.error.details && r.error.details[0].reason==="API_KEY_NOT_ALLOWED"'
   if ensure_user_a; then
     adm POST /api-keys/generate --bearer "$UA_TOKEN" --json '{"developerId":"x","name":"y"}'
     expect "Người dùng thường tạo khóa API bị từ chối (403 ADMIN_REQUIRED)" 403 'r.code==="ADMIN_REQUIRED"'
@@ -1626,6 +1659,10 @@ sec_api_key() {
   expect "Khóa API dùng được cho chatbot (X-API-Key)" 200 'Array.isArray(r)'
   api GET /chatbot/sessions --bearer "$key"
   expect "Khóa API dùng được cho chatbot (Authorization: Bearer flapikey-...)" 200 'Array.isArray(r)'
+  api GET /subscription/my-plan -H "X-API-Key: $key"
+  expect "Khóa API hợp lệ vẫn không dùng được ngoài chatbot (403 API_KEY_NOT_ALLOWED)" 403 'r.error && r.error.details && r.error.details[0].reason==="API_KEY_NOT_ALLOWED"'
+  api POST /payment/checkout -H "X-API-Key: $key" --json '{"plan":"plus"}'
+  expect "Khóa API không tạo được đơn thanh toán (403)" 403
   adm GET /user --bearer "$key"
   expect "Khóa API không mở được route quản trị (401/403)" "401|403"
   api GET /api-keys/logs --bearer "$key"
@@ -1788,10 +1825,11 @@ sec_chatbot() {
       expect "Lượt hỏi sau khi hết token bị chặn (429 RESOURCE_EXHAUSTED)" 429 'r.error && r.error.status==="RESOURCE_EXHAUSTED"'
       c1=$(mock_chat_count)
       if [ "$c1" = "$c0" ]; then pass "Lượt hỏi bị chặn không gọi tới AI"; else fail "Lượt hỏi bị chặn không gọi tới AI" "" nobody; fi
-      # Ngoài hợp đồng: gói Free kích hoạt lại không được nạp lại token đã dùng hết trong ngày.
+      # Gói Free kích hoạt lại không được nạp lại token đã dùng hết trong ngày.
       api GET /subscription/my-plan --bearer "$UA_TOKEN"
       if jt 'r.subscription && r.subscription.plan==="free"'; then
         api POST /subscription/upgrade --bearer "$UA_TOKEN" --json '{"plan":"free"}'
+        expect "Kích hoạt lại gói Free đang dùng bị từ chối (409 SUBSCRIPTION_ALREADY_ACTIVE)" 409 'r.code==="SUBSCRIPTION_ALREADY_ACTIVE"'
         local after
         after=$(my_balance)
         if [ "$after" -lt 50 ]; then pass "Kích hoạt lại gói Free không nạp lại token đã dùng hết trong ngày"
@@ -1899,7 +1937,7 @@ sec_security() {
 
   # SQL injection ở chỗ không cần đăng nhập
   api POST /user/login --json "$(jo username "' OR '1'='1' -- " password "' OR '1'='1")"
-  expect "SQL injection ở đăng nhập trả 400 LOGIN_ACCOUNT_NOT_FOUND, không lỗi 500" 400 'r.code==="LOGIN_ACCOUNT_NOT_FOUND" && !r.token'
+  expect "SQL injection ở đăng nhập trả 400 LOGIN_INVALID_CREDENTIALS, không lỗi 500" 400 'r.code==="LOGIN_INVALID_CREDENTIALS" && !r.token'
   api GET "/news?search=$(urlenc "%' OR 1=1 -- ")"
   expect "SQL injection ở tìm kiếm tin tức: trả 200, không lỗi 500" 200 'Array.isArray(r.data)'
   api GET "/news/$(urlenc "1 OR 1=1")"

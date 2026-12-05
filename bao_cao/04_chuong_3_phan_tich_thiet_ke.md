@@ -135,7 +135,7 @@ Mục này đặc tả bốn ca sử dụng mang phần nghiệp vụ chính c�
 
 ## 3.4. Kiến trúc tổng thể {#sec:c3-kien-truc}
 
-Hệ thống gồm ba dịch vụ ứng dụng và bốn kho dữ liệu, cùng chạy trên một máy chủ bằng Docker Compose (@sec:c2-docker). Ngoài máy chủ có bốn hệ thống bên ngoài: máy chủ chạy mô hình Qwen, SePay, Google và GitHub, máy chủ thư. @fig:c3-kien-truc trình bày các thành phần và đường gọi giữa chúng.
+Hệ thống gồm ba dịch vụ ứng dụng và bốn kho dữ liệu, cùng chạy trên một máy chủ bằng Docker Compose ([mục 2.9](#sec:c2-docker)). Ngoài máy chủ có bốn hệ thống bên ngoài: máy chủ chạy mô hình Qwen, SePay, Google và GitHub, máy chủ thư. @fig:c3-kien-truc trình bày các thành phần và đường gọi giữa chúng.
 
 ![Sơ đồ kiến trúc tổng thể của hệ thống](hinh/out/c3_kien_truc.svg){#fig:c3-kien-truc width=16cm}
 
@@ -147,24 +147,24 @@ Hệ thống gồm ba dịch vụ ứng dụng và bốn kho dữ liệu, cùng 
 | Máy chủ backend (NestJS) | Xác thực, phân quyền, quản lý nội dung, gói dịch vụ, thanh toán, lưu hội thoại; gọi dịch vụ AI khi hỏi đáp | 3001, chỉ trên 127.0.0.1 |
 | Dịch vụ AI (FastAPI) | Truy hồi lai, điều phối đa tác tử và gọi mô hình ngôn ngữ | 8001, chỉ trên 127.0.0.1 |
 | MySQL | Cơ sở dữ liệu chính của máy chủ backend | 3306, chỉ trên 127.0.0.1 |
-| Redis | Máy chủ backend kết nối và kiểm tra trạng thái (@sec:c2-web) | 6379, chỉ trên 127.0.0.1 |
+| Redis | Máy chủ backend kết nối và kiểm tra trạng thái ([mục 2.6](#sec:c2-web)) | 6379, chỉ trên 127.0.0.1 |
 | Milvus, cùng etcd và MinIO | Lưu vector của các cửa sổ văn bản pháp luật | 19530 và 9091, chỉ trên 127.0.0.1; etcd và MinIO không mở cổng |
 | Neo4j | Lưu đồ thị văn bản, Điều và ghi chú sửa đổi | 7474 và 7687, chỉ trên 127.0.0.1 |
 
 : Thành phần của hệ thống và cổng trên máy chủ {#tbl:c3-thanh-phan}
 
-**Phân chia truy cập dữ liệu.** Trình duyệt chỉ nói chuyện với Nginx. Máy chủ backend là thành phần duy nhất truy cập MySQL và Redis, và không tự truy hồi điều luật: khi người dùng hỏi, nó gửi câu hỏi cùng lịch sử hội thoại tới `POST /api/v1/rag/chat` của dịch vụ AI. Dịch vụ AI là thành phần duy nhất đọc dữ liệu từ Milvus và Neo4j và gọi máy chủ Qwen; nó không truy cập MySQL. Máy chủ backend cũng mở kết nối tới Milvus và Neo4j, nhưng chỉ để trả lời yêu cầu kiểm tra trạng thái `GET /api/chatbot/health`: kiểm tra collection có tồn tại trong Milvus và chạy một truy vấn thử trên Neo4j. Vì dịch vụ AI không đọc MySQL, nó không biết người hỏi là ai hay còn bao nhiêu token: máy chủ backend kiểm tra hạn mức trước khi gọi và trừ token sau khi nhận câu trả lời (@sec:c3-goi).
+**Phân chia truy cập dữ liệu.** Trình duyệt chỉ nói chuyện với Nginx. Máy chủ backend là thành phần duy nhất truy cập MySQL và Redis, và không tự truy hồi điều luật: khi người dùng hỏi, nó gửi câu hỏi cùng lịch sử hội thoại tới `POST /api/v1/rag/chat` của dịch vụ AI. Dịch vụ AI là thành phần duy nhất đọc dữ liệu từ Milvus và Neo4j và gọi máy chủ Qwen; nó không truy cập MySQL. Máy chủ backend cũng mở kết nối tới Milvus và Neo4j, nhưng chỉ để trả lời yêu cầu kiểm tra trạng thái `GET /api/chatbot/health`: kiểm tra collection có tồn tại trong Milvus và chạy một truy vấn thử trên Neo4j. Vì dịch vụ AI không đọc MySQL, nó không biết người hỏi là ai hay còn bao nhiêu token: máy chủ backend kiểm tra hạn mức trước khi gọi và trừ token sau khi nhận câu trả lời ([mục 3.9](#sec:c3-goi)).
 
 **Trang công khai và trang quản trị.** Container ứng dụng web chạy hai máy chủ Nginx dùng chung phần cấu hình chuyển tiếp:
 
 - máy chủ công khai nghe cổng 80 trong container, được ánh xạ ra cổng 8080 của máy chủ. Máy chủ này trả 404 cho trang quản trị `/admin`, cho trang tài liệu API `/api-docs`, và cho các API mà máy chủ backend chỉ cho quản trị viên gọi;
 - máy chủ quản trị nghe cổng 8081, chỉ được ánh xạ ra 127.0.0.1:8081. Quản trị viên vào trang này qua đường hầm SSH tới máy chủ.
 
-Danh sách API quản trị bị chặn ở máy chủ công khai được khai báo tay trong `frontend/nginx.conf`, theo các route có guard quản trị trong mã của máy chủ backend; khi thêm route quản trị mới phải cập nhật danh sách này. Lớp chặn ở Nginx không thay cho guard: một yêu cầu tới được API quản trị vẫn phải qua kiểm tra quyền của máy chủ backend (@sec:c3-xac-thuc).
+Danh sách API quản trị bị chặn ở máy chủ công khai được khai báo tay trong `frontend/nginx.conf`, theo các route có guard quản trị trong mã của máy chủ backend; khi thêm route quản trị mới phải cập nhật danh sách này. Lớp chặn ở Nginx không thay cho guard: một yêu cầu tới được API quản trị vẫn phải qua kiểm tra quyền của máy chủ backend ([mục 3.8](#sec:c3-xac-thuc)).
 
 Trừ cổng 8080, mọi cổng khác trong @tbl:c3-thanh-phan chỉ nghe trên 127.0.0.1, nên không truy cập được từ Internet. Các dịch vụ gọi nhau theo tên dịch vụ trong mạng nội bộ của Docker Compose. [MISSING: tên miền của máy chủ thật và nơi kết thúc TLS (Nginx trên máy chủ, reverse proxy khác hay dịch vụ như Cloudflare); README tại c65bc37 cũng để trống mục này]
 
-**Thời gian chờ.** Một câu hỏi có thể đi qua nhiều lần gọi mô hình ngôn ngữ (@sec:c3-truy-hoi), nên thời gian chờ được đặt theo từng chặng:
+**Thời gian chờ.** Một câu hỏi có thể đi qua nhiều lần gọi mô hình ngôn ngữ ([mục 3.7](#sec:c3-truy-hoi)), nên thời gian chờ được đặt theo từng chặng:
 
 - Nginx chờ máy chủ backend 30 giây cho các đường dẫn `/api`, 60 giây cho `/hooks`, và 310 giây riêng cho `POST /api/chatbot/message`;
 - máy chủ backend chờ dịch vụ AI tối đa 300 giây (biến `AI_SERVICE_TIMEOUT`), quá thời gian thì trả 504;
@@ -172,7 +172,7 @@ Trừ cổng 8080, mọi cổng khác trong @tbl:c3-thanh-phan chỉ nghe trên 
 
 Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để lỗi 504 do máy chủ backend trả về tới được trình duyệt thay vì kết nối bị Nginx cắt trước.
 
-**Nạp dữ liệu.** Dịch vụ `rag-ingest` dùng cùng ảnh với dịch vụ AI nhưng thuộc profile `ingest`, nên không chạy cùng `docker compose up`. Nhóm chạy nó bằng tay khi cần nạp lại kho dữ liệu vào Milvus và Neo4j; luồng này được trình bày ở @sec:c3-kho.
+**Nạp dữ liệu.** Dịch vụ `rag-ingest` dùng cùng ảnh với dịch vụ AI nhưng thuộc profile `ingest`, nên không chạy cùng `docker compose up`. Nhóm chạy nó bằng tay khi cần nạp lại kho dữ liệu vào Milvus và Neo4j; luồng này được trình bày ở [mục 3.6](#sec:c3-kho).
 
 **Các quyết định kiến trúc.** Kiến trúc trên phản ánh ba quyết định trong nhật ký quyết định của nhóm:
 
@@ -184,7 +184,7 @@ Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để
 
 ## 3.5. Thiết kế dữ liệu {#sec:c3-du-lieu}
 
-Dữ liệu của hệ thống nằm trong ba kho. MySQL giữ dữ liệu nghiệp vụ: tài khoản, nội dung, hội thoại, gói dịch vụ, đơn thanh toán và khóa API. Milvus giữ kho văn bản pháp luật đã chia đoạn, kèm vector của từng cửa sổ. Neo4j giữ đồ thị văn bản, Điều và ghi chú sửa đổi, đã trình bày ở @sec:c2-neo4j. Redis không giữ dữ liệu nghiệp vụ nào (@sec:c2-web).
+Dữ liệu của hệ thống nằm trong ba kho. MySQL giữ dữ liệu nghiệp vụ: tài khoản, nội dung, hội thoại, gói dịch vụ, đơn thanh toán và khóa API. Milvus giữ kho văn bản pháp luật đã chia đoạn, kèm vector của từng cửa sổ. Neo4j giữ đồ thị văn bản, Điều và ghi chú sửa đổi, đã trình bày ở [mục 2.3](#sec:c2-neo4j). Redis không giữ dữ liệu nghiệp vụ nào ([mục 2.6](#sec:c2-web)).
 
 ### 3.5.1. Cơ sở dữ liệu MySQL {#sec:c3-du-lieu-mysql}
 
@@ -224,22 +224,22 @@ Trong @fig:c3-erd-tai-khoan:
 Trong @fig:c3-erd-goi:
 
 - `RevokedSessions` có khóa chính là mã phiên `jti` của JWT. Cột `expiresAt` bằng thời điểm hết hạn của token; mỗi lần ghi một phiên bị thu hồi, máy chủ backend xóa tối đa 1.000 dòng đã quá `expiresAt`.
-- Mỗi người dùng có nhiều nhất một dòng `UserSubscriptions`, vì `userId` là duy nhất. Cột `plan` chứa mã gói, khớp với `SubscriptionPlans.code`. Các cột về token và chu kỳ được trình bày ở @sec:c3-goi.
+- Mỗi người dùng có nhiều nhất một dòng `UserSubscriptions`, vì `userId` là duy nhất. Cột `plan` chứa mã gói, khớp với `SubscriptionPlans.code`. Các cột về token và chu kỳ được trình bày ở [mục 3.9](#sec:c3-goi).
 - `SubscriptionOrders.paymentStatus` nhận một trong bốn giá trị `pending`, `completed`, `cancelled`, `voided`. Cột `sepayTransactionId` có ràng buộc duy nhất, nên một giao dịch SePay gắn với nhiều nhất một đơn.
 - `TokenUsageLogs` ghi số token của từng câu trả lời và số dư trước, sau khi trừ.
-- Khóa API thuộc một nhà phát triển (`ApiKeys.developerId`), và nhà phát triển thuộc một tài khoản (`Developers.userId`). Bảng `ApiKeys` chỉ lưu tiền tố và giá trị băm của khóa (@sec:c2-bao-mat).
+- Khóa API thuộc một nhà phát triển (`ApiKeys.developerId`), và nhà phát triển thuộc một tài khoản (`Developers.userId`). Bảng `ApiKeys` chỉ lưu tiền tố và giá trị băm của khóa ([mục 2.7](#sec:c2-bao-mat)).
 
 **Ràng buộc khóa ngoại.** Ràng buộc khóa ngoại chỉ có ở bảy bảng: bốn bảng dữ liệu cá nhân, `SubscriptionOrders`, `TokenUsageLogs` và `Developers`; tất cả đều xóa theo khi dòng được tham chiếu bị xóa. Khi quản trị viên xóa một tài khoản, máy chủ backend chỉ xóa dòng trong `Users`. Các dòng của tài khoản đó trong bảy bảng trên bị xóa theo, còn các dòng trong `ChatSessions`, `ChatMessages`, `UserSubscriptions`, `RevokedSessions` và `ApiKeys` vẫn nằm lại. Khóa API còn lại không dùng được nữa, vì khi xác thực khóa, máy chủ backend đòi hỏi nhà phát triển và tài khoản sở hữu đều còn tồn tại.
 
 **Các bảng không được dùng.** Mười bảng còn lại không được module nào đang nạp đọc hay ghi:
 
-- `Appointments`, của tính năng đặt lịch tư vấn nằm ngoài phạm vi (@sec:c3-tac-nhan);
+- `Appointments`, của tính năng đặt lịch tư vấn nằm ngoài phạm vi ([mục 3.1](#sec:c3-tac-nhan));
 - `UserDailyUsage`;
 - tám bảng mô tả cấu trúc văn bản pháp luật trong MySQL: `Documents`, `Chapters`, `Sections`, `Articles`, `Clauses`, `Points`, `LegalUnits` và `LegalChunks`. Trong kho mã, chỉ có một script nạp dữ liệu chạy riêng của máy chủ backend ghi vào `LegalChunks`; bảy bảng kia chỉ được tạo, không có mã nào ghi vào. Văn bản pháp luật mà chatbot dùng được lấy từ Milvus và Neo4j.
 
 ### 3.5.2. Collection Milvus {#sec:c3-du-lieu-milvus}
 
-Mỗi dòng của collection là một cửa sổ của một đoạn văn bản. Cách chia văn bản thành đoạn và đoạn thành cửa sổ được trình bày ở @sec:c3-kho. @tbl:c3-milvus liệt kê các trường theo nhóm.
+Mỗi dòng của collection là một cửa sổ của một đoạn văn bản. Cách chia văn bản thành đoạn và đoạn thành cửa sổ được trình bày ở [mục 3.6](#sec:c3-kho). @tbl:c3-milvus liệt kê các trường theo nhóm.
 
 | Nhóm | Trường | Kiểu |
 |---|---|---|
@@ -254,13 +254,13 @@ Mỗi dòng của collection là một cửa sổ của một đoạn văn bản
 
 : Các trường của collection Milvus {#tbl:c3-milvus}
 
-Các trường của đoạn được chép vào mọi cửa sổ của đoạn đó. Khi khởi động, dịch vụ AI đọc các dòng có `window_index` bằng 0, mỗi đoạn một dòng, để dựng kho đoạn trong bộ nhớ dùng cho truy hồi theo từ khóa (@sec:c3-truy-hoi). Vì vậy Milvus là nơi duy nhất dịch vụ AI lấy văn bản của đoạn, cho cả truy hồi vector lẫn truy hồi theo từ khóa.
+Các trường của đoạn được chép vào mọi cửa sổ của đoạn đó. Khi khởi động, dịch vụ AI đọc các dòng có `window_index` bằng 0, mỗi đoạn một dòng, để dựng kho đoạn trong bộ nhớ dùng cho truy hồi theo từ khóa ([mục 3.7](#sec:c3-truy-hoi)). Vì vậy Milvus là nơi duy nhất dịch vụ AI lấy văn bản của đoạn, cho cả truy hồi vector lẫn truy hồi theo từ khóa.
 
 Phần mô tả của collection chứa một bản kê (manifest) dạng JSON, ghi tên lược đồ `rag_corpus_v3`, tên mô hình embedding, số đoạn, số cửa sổ và mã băm SHA-256 của danh sách văn bản và đoạn trong kho dữ liệu. Dịch vụ AI từ chối dùng collection trong bốn trường hợp: thiếu trường so với @tbl:c3-milvus; lược đồ trong bản kê khác `rag_corpus_v3`; mô hình embedding trong bản kê khác mô hình đang chạy; số dòng có `window_index` bằng 0 khác số đoạn trong bản kê, tức dữ liệu nạp dở dang. Khi đó dịch vụ AI ghi lý do và báo kho chưa sẵn sàng, thay vì trả lời bằng một kho sai.
 
 ## 3.6. Kho dữ liệu pháp luật và luồng nạp {#sec:c3-kho}
 
-Kho dữ liệu pháp luật là một tệp JSON duy nhất, `ai-engine/corpus/rag_corpus.json`, theo lược đồ `rag_corpus_v3`. Tệp có dung lượng khoảng 5,3 MB, nằm trong git và được đóng vào image của dịch vụ AI. Khi trả lời câu hỏi, dịch vụ AI không đọc tệp này mà đọc Milvus và Neo4j (@sec:c3-du-lieu-milvus); tệp kho là đầu vào của bước nạp dữ liệu. Cách lưu kho này là quyết định D-26 trong nhật ký quyết định. [MISSING: nhóm xác nhận D-26 (kho là tệp JSON trong git, không lưu vào MySQL) và nêu lý do]
+Kho dữ liệu pháp luật là một tệp JSON duy nhất, `ai-engine/corpus/rag_corpus.json`, theo lược đồ `rag_corpus_v3`. Tệp có dung lượng khoảng 5,3 MB, nằm trong git và được đóng vào image của dịch vụ AI. Khi trả lời câu hỏi, dịch vụ AI không đọc tệp này mà đọc Milvus và Neo4j ([mục 3.5.2](#sec:c3-du-lieu-milvus)); tệp kho là đầu vào của bước nạp dữ liệu. Cách lưu kho này là quyết định D-26 trong nhật ký quyết định. [MISSING: nhóm xác nhận D-26 (kho là tệp JSON trong git, không lưu vào MySQL) và nêu lý do]
 
 **Dữ liệu nguồn.** Kho được dựng từ tệp nén `ai-engine/data_RAG_new.zip`, gồm hai thư mục:
 
@@ -301,13 +301,13 @@ Khi dựng kho, bộ dựng cũng sửa các lỗi đã biết của bản hợp
 Luồng có hai phần, chạy ở hai nơi:
 
 - **Dựng kho**, trên máy phát triển, chỉ khi dữ liệu nguồn thay đổi. Bước `build` tạo lại tệp kho rồi kiểm tra: lược đồ, trường bắt buộc, mã đoạn trùng hoặc không khớp khóa, đoạn trỏ tới văn bản không tồn tại, vị trí trùng trong một văn bản, và giới hạn độ dài trường của Milvus. Kho không hợp lệ thì tệp không được ghi.
-- **Nạp kho**, trên máy chủ, bằng dịch vụ `rag-ingest` với lệnh `docker compose --profile ingest run --rm rag-ingest ingest`. Bước `validate` đọc lại tệp kho có sẵn trong image và kiểm tra mã băm. Bước `milvus` chia mỗi đoạn thành các cửa sổ vừa giới hạn đầu vào của mô hình embedding (@sec:c2-vector), nhúng từng cửa sổ, nạp vào collection và ghi bản kê vào mô tả collection. Bước `neo4j` nạp đồ thị theo lược đồ ở @sec:c2-neo4j.
+- **Nạp kho**, trên máy chủ, bằng dịch vụ `rag-ingest` với lệnh `docker compose --profile ingest run --rm rag-ingest ingest`. Bước `validate` đọc lại tệp kho có sẵn trong image và kiểm tra mã băm. Bước `milvus` chia mỗi đoạn thành các cửa sổ vừa giới hạn đầu vào của mô hình embedding ([mục 2.2](#sec:c2-vector)), nhúng từng cửa sổ, nạp vào collection và ghi bản kê vào mô tả collection. Bước `neo4j` nạp đồ thị theo lược đồ ở [mục 2.3](#sec:c2-neo4j).
 
 Collection Milvus hoặc đồ thị Neo4j đã có dữ liệu thì bước tương ứng dừng với lỗi, trừ khi chạy kèm tùy chọn `--recreate` để xóa và nạp lại. Sau khi nạp lại, dịch vụ AI phải được khởi động lại để dựng lại kho đoạn trong bộ nhớ từ collection mới. [MISSING: số cửa sổ đã nạp vào Milvus trên máy chủ, đọc từ bản kê của collection]
 
 ## 3.7. Truy hồi lai và điều phối đa tác tử {#sec:c3-truy-hoi}
 
-Mục này trình bày đường đi của một câu hỏi: từ máy chủ backend sang dịch vụ AI, qua đồ thị tác tử, tới khi câu trả lời được lưu và trừ token. Cách tính điểm truy hồi và các tham số đã được trình bày ở @sec:c2-vector, chế độ suy nghĩ của mô hình ở @sec:c2-llm.
+Mục này trình bày đường đi của một câu hỏi: từ máy chủ backend sang dịch vụ AI, qua đồ thị tác tử, tới khi câu trả lời được lưu và trừ token. Cách tính điểm truy hồi và các tham số đã được trình bày ở [mục 2.2](#sec:c2-vector), chế độ suy nghĩ của mô hình ở [mục 2.4](#sec:c2-llm).
 
 ### 3.7.1. Một lượt hỏi đáp {#sec:c3-luot-hoi-dap}
 
@@ -317,7 +317,7 @@ Mục này trình bày đường đi của một câu hỏi: từ máy chủ bac
 
 Máy chủ backend làm bốn việc theo thứ tự:
 
-1. Kiểm tra số dư token của người hỏi (@sec:c3-goi). Thiếu thì trả 429 và dừng.
+1. Kiểm tra số dư token của người hỏi ([mục 3.9](#sec:c3-goi)). Thiếu thì trả 429 và dừng.
 2. Lưu câu hỏi vào phiên, rồi đọc 10 tin nhắn gần nhất trước câu hỏi làm lịch sử hội thoại.
 3. Gọi `POST /api/v1/rag/chat` của dịch vụ AI, gửi câu hỏi, mã phiên, lịch sử và hạng gói. Hạng gói là `paid` khi người hỏi là quản trị viên hoặc mã gói chứa một trong các chuỗi `plus`, `pro`, `max`, `enterprise`, `unlimited`, `paid`; ngược lại là `free`. Với bốn gói đang có, mọi gói trừ `free` đều thuộc hạng `paid`.
 4. Kiểm tra phản hồi của dịch vụ AI, rồi lưu câu trả lời và trừ token trong cùng một transaction.
@@ -335,7 +335,7 @@ Các nút làm việc như sau:
 - **Tác tử định tuyến** quyết định câu hỏi đi nhánh pháp lý hay nhánh trò chuyện. Câu chứa một trong sáu cụm chào hỏi cố định, như "xin chào" hay "bạn là ai", đi nhánh trò chuyện mà không gọi mô hình. Với các câu khác, gói `free` luôn đi nhánh pháp lý, còn gói trả phí gọi mô hình để phân loại.
 - **Tác tử viết lại câu hỏi** chỉ gọi mô hình ở gói trả phí và khi có lịch sử hội thoại. Nó đọc 6 tin nhắn gần nhất và viết câu hỏi mới thành một câu tự đủ nghĩa, ví dụ thay "quy định trên" bằng tên quy định đã nói tới. Trước khi tìm kiếm, dòng `[Chế độ yêu cầu: ...]` mà giao diện gắn vào câu hỏi bị bỏ đi.
 - **Bước truy hồi lai** không gọi mô hình. Nó lấy 40 cửa sổ gần nhất từ Milvus và 40 đoạn có điểm BM25 cao nhất, hợp nhất thứ hạng bằng RRF, xếp Điều được nêu đích danh lên trước, lọc theo ngưỡng bằng chứng và giữ 5 đoạn cho gói `free` hoặc 8 đoạn cho gói trả phí. Sau đó nó lấy ghi chú sửa đổi trong Neo4j của các Điều chứa những đoạn đã giữ, và ghép thành ngữ cảnh: mỗi đoạn có dòng tiêu đề gồm văn bản, Chương và Điều, rồi đến nội dung Khoản, ghi chú sửa đổi đặt sau Điều tương ứng.
-- **Bước phân tích ngữ cảnh** không gọi mô hình. Nó chuyển ngữ cảnh sang bước sau và bật chế độ suy nghĩ khi câu hỏi khớp một trong các mẫu đã nêu ở @sec:c2-llm.
+- **Bước phân tích ngữ cảnh** không gọi mô hình. Nó chuyển ngữ cảnh sang bước sau và bật chế độ suy nghĩ khi câu hỏi khớp một trong các mẫu đã nêu ở [mục 2.4](#sec:c2-llm).
 - **Tác tử tổng hợp** gọi mô hình với ngữ cảnh, câu hỏi, câu hỏi đã viết lại và 4 tin nhắn gần nhất. Lời nhắc hệ thống yêu cầu trích dẫn số Điều, Khoản và tên văn bản, đối chiếu quy định gốc với quy định sau sửa đổi khi có ghi chú sửa đổi, và chỉ dùng dữ liệu trong ngữ cảnh. Lịch sử hội thoại chỉ dùng để hiểu câu hỏi, không làm căn cứ pháp lý. Nếu ngữ cảnh rỗng, tác tử trả câu cố định "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này." mà không gọi mô hình.
 - **Tác tử kiểm duyệt** chỉ gọi mô hình ở gói trả phí, ở vòng tổng hợp đầu và khi ngữ cảnh khác rỗng. Nó đối chiếu bản nháp với ngữ cảnh và trả về một đối tượng JSON gồm kết luận đạt hay không và góp ý. Bản nháp không đạt thì quay lại tác tử tổng hợp kèm góp ý; vòng thứ hai là vòng cuối, không kiểm duyệt nữa. Kết quả kiểm duyệt không phải JSON hợp lệ thì bản nháp được giữ.
 - **Tác tử trò chuyện** gọi mô hình để trả lời lời chào và giới thiệu chức năng tra cứu, không truy hồi.
@@ -355,7 +355,7 @@ Mỗi tin nhắn lịch sử đưa cho tác tử được cắt còn tối đa 1
 
 : Các bước của nhánh câu hỏi pháp lý theo hạng gói {#tbl:c3-free-tra-phi}
 
-Lời gọi tổng hợp được sinh tối đa 2.048 token, các lời gọi còn lại tối đa 512 token. Với gói trả phí, năm lần gọi mô hình, mỗi lần chờ tối đa 120 giây, có thể vượt thời gian chờ 300 giây của máy chủ backend (@sec:c3-kien-truc); khi đó máy chủ backend trả 504.
+Lời gọi tổng hợp được sinh tối đa 2.048 token, các lời gọi còn lại tối đa 512 token. Với gói trả phí, năm lần gọi mô hình, mỗi lần chờ tối đa 120 giây, có thể vượt thời gian chờ 300 giây của máy chủ backend ([mục 3.4](#sec:c3-kien-truc)); khi đó máy chủ backend trả 504.
 
 [MISSING: nhóm xác nhận và nêu lý do cho các quyết định về đồ thị tác tử: D-10 (giữ kiến trúc đa tác tử), D-11 (gói `free` chỉ một lượt sinh, không viết lại, không kiểm duyệt), D-20 (tác tử tổng hợp nhận 4 tin nhắn gần nhất), D-21 (bỏ dòng chế độ yêu cầu khi tìm kiếm); xem docs/proposal/decisions.md]
 
@@ -380,7 +380,7 @@ Trong mọi trường hợp ở @tbl:c3-loi-hoi-dap, người dùng không bị 
 
 ## 3.8. Xác thực, phân quyền và thu hồi phiên {#sec:c3-xac-thuc}
 
-Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0, PBKDF2 và cách lưu khóa API, đã được trình bày ở @sec:c2-bao-mat. Mục này trình bày cách máy chủ backend dùng chúng để quyết định ai được gọi endpoint nào.
+Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0, PBKDF2 và cách lưu khóa API, đã được trình bày ở [mục 2.7](#sec:c2-bao-mat). Mục này trình bày cách máy chủ backend dùng chúng để quyết định ai được gọi endpoint nào.
 
 ### 3.8.1. Guard và phân quyền {#sec:c3-guard}
 
@@ -405,11 +405,11 @@ Từ @tbl:c3-guard có ba điểm thiết kế:
 - Quản trị viên là một tài khoản duy nhất, cố định bằng biến môi trường. Phiên hợp lệ của người khác gọi endpoint quản trị nhận 403, còn thiếu cấu hình `ADMIN_USER_ID` thì mọi endpoint quản trị bị từ chối.
 - `UserAuthGuard` và `ChatbotAuthGuard` dùng nội dung JWT mà không tra bảng `Users`. Vì vậy với một tài khoản đã bị xóa, JWT còn hạn vẫn qua được hai guard này, tới khi token hết hạn.
 
-Bộ lọc ở Nginx (@sec:c3-kien-truc) là lớp chặn thêm phía trước: API quản trị không tới được máy chủ backend từ cổng công khai.
+Bộ lọc ở Nginx ([mục 3.4](#sec:c3-kien-truc)) là lớp chặn thêm phía trước: API quản trị không tới được máy chủ backend từ cổng công khai.
 
 ### 3.8.2. Phiên đăng nhập và thu hồi {#sec:c3-thu-hoi}
 
-Khi đăng nhập thành công, máy chủ backend phát hành JWT mang mã phiên `jti` và đặt vào cookie `fl_jwt`. Cookie có thuộc tính HttpOnly, nên mã JavaScript trên trang không đọc được, và SameSite=Strict, nên trình duyệt không gửi cookie kèm yêu cầu khởi phát từ trang web khác. Thuộc tính Secure được bật khi biến `NODE_ENV` là `production`, giá trị đặt sẵn trong image của máy chủ backend; khi đó trình duyệt chỉ gửi cookie qua HTTPS. Điều này đòi hỏi bản triển khai có HTTPS ở phía trước Nginx, nơi chưa được xác định ở @sec:c3-kien-truc.
+Khi đăng nhập thành công, máy chủ backend phát hành JWT mang mã phiên `jti` và đặt vào cookie `fl_jwt`. Cookie có thuộc tính HttpOnly, nên mã JavaScript trên trang không đọc được, và SameSite=Strict, nên trình duyệt không gửi cookie kèm yêu cầu khởi phát từ trang web khác. Thuộc tính Secure được bật khi biến `NODE_ENV` là `production`, giá trị đặt sẵn trong image của máy chủ backend; khi đó trình duyệt chỉ gửi cookie qua HTTPS. Điều này đòi hỏi bản triển khai có HTTPS ở phía trước Nginx, nơi chưa được xác định ở [mục 3.4](#sec:c3-kien-truc).
 
 Thu hồi phiên theo quyết định D-25:
 
@@ -455,13 +455,13 @@ Cả bốn gói có mức tối thiểu để hỏi (`minTokenAsk`) là 50 token
 - **Đặt lại hằng ngày.** Khi đọc gói của người dùng, nếu ngày UTC đã đổi so với lần đặt lại trước, máy chủ backend đặt số dư về đúng hạn mức ngày của gói. Token còn thừa không được cộng dồn sang ngày sau.
 - **Chặn trước khi hỏi.** Số dư nhỏ hơn mức tối thiểu thì câu hỏi bị từ chối với mã 429 trước khi gọi dịch vụ AI.
 - **Trừ sau khi trả lời.** Số token bị trừ bằng tổng số token mà máy chủ mô hình báo cho cả lượt hỏi, gồm mọi lần gọi mô hình của đồ thị tác tử (@tbl:c3-free-tra-phi). Câu trả lời tốn nhiều hơn số dư thì số dư về 0, câu trả lời vẫn được trả kèm thông báo hết token. Bảng `TokenUsageLogs` vẫn ghi số token mô hình báo, kèm số dư trước và sau.
-- **Trừ đồng thời.** Dòng `UserSubscriptions` của người dùng được khóa bằng `SELECT ... FOR UPDATE` khi trừ, nên các câu hỏi song song của cùng một người được trừ lần lượt. Trừ token và lưu câu trả lời nằm trong cùng một transaction (@sec:c3-luot-hoi-dap).
+- **Trừ đồng thời.** Dòng `UserSubscriptions` của người dùng được khóa bằng `SELECT ... FOR UPDATE` khi trừ, nên các câu hỏi song song của cùng một người được trừ lần lượt. Trừ token và lưu câu trả lời nằm trong cùng một transaction ([mục 3.7.1](#sec:c3-luot-hoi-dap)).
 - **Quản trị viên** không bị kiểm tra số dư và không bị trừ token, nhưng lượt hỏi vẫn được ghi vào `TokenUsageLogs`.
 
 **Chu kỳ gói.** Gói trả phí có chu kỳ 30 ngày. Khi chu kỳ hết, gói trở về `free`, trừ trường hợp gói cũ được bảo lưu còn hạn như mô tả dưới đây. Gói có hai đường kích hoạt:
 
 - **Kích hoạt trực tiếp**, qua `POST /api/subscription/upgrade`, dành cho gói giá 0 đồng và cho quản trị viên. Đường này chỉ cho nâng lên gói cao hơn theo thứ tự `free`, `plus`, `pro`, `max`; mua trùng hoặc hạ cấp khi gói hiện tại còn chu kỳ bị từ chối. Khi nâng cấp, gói cũ còn hạn được bảo lưu trong hai cột `upgradedFromPlan` và `oldPlanExpiresAt`, và được dùng lại nếu gói mới hết chu kỳ trước. Hạn chu kỳ là 00:00 UTC của ngày thứ 30 kể từ ngày kích hoạt.
-- **Kích hoạt qua thanh toán**, khi SePay báo đơn đã được trả tiền (@sec:c3-thanh-toan). Đường này đổi gói theo đơn, đặt hạn chu kỳ đúng 30 ngày kể từ thời điểm kích hoạt, và cộng hạn mức ngày của gói mới vào số dư hiện tại.
+- **Kích hoạt qua thanh toán**, khi SePay báo đơn đã được trả tiền ([mục 3.9.2](#sec:c3-thanh-toan)). Đường này đổi gói theo đơn, đặt hạn chu kỳ đúng 30 ngày kể từ thời điểm kích hoạt, và cộng hạn mức ngày của gói mới vào số dư hiện tại.
 
 Hai đường kích hoạt ở mã c65bc37 khác nhau ở ba điểm: cách tính hạn chu kỳ, việc bảo lưu gói cũ, và việc kiểm tra thứ bậc gói. Kiểm tra chỉ cho nâng cấp không chạy ở đường thanh toán phía máy chủ backend; trang bảng giá của ứng dụng web khóa nút mua gói thấp hơn gói hiện tại, nhưng một yêu cầu gọi thẳng `POST /api/payment/checkout` vẫn tạo được đơn cho gói thấp hơn. [MISSING: nhóm quyết định hai đường kích hoạt có cần thống nhất không; nếu sửa mã thì sửa trước khi gắn thẻ]
 
@@ -471,7 +471,7 @@ Hai đường kích hoạt ở mã c65bc37 khác nhau ở ba điểm: cách tín
 
 ![Biểu đồ tuần tự mua gói trả phí qua SePay](hinh/out/c3_tuan_tu_thanh_toan.svg){#fig:c3-tuan-tu-thanh-toan width=16cm}
 
-**Tạo đơn.** Máy chủ backend tạo đơn ở trạng thái `pending` với mã đơn mới, rồi dùng thư viện của SePay tạo các trường biểu mẫu thanh toán đã ký (@sec:c2-sepay). Phương thức thanh toán cố định là chuyển khoản ngân hàng qua mã VietQR, số tiền gửi sang cổng được làm tròn tới đồng. Địa chỉ quay về sau thanh toán chỉ được lấy từ `FRONTEND_URL` hoặc danh sách `CORS_ORIGINS`, nên không ai chuyển được người dùng sang một trang khác sau khi trả tiền. Thiếu cấu hình SePay thì máy chủ backend báo lỗi nêu tên biến thiếu trước khi tạo đơn, để không sinh đơn `pending` không bao giờ được thanh toán.
+**Tạo đơn.** Máy chủ backend tạo đơn ở trạng thái `pending` với mã đơn mới, rồi dùng thư viện của SePay tạo các trường biểu mẫu thanh toán đã ký ([mục 2.8](#sec:c2-sepay)). Phương thức thanh toán cố định là chuyển khoản ngân hàng qua mã VietQR, số tiền gửi sang cổng được làm tròn tới đồng. Địa chỉ quay về sau thanh toán chỉ được lấy từ `FRONTEND_URL` hoặc danh sách `CORS_ORIGINS`, nên không ai chuyển được người dùng sang một trang khác sau khi trả tiền. Thiếu cấu hình SePay thì máy chủ backend báo lỗi nêu tên biến thiếu trước khi tạo đơn, để không sinh đơn `pending` không bao giờ được thanh toán.
 
 **Nhận thông báo thanh toán.** SePay gọi `POST /hooks/sepay-payment` qua Nginx. Máy chủ backend xử lý như sau:
 
@@ -517,14 +517,14 @@ Máy chủ backend cung cấp 84 endpoint theo kiểu REST, trả dữ liệu JS
 
 : Số endpoint của máy chủ backend theo module và mức truy cập {#tbl:c3-api}
 
-Endpoint công khai duy nhất của module thanh toán là `POST /hooks/sepay-payment`, được xác thực bằng khóa bí mật trong tiêu đề thay cho guard (@sec:c3-thanh-toan). Các endpoint công khai của module tài khoản là các bước đăng ký, đăng nhập, đăng xuất, quên mật khẩu và gửi lại mã.
+Endpoint công khai duy nhất của module thanh toán là `POST /hooks/sepay-payment`, được xác thực bằng khóa bí mật trong tiêu đề thay cho guard ([mục 3.9.2](#sec:c3-thanh-toan)). Các endpoint công khai của module tài khoản là các bước đăng ký, đăng nhập, đăng xuất, quên mật khẩu và gửi lại mã.
 
 Các quy ước chung của API:
 
 - **Kiểm tra dữ liệu vào.** Với các endpoint khai báo lớp DTO, thân yêu cầu được kiểm tra theo các ràng buộc `class-validator` của lớp đó. Trường không khai báo trong DTO làm yêu cầu bị từ chối với mã 400, thay vì bị bỏ qua. Thân yêu cầu JSON tối đa 15 MB, và Nginx nhận tối đa 25 MB cho mỗi yêu cầu, để chứa tệp tải lên.
 - **Định dạng lỗi.** Có hai định dạng. Phần lớn lỗi theo định dạng mặc định của NestJS, gồm `statusCode` và `message`; các lỗi mà ứng dụng web cần phân biệt có thêm trường `code`, ví dụ `AUTH_SESSION_INVALID`, `OTP_ATTEMPTS_EXCEEDED`, `CHAT_PERSIST_FAILED`. Lỗi từ `UserAuthGuard`, `ChatbotAuthGuard`, lỗi gửi khóa API tới endpoint không nhận khóa, và lỗi hết hạn mức token nằm trong một đối tượng `error` gồm `code`, `message`, `status` và danh sách `details` ghi lý do, ví dụ `API_KEY_NOT_ALLOWED`.
 - **CORS.** Máy chủ backend chỉ chấp nhận yêu cầu khác nguồn từ các địa chỉ trong biến `CORS_ORIGINS`, có gửi kèm cookie. Ở môi trường production mà biến này để trống thì không nguồn nào được chấp nhận.
-- **Tài liệu API.** Trang Swagger `/api-docs` được sinh từ chú thích trong mã. Ở môi trường production, trang chỉ bật khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị (@sec:c3-kien-truc).
+- **Tài liệu API.** Trang Swagger `/api-docs` được sinh từ chú thích trong mã. Ở môi trường production, trang chỉ bật khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị ([mục 3.4](#sec:c3-kien-truc)).
 
 ### 3.10.2. API của dịch vụ AI {#sec:c3-api-ai}
 
@@ -545,17 +545,17 @@ Phản hồi thành công gồm câu trả lời, mã phiên, hạng gói, ngữ
 
 Chương này lập lại yêu cầu của hệ thống từ mã nguồn phiên bản c65bc37, gồm 20 yêu cầu chức năng (@tbl:c3-yeu-cau) và 10 yêu cầu phi chức năng (@tbl:c3-phi-chuc-nang). Chương cũng đặc tả bốn ca sử dụng chính. Thiết kế đáp ứng các yêu cầu này gồm năm phần:
 
-- **Kiến trúc.** Ba dịch vụ ứng dụng là ứng dụng web sau Nginx, máy chủ backend NestJS và dịch vụ AI FastAPI. Chúng chạy cùng bốn kho dữ liệu trên một máy chủ bằng Docker Compose. Chỉ cổng công khai của Nginx mở ra ngoài; trang quản trị đi qua một cổng riêng chỉ nghe trên 127.0.0.1 (@sec:c3-kien-truc).
-- **Dữ liệu.** MySQL giữ dữ liệu nghiệp vụ, Milvus giữ các đoạn văn bản pháp luật kèm vector, và Neo4j giữ ghi chú sửa đổi (@sec:c3-du-lieu). Kho dữ liệu pháp luật là một tệp JSON trong git, được nạp vào Milvus và Neo4j bằng một dịch vụ nạp riêng (@sec:c3-kho).
-- **Hỏi đáp.** Câu hỏi đi qua đồ thị tác tử bảy nút. Bước truy hồi lai hợp nhất kết quả của tìm kiếm vector và BM25 bằng RRF. Câu trả lời chỉ được sinh từ ngữ cảnh truy hồi. Gói `free` gọi mô hình ngôn ngữ nhiều nhất một lần, gói trả phí nhiều nhất năm lần. Khi một bước lỗi, người dùng nhận mã lỗi, không nhận câu trả lời thay thế và không bị trừ token (@sec:c3-truy-hoi).
-- **Xác thực.** JWT mang mã phiên `jti` và nằm trong cookie HttpOnly. Khi đăng xuất, `jti` được ghi vào danh sách thu hồi, và mọi guard đều đọc danh sách này. Trang và API quản trị cần đồng thời vai trò quản trị và đúng mã tài khoản quản trị (@sec:c3-xac-thuc).
-- **Gói và thanh toán.** Mỗi gói có hạn mức token mỗi ngày, đặt lại lúc 00:00 UTC. Token được trừ trong cùng transaction lưu câu trả lời, có khóa dòng số dư. Gói trả phí được kích hoạt khi SePay gửi thông báo thanh toán có khóa bí mật đúng và số tiền khớp với đơn (@sec:c3-goi).
+- **Kiến trúc.** Ba dịch vụ ứng dụng là ứng dụng web sau Nginx, máy chủ backend NestJS và dịch vụ AI FastAPI. Chúng chạy cùng bốn kho dữ liệu trên một máy chủ bằng Docker Compose. Chỉ cổng công khai của Nginx mở ra ngoài; trang quản trị đi qua một cổng riêng chỉ nghe trên 127.0.0.1 ([mục 3.4](#sec:c3-kien-truc)).
+- **Dữ liệu.** MySQL giữ dữ liệu nghiệp vụ, Milvus giữ các đoạn văn bản pháp luật kèm vector, và Neo4j giữ ghi chú sửa đổi ([mục 3.5](#sec:c3-du-lieu)). Kho dữ liệu pháp luật là một tệp JSON trong git, được nạp vào Milvus và Neo4j bằng một dịch vụ nạp riêng ([mục 3.6](#sec:c3-kho)).
+- **Hỏi đáp.** Câu hỏi đi qua đồ thị tác tử bảy nút. Bước truy hồi lai hợp nhất kết quả của tìm kiếm vector và BM25 bằng RRF. Câu trả lời chỉ được sinh từ ngữ cảnh truy hồi. Gói `free` gọi mô hình ngôn ngữ nhiều nhất một lần, gói trả phí nhiều nhất năm lần. Khi một bước lỗi, người dùng nhận mã lỗi, không nhận câu trả lời thay thế và không bị trừ token ([mục 3.7](#sec:c3-truy-hoi)).
+- **Xác thực.** JWT mang mã phiên `jti` và nằm trong cookie HttpOnly. Khi đăng xuất, `jti` được ghi vào danh sách thu hồi, và mọi guard đều đọc danh sách này. Trang và API quản trị cần đồng thời vai trò quản trị và đúng mã tài khoản quản trị ([mục 3.8](#sec:c3-xac-thuc)).
+- **Gói và thanh toán.** Mỗi gói có hạn mức token mỗi ngày, đặt lại lúc 00:00 UTC. Token được trừ trong cùng transaction lưu câu trả lời, có khóa dòng số dư. Gói trả phí được kích hoạt khi SePay gửi thông báo thanh toán có khóa bí mật đúng và số tiền khớp với đơn ([mục 3.9](#sec:c3-goi)).
 
 Khi đối chiếu thiết kế với mã c65bc37, chương này ghi nhận ba chỗ mã chưa khớp với yêu cầu đã nêu:
 
-- Ở gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng nhận mã 502 thay vì câu "không tìm thấy" của R3.2 (@sec:c3-loi-hoi-dap).
-- Thời gian chờ xấu nhất của gói trả phí vượt thời gian chờ 300 giây của máy chủ backend (@sec:c3-do-thi-tac-tu).
-- Hai đường kích hoạt gói khác nhau ở hạn chu kỳ, bảo lưu gói cũ và kiểm tra thứ bậc gói (@sec:c3-han-muc).
+- Ở gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng nhận mã 502 thay vì câu "không tìm thấy" của R3.2 ([mục 3.7.3](#sec:c3-loi-hoi-dap)).
+- Thời gian chờ xấu nhất của gói trả phí vượt thời gian chờ 300 giây của máy chủ backend ([mục 3.7.2](#sec:c3-do-thi-tac-tu)).
+- Hai đường kích hoạt gói khác nhau ở hạn chu kỳ, bảo lưu gói cũ và kiểm tra thứ bậc gói ([mục 3.9.1](#sec:c3-han-muc)).
 
 [MISSING: nhóm quyết định sửa mã trước khi gắn thẻ hay giữ nguyên và mô tả ở Chương 4, Chương 5]
 

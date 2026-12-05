@@ -60,3 +60,24 @@ Các ca của quản trị viên chỉ mở được qua trang quản trị, và
 
 Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: mã của tính năng này còn trong kho mã nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. [MISSING: nhóm xác nhận quyết định tắt tính năng đặt lịch tư vấn (D-23) và nêu lý do]
 
+## 3.2. Yêu cầu phi chức năng {#sec:c3-phi-chuc-nang}
+
+Yêu cầu phi chức năng của hệ thống thuộc ba nhóm: tính đúng đắn của câu trả lời và của việc trừ token, bảo mật, và triển khai. @tbl:c3-phi-chuc-nang liệt kê các yêu cầu này cùng cách thiết kế đáp ứng chúng; cách kiểm thử từng yêu cầu được trình bày ở Chương 5.
+
+| Mã | Yêu cầu | Cách thiết kế đáp ứng |
+|---|---|---|
+| R3.4 | Không có đường trả lời dự phòng: mọi câu trả lời về pháp luật đi qua bước truy hồi; khi mô hình ngôn ngữ, Milvus hoặc Neo4j lỗi thì yêu cầu thất bại | Lỗi mô hình trả HTTP 502, lỗi truy hồi trả 503, quá thời gian chờ trả 504 ([mục 3.7](#sec:c3-truy-hoi)) |
+| R6.3 | Không trừ token cho câu trả lời lỗi hoặc chưa được lưu; không mất cập nhật số dư khi nhiều yêu cầu đồng thời | Lưu câu trả lời và trừ token trong cùng một transaction, khóa dòng số dư khi trừ ([mục 3.9](#sec:c3-goi)) |
+| R7.1 | Người dùng không xem, sửa hay xóa được dữ liệu của người khác | Mọi truy vấn phiên hội thoại và đơn hàng kiểm tra chủ sở hữu; chỉ quản trị viên được bỏ qua |
+| R7.2 | Chống SQL injection | Mọi câu SQL dùng tham số; lớp truy cập cơ sở dữ liệu từ chối tham số kiểu object hoặc mảng |
+| R7.3 | Không có bí mật trong mã nguồn | Khóa, mật khẩu và địa chỉ dịch vụ đọc từ biến môi trường; thiếu biến bắt buộc thì báo lỗi nêu tên biến |
+| R7.4 | Đăng xuất làm JWT mất hiệu lực ngay ở mọi guard | Danh sách thu hồi theo `jti` trong MySQL; không đọc được danh sách thì từ chối ([mục 3.8](#sec:c3-xac-thuc)) |
+| R7.5 | Hạn chế dò mật khẩu và mã xác minh | Giới hạn số lần đăng nhập sai và số lần nhập sai mã xác minh ([mục 3.8](#sec:c3-xac-thuc)) |
+| R8.1 | Toàn bộ hệ thống chạy được bằng Docker Compose | Chín dịch vụ trong một tệp Compose ([mục 3.4](#sec:c3-kien-truc)) |
+| R8.2 | Thời gian phản hồi của chatbot trong ngưỡng chấp nhận được | [MISSING: ngưỡng thời gian phản hồi và cơ sở của ngưỡng] |
+| R8.3 | Bộ nhớ dùng nằm trong giới hạn của máy đích | Mỗi dịch vụ có giới hạn bộ nhớ riêng. [MISSING: cấu hình máy đích] |
+
+: Yêu cầu phi chức năng {#tbl:c3-phi-chuc-nang}
+
+Hai yêu cầu R8.2 và R8.3 chưa có ngưỡng. Tệp Compose đặt tổng giới hạn bộ nhớ của chín dịch vụ là 10.912 MB, trong đó riêng dịch vụ AI được 8.192 MB ([mục 2.9](#sec:c2-docker)). Kho mã chưa ghi cấu hình của máy chủ thật, và các tài liệu cũ của dự án ghi hai cấu hình khác nhau, nên cấu hình máy đích phải được chốt trước khi đo. [MISSING: cấu hình máy chủ triển khai thật của nhóm: nhà cung cấp, CPU, RAM, hệ điều hành]
+

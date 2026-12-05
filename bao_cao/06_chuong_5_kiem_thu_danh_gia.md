@@ -272,3 +272,45 @@ Các yêu cầu R3.1, R3.3, R4.1 và R4.2, cùng phần đầu cuối của R3.2
 [MISSING: tiêu chí chấm do nhóm chốt trước khi chấm; mẫu câu hỏi và bộ hội thoại nhiều lượt; cỡ mẫu và cơ sở chọn; người chấm và hiểu biết pháp luật của người chấm; cách xử lý khi hai người chấm khác nhau]
 
 Ở mã `c65bc37`, câu hỏi ngoài phạm vi gửi bằng tài khoản gói `free` nhận mã 502 thay vì câu "không tìm thấy" (@tbl:c4-khac-biet, điểm 1). Nếu lỗi này chưa được sửa trước khi gắn thẻ, kết quả của tiêu chí thứ ba cho gói `free` phải ghi đúng là không đạt.
+
+## 5.7. Triển khai và hiệu năng {#sec:c5-trien-khai}
+
+Ba yêu cầu R8.1 đến R8.3 được kiểm chứng trên máy chủ triển khai, với bản được gắn thẻ.
+
+**R8.1, chạy bằng Docker Compose.** Sau khi triển khai theo thứ tự ở [mục 4.5](#sec:c4-trien-khai), chín dịch vụ thường trực phải ở trạng thái chạy, và các dịch vụ có kiểm tra sức khỏe phải ở trạng thái khỏe.
+
+```bash
+docker compose ps
+```
+
+Kết quả: [MISSING: đầu ra của `docker compose ps`; thời gian từ lúc khởi động tới khi mọi dịch vụ khỏe]
+
+**R8.3, bộ nhớ.** Đo bộ nhớ của từng container hai lần: khi hệ thống rảnh, và khi đang trả lời câu hỏi.
+
+```bash
+docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
+```
+
+| Dịch vụ | Giới hạn (MB) | Khi rảnh | Khi đang trả lời |
+|---|---|---|---|
+| Dịch vụ AI | 8.192 | [MISSING] | [MISSING] |
+| Milvus | 896 | [MISSING] | [MISSING] |
+| Neo4j | 640 | [MISSING] | [MISSING] |
+| MySQL | 384 | [MISSING] | [MISSING] |
+| Máy chủ backend | 384 | [MISSING] | [MISSING] |
+| Redis, etcd, MinIO, Nginx | 416 | [MISSING] | [MISSING] |
+
+: Bộ nhớ dùng của các container {#tbl:c5-bo-nho}
+
+**R8.2, thời gian phản hồi.** Đo thời gian từ lúc gửi câu hỏi tới lúc nhận câu trả lời, trên một tập câu hỏi cố định, riêng cho gói `free` và gói trả phí. Mỗi lượt có thể đo bằng tùy chọn `-w "%{time_total}"` của `curl`, khi gửi `POST /api/chatbot/message` kèm cookie đăng nhập.
+
+| Gói | Số câu hỏi | Trung vị (giây) | Lớn nhất (giây) | Số lượt lỗi 504 |
+|---|---|---|---|---|
+| `free` | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| Trả phí | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+
+: Thời gian phản hồi của chatbot {#tbl:c5-thoi-gian}
+
+[MISSING: ngưỡng thời gian phản hồi của R8.2 và cơ sở của ngưỡng, chốt trước khi đo; tập câu hỏi dùng để đo; cấu hình máy chủ mô hình lúc đo]
+
+Thời gian phản hồi phụ thuộc phần lớn vào máy chủ mô hình ngôn ngữ, vốn nằm ngoài tệp Compose. Vì vậy, kết quả chỉ đúng với cấu hình máy chủ mô hình lúc đo.

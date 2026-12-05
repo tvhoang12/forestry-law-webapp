@@ -132,3 +132,4 @@ c5-spec-concurrency,"1.1: 15 yêu cầu đồng thời; 1.2: số dư 150, 5 câ
 c5-eval-set,"42 câu: 32 theo nội dung (semantic), 4 nêu số Điều (citation), 6 ngoài phạm vi (out_of_scope); mỗi câu trong phạm vi một Điều đúng",main@c65bc37:ai-engine/scripts/eval/retrieval_eval.jsonl (đếm theo trường kind),
 c5-sweep-grid,"cosine 0,30-0,70; độ phủ từ khóa 0,40-1,00; bước 0,05",main@c65bc37:ai-engine/scripts/evaluate_retrieval.py dòng 60-61 (SIMILARITY_GRID; COVERAGE_GRID),
 c5-cov-calibration,"ngưỡng độ phủ 0,5 hiệu chỉnh bằng evaluate_retrieval.py --mode lexical trên bộ câu hỏi đánh giá",main@c65bc37:ai-engine/src/config.py dòng 68-70 (chú thích RAG_MIN_LEXICAL_COVERAGE),
+c5-mem-others,416 MB,suy ra: Redis 64 + etcd 96 + MinIO 192 + frontend 64 (c4-tai-nguyen),

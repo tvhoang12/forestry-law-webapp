@@ -11,10 +11,10 @@ trong văn bản sẽ không khớp danh mục chia nhóm này. Nhóm chọn m�
   (a) dựng bằng --citeproc với suppress-bibliography: true, rồi dùng một bộ lọc Lua đánh số theo danh mục này;
   (b) đổi danh mục sang thứ tự citeproc sinh ra và bỏ chia nhóm (cần hỏi giảng viên có chấp nhận không).
 
-Mọi nguồn dưới đây đã được công cụ AI mở và xác minh ngày 03/12/2026 nhưng nhóm chưa đọc
+Mọi nguồn dưới đây đã được công cụ AI mở và xác minh ngày 03/12/2026 (hai nguồn BM25, RRF: ngày 05/12/2026, chỉ qua Crossref) nhưng nhóm chưa đọc
 (ghi "chờ sinh viên đọc" trong tai_lieu.bib).
 
-Danh mục hiện có 54 mục, ước khoảng 5 trang, vượt mức 3 trang dự kiến trong kế hoạch.
+Danh mục hiện có 56 mục, ước khoảng 5 trang, vượt mức 3 trang dự kiến trong kế hoạch.
 Đợt B sẽ thêm nguồn cho Chương 3 đến Chương 5.
 -->
 
@@ -65,127 +65,133 @@ Danh mục hiện có 54 mục, ước khoảng 5 trang, vượt mức 3 trang d
 [13] J. Wang *et al.*, "Milvus: A purpose-built vector data management system," in *Proc. 2021 Int. Conf. Management of Data (SIGMOD)*, 2021, pp. 2614–2627, doi: 10.1145/3448016.3457550.
 <!-- wang2021milvus -->
 
-[14] N. Francis *et al.*, "Cypher: An evolving query language for property graphs," in *Proc. 2018 Int. Conf. Management of Data (SIGMOD)*, 2018, pp. 1433–1445, doi: 10.1145/3183713.3190657.
+[14] S. Robertson and H. Zaragoza, "The probabilistic relevance framework: BM25 and beyond," *Foundations and Trends in Information Retrieval*, 2009, doi: 10.1561/1500000019.
+<!-- robertson2009bm25 -->
+
+[15] G. V. Cormack, C. L. A. Clarke, and S. Buettcher, "Reciprocal rank fusion outperforms Condorcet and individual rank learning methods," in *Proc. 32nd Int. ACM SIGIR Conf. Research and Development in Information Retrieval*, 2009, pp. 758–759, doi: 10.1145/1571941.1572114.
+<!-- cormack2009rrf -->
+
+[16] N. Francis *et al.*, "Cypher: An evolving query language for property graphs," in *Proc. 2018 Int. Conf. Management of Data (SIGMOD)*, 2018, pp. 1433–1445, doi: 10.1145/3183713.3190657.
 <!-- francis2018cypher -->
 
-[15] M. B. Jones, J. Bradley, and N. Sakimura, "JSON Web Token (JWT)," IETF, RFC 7519, 2015, doi: 10.17487/RFC7519.
+[17] M. B. Jones, J. Bradley, and N. Sakimura, "JSON Web Token (JWT)," IETF, RFC 7519, 2015, doi: 10.17487/RFC7519.
 <!-- rfc7519 -->
 
-[16] M. B. Jones, "JSON Web Algorithms (JWA)," IETF, RFC 7518, 2015, doi: 10.17487/RFC7518.
+[18] M. B. Jones, "JSON Web Algorithms (JWA)," IETF, RFC 7518, 2015, doi: 10.17487/RFC7518.
 <!-- rfc7518 -->
 
-[17] D. Hardt, "The OAuth 2.0 authorization framework," IETF, RFC 6749, 2012, doi: 10.17487/RFC6749.
+[19] D. Hardt, "The OAuth 2.0 authorization framework," IETF, RFC 6749, 2012, doi: 10.17487/RFC6749.
 <!-- rfc6749 -->
 
-[18] K. Moriarty, B. Kaliski, and A. Rusch, "PKCS #5: Password-based cryptography specification version 2.1," IETF, RFC 8018, 2017, doi: 10.17487/RFC8018.
+[20] K. Moriarty, B. Kaliski, and A. Rusch, "PKCS #5: Password-based cryptography specification version 2.1," IETF, RFC 8018, 2017, doi: 10.17487/RFC8018.
 <!-- rfc8018 -->
 
-[19] National Institute of Standards and Technology, "Secure Hash Standard (SHS)," FIPS PUB 180-4, 2015, doi: 10.6028/NIST.FIPS.180-4.
+[21] National Institute of Standards and Technology, "Secure Hash Standard (SHS)," FIPS PUB 180-4, 2015, doi: 10.6028/NIST.FIPS.180-4.
 <!-- fips180 -->
 
-[20] H. Krawczyk, M. Bellare, and R. Canetti, "HMAC: Keyed-hashing for message authentication," IETF, RFC 2104, 1997, doi: 10.17487/RFC2104.
+[22] H. Krawczyk, M. Bellare, and R. Canetti, "HMAC: Keyed-hashing for message authentication," IETF, RFC 2104, 1997, doi: 10.17487/RFC2104.
 <!-- rfc2104 -->
 
 ## Website {.unnumbered .unlisted}
 
-[21] ALQAC, "Automated Legal Question Answering Competition (ALQAC)." [Online]. Available: https://alqac.github.io/
+[23] ALQAC, "Automated Legal Question Answering Competition (ALQAC)." [Online]. Available: https://alqac.github.io/
 <!-- alqacweb -->
 
-[22] Báo Nhân Dân, "Tuyên truyền về Nghị định số 146/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp." [Trực tuyến]. Địa chỉ: https://nhandan.vn/tuyen-truyen-ve-nghi-dinh-so-1462026nd-cp-quy-dinh-xu-phat-vi-pham-hanh-chinh-trong-linh-vuc-lam-nghiep-post967416.html
+[24] Báo Nhân Dân, "Tuyên truyền về Nghị định số 146/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp." [Trực tuyến]. Địa chỉ: https://nhandan.vn/tuyen-truyen-ve-nghi-dinh-so-1462026nd-cp-quy-dinh-xu-phat-vi-pham-hanh-chinh-trong-linh-vuc-lam-nghiep-post967416.html
 <!-- nd146-2026 -->
 
-[23] Bộ Tư pháp, "Giới thiệu Cơ sở dữ liệu quốc gia về pháp luật." [Trực tuyến]. Địa chỉ: https://vbpl.vn/gioi-thieu
+[25] Bộ Tư pháp, "Giới thiệu Cơ sở dữ liệu quốc gia về pháp luật." [Trực tuyến]. Địa chỉ: https://vbpl.vn/gioi-thieu
 <!-- vbpl-gioi-thieu -->
 
-[24] Cổng thông tin điện tử Chính phủ, "Hướng dẫn tra cứu, sử dụng Bộ pháp điển Việt Nam." [Trực tuyến]. Địa chỉ: https://xaydungchinhsach.chinhphu.vn/huong-dan-tra-cuu-su-dung-bo-phap-dien-viet-nam-119221007141527706.htm
+[26] Cổng thông tin điện tử Chính phủ, "Hướng dẫn tra cứu, sử dụng Bộ pháp điển Việt Nam." [Trực tuyến]. Địa chỉ: https://xaydungchinhsach.chinhphu.vn/huong-dan-tra-cuu-su-dung-bo-phap-dien-viet-nam-119221007141527706.htm
 <!-- phapdien-huong-dan -->
 
-[25] LuatVietnam, "Trang chủ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn
+[27] LuatVietnam, "Trang chủ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn
 <!-- lvn-trang-chu -->
 
-[26] OpenAI, "ChatGPT pricing." [Online]. Available: https://chatgpt.com/pricing
+[28] OpenAI, "ChatGPT pricing." [Online]. Available: https://chatgpt.com/pricing
 <!-- chatgpt-gia -->
 
-[27] Bộ Tư pháp, "Khai trương Cơ sở dữ liệu quốc gia về pháp luật phiên bản mới." [Trực tuyến]. Địa chỉ: https://moj.gov.vn/portal/tin-tuc/chi-tiet/khai-truong-co-so-du-lieu-quoc-gia-ve-phap-luat-phien-ban-moi-tdxgbsd58c.html
+[29] Bộ Tư pháp, "Khai trương Cơ sở dữ liệu quốc gia về pháp luật phiên bản mới." [Trực tuyến]. Địa chỉ: https://moj.gov.vn/portal/tin-tuc/chi-tiet/khai-truong-co-so-du-lieu-quoc-gia-ve-phap-luat-phien-ban-moi-tdxgbsd58c.html
 <!-- vbpl-khai-truong -->
 
-[28] LuatVietnam, "AI Luật trả lời." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/ai-luat-tra-loi-3483-tag.html
+[30] LuatVietnam, "AI Luật trả lời." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/ai-luat-tra-loi-3483-tag.html
 <!-- lvn-ai-luat -->
 
-[29] LuatVietnam, "Dịch vụ bán lẻ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/dich-vu-ban-le-c4826-article.html
+[31] LuatVietnam, "Dịch vụ bán lẻ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/dich-vu-ban-le-c4826-article.html
 <!-- lvn-dich-vu -->
 
-[30] Sentence Transformers, "Pretrained models." [Online]. Available: https://www.sbert.net/docs/sentence_transformer/pretrained_models.html
+[32] Sentence Transformers, "Pretrained models." [Online]. Available: https://www.sbert.net/docs/sentence_transformer/pretrained_models.html
 <!-- sbert_pretrained -->
 
-[31] Sentence Transformers, "paraphrase-multilingual-MiniLM-L12-v2 (model card)." [Online]. Available: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+[33] Sentence Transformers, "paraphrase-multilingual-MiniLM-L12-v2 (model card)." [Online]. Available: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 <!-- hf_minilm -->
 
-[32] Milvus, "Metric types." [Online]. Available: https://milvus.io/docs/metric.md
+[34] Milvus, "Metric types." [Online]. Available: https://milvus.io/docs/metric.md
 <!-- milvus_metric -->
 
-[33] Milvus, "HNSW." [Online]. Available: https://milvus.io/docs/hnsw.md
+[35] Milvus, "HNSW." [Online]. Available: https://milvus.io/docs/hnsw.md
 <!-- milvus_hnsw -->
 
-[34] Neo4j, "Graph database concepts." [Online]. Available: https://neo4j.com/docs/getting-started/current/graphdb-concepts/
+[36] Neo4j, "Graph database concepts." [Online]. Available: https://neo4j.com/docs/getting-started/current/graphdb-concepts/
 <!-- neo4j_concepts -->
 
-[35] Neo4j, "Cypher manual: Introduction." [Online]. Available: https://neo4j.com/docs/cypher-manual/current/introduction/
+[37] Neo4j, "Cypher manual: Introduction." [Online]. Available: https://neo4j.com/docs/cypher-manual/current/introduction/
 <!-- neo4j_cypher -->
 
-[36] Qwen Team, "Qwen3.5-4B (model card)." [Online]. Available: https://huggingface.co/Qwen/Qwen3.5-4B
+[38] Qwen Team, "Qwen3.5-4B (model card)." [Online]. Available: https://huggingface.co/Qwen/Qwen3.5-4B
 <!-- qwen35_card -->
 
-[37] OpenAI, "API reference: Chat completions." [Online]. Available: https://developers.openai.com/api/reference/resources/chat
+[39] OpenAI, "API reference: Chat completions." [Online]. Available: https://developers.openai.com/api/reference/resources/chat
 <!-- openai_chat -->
 
-[38] LangChain, "LangGraph: Graph API overview." [Online]. Available: https://docs.langchain.com/oss/python/langgraph/graph-api
+[40] LangChain, "LangGraph: Graph API overview." [Online]. Available: https://docs.langchain.com/oss/python/langgraph/graph-api
 <!-- langgraph_graph_api -->
 
-[39] NestJS, "Modules." [Online]. Available: https://docs.nestjs.com/modules
+[41] NestJS, "Modules." [Online]. Available: https://docs.nestjs.com/modules
 <!-- nestjs_modules -->
 
-[40] NestJS, "Guards." [Online]. Available: https://docs.nestjs.com/guards
+[42] NestJS, "Guards." [Online]. Available: https://docs.nestjs.com/guards
 <!-- nestjs_guards -->
 
-[41] NestJS, "Pipes." [Online]. Available: https://docs.nestjs.com/pipes
+[43] NestJS, "Pipes." [Online]. Available: https://docs.nestjs.com/pipes
 <!-- nestjs_pipes -->
 
-[42] NestJS, "Validation." [Online]. Available: https://docs.nestjs.com/techniques/validation
+[44] NestJS, "Validation." [Online]. Available: https://docs.nestjs.com/techniques/validation
 <!-- nestjs_validation -->
 
-[43] Meta Open Source, "React: Quick start." [Online]. Available: https://react.dev/learn
+[45] Meta Open Source, "React: Quick start." [Online]. Available: https://react.dev/learn
 <!-- react_learn -->
 
-[44] Vite, "Why Vite." [Online]. Available: https://vite.dev/guide/why.html
+[46] Vite, "Why Vite." [Online]. Available: https://vite.dev/guide/why.html
 <!-- vite_why -->
 
-[45] FastAPI, "FastAPI." [Online]. Available: https://fastapi.tiangolo.com/
+[47] FastAPI, "FastAPI." [Online]. Available: https://fastapi.tiangolo.com/
 <!-- fastapi_home -->
 
-[46] Oracle, "MySQL 8.0 reference manual: What is MySQL?" [Online]. Available: https://dev.mysql.com/doc/refman/8.0/en/what-is-mysql.html
+[48] Oracle, "MySQL 8.0 reference manual: What is MySQL?" [Online]. Available: https://dev.mysql.com/doc/refman/8.0/en/what-is-mysql.html
 <!-- mysql_intro -->
 
-[47] Redis, "Redis as an in-memory data structure store quick start guide." [Online]. Available: https://redis.io/docs/latest/develop/get-started/data-store/
+[49] Redis, "Redis as an in-memory data structure store quick start guide." [Online]. Available: https://redis.io/docs/latest/develop/get-started/data-store/
 <!-- redis_store -->
 
-[48] Redis, "EXPIRE." [Online]. Available: https://redis.io/docs/latest/commands/expire/
+[50] Redis, "EXPIRE." [Online]. Available: https://redis.io/docs/latest/commands/expire/
 <!-- redis_expire -->
 
-[49] OWASP, "Password storage cheat sheet." [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+[51] OWASP, "Password storage cheat sheet." [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 <!-- owasp_password -->
 
-[50] SePay, "SePay developer." [Online]. Available: https://developer.sepay.vn/en
+[52] SePay, "SePay developer." [Online]. Available: https://developer.sepay.vn/en
 <!-- sepay_home -->
 
-[51] SePay, "Payment gateway: Payment flows." [Online]. Available: https://developer.sepay.vn/en/cong-thanh-toan/luong-thanh-toan
+[53] SePay, "Payment gateway: Payment flows." [Online]. Available: https://developer.sepay.vn/en/cong-thanh-toan/luong-thanh-toan
 <!-- sepay_flow -->
 
-[52] SePay, "How to authenticate SePay webhooks." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/xac-thuc
+[54] SePay, "How to authenticate SePay webhooks." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/xac-thuc
 <!-- sepay_auth -->
 
-[53] SePay, "Secure your webhook endpoint." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/bao-mat
+[55] SePay, "Secure your webhook endpoint." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/bao-mat
 <!-- sepay_security -->
 
-[54] Docker, "How Compose works." [Online]. Available: https://docs.docker.com/compose/intro/compose-application-model/
+[56] Docker, "How Compose works." [Online]. Available: https://docs.docker.com/compose/intro/compose-application-model/
 <!-- docker_compose -->

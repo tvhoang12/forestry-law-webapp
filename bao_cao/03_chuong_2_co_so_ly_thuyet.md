@@ -10,11 +10,11 @@ Mô hình ngôn ngữ lớn (large language model, LLM) lưu tri thức trong th
 
 ![Luồng sinh câu trả lời tăng cường truy hồi (RAG) tổng quát. Phỏng theo [@lewis2020rag]](hinh/out/c2_rag.svg){#fig:c2-rag width=11.6cm}
 
-Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn văn bản (chunk), thường là một Khoản hoặc một Điều, và lưu trong cơ sở dữ liệu vector. Bộ truy hồi là bước truy hồi lai, kết hợp tìm kiếm vector với điểm theo số Điều và từ khóa, rồi bổ sung ghi chú lịch sử sửa đổi từ cơ sở dữ liệu đồ thị ([mục 2.2](#sec:c2-vector) và [mục 2.3](#sec:c2-neo4j)). Bộ sinh là mô hình ngôn ngữ Qwen ([mục 2.4](#sec:c2-llm)), được yêu cầu trích dẫn Điều, Khoản và tên văn bản, và chỉ dùng ngữ cảnh đã truy hồi. Luồng cụ thể giữa các bước được trình bày ở Chương 3.
+Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn văn bản (chunk), thường là một Khoản hoặc một Điều, và lưu trong cơ sở dữ liệu vector. Bộ truy hồi là bước truy hồi lai, kết hợp tìm kiếm vector với tìm kiếm từ khóa BM25 và ưu tiên Điều được nêu đích danh, rồi bổ sung ghi chú lịch sử sửa đổi từ cơ sở dữ liệu đồ thị ([mục 2.2](#sec:c2-vector) và [mục 2.3](#sec:c2-neo4j)). Bộ sinh là mô hình ngôn ngữ Qwen ([mục 2.4](#sec:c2-llm)), được yêu cầu trích dẫn Điều, Khoản và tên văn bản, và chỉ dùng ngữ cảnh đã truy hồi. Luồng cụ thể giữa các bước được trình bày ở Chương 3.
 
 Các phương án khác cho cùng bài toán là dùng trực tiếp LLM mà không truy hồi, hoặc tinh chỉnh LLM trên văn bản pháp luật. Hệ thống không có thành phần huấn luyện hay tinh chỉnh mô hình, nên cả hai phương án đều không được hiện thực. [MISSING: lý do nhóm chọn RAG thay vì dùng LLM trực tiếp hoặc tinh chỉnh, xem câu hỏi cuối]
 
-## 2.2. Vector nhúng, độ tương đồng cosine và tìm kiếm lân cận gần đúng {#sec:c2-vector}
+## 2.2. Vector nhúng, tìm kiếm lân cận gần đúng và truy hồi lai {#sec:c2-vector}
 
 **Vector nhúng câu.** Vector nhúng (embedding) biểu diễn một đoạn văn bản bằng một vector số thực sao cho các văn bản có nghĩa gần nhau nằm gần nhau. Sentence-BERT mã hóa mỗi câu độc lập thành một vector bằng mạng BERT cấu trúc siamese, và các vector so sánh được bằng độ tương đồng cosine [@reimers2019sbert]. Để dùng được với tiếng Việt, mô hình cần hỗ trợ nhiều ngôn ngữ. Reimers và Gurevych mở rộng một mô hình đơn ngữ sang nhiều ngôn ngữ bằng chưng cất tri thức: mô hình học sinh được huấn luyện trên dữ liệu song ngữ để tái tạo vector của mô hình giáo viên [@reimers2020multilingual]. Mô hình `paraphrase-multilingual-MiniLM-L12-v2` là phiên bản đa ngôn ngữ của `paraphrase-MiniLM-L12-v2`, huấn luyện trên dữ liệu song song của hơn 50 ngôn ngữ, trong đó có tiếng Việt [@sbert_pretrained]. Mô hình ánh xạ câu và đoạn văn vào không gian 384 chiều và đọc tối đa 128 token đầu vào [@hf_minilm]. Dịch vụ AI nạp mô hình này, chạy trên CPU và chuẩn hóa mọi vector đầu ra về độ dài 1.
 
@@ -26,27 +26,39 @@ Giá trị nằm trong khoảng từ $-1$ đến $1$ và càng lớn thì hai ve
 
 **Tìm kiếm lân cận gần đúng và HNSW.** Tìm chính xác k vector gần nhất đòi hỏi so sánh với mọi vector trong kho, nên các hệ thống thường dùng tìm kiếm lân cận gần đúng (approximate nearest neighbor, ANN). Hierarchical Navigable Small World (HNSW) xây đồ thị nhiều tầng: tầng dưới cùng chứa mọi phần tử, các tầng trên chứa tập con chọn ngẫu nhiên, và truy vấn đi từ tầng trên xuống để thu hẹp dần vùng tìm kiếm, nhờ đó độ phức tạp tìm kiếm tăng theo hàm logarit của kích thước kho [@malkov2020hnsw]. Trong Milvus, chỉ mục HNSW có ba tham số: `M` là số kết nối tối đa của mỗi nút, `efConstruction` là số ứng viên xét khi dựng chỉ mục, `ef` là số ứng viên xét khi tìm kiếm; giá trị lớn hơn làm tăng độ chính xác nhưng tăng thời gian và bộ nhớ [@milvus_hnsw].
 
-**Milvus.** Milvus là hệ quản trị dữ liệu vector chuyên dụng [@wang2021milvus]. Hệ thống dùng Milvus 2.4.1 ở chế độ standalone, với một collection chứa vector nhúng của các đoạn văn bản và các trường đi kèm (nội dung, chương, Điều, mã và tên văn bản). Cấu hình được tóm tắt trong @tbl:c2-vector-cfg. Giá trị `M` và `efConstruction` của hệ thống thấp hơn giá trị mặc định của Milvus, lần lượt là 30 và 360 [@milvus_hnsw].
+**Milvus.** Milvus là hệ quản trị dữ liệu vector chuyên dụng [@wang2021milvus]. Hệ thống dùng Milvus 2.4.1 ở chế độ standalone, với một collection mà mỗi dòng là một cửa sổ nhúng của một đoạn văn bản, kèm các trường của đoạn đó (nội dung, chương, Điều, Khoản, mã và tên văn bản). Vì mô hình embedding chỉ đọc 128 token đầu vào và bỏ qua phần còn lại, đoạn dài hơn giới hạn này được chia thành nhiều cửa sổ: mỗi cửa sổ lặp lại tiêu đề gồm tên văn bản, Điều và Khoản, hai cửa sổ liền nhau gối lên nhau 32 token, và mọi cửa sổ mang mã của đoạn gốc. Khi tìm kiếm, các cửa sổ cùng một đoạn được gộp lại, lấy độ tương đồng cosine cao nhất làm điểm của đoạn. Giá trị `M` và `efConstruction` của hệ thống thấp hơn giá trị mặc định của Milvus, lần lượt là 30 và 360 [@milvus_hnsw].
+
+**BM25.** Tìm kiếm vector có thể bỏ sót đoạn chứa đúng thuật ngữ hoặc số hiệu mà câu hỏi nêu. Vì vậy hệ thống chấm thêm điểm từ khóa bằng BM25, hàm xếp hạng thuộc khung mô hình liên quan xác suất [@robertson2009bm25]:
+
+$$\mathrm{BM25}(q,d) = \sum_{t \in q} \mathrm{IDF}(t)\cdot\frac{f(t,d)\,(k_1+1)}{f(t,d) + k_1\left(1 - b + b\,\frac{\lvert d\rvert}{\overline{\lvert d\rvert}}\right)}, \qquad \mathrm{IDF}(t) = \ln\left(1 + \frac{N - n_t + 0{,}5}{n_t + 0{,}5}\right)$$
+
+Trong đó $f(t,d)$ là số lần từ $t$ xuất hiện trong đoạn $d$, $\lvert d\rvert$ là độ dài đoạn tính bằng số từ, $\overline{\lvert d\rvert}$ là độ dài trung bình của các đoạn, $N$ là số đoạn trong kho và $n_t$ là số đoạn chứa $t$. Dạng IDF này luôn dương. Hệ thống dùng $k_1 = 1{,}5$ và $b = 0{,}75$. Từ ở đây gồm từng âm tiết viết thường và từng cặp âm tiết liền nhau, để BM25 phân biệt được cụm từ như "giao rừng". Với câu hỏi, các từ để hỏi như "gì", "nào", "bao nhiêu" và các cặp âm tiết chứa chúng bị bỏ. Chỉ mục BM25 được dựng trong bộ nhớ của dịch vụ AI từ chính các đoạn đọc ra từ collection Milvus, nên hai cách tìm kiếm luôn dùng cùng một kho.
+
+**Hợp nhất bằng RRF.** Điểm cosine và điểm BM25 có thang khác nhau nên không cộng trực tiếp được. Reciprocal Rank Fusion (RRF) chỉ dùng thứ hạng: mỗi đoạn nhận tổng nghịch đảo thứ hạng của nó trong từng danh sách kết quả [@cormack2009rrf]:
+
+$$\mathrm{RRF}(d) = \sum_{r \in R} \frac{1}{k + r(d)}$$
+
+Trong đó $R$ là tập các danh sách xếp hạng, ở đây gồm danh sách theo cosine và danh sách theo BM25; $r(d)$ là thứ hạng của đoạn $d$ trong danh sách $r$, và đoạn không có trong một danh sách thì không nhận điểm từ danh sách đó; $k$ là hằng số, hệ thống dùng $k = 60$.
+
+**Ưu tiên Điều được nêu đích danh và ngưỡng bằng chứng.** Khi câu hỏi nêu "Điều N", có thể kèm "khoản K", các đoạn thuộc Điều đó được xếp trước mọi đoạn khác, và đoạn khớp cả Khoản xếp trước đoạn chỉ khớp Điều. Điều được nêu chỉ được tính khi văn bản cũng khớp: văn bản được nhắc trong câu hỏi qua số hiệu, loại và số, hoặc tên luật; nếu câu hỏi không nhắc văn bản nào thì văn bản mặc định là Luật Lâm nghiệp. Các đoạn còn lại xếp theo điểm RRF. Sau khi xếp hạng, một đoạn chỉ được đưa vào ngữ cảnh khi có ít nhất một bằng chứng: thuộc Điều được nêu đích danh; hoặc có cosine với câu hỏi từ 0,45 trở lên; hoặc có độ phủ từ khóa từ 0,5 trở lên. Độ phủ từ khóa là tỉ lệ giữa tổng IDF của các từ trong câu hỏi có mặt trong đoạn và tổng IDF của mọi từ trong câu hỏi. Hệ thống lấy tối đa 5 đoạn đạt ngưỡng cho gói `free` và 8 đoạn cho gói trả phí. Nếu không đoạn nào đạt, ngữ cảnh rỗng và hệ thống trả lời rằng không tìm thấy điều khoản liên quan. Hệ thống không dùng mô hình xếp hạng lại. Cấu hình được tóm tắt trong @tbl:c2-vector-cfg; các tham số truy hồi là giá trị mặc định trong mã và đổi được bằng biến môi trường.
 
 | Thành phần | Giá trị |
 |---|---|
 | Mô hình embedding | `paraphrase-multilingual-MiniLM-L12-v2` |
 | Số chiều vector; độ dài đầu vào tối đa | 384; 128 token |
+| Cửa sổ nhúng của đoạn dài | Lặp lại tiêu đề; hai cửa sổ liền nhau gối 32 token |
 | Chỉ mục, độ đo | HNSW, COSINE |
 | `M`, `efConstruction` (dựng chỉ mục) | 8, 64 |
 | `ef` (tìm kiếm) | 64 |
-| Số ứng viên lấy từ Milvus | $\max(12,\ 3k)$, với $k$ là `top_k` |
-| Số đoạn giữ lại sau xếp hạng | $\min(k,\ 5)$ |
+| Số cửa sổ lấy từ Milvus; số đoạn lấy từ BM25 | 40; 40 |
+| Tham số BM25 $k_1$, $b$ | 1,5; 0,75 |
+| Hằng số RRF $k$ | 60 |
+| Ngưỡng bằng chứng | Điều được nêu đích danh, hoặc cosine $\ge$ 0,45, hoặc độ phủ từ khóa $\ge$ 0,5 |
+| Số đoạn đưa vào ngữ cảnh | 5 (gói `free`); 8 (gói trả phí) |
 
-: Cấu hình vector nhúng và tìm kiếm trong hệ thống {#tbl:c2-vector-cfg}
+: Cấu hình vector nhúng và truy hồi lai trong hệ thống {#tbl:c2-vector-cfg}
 
-**Điểm truy hồi lai.** Milvus chỉ trả về độ tương đồng cosine. Dịch vụ AI tính lại điểm cho từng đoạn ứng viên $d$ theo câu hỏi $q$, sắp xếp giảm dần và giữ các đoạn có tên Điều khác nhau:
-
-$$s(q,d) = \cos(\mathbf{v}_q,\mathbf{v}_d) + 3{,}0\cdot\mathbb{1}\left[n_d \in N_q\right] + 0{,}4\cdot\lvert K_q \cap K_d\rvert$$
-
-Trong đó $\mathbf{v}_q$ và $\mathbf{v}_d$ là vector nhúng của câu hỏi và của đoạn; $N_q$ là tập số Điều được nêu đích danh trong câu hỏi (cụm "Điều" kèm số), $n_d$ là số Điều của đoạn, và $\mathbb{1}[\cdot]$ bằng 1 nếu điều kiện đúng, bằng 0 nếu sai; $K_q$ là tập từ khóa pháp lý xuất hiện trong câu hỏi, lấy từ danh sách cố định gồm 19 từ khóa, và $K_d$ là tập từ khóa xuất hiện trong văn bản của đoạn. Cosine nằm trong khoảng từ $-1$ đến $1$ nên chênh lệch cosine giữa hai đoạn không vượt quá 2, nhỏ hơn mức cộng 3,0 cho số Điều. Do đó, giữa hai đoạn khớp cùng số từ khóa, đoạn có đúng số Điều được hỏi luôn xếp trên. Hệ thống không dùng mô hình xếp hạng lại, thuật toán BM25 hay ngưỡng độ tương đồng.
-
-Các phương án nhóm đã có hoặc ghi nhận gồm: mô hình embedding khác, chỉ truy hồi vector không cộng điểm, và truy hồi từ khóa trên MySQL, vốn đã có sẵn trong máy chủ backend. [MISSING: lý do nhóm chọn mô hình embedding này, kiến trúc truy hồi lai, và cơ sở của các trọng số 3,0, 0,4 cùng danh sách 19 từ khóa, xem câu hỏi cuối]
+Các phương án nhóm đã có hoặc ghi nhận gồm: mô hình embedding khác; chỉ truy hồi vector; cách tính điểm cũ của hệ thống, cộng thêm điểm cố định vào cosine khi khớp số Điều và khi khớp từ khóa trong một danh sách cố định; và truy hồi từ khóa trên MySQL. [MISSING: lý do nhóm chọn mô hình embedding này, chọn BM25 hợp nhất bằng RRF, và cơ sở của các ngưỡng 0,45, 0,5, hằng số k = 60 và số đoạn 5, 8; ngưỡng nào chọn sau khi đo thì ghi rõ là chọn sau khi đo, xem câu hỏi cuối]
 
 ## 2.3. Cơ sở dữ liệu đồ thị Neo4j {#sec:c2-neo4j}
 
@@ -169,4 +181,4 @@ Ba dịch vụ ứng dụng được dựng từ Dockerfile riêng: máy chủ b
 
 ## 2.10. Tiểu kết chương 2 {#sec:c2-tieu-ket}
 
-Chương này đã trình bày các khái niệm và công nghệ nền của hệ thống. RAG là nguyên lý chung: truy hồi các đoạn văn bản liên quan rồi mới sinh câu trả lời. Khâu truy hồi dùng vector nhúng 384 chiều, chỉ mục HNSW trên Milvus và điểm cộng theo số Điều và từ khóa, kết hợp một truy vấn Cypher trên Neo4j để lấy ghi chú lịch sử sửa đổi. Khâu sinh dùng mô hình Qwen chạy trên máy chủ riêng, gọi qua giao diện tương thích OpenAI, và được điều phối bởi một đồ thị LangGraph. Phần ứng dụng gồm máy chủ NestJS, ứng dụng React, dịch vụ FastAPI, MySQL và Redis, bảo mật bằng JWT, OAuth 2.0, PBKDF2, SHA-256 và HMAC, nhận thanh toán qua SePay và triển khai bằng Docker Compose. Chương 3 trình bày cách các thành phần này được tổ chức thành kiến trúc và luồng xử lý của hệ thống.
+Chương này đã trình bày các khái niệm và công nghệ nền của hệ thống. RAG là nguyên lý chung: truy hồi các đoạn văn bản liên quan rồi mới sinh câu trả lời. Khâu truy hồi dùng vector nhúng 384 chiều với chỉ mục HNSW trên Milvus, kết hợp với BM25 bằng RRF, giữ lại các đoạn có bằng chứng, rồi dùng một truy vấn Cypher trên Neo4j để lấy ghi chú lịch sử sửa đổi. Khâu sinh dùng mô hình Qwen chạy trên máy chủ riêng, gọi qua giao diện tương thích OpenAI, và được điều phối bởi một đồ thị LangGraph. Phần ứng dụng gồm máy chủ NestJS, ứng dụng React, dịch vụ FastAPI, MySQL và Redis, bảo mật bằng JWT, OAuth 2.0, PBKDF2, SHA-256 và HMAC, nhận thanh toán qua SePay và triển khai bằng Docker Compose. Chương 3 trình bày cách các thành phần này được tổ chức thành kiến trúc và luồng xử lý của hệ thống.

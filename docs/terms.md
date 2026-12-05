@@ -8,7 +8,7 @@ One name per concept, used the same way in the text, tables and figure labels. A
 | Dùng / Use | Không dùng / Avoid | Nghĩa, ghi chú / Meaning, note |
 |---|---|---|
 | sinh câu trả lời tăng cường truy hồi (RAG) | "RAG pipeline" trong câu văn | Kỹ thuật cho mô hình ngôn ngữ sinh câu trả lời dựa trên các đoạn văn bản được truy hồi. Viết đầy đủ ở lần đầu, sau đó dùng "RAG". |
-| truy hồi lai | tìm kiếm lai, hybrid RAG, hybrid search | Truy hồi vector trên Milvus, cộng điểm theo số Điều và từ khóa, rồi bổ sung ghi chú lịch sử sửa đổi từ Neo4j |
+| truy hồi lai | tìm kiếm lai, hybrid RAG, hybrid search | Truy hồi vector trên Milvus và BM25, hợp nhất bằng RRF, ưu tiên Điều được nêu đích danh, lọc theo ngưỡng bằng chứng, rồi bổ sung ghi chú lịch sử sửa đổi từ Neo4j (mã tại `c65bc37`; cách cộng điểm cũ đã bỏ) |
 | đoạn văn bản | khối, chunk (đứng riêng) | Đơn vị lưu trong Milvus, thường là một Khoản hoặc một Điều. Lần đầu ghi "đoạn văn bản (chunk)". |
 | kho dữ liệu pháp luật | corpus, kho tri thức | Tập đoạn văn bản đã nạp vào Milvus |
 | vector nhúng | embedding vector | Vector 384 chiều biểu diễn một đoạn văn bản hoặc câu hỏi |
@@ -53,3 +53,7 @@ One name per concept, used the same way in the text, tables and figure labels. A
 | kho khóa-giá trị | key-value store | Redis (mục 2.6) |
 | luồng mã ủy quyền | authorization code flow | OAuth 2.0 (mục 2.7) |
 | endpoint | điểm cuối | **Chờ nhóm chọn một tên**: Chương 2 hiện dùng cả hai |
+| cửa sổ nhúng | window | Phần của một đoạn văn bản vừa 128 token, lặp lại tiêu đề; mỗi cửa sổ là một dòng Milvus (mục 2.2) |
+| ngưỡng bằng chứng | evidence gate | Điều kiện để đoạn được đưa vào ngữ cảnh: Điều được nêu đích danh, cosine ≥ 0,45 hoặc độ phủ từ khóa ≥ 0,5 (mục 2.2) |
+| độ phủ từ khóa | lexical coverage | Tỉ lệ tổng IDF của từ trong câu hỏi có mặt trong đoạn (mục 2.2) |
+| hợp nhất thứ hạng RRF | rank fusion | Reciprocal Rank Fusion (mục 2.2) |

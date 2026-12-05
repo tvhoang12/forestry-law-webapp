@@ -1,0 +1,27 @@
+@startuml c3_nap_du_lieu
+!include style.puml
+' Luong dung va nap kho du lieu phap luat. Nguon: ai-engine/scripts/rag_pipeline.py, build_rag_corpus.py,
+' json_to_milvus.py, corpus_to_neo4j.py; docker-compose.yml (rag-ingest) tai main@c65bc37.
+
+start
+partition "Máy phát triển: rag_pipeline.py build" {
+  :Tách toàn văn 28 văn bản trong raw_crawled thành Điều, Khoản;
+  :Lấy Luật Lâm nghiệp hợp nhất từ processed, ghép ghi chú sửa đổi;
+  :Chuẩn hóa câu chữ, sửa lỗi đã biết, chia Khoản dài thành phần;
+  if (Kho hợp lệ?) then (có)
+    :Ghi corpus/rag_corpus.json vào git, dựng image dịch vụ AI;
+  else (không)
+    :Báo lỗi, không ghi tệp;
+    stop
+  endif
+}
+partition "Máy chủ: dịch vụ rag-ingest" {
+  :validate: kiểm tra lại mã băm, lược đồ, giới hạn trường;
+  :milvus: chia cửa sổ, nhúng, nạp collection kèm bản kê;
+  :neo4j: nạp nút và quan hệ của đồ thị;
+}
+partition "Máy chủ: dịch vụ AI" {
+  :Khởi động lại, đọc collection, dựng kho đoạn cho BM25;
+}
+stop
+@enduml

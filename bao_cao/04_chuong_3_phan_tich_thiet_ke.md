@@ -257,3 +257,50 @@ Mỗi dòng của collection là một cửa sổ của một đoạn văn bản
 Các trường của đoạn được chép vào mọi cửa sổ của đoạn đó. Khi khởi động, dịch vụ AI đọc các dòng có `window_index` bằng 0, mỗi đoạn một dòng, để dựng kho đoạn trong bộ nhớ dùng cho truy hồi theo từ khóa (@sec:c3-truy-hoi). Vì vậy Milvus là nơi duy nhất dịch vụ AI lấy văn bản của đoạn, cho cả truy hồi vector lẫn truy hồi theo từ khóa.
 
 Phần mô tả của collection chứa một bản kê (manifest) dạng JSON, ghi tên lược đồ `rag_corpus_v3`, tên mô hình embedding, số đoạn, số cửa sổ và mã băm SHA-256 của danh sách văn bản và đoạn trong kho dữ liệu. Dịch vụ AI từ chối dùng collection trong bốn trường hợp: thiếu trường so với @tbl:c3-milvus; lược đồ trong bản kê khác `rag_corpus_v3`; mô hình embedding trong bản kê khác mô hình đang chạy; số dòng có `window_index` bằng 0 khác số đoạn trong bản kê, tức dữ liệu nạp dở dang. Khi đó dịch vụ AI ghi lý do và báo kho chưa sẵn sàng, thay vì trả lời bằng một kho sai.
+
+## 3.6. Kho dữ liệu pháp luật và luồng nạp {#sec:c3-kho}
+
+Kho dữ liệu pháp luật là một tệp JSON duy nhất, `ai-engine/corpus/rag_corpus.json`, theo lược đồ `rag_corpus_v3`. Tệp có dung lượng khoảng 5,3 MB, nằm trong git và được đóng vào image của dịch vụ AI. Khi trả lời câu hỏi, dịch vụ AI không đọc tệp này mà đọc Milvus và Neo4j (@sec:c3-du-lieu-milvus); tệp kho là đầu vào của bước nạp dữ liệu. Cách lưu kho này là quyết định D-26 trong nhật ký quyết định. [MISSING: nhóm xác nhận D-26 (kho là tệp JSON trong git, không lưu vào MySQL) và nêu lý do]
+
+**Dữ liệu nguồn.** Kho được dựng từ tệp nén `ai-engine/data_RAG_new.zip`, gồm hai thư mục:
+
+- `raw_crawled`: toàn văn 28 văn bản dạng Markdown;
+- `processed`: thông tin của cả 29 văn bản (số hiệu, tên, cơ quan ban hành, ngày ban hành, hiệu lực, văn bản bị sửa đổi), nội dung Luật Lâm nghiệp bản hợp nhất, và một số bản ghi mẫu cho 28 văn bản còn lại.
+
+Ngoài ra, ghi chú lịch sử sửa đổi của Luật Lâm nghiệp nằm trong tệp `ai-engine/scripts/luatlamnghiep_2026.json`.
+
+Nội dung của 28 văn bản được lấy từ bản toàn văn trong `raw_crawled`. Nội dung Luật Lâm nghiệp được lấy từ `processed`, vì bản thô của luật này là bản gốc năm 2017, chưa hợp nhất các lần sửa đổi. Các bản ghi mẫu trong `processed` không được đưa vào kho, chỉ dùng để đối chiếu với kết quả tách bản thô. Quy tắc chọn nguồn này là quyết định D-27. [MISSING: nhóm xác nhận D-27 và nêu lý do]
+
+**Đơn vị đoạn.** Mỗi đoạn trong kho là một Khoản của một Điều:
+
+- Khoản được nhận ra là đoạn văn mở đầu bằng "N." với N tăng dần từ 1 và không nằm trong ngoặc kép. Điều kiện ngoặc kép loại trừ các Khoản được trích lại trong nội dung sửa đổi của văn bản khác.
+- Phần trước Khoản 1 của một Điều thành một đoạn riêng, gọi là phần dẫn. Điều không có Khoản thì cả nội dung là phần dẫn.
+- Khoản dài hơn 3.000 ký tự được chia thành các phần khoảng 1.800 ký tự. Chỗ cắt được chọn theo thứ tự ưu tiên: trước một Điều được trích, trước một mục đánh số, trước một điểm, rồi giữa hai đoạn văn. Từ phần thứ hai trở đi, mỗi phần lặp lại câu dẫn của Khoản, rút gọn còn khoảng 300 ký tự nếu câu dẫn dài hơn.
+
+Mỗi đoạn có mã ổn định ghép từ mã văn bản, số Điều và Khoản, ví dụ `luat_16_2017_qh14::D2::K4` cho Khoản 4 Điều 2 của Luật Lâm nghiệp, hay `...::K7.p2` cho phần thứ hai của một Khoản dài. Văn bản nào không tách được thành dãy Điều liên tục 1, 2, 3, ... thì bước dựng kho dừng với lỗi.
+
+**Kết quả dựng kho.** Báo cáo của lần dựng kho được ghi ngay trong tệp kho. @tbl:c3-kho tóm tắt các con số chính.
+
+| Chỉ số | Giá trị |
+|---|---|
+| Số văn bản | 29 |
+| Số Điều | 1.065 |
+| Số đoạn | 4.787, gồm 422 đoạn của Luật Lâm nghiệp và 4.365 đoạn của 28 văn bản khác |
+| Số Khoản dài được chia | 55 Khoản, thành 279 phần |
+| Số đoạn của Luật Lâm nghiệp có ghi chú sửa đổi | 56 |
+| Độ dài nội dung một đoạn | trung vị 292 ký tự, lớn nhất 2.978 ký tự |
+
+: Kết quả dựng kho dữ liệu pháp luật (báo cáo trong tệp kho, lần dựng ngày 05/12/2026) {#tbl:c3-kho}
+
+Khi dựng kho, bộ dựng cũng sửa các lỗi đã biết của bản hợp nhất trong `processed`: tách một Điều của luật khác bị dính vào Khoản trước, cập nhật 8 tiêu đề Điều đã bị đổi tên theo văn bản sửa đổi, và khôi phục 28 chỗ số hiệu luật được dẫn trong bản hợp nhất bị mất số khóa Quốc hội ở cuối, ví dụ "11/2012/QH" thay vì "11/2012/QH13". Khi đối chiếu, 14 bản ghi mẫu của `processed` không có trong bản thô đã tách. Báo cáo ghi rằng các trường hợp đã kiểm tra đều do bản ghi mẫu sai, và kho dùng câu chữ của bản thô. [MISSING: nhóm xác nhận đã kiểm tra 14 trường hợp này, hoặc nêu số trường hợp đã kiểm tra]
+
+**Luồng nạp.** @fig:c3-nap-du-lieu trình bày luồng từ dữ liệu nguồn tới khi dịch vụ AI dùng được kho. Script `ai-engine/scripts/rag_pipeline.py` chia luồng thành các bước; bước nào lỗi thì dừng và thoát với mã khác 0, không bỏ qua bước nào.
+
+![Biểu đồ hoạt động dựng và nạp kho dữ liệu pháp luật](hinh/out/c3_nap_du_lieu.svg){#fig:c3-nap-du-lieu width=16cm}
+
+Luồng có hai phần, chạy ở hai nơi:
+
+- **Dựng kho**, trên máy phát triển, chỉ khi dữ liệu nguồn thay đổi. Bước `build` tạo lại tệp kho rồi kiểm tra: lược đồ, trường bắt buộc, mã đoạn trùng hoặc không khớp khóa, đoạn trỏ tới văn bản không tồn tại, vị trí trùng trong một văn bản, và giới hạn độ dài trường của Milvus. Kho không hợp lệ thì tệp không được ghi.
+- **Nạp kho**, trên máy chủ, bằng dịch vụ `rag-ingest` với lệnh `docker compose --profile ingest run --rm rag-ingest ingest`. Bước `validate` đọc lại tệp kho có sẵn trong image và kiểm tra mã băm. Bước `milvus` chia mỗi đoạn thành các cửa sổ vừa giới hạn đầu vào của mô hình embedding (@sec:c2-vector), nhúng từng cửa sổ, nạp vào collection và ghi bản kê vào mô tả collection. Bước `neo4j` nạp đồ thị theo lược đồ ở @sec:c2-neo4j.
+
+Collection Milvus hoặc đồ thị Neo4j đã có dữ liệu thì bước tương ứng dừng với lỗi, trừ khi chạy kèm tùy chọn `--recreate` để xóa và nạp lại. Sau khi nạp lại, dịch vụ AI phải được khởi động lại để dựng lại kho đoạn trong bộ nhớ từ collection mới. [MISSING: số cửa sổ đã nạp vào Milvus trên máy chủ, đọc từ bản kê của collection]

@@ -40,8 +40,9 @@ forrestry_law_webapp/
 │
 ├── ai-engine/                  # Dịch vụ AI (FastAPI, cổng 8001)
 │   ├── src/                    # main.py, config.py, routers/api_v1.py, services/
-│   ├── scripts/rag_pipeline.py # chu trình dữ liệu RAG: extract → build → validate → milvus → neo4j
-│   ├── data_RAG_new.zip        # dữ liệu nguồn của kho RAG (đóng vào image)
+│   ├── scripts/rag_pipeline.py # chu trình dữ liệu RAG: build → validate → milvus → neo4j
+│   ├── corpus/rag_corpus.json  # kho RAG một file (toàn văn 29 văn bản), đóng vào image
+│   ├── data_RAG_new.zip        # dữ liệu nguồn để dựng lại kho trên máy phát triển (không vào image)
 │   ├── models/                 # file GGUF khi LLM_PROVIDER=local
 │   ├── tests/unit/             # kiểm thử ngoại tuyến
 │   ├── requirements.txt
@@ -94,7 +95,7 @@ docker compose build
 docker compose up -d mysql redis etcd minio milvus neo4j
 
 # 4. Nạp dữ liệu RAG vào Milvus và Neo4j (bắt buộc trước khi ai-service báo healthy)
-docker compose --profile ingest run --rm rag-ingest all
+docker compose --profile ingest run --rm rag-ingest ingest
 
 # 5. ai-service, backend, frontend
 docker compose up -d
@@ -105,7 +106,7 @@ docker compose up -d
 
 `ai-service` chỉ trả HTTP 200 ở `/health` khi mô hình embedding đã nạp, collection Milvus đúng lược đồ đã
 nạp và kho BM25 trong bộ nhớ đã dựng. `backend` chờ `ai-service` healthy mới khởi động, nên phải chạy bước 4
-trước bước 5. Nạp lại dữ liệu: `docker compose --profile ingest run --rm rag-ingest all --recreate` rồi
+trước bước 5. Nạp lại dữ liệu: `docker compose --profile ingest run --rm rag-ingest ingest --recreate` rồi
 `docker compose restart ai-service`. Chi tiết từng bước nằm ở [ai-engine/README.md](ai-engine/README.md).
 
 Biến môi trường khi chạy bằng Docker:
@@ -247,7 +248,7 @@ source .venv/bin/activate           # macOS/Linux
 pip install -r requirements.txt
 cp .env.example .env                # MILVUS_*, NEO4J_*, EMBEDDING_MODEL_NAME, TUNNEL_API_URL, CORS_ORIGINS...
 
-python -X utf8 scripts/rag_pipeline.py all          # nạp dữ liệu RAG (cần Milvus và Neo4j đang chạy)
+python -X utf8 scripts/rag_pipeline.py ingest       # nạp corpus/rag_corpus.json (cần Milvus và Neo4j đang chạy)
 uvicorn src.main:app --host 127.0.0.1 --port 8001   # dịch vụ AI
 ```
 

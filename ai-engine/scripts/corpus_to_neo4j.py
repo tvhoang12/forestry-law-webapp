@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Nạp kho rag_corpus_v2 vào Neo4j (thay update_neo4j_comprehensive.py và json_to_neo4j.py, B13).
+Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Neo4j (thay update_neo4j_comprehensive.py và
+json_to_neo4j.py, B13).
 
 Lược đồ đồ thị
 - (:VanBan {id, so_hieu, loai, ten, nhan, co_quan_ban_hanh, ngay_ban_hanh, ngay_hieu_luc, tinh_trang})
@@ -9,6 +10,7 @@ Lược đồ đồ thị
          historical_note, is_amended, amended_by, amendment_type, effective_from})
     -[:THUOC_VAN_BAN]->(:VanBan), -[:THUOC_CHUONG]->(:Chuong) khi có chương
 - (:Khoan {id: chunk_id, ten, noi_dung, vi_tri, trich_dan})-[:THUOC_DIEU]->(:Dieu)
+    Khoản dài được chia phần trong kho (chunk_id ...::K2.p1, ...::K2.p2) thành nhiều nút cùng tên "Khoản 2".
 - (:Dieu)-[:SUA_DOI_BOI {can_cu, hieu_luc, loai, tom_tat}]->(:VanBan)   từ ghi chú sửa đổi của từng Khoản
 - (:VanBan)-[:SUA_DOI_VAN_BAN]->(:VanBan)                                từ target_amended_doc
 - (:Dieu)-[:TRICH_TU]->(:VanBan)   Điều của luật khác được chép trong văn bản hợp nhất
@@ -25,7 +27,6 @@ Biến môi trường bắt buộc: NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD.
 """
 
 import argparse
-import json
 import os
 import sys
 from collections import OrderedDict
@@ -36,9 +37,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import CORPUS_SCHEMA, dieu_node_id, unique  # noqa: E402
 
-DEFAULT_CORPUS = BASE_DIR / "data" / "processed" / "rag_corpus_v2.json"
+DEFAULT_CORPUS = corpus_store.DEFAULT_CORPUS_PATH
 MANAGED_LABELS = ("VanBan", "Chuong", "Dieu", "Khoan", "Luat", "VanBanSuaDoi", "CoQuan")
 WRITE_BATCH = 500
 VBHN_NOTE_PREFIX = "Ghi chú văn bản hợp nhất: "
@@ -53,7 +55,10 @@ def chapter_node_id(document_id: str, chapter: str) -> str:
 
 
 def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
-    """Chuyển kho thành danh sách nút và quan hệ (thuần Python, kiểm thử được không cần Neo4j)."""
+    """
+    Chuyển kho (chunks đã mở rộng đủ trường, như corpus_store.load_corpus trả về) thành danh sách nút và quan hệ
+    (thuần Python, kiểm thử được không cần Neo4j).
+    """
     if corpus.get("schema") != CORPUS_SCHEMA:
         raise GraphLoadError(f"Kho không phải {CORPUS_SCHEMA}.")
     documents = {d["document_id"]: d for d in corpus["documents"]}
@@ -275,16 +280,17 @@ def write_graph(driver, graph: Dict[str, List[Dict[str, Any]]], recreate: bool) 
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Nạp kho rag_corpus_v2 vào Neo4j.")
+    parser = argparse.ArgumentParser(description="Nạp kho rag_corpus_v3 vào Neo4j.")
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--recreate", action="store_true", help="Xóa các nút do script quản lý (kể cả lược đồ cũ) rồi nạp lại.")
     args = parser.parse_args(argv)
 
     try:
-        if not args.corpus.is_file():
-            raise GraphLoadError(f"Không tìm thấy kho {args.corpus}. Chạy bước build trước.")
-        with args.corpus.open(encoding="utf-8") as stream:
-            graph = build_graph(json.load(stream))
+        try:
+            corpus = corpus_store.load_corpus(args.corpus)
+        except corpus_store.CorpusFileError as exc:
+            raise GraphLoadError(str(exc)) from exc
+        graph = build_graph(corpus)
         from neo4j import GraphDatabase
 
         uri = _require_env("NEO4J_URI")

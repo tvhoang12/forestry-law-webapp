@@ -28,7 +28,16 @@ from src.services.legal_text import (  # noqa: E402
 
 @functools.lru_cache(maxsize=1)
 def real_corpus() -> Dict[str, Any]:
-    """Kho dựng từ data_RAG_new.zip thật (trong bộ nhớ, không ghi file); dựng một lần cho mọi test."""
+    """File kho corpus/rag_corpus.json trong repo, đã kiểm sha256 và mở rộng đủ trường; đọc một lần cho mọi test."""
+    from src.services import corpus_store
+
+    corpus = corpus_store.load_corpus(corpus_store.DEFAULT_CORPUS_PATH)
+    return {"corpus": corpus, "report": corpus["report"]}
+
+
+@functools.lru_cache(maxsize=1)
+def rebuilt_corpus() -> Dict[str, Any]:
+    """Kho dựng lại từ data_RAG_new.zip (trong bộ nhớ, dạng gọn, không ghi file); chậm, dùng cho test tái lập."""
     import build_rag_corpus
 
     corpus, report = build_rag_corpus.build_corpus(
@@ -71,7 +80,7 @@ def chunk_row(
     source_doc: Optional[str] = None,
     chapter: str = "",
 ) -> Dict[str, Any]:
-    """Một đoạn theo lược đồ rag_corpus_v2 (các trường của dòng Milvus window_index = 0, kèm embedding_text)."""
+    """Một đoạn đủ trường của lược đồ rag_corpus_v3 (các trường của dòng Milvus window_index = 0, kèm embedding_text)."""
     article_no = article_title.split()[1].rstrip(".").lower()
     art_key = article_key(article_no, source_doc)
     cl_key = clause_key(clause_id)

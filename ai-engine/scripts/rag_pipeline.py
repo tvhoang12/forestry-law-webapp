@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """
-Chu trình dữ liệu RAG từ đầu đến cuối (B12).
+Chu trình dữ liệu RAG (B12). Kho một file ai-engine/corpus/rag_corpus.json (rag_corpus_v3) nằm trong git và
+trong image ai-service, nên máy chủ chỉ cần nạp; dựng lại kho là việc trên máy phát triển khi dữ liệu nguồn đổi.
 
 Các bước (mỗi bước lỗi thì dừng và thoát mã khác 0, không bỏ qua bước nào):
-  extract   giải nén data_RAG_new.zip vào ai-engine/data (processed/, raw_crawled/)
-  build     dựng kho data/processed/rag_corpus_v2.json và báo cáo từ thư mục đã giải nén
-  validate  kiểm tra lại kho trên đĩa (lược đồ, chunk_id trùng, trường rỗng, giới hạn Milvus, sha256)
+  extract   (tùy chọn) giải nén data_RAG_new.zip vào ai-engine/data để xem hoặc sửa dữ liệu nguồn
+  build     dựng lại corpus/rag_corpus.json từ --data-dir (thư mục chứa processed/, raw_crawled/) hoặc từ zip
+  validate  đọc lại kho (sha256, lược đồ, chunk_id trùng, trường rỗng, giới hạn VARCHAR của Milvus)
   milvus    nhúng theo cửa sổ token và nạp vào collection MILVUS_COLLECTION
   neo4j     nạp đồ thị văn bản, Điều, Khoản, quan hệ sửa đổi
-  all       chạy lần lượt cả năm bước trên
+  ingest    validate, milvus, neo4j: nạp kho có sẵn (việc của máy chủ)
+  all       build, validate, milvus, neo4j
 
 Ví dụ trên máy chủ (dịch vụ rag-ingest trong docker-compose.yml, profile "ingest"):
-  docker compose --profile ingest run --rm rag-ingest all
-  docker compose --profile ingest run --rm rag-ingest all --recreate     # nạp lại collection/đồ thị đã có
-Chạy trực tiếp:  python -X utf8 scripts/rag_pipeline.py build
+  docker compose --profile ingest run --rm rag-ingest ingest
+  docker compose --profile ingest run --rm rag-ingest ingest --recreate   # nạp lại collection/đồ thị đã có
+Trên máy phát triển:  python -X utf8 scripts/rag_pipeline.py build --data-dir data
 """
 
 import argparse
-import json
 import shutil
 import sys
 import zipfile
@@ -30,11 +31,16 @@ for _path in (str(BASE_DIR), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import build_rag_corpus  # noqa: E402
+from src.services import corpus_store  # noqa: E402
 
 DEFAULT_ZIP = BASE_DIR / "data_RAG_new.zip"
 DEFAULT_DATA_DIR = BASE_DIR / "data"
+MAIN_FILE = "processed/all_documents_5w1h.json"
 STAGES = ("extract", "build", "validate", "milvus", "neo4j")
+GROUPS = {
+    "ingest": ("validate", "milvus", "neo4j"),
+    "all": ("build", "validate", "milvus", "neo4j"),
+}
 
 
 class PipelineError(RuntimeError):
@@ -43,7 +49,7 @@ class PipelineError(RuntimeError):
 
 def stage_extract(args: argparse.Namespace) -> None:
     zip_path: Path = args.zip
-    data_dir: Path = args.data_dir
+    data_dir: Path = args.data_dir or DEFAULT_DATA_DIR
     if not zip_path.is_file():
         raise PipelineError(f"Không tìm thấy {zip_path}.")
     root = data_dir.resolve()
@@ -62,28 +68,30 @@ def stage_extract(args: argparse.Namespace) -> None:
             with archive.open(info) as src, target.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
             written += 1
-    if not (root / build_rag_corpus.MAIN_FILE).is_file():
-        raise PipelineError(f"Sau khi giải nén không thấy {root / build_rag_corpus.MAIN_FILE}.")
+    if not (root / MAIN_FILE).is_file():
+        raise PipelineError(f"Sau khi giải nén không thấy {root / MAIN_FILE}.")
     print(f"✅ extract: {written} file từ {zip_path} vào {root}")
 
 
 def stage_build(args: argparse.Namespace) -> None:
-    argv = ["--input-dir", str(args.data_dir), "--output", str(args.corpus), "--report", str(args.report)]
-    if args.include_raw_full:
-        argv += ["--include-raw-full", *args.include_raw_full]
+    # Chỉ nạp khi cần: image ai-service không mang mã tách văn bản thô vào đường chạy.
+    import build_rag_corpus
+
+    source = ["--input-dir", str(args.data_dir)] if args.data_dir else ["--input-zip", str(args.zip)]
+    argv = [*source, "--output", str(args.corpus)]
+    if args.report:
+        argv += ["--report", str(args.report)]
     if build_rag_corpus.main(argv) != 0:
-        raise PipelineError("Bước build thất bại (xem lỗi ở trên và báo cáo).")
+        raise PipelineError("Bước build thất bại (xem lỗi ở trên).")
 
 
 def stage_validate(args: argparse.Namespace) -> None:
     path: Path = args.corpus
-    if not path.is_file():
-        raise PipelineError(f"Không tìm thấy kho {path}.")
-    with path.open(encoding="utf-8") as stream:
-        corpus = json.load(stream)
-    errors = build_rag_corpus.validate_corpus(corpus)
-    if corpus.get("chunks") and corpus.get("corpus_sha256") != build_rag_corpus.corpus_sha256(corpus["chunks"]):
-        errors.append("corpus_sha256 không khớp nội dung chunks (file đã bị sửa sau khi dựng).")
+    try:
+        corpus = corpus_store.load_corpus(path)
+    except corpus_store.CorpusFileError as exc:
+        raise PipelineError(str(exc)) from exc
+    errors = corpus_store.validate_corpus(corpus)
     if errors:
         for error in errors:
             print(f"LỖI: {error}", file=sys.stderr)
@@ -121,18 +129,19 @@ HANDLERS: Dict[str, Callable[[argparse.Namespace], None]] = {
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Chu trình dữ liệu RAG: extract, build, validate, milvus, neo4j, all.")
-    parser.add_argument("stage", choices=STAGES + ("all",))
-    parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP)
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
-    parser.add_argument("--corpus", type=Path, default=build_rag_corpus.DEFAULT_OUTPUT)
-    parser.add_argument("--report", type=Path, default=build_rag_corpus.DEFAULT_REPORT)
+    parser = argparse.ArgumentParser(
+        description="Chu trình dữ liệu RAG: extract, build, validate, milvus, neo4j; nhóm ingest, all."
+    )
+    parser.add_argument("stage", choices=STAGES + tuple(GROUPS))
+    parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP, help="Nguồn của extract, và của build khi không có --data-dir.")
+    parser.add_argument("--data-dir", type=Path, help=f"Thư mục dữ liệu nguồn cho build (đích của extract, mặc định {DEFAULT_DATA_DIR}).")
+    parser.add_argument("--corpus", type=Path, default=corpus_store.DEFAULT_CORPUS_PATH)
+    parser.add_argument("--report", type=Path, help="Tùy chọn: build ghi riêng báo cáo ra file này (báo cáo đã nằm trong kho).")
     parser.add_argument("--recreate", action="store_true", help="Cho phép xóa collection Milvus / nút Neo4j đã có để nạp lại.")
     parser.add_argument("--overlap", type=int, default=32, help="Số token gối giữa hai cửa sổ embedding.")
-    parser.add_argument("--include-raw-full", nargs="+", metavar="DOCUMENT_ID", help="Chuyển cho bước build (tùy chọn).")
     args = parser.parse_args(argv)
 
-    stages = STAGES if args.stage == "all" else (args.stage,)
+    stages = GROUPS.get(args.stage, (args.stage,))
     for stage in stages:
         print(f"===== {stage} =====")
         try:

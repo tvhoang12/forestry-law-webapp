@@ -39,8 +39,9 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Copy source code and data files
 COPY src/ ./src/
 COPY scripts/ ./scripts/
-# Dữ liệu nguồn của kho RAG đi kèm image, để dịch vụ rag-ingest (scripts/rag_pipeline.py) không phụ thuộc file trên máy chủ.
-COPY data_RAG_new.zip ./data_RAG_new.zip
+# Kho RAG một file (rag_corpus_v3) đi kèm image: dịch vụ rag-ingest chỉ nạp file này vào Milvus và Neo4j
+# (scripts/rag_pipeline.py ingest), không cần dữ liệu nguồn trên máy chủ.
+COPY corpus/rag_corpus.json ./corpus/rag_corpus.json
 
 # Expose FastAPI port
 EXPOSE 8001

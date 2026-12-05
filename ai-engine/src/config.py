@@ -52,7 +52,7 @@ class Settings:
     MODEL_NAME: str = os.environ["EMBEDDING_MODEL_NAME"]
     MODEL_CACHE_DIR: str = os.getenv("HF_HOME", "/root/.cache/huggingface")
 
-    # Milvus Vector Database (collection theo lược đồ rag_corpus_v2, nạp bằng scripts/rag_pipeline.py)
+    # Milvus Vector Database (collection theo lược đồ rag_corpus_v3, nạp bằng scripts/rag_pipeline.py)
     MILVUS_URI: str = os.environ["MILVUS_URL"]
     MILVUS_COLLECTION: str = os.environ["MILVUS_COLLECTION"]
 

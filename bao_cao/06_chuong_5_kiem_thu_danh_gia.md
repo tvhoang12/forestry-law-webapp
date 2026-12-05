@@ -190,3 +190,61 @@ bash tools/api-test/api-test.sh
 : Kết quả kiểm thử API đầu cuối {#tbl:c5-api}
 
 [MISSING: danh sách ca FAIL kèm nguyên nhân, và lý do của từng nhóm ca SKIP trong lần chạy được dùng làm kết quả]
+
+## 5.5. Đánh giá truy hồi {#sec:c5-truy-hoi}
+
+**Bộ câu hỏi.** Tệp `ai-engine/scripts/eval/retrieval_eval.jsonl` có 42 câu hỏi, chia ba loại:
+
+- 32 câu hỏi theo nội dung, không nêu số Điều;
+- 4 câu hỏi nêu rõ số Điều;
+- 6 câu hỏi ngoài phạm vi pháp luật lâm nghiệp.
+
+Mỗi câu trong phạm vi được gán nhãn là một Điều đúng, kèm mã văn bản. Câu ngoài phạm vi không có nhãn, vì kết quả đúng của chúng là ngữ cảnh rỗng.
+
+**Độ đo.** Script `evaluate_retrieval.py` tính các độ đo sau trên các câu trong phạm vi:
+
+- hit@k: tỉ lệ câu hỏi có ít nhất một đoạn thuộc Điều đúng nằm trong k đoạn xếp đầu. Vì mỗi câu chỉ có một Điều đúng, hit@k ở đây trùng với recall@k;
+- MRR (mean reciprocal rank): trung bình của 1/r, với r là vị trí của đoạn đúng đầu tiên trong danh sách xếp hạng. Câu không có đoạn đúng trong danh sách được tính 0.
+
+[MISSING: tài liệu tham khảo cho định nghĩa hit@k và MRR mà nhóm đã đọc]
+
+Hai độ đo trên chưa xét ngưỡng bằng chứng. Sau khi áp ngưỡng, script tính thêm hai tỉ lệ:
+
+- tỉ lệ từ chối đúng: phần câu ngoài phạm vi nhận ngữ cảnh rỗng;
+- tỉ lệ từ chối nhầm: phần câu trong phạm vi nhận ngữ cảnh rỗng.
+
+Script cũng quét các cặp ngưỡng, để thấy hai tỉ lệ trên đổi theo ngưỡng ra sao: ngưỡng tương đồng cosine từ 0,30 đến 0,70 và ngưỡng độ phủ từ khóa từ 0,40 đến 1,00, cùng bước 0,05.
+
+**Cấu hình so sánh (R2.3).** Script có hai chế độ:
+
+- `lexical`: chỉ BM25 cùng bước ưu tiên Điều được nêu đích danh. Chế độ này chạy ngoại tuyến trên tệp kho;
+- `service`: truy hồi lai đúng như dịch vụ AI, gồm Milvus, mô hình embedding, BM25 và RRF. Chế độ này chạy trong container của dịch vụ AI.
+
+Script chưa có chế độ chỉ dùng vector, nên R2.3 mới so sánh được hai trong ba cấu hình đã nêu ở [mục 3.1](#sec:c3-tac-nhan). [MISSING: nhóm quyết định thêm chế độ chỉ dùng vector, hay chỉ so sánh hai cấu hình]
+
+Lệnh chạy:
+
+```bash
+# Chế độ service, trên máy chủ, trong container dịch vụ AI
+docker compose exec ai-service python -X utf8 scripts/evaluate_retrieval.py --json /tmp/eval_service.json
+# Chế độ lexical, trong thư mục ai-engine/
+python -X utf8 scripts/evaluate_retrieval.py --mode lexical --json eval_lexical.json
+```
+
+| Cấu hình | Loại câu hỏi | Số câu | hit@1 | hit@3 | hit@5 | MRR |
+|---|---|---|---|---|---|---|
+| `lexical` | Theo nội dung | 32 | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| `lexical` | Nêu số Điều | 4 | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| `service` | Theo nội dung | 32 | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| `service` | Nêu số Điều | 4 | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+
+: Kết quả xếp hạng của truy hồi, chưa xét ngưỡng {#tbl:c5-xep-hang}
+
+| Cấu hình | Từ chối đúng (6 câu ngoài phạm vi) | Từ chối nhầm (36 câu trong phạm vi) |
+|---|---|---|
+| `lexical` | [MISSING] | [MISSING] |
+| `service` | [MISSING] | [MISSING] |
+
+: Kết quả từ chối theo ngưỡng bằng chứng hiện hành {#tbl:c5-tu-choi}
+
+Các ngưỡng hiện hành là 0,45 cho độ tương đồng cosine và 0,5 cho độ phủ từ khóa ([mục 2.2](#sec:c2-vector)). Chú thích trong `config.py` ghi rằng ngưỡng 0,5 được hiệu chỉnh bằng chế độ `lexical` của chính script này, trên chính bộ câu hỏi này. Vì vậy, kết quả trên bộ câu hỏi này không phải một phép đo độc lập của chất lượng truy hồi ([mục 5.8](#sec:c5-do-tin-cay)). [MISSING: một bộ câu hỏi kiểm tra do nhóm soạn và gán nhãn trước khi đo, tách khỏi bộ đã dùng để chọn ngưỡng; cỡ mẫu và cơ sở chọn cỡ mẫu; người kiểm tra nhãn]

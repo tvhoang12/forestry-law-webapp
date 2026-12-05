@@ -311,3 +311,16 @@ Bước 4 phải chạy trước bước 5. Lý do là dịch vụ AI chỉ kh�
 : Các điểm mã nguồn khác với thiết kế và yêu cầu {#tbl:c4-khac-biet}
 
 [MISSING: nhóm quyết định với từng điểm trong @tbl:c4-khac-biet: sửa mã trước khi gắn thẻ, hay giữ nguyên và ghi vào phần Hạn chế của Kết luận. Điểm nào được sửa thì cập nhật bảng theo commit sửa và mô tả lại hành vi ở Chương 3]
+
+## 4.7. Khó khăn khi cài đặt {#sec:c4-kho-khan}
+
+Kho mã còn dấu vết của một số thay đổi lớn trong quá trình cài đặt:
+
+- cơ sở dữ liệu chính chuyển từ SQL Server sang MySQL. Lớp bọc `mysql2` vẫn từ chối các câu SQL còn cú pháp SQL Server ([mục 4.3](#sec:c4-backend));
+- phần RAG chuyển từ mã Node.js trong máy chủ backend sang dịch vụ Python riêng ([mục 2.6](#sec:c2-web)). Script `seed:rag` là phần còn lại của cách làm cũ;
+- mô hình ngôn ngữ đang dùng là Qwen, chạy trên máy chủ của nhóm, trong khi kho mã còn lớp lỗi và script dành cho Gemini;
+- kho dữ liệu pháp luật được gom thành một tệp duy nhất theo lược đồ `rag_corpus_v3` ([mục 3.6](#sec:c3-kho)).
+
+Từ commit `ef20a44` đến `c65bc37`, mã được sửa 16 lỗi phát hiện qua một lần rà soát (B1 đến B16). Cùng giai đoạn, mã có thêm cơ chế thu hồi phiên khi đăng xuất và kho dữ liệu `rag_corpus_v3`. Lần rà soát này được làm bằng công cụ AI, như ghi trong `docs/proposal/ra_soat_ma_ef20a44.md`. [MISSING: nhóm ghi rõ phần sửa mã nào từ `ef20a44` đến `c65bc37` do nhóm làm, phần nào có công cụ AI hỗ trợ, và bổ sung các dòng tương ứng vào docs/ai-log.md]
+
+[MISSING: các khó khăn chính nhóm gặp khi cài đặt và cách nhóm giải quyết, theo lời nhóm; có thể dẫn tới các thay đổi ở trên nếu đó là khó khăn thật của nhóm]

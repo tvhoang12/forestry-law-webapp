@@ -314,3 +314,17 @@ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 [MISSING: ngưỡng thời gian phản hồi của R8.2 và cơ sở của ngưỡng, chốt trước khi đo; tập câu hỏi dùng để đo; cấu hình máy chủ mô hình lúc đo]
 
 Thời gian phản hồi phụ thuộc phần lớn vào máy chủ mô hình ngôn ngữ, vốn nằm ngoài tệp Compose. Vì vậy, kết quả chỉ đúng với cấu hình máy chủ mô hình lúc đo.
+
+## 5.8. Các yếu tố ảnh hưởng tới độ tin cậy của kết quả {#sec:c5-do-tin-cay}
+
+Các yếu tố sau giới hạn những gì kết quả ở chương này chứng minh được. Chúng phải được nêu cùng kết quả khi đưa vào Kết luận.
+
+- **Bộ câu hỏi nhỏ.** Bộ câu hỏi có 42 câu, trong đó chỉ 4 câu nêu số Điều và 6 câu ngoài phạm vi. Với 4 câu, mỗi câu trượt làm hit@k của nhóm đó đổi 25 điểm phần trăm.
+- **Ngưỡng được chọn trên chính bộ câu hỏi.** Ngưỡng độ phủ từ khóa được hiệu chỉnh trên bộ câu hỏi này, và hai ca kiểm thử đơn vị đòi bộ câu hỏi này cho kết quả nhất định. Kết quả truy hồi trên bộ này vì thế có thể tốt hơn kết quả trên câu hỏi mới.
+- **Nhãn chưa được kiểm tra.** Bộ câu hỏi được soạn với sự hỗ trợ của công cụ AI, và chưa có người kiểm tra nhãn. Nhãn được soạn khi kho chỉ có Luật Lâm nghiệp. Nay kho có thêm 28 văn bản, nên một Điều của nghị định hay thông tư cũng trả lời đúng câu hỏi vẫn bị tính là trượt. Kết quả vì thế có thể kém hơn thực tế.
+- **Trình giả lập trong kiểm thử API.** Các ca chatbot dùng dịch vụ AI giả lập. Chúng kiểm tra máy chủ backend, không kiểm tra truy hồi hay câu trả lời thật.
+- **Mức đồng thời thấp.** Các ca đồng thời dùng từ 5 đến 15 yêu cầu. Chúng kiểm tra tính đúng, không đo tải.
+- **Kiểm thử viết cùng đợt với mã sửa.** Phần lớn bộ kiểm thử được viết cùng đợt sửa mã mà chúng kiểm tra. Do đó, một giả định sai trong mã có thể được lặp lại trong ca kiểm thử.
+- **Phiên bản image không cố định.** Bốn image chỉ ghi phiên bản chính ([mục 4.1](#sec:c4-moi-truong)), nên một lần chạy lại vào thời điểm khác có thể dùng phiên bản khác.
+
+[MISSING: các yếu tố khác nhóm nhận thấy khi chạy kiểm thử, và cách nhóm giảm ảnh hưởng của từng yếu tố, ví dụ soạn bộ câu hỏi kiểm tra riêng hoặc nhờ người có chuyên môn kiểm tra nhãn]

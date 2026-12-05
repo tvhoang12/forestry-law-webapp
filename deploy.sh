@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Forestry Law Web App — Production Deployment Script for 4GB RAM VPS
-# Optimized for: 4GB RAM / 128GB Storage (Ubuntu/Debian)
+# Forestry Law Web App — Production Deployment Script (Ubuntu/Debian)
+#
+# Build tuần tự 3 image (frontend, backend, ai-service) rồi khởi động các dịch vụ theo tầng.
+# Bộ nhớ: tổng mem_limit trong docker-compose.yml của 9 dịch vụ thường trực là 10.912 MB
+# (khoảng 10,7 GiB); chạy thêm rag-ingest là 13.984 MB. Script tạo swap 8 GB (4 GB nếu ổ đĩa
+# còn dưới 12 GB) khi swap hiện có dưới 4 GB. Cấu hình máy chủ thật: xem README.md, mục
+# "Dịch vụ, cổng và giới hạn tài nguyên".
+#
+# Script KHÔNG nạp dữ liệu RAG. Lần cài đầu, ai-service chỉ healthy sau khi chạy
+#   docker compose --profile ingest run --rm rag-ingest all
+# (cần image ai-service đã build, Milvus và Neo4j đang chạy); backend chờ ai-service healthy,
+# nên nạp xong thì chạy "docker compose up -d" để khởi động nốt ai-service, backend, frontend.
 # ==============================================================================
 set -eo pipefail
 
@@ -33,7 +43,7 @@ cat << "EOF"
  |_|  \___/|_|  \___||___/\__|_|   \__, |   |______\__,_| \_/\_/   
                                     __/ |                          
                                    |___/                           
-  Production Deployment Script (Low-Memory Optimized: 4GB RAM)
+  Production Deployment Script (Sequential Build + Staged Startup)
 EOF
 echo -e "${NC}"
 
@@ -57,7 +67,7 @@ if [ ! -f ".env" ]; then
     if [ -f ".env.example" ]; then
         log_warn "Chưa tìm thấy .env tại thư mục gốc. Tự động sao chép từ .env.example..."
         cp .env.example .env
-        log_warn "HÃY KIỂM TRA LẠI MẬT KHẨU VÀ KHÓA BẢO MẬT TRONG FILE .env!"
+        log_warn "HÃY ĐIỀN GIÁ TRỊ THẬT TRONG FILE .env: DB_PASSWORD, REDIS_PASSWORD, NEO4J_PASSWORD, FRONTEND_URL, CORS_ORIGINS, TUNNEL_API_URL (máy chủ Qwen), MILVUS_COLLECTION, EMBEDDING_MODEL_NAME!"
     else
         log_error "Thiếu file .env hoặc .env.example tại thư mục gốc!"
         exit 1
@@ -69,7 +79,7 @@ if [ ! -f "backend/.env" ]; then
     if [ -f "backend/.env.example" ]; then
         log_warn "Chưa tìm thấy backend/.env. Tự động sao chép từ backend/.env.example..."
         cp backend/.env.example backend/.env
-        log_warn "HÃY CẬP NHẬT GEMINI_API_KEY VÀ CÁC THÔNG SỐ TRONG backend/.env!"
+        log_warn "HÃY ĐIỀN GIÁ TRỊ THẬT TRONG backend/.env: DB_PASSWORD (trùng .env gốc), JWT_SECRET, ADMIN_USER_ID, SMTP_*, SEPAY_*!"
     else
         log_error "Thiếu file backend/.env hoặc backend/.env.example!"
         exit 1
@@ -93,7 +103,7 @@ TOTAL_SWAP_MB=$(free -m | awk '/Swap:/ {print $2}')
 log_info "Tổng Swap hiện tại của hệ thống: ${TOTAL_SWAP_MB:-0} MB"
 
 if [ "${TOTAL_SWAP_MB:-0}" -lt 4096 ]; then
-    log_warn "Swap hiện tại < 4GB. Bắt đầu tạo 8GB Swap file từ 128GB SSD của server..."
+    log_warn "Swap hiện tại < 4GB. Bắt đầu tạo Swap file trên ổ đĩa của server (8GB, hoặc 4GB nếu ổ đĩa còn dưới 12GB)..."
     
     if [ "$(id -u)" -ne 0 ]; then
         SUDO_CMD="sudo"
@@ -224,6 +234,8 @@ wait_for_healthy "milvus-standalone" 120
 
 # --- Giai đoạn 3: AI Engine ---
 log_info ">>> Giai đoạn 3/4: Khởi chạy AI Microservice..."
+log_info "ai-service chỉ healthy khi collection Milvus (MILVUS_COLLECTION) đã được nạp; backend chờ ai-service healthy."
+log_info "Lần cài đầu: chạy 'docker compose --profile ingest run --rm rag-ingest all' rồi 'docker compose up -d'."
 docker compose up -d ai-service
 
 wait_for_healthy "forestry-ai-service" 150
@@ -250,12 +262,15 @@ echo -e "\n${YELLOW}Trạng thái bộ nhớ của Server (free -h):${NC}"
 free -h
 
 log_step "TRIỂN KHAI HOÀN TẤT THÀNH CÔNG!"
-echo -e "${GREEN}Hệ thống đã hoạt động ổn định trên cấu hình 4GB RAM / 128GB Storage.${NC}"
-echo -e "Các cổng truy cập mặc định:"
-echo -e "  - Frontend Web App:     ${CYAN}http://<IP-SERVER>:8080${NC} (hoặc qua domain)"
-echo -e "  - Backend API & Docs:   ${CYAN}http://<IP-SERVER>:3001/api-docs${NC}"
-echo -e "  - AI Microservice:      ${CYAN}http://<IP-SERVER>:8001/docs${NC}"
-echo -e "  - Neo4j Browser:        ${CYAN}http://<IP-SERVER>:7474${NC}"
+echo -e "${GREEN}Các container đã được khởi động. Kiểm tra trạng thái healthy ở bảng trên.${NC}"
+echo -e "Các cổng truy cập:"
+echo -e "  - Trang công khai:      ${CYAN}http://<IP-SERVER>:8080${NC} (hoặc qua domain)"
+echo -e "  - Trang quản trị:       ${CYAN}http://localhost:8081/admin${NC} sau khi mở SSH tunnel: ssh -L 8081:127.0.0.1:8081 <server>"
+echo -e "  - Swagger (backend):    ${CYAN}http://localhost:8081/api-docs${NC} qua cùng SSH tunnel (cần SWAGGER_ENABLED=true)"
+echo -e "  - AI Microservice:      ${CYAN}http://127.0.0.1:8001/docs${NC} (chỉ trên server, hoặc SSH tunnel cổng 8001)"
+echo -e "  - Neo4j Browser:        ${CYAN}http://127.0.0.1:7474${NC} (chỉ trên server, hoặc SSH tunnel cổng 7474)"
+echo -e "MySQL, Redis, Milvus, Neo4j, ai-service và backend chỉ nghe trên 127.0.0.1 của server."
+echo -e "Tạo tài khoản quản trị:        ${YELLOW}./create-admin.sh${NC}"
 echo -e ""
 echo -e "Để theo dõi log của dịch vụ:   ${YELLOW}docker compose logs -f <service_name>${NC}"
 echo -e "Ví dụ:                         ${YELLOW}docker compose logs -f backend${NC}"

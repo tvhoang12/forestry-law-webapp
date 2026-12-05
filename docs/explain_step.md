@@ -1,5 +1,25 @@
 # Hướng dẫn từng bước thiết lập dự án (Explain Steps)
 
+> **Ghi chú 2026-12-05: tài liệu lịch sử, phần lớn đã lỗi thời.** Đây là nhật ký các bước dựng khung ban đầu,
+> giữ nguyên để tham khảo. Những điểm không còn đúng với mã hiện tại:
+>
+> - **Cơ sở dữ liệu:** thư viện `mssql` và SQL Server (Bước 3, Bước 5) đã được thay bằng MySQL 8 qua `mysql2`
+>   (`backend/src/core/database/database.provider.ts`). Lược đồ dùng thật là `database/init.sql` và
+>   `database/migrations/*.sql`; `database.sql` ở gốc và `database/database.sql` là lược đồ SQL Server cũ.
+> - **Cấu trúc thư mục:** các module không còn nằm ở `src/<feature>/` của gốc dự án mà ở
+>   `backend/src/modules/<feature>/`; database, Redis, mail ở `backend/src/core/`.
+> - **Bí mật và mô hình ngôn ngữ:** `credential.json` và khóa Gemini (Bước 2, Bước 4) không còn được dùng. Bí
+>   mật đặt trong `.env`; chatbot gọi dịch vụ AI `ai-engine` (FastAPI, cổng 8001), dịch vụ này gọi mô hình
+>   Qwen trên máy chủ của nhóm qua API tương thích OpenAI.
+> - **Đặt lịch tư vấn:** `AppointmentsModule` (Bước 5, Bước 7) không được nạp trong `backend/src/app.module.ts`,
+>   nên không có route `/api/appointments`.
+> - **Cổng:** backend dùng cổng 3001 trong Docker; Vite proxy mặc định trỏ tới `http://localhost:3001`
+>   (Bước 8 ghi 3000).
+>
+> Mô tả hiện tại: [README.md](../README.md) (cấu trúc, cổng, API, cơ sở dữ liệu, triển khai),
+> [docs/user.md](user.md) (xác thực), [docs/API_KEY_MODULE.md](API_KEY_MODULE.md) (khóa API),
+> [ai-engine/README.md](../ai-engine/README.md) (dịch vụ AI và dữ liệu RAG).
+
 Tài liệu này giải thích chi tiết các bước đã được thực hiện để hoàn thành các yêu cầu cho mã nguồn cơ sở (code base) của dự án Hãng Luật Lâm Nghiệp theo kiến trúc **NestJS Modular Architecture** (mô hình các module khép kín).
 
 ---

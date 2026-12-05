@@ -1,6 +1,8 @@
 # ============================================================
 # Docker Compose — Forestry Law Web App
-# Services: MySQL, Redis, Milvus (etcd, minio, standalone), Neo4j, Backend (NestJS), Frontend (React/Nginx)
+# Services: MySQL, Redis, Milvus (etcd, minio, standalone), Neo4j, AI service (FastAPI), Backend (NestJS),
+#           Frontend (React/Nginx: 8080 công khai, 127.0.0.1:8081 quản trị); rag-ingest (profile "ingest",
+#           chạy tay để nạp dữ liệu RAG). Các cổng hạ tầng chỉ nghe trên 127.0.0.1.
 # ============================================================
 # Usage:
 #   docker-compose up -d               # Start all infrastructure & app containers
@@ -20,7 +22,8 @@ services:
     mem_limit: 384m
     pids_limit: 256
     ports:
-      - "${DB_PORT:-3306}:3306"
+      # Chỉ nghe trên 127.0.0.1: không mở ra Internet; truy cập từ ngoài máy chủ qua SSH tunnel.
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
       MYSQL_DATABASE: ${DB_NAME:?DB_NAME must be set in .env}
@@ -34,6 +37,7 @@ services:
       - ./database/migrations/2026_add_user_data_tables.sql:/docker-entrypoint-initdb.d/03-user-data-tables.sql:ro
       - ./database/migrations/2026_add_subscription_tokens_and_proposals.sql:/docker-entrypoint-initdb.d/04-subscription-tokens-and-proposals.sql:ro
       - ./database/migrations/2026_add_api_key_developers.sql:/docker-entrypoint-initdb.d/05-api-key-developers.sql:ro
+      - ./database/migrations/2026_add_sepay_transaction_id.sql:/docker-entrypoint-initdb.d/06-sepay-transaction-id.sql:ro
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
@@ -66,7 +70,8 @@ services:
     mem_limit: 64m
     pids_limit: 128
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      # Chỉ nghe trên 127.0.0.1: không mở ra Internet; truy cập từ ngoài máy chủ qua SSH tunnel.
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env} --appendonly yes
@@ -154,8 +159,9 @@ services:
       timeout: 10s
       retries: 6
     ports:
-      - "19530:19530"
-      - "9091:9091"
+      # Chỉ nghe trên 127.0.0.1: không mở ra Internet; truy cập từ ngoài máy chủ qua SSH tunnel.
+      - "127.0.0.1:19530:19530"
+      - "127.0.0.1:9091:9091"
     depends_on:
       etcd:
         condition: service_healthy
@@ -175,8 +181,9 @@ services:
     mem_limit: 640m
     pids_limit: 512
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      # Chỉ nghe trên 127.0.0.1: không mở ra Internet; truy cập từ ngoài máy chủ qua SSH tunnel.
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
     environment:
       - NEO4J_AUTH=${NEO4J_USER:?NEO4J_USER must be set in .env}/${NEO4J_PASSWORD:?NEO4J_PASSWORD must be set in .env}
       - NEO4J_PLUGINS=["apoc"]
@@ -210,7 +217,8 @@ services:
     mem_limit: 8192m
     pids_limit: 1024
     ports:
-      - "8001:8001"
+      # Chỉ nghe trên 127.0.0.1: không mở ra Internet; truy cập từ ngoài máy chủ qua SSH tunnel.
+      - "127.0.0.1:8001:8001"
     env_file:
       - ./backend/.env
     environment:
@@ -233,7 +241,6 @@ services:
       - LOCAL_MODEL_THREADS=${LOCAL_MODEL_THREADS:-3}
       - LOCAL_MODEL_CTX_SIZE=${LOCAL_MODEL_CTX_SIZE:-4096}
       - LOCAL_MODEL_NAME=${LOCAL_MODEL_NAME:-Qwen/Qwen3.5-4B}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
       - MILVUS_URL=${MILVUS_URL:-http://milvus:19530}
       - NEO4J_URI=${NEO4J_URI:-bolt://neo4j:7687}
       - NEO4J_USER=neo4j
@@ -258,6 +265,46 @@ services:
       - forestry-network
     logging: *default-logging
 
+  # ---- Nạp dữ liệu RAG (chạy theo yêu cầu, không khởi động cùng "docker compose up") ----
+  # docker compose --profile ingest run --rm rag-ingest all [--recreate]
+  # extract (giải nén data_RAG_new.zip có sẵn trong image) -> build (data/processed/rag_corpus_v2.json + báo cáo)
+  # -> validate -> milvus (collection MILVUS_COLLECTION) -> neo4j. Chạy từng bước: thay "all" bằng tên bước.
+  # Nạp lại xong thì khởi động lại ai-service để dựng lại kho BM25 trong bộ nhớ.
+  rag-ingest:
+    image: forestry-law-ai-service:${IMAGE_TAG:-latest}
+    profiles: ["ingest"]
+    restart: "no"
+    init: true
+    cpus: 1.00
+    mem_limit: 3072m
+    pids_limit: 512
+    entrypoint: ["python", "-X", "utf8", "scripts/rag_pipeline.py"]
+    command: ["all"]
+    environment:
+      - TOKENIZERS_PARALLELISM=false
+      - OMP_NUM_THREADS=3
+      - MKL_NUM_THREADS=3
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:?EMBEDDING_MODEL_NAME must be set in .env}
+      - MILVUS_COLLECTION=${MILVUS_COLLECTION:?MILVUS_COLLECTION must be set in .env}
+      - MILVUS_URL=${MILVUS_URL:-http://milvus:19530}
+      - NEO4J_URI=${NEO4J_URI:-bolt://neo4j:7687}
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD must be set in .env}
+    volumes:
+      - ai_model_cache:/root/.cache/huggingface
+      # Kho và báo cáo dựng ra được giữ lại ở ai-engine/data/processed trên máy chủ.
+      - ./ai-engine/data:/app/data
+    healthcheck:
+      disable: true
+    depends_on:
+      milvus:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    networks:
+      - forestry-network
+    logging: *default-logging
+
   # ---- Backend (NestJS API) ----
   backend:
     build:
@@ -271,7 +318,10 @@ services:
     mem_limit: 384m
     pids_limit: 256
     ports:
-      - "${PORT:-3001}:3001"
+      # Chỉ nghe trên 127.0.0.1: request từ ngoài phải đi qua nginx (frontend). Backend đặt
+      # trust proxy = 1 và tin X-Forwarded-For do nginx ghi; mở cổng này ra ngoài thì client tự
+      # khai được IP để lách bộ đếm đăng nhập sai, và gọi thẳng được API quản trị.
+      - "127.0.0.1:${PORT:-3001}:3001"
     depends_on:
       mysql:
         condition: service_healthy
@@ -290,6 +340,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MILVUS_URL: ${MILVUS_URL:-http://milvus:19530}
+      # Cùng collection với ai-service (GET /chatbot/health kiểm tra collection này).
+      MILVUS_COLLECTION: ${MILVUS_COLLECTION:?MILVUS_COLLECTION must be set in .env}
       NEO4J_URI: ${NEO4J_URI:-bolt://neo4j:7687}
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8001}
       AI_SERVICE_TIMEOUT: ${AI_SERVICE_TIMEOUT:-300000}
@@ -303,7 +355,6 @@ services:
       GITHUB_CALLBACK_URL: ${GITHUB_CALLBACK_URL}
     volumes:
       - ./backend/uploads:/app/uploads
-      - ./ai-engine/data/processed/all_documents_5w1h.json:/app/data/luatlamnghiep_2026.json:ro
     networks:
       - forestry-network
     logging: *default-logging
@@ -321,7 +372,11 @@ services:
     mem_limit: 64m
     pids_limit: 128
     ports:
+      # Trang công khai (nginx server 80).
       - "8080:80"
+      # Trang quản trị (nginx server 8081): chỉ nghe trên 127.0.0.1, vào bằng SSH tunnel
+      #   ssh -L 8081:127.0.0.1:8081 <server>  rồi mở http://localhost:8081/admin
+      - "127.0.0.1:8081:8081"
     depends_on:
       - backend
     networks:

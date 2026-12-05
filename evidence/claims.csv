@@ -105,3 +105,5 @@ c3-paid-worst-wait,600 giây,suy ra: c3-llm-calls-max (trả phí) × c3-llm-tim
 c3-otp-rules,6 chữ số; hiệu lực 10 phút; tối đa 10 lần sai; cách nhau ít nhất 60 giây; tối đa 5 mã mỗi email mỗi luồng trong 24 giờ,main@c65bc37:backend/src/common/security/verification-code.store.ts (dòng 29-33),
 c3-oauth-state,32 byte ngẫu nhiên; cookie hiệu lực 10 phút,main@c65bc37:backend/src/modules/auth/oauth.service.ts (dòng 11; createState dòng 54),
 c3-guard-counts,JwtAuthGuard 23; UserAuthGuard 9; ChatbotAuthGuard 5; OptionalUserAuthGuard 3; OptionalChatbotAuthGuard 1; AdminAuthGuard 19,main@c65bc37:backend/src/modules/**/*.controller.ts (đếm @UseGuards; ApiKeyGuard không được dùng),
+c3-goi-khoi-tao,"free 0 đ, 10.000 token/ngày; plus 49.000 đ, 100.000; pro 149.000 đ, 500.000, được đề xuất; max 299.000 đ, 2.000.000, được đề xuất",main@c65bc37:database/migrations/2026_add_subscription_tokens_and_proposals.sql#INSERT INTO SubscriptionPlans,
+c3-cycle-paid-activation,30 ngày kể từ thời điểm kích hoạt,main@c65bc37:backend/src/modules/subscription/subscription.service.ts#completePaidOrder (dòng 1244: startDate + 30 × 24 giờ),

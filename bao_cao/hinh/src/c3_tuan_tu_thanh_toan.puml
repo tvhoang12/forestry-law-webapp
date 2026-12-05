@@ -1,0 +1,27 @@
+@startuml c3_tuan_tu_thanh_toan
+!include style.puml
+' Mua goi tra phi qua SePay. Nguon: backend/src/modules/payment/payment.controller.ts, payment.service.ts,
+' subscription.service.ts#createPendingOrder, #completePaidOrder tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ backend" as BE
+database "MySQL" as DB
+participant "SePay" as SP <<bên ngoài>>
+
+B -> BE : POST /api/payment/checkout (mã gói)
+BE -> DB : tạo đơn pending
+BE --> B : các trường biểu mẫu đã ký
+B -> SP : gửi biểu mẫu thanh toán
+note over B, SP : người dùng quét mã VietQR và chuyển khoản
+SP -> BE : POST /hooks/sepay-payment\nORDER_PAID, tiêu đề X-Secret-Key
+break khóa bí mật sai hoặc thiếu
+  BE --> SP : 401
+end
+BE -> DB : trong một transaction: khóa dòng đơn,\nđối chiếu số tiền và loại tiền,\nđánh dấu completed, ghi mã giao dịch,\ncập nhật gói và token
+BE --> SP : 200
+SP --> B : chuyển về trang kết quả
+B -> BE : GET /api/payment/order/{mã đơn}
+BE --> B : trạng thái đơn
+@enduml

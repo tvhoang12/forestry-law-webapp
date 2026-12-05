@@ -432,3 +432,63 @@ Thu hồi phiên theo quyết định D-25:
 Mã xác minh và bộ đếm đăng nhập sai đều nằm trong bộ nhớ của tiến trình máy chủ backend. Thiết kế này đúng khi chỉ chạy một bản máy chủ backend, như cấu hình Docker Compose hiện tại; khởi động lại máy chủ backend thì mất cả mã lẫn bộ đếm.
 
 **OAuth.** Khi bắt đầu đăng nhập bằng Google hoặc GitHub, máy chủ backend sinh giá trị `state` gồm 32 byte ngẫu nhiên, lưu vào cookie HttpOnly SameSite=Lax có hiệu lực 10 phút cùng tên nhà cung cấp, rồi chuyển trình duyệt sang nhà cung cấp. Ở bước nhà cung cấp chuyển về, máy chủ backend so `state` nhận được với cookie trước mọi bước khác và xóa cookie ngay, nên mỗi `state` chỉ dùng một lần. Không khớp thì dừng trước khi đổi mã ủy quyền lấy thông tin tài khoản. Cookie này dùng SameSite=Lax thay vì Strict vì yêu cầu quay về đến từ trang của nhà cung cấp; với Strict, trình duyệt sẽ không gửi cookie kèm yêu cầu đó.
+
+## 3.9. Gói dịch vụ, hạn mức token và thanh toán {#sec:c3-goi}
+
+### 3.9.1. Gói dịch vụ và hạn mức token {#sec:c3-han-muc}
+
+Mỗi gói dịch vụ là một dòng của bảng `SubscriptionPlans`. Migration khởi tạo bốn gói trong @tbl:c3-goi; các giá trị này là giá trị ban đầu và nằm trong cơ sở dữ liệu, không nằm trong mã.
+
+| Mã gói | Giá mỗi tháng (đồng) | Hạn mức token mỗi ngày | Được đề xuất nội dung |
+|---|---|---|---|
+| `free` | 0 | 10.000 | Không |
+| `plus` | 49.000 | 100.000 | Không |
+| `pro` | 149.000 | 500.000 | Có |
+| `max` | 299.000 | 2.000.000 | Có |
+
+: Các gói dịch vụ khởi tạo {#tbl:c3-goi}
+
+Cả bốn gói có mức tối thiểu để hỏi (`minTokenAsk`) là 50 token. Hạn mức được tính theo ngày UTC:
+
+- **Đặt lại hằng ngày.** Khi đọc gói của người dùng, nếu ngày UTC đã đổi so với lần đặt lại trước, máy chủ backend đặt số dư về đúng hạn mức ngày của gói. Token còn thừa không được cộng dồn sang ngày sau.
+- **Chặn trước khi hỏi.** Số dư nhỏ hơn mức tối thiểu thì câu hỏi bị từ chối với mã 429 trước khi gọi dịch vụ AI.
+- **Trừ sau khi trả lời.** Số token bị trừ bằng tổng số token mà máy chủ mô hình báo cho cả lượt hỏi, gồm mọi lần gọi mô hình của đồ thị tác tử (@tbl:c3-free-tra-phi). Câu trả lời tốn nhiều hơn số dư thì số dư về 0, câu trả lời vẫn được trả kèm thông báo hết token. Bảng `TokenUsageLogs` vẫn ghi số token mô hình báo, kèm số dư trước và sau.
+- **Trừ đồng thời.** Dòng `UserSubscriptions` của người dùng được khóa bằng `SELECT ... FOR UPDATE` khi trừ, nên các câu hỏi song song của cùng một người được trừ lần lượt. Trừ token và lưu câu trả lời nằm trong cùng một transaction (@sec:c3-luot-hoi-dap).
+- **Quản trị viên** không bị kiểm tra số dư và không bị trừ token, nhưng lượt hỏi vẫn được ghi vào `TokenUsageLogs`.
+
+**Chu kỳ gói.** Gói trả phí có chu kỳ 30 ngày. Khi chu kỳ hết, gói trở về `free`, trừ trường hợp gói cũ được bảo lưu còn hạn như mô tả dưới đây. Gói có hai đường kích hoạt:
+
+- **Kích hoạt trực tiếp**, qua `POST /api/subscription/upgrade`, dành cho gói giá 0 đồng và cho quản trị viên. Đường này chỉ cho nâng lên gói cao hơn theo thứ tự `free`, `plus`, `pro`, `max`; mua trùng hoặc hạ cấp khi gói hiện tại còn chu kỳ bị từ chối. Khi nâng cấp, gói cũ còn hạn được bảo lưu trong hai cột `upgradedFromPlan` và `oldPlanExpiresAt`, và được dùng lại nếu gói mới hết chu kỳ trước. Hạn chu kỳ là 00:00 UTC của ngày thứ 30 kể từ ngày kích hoạt.
+- **Kích hoạt qua thanh toán**, khi SePay báo đơn đã được trả tiền (@sec:c3-thanh-toan). Đường này đổi gói theo đơn, đặt hạn chu kỳ đúng 30 ngày kể từ thời điểm kích hoạt, và cộng hạn mức ngày của gói mới vào số dư hiện tại.
+
+Hai đường kích hoạt ở mã c65bc37 khác nhau ở ba điểm: cách tính hạn chu kỳ, việc bảo lưu gói cũ, và việc kiểm tra thứ bậc gói. Kiểm tra chỉ cho nâng cấp không chạy ở đường thanh toán phía máy chủ backend; trang bảng giá của ứng dụng web khóa nút mua gói thấp hơn gói hiện tại, nhưng một yêu cầu gọi thẳng `POST /api/payment/checkout` vẫn tạo được đơn cho gói thấp hơn. [MISSING: nhóm quyết định hai đường kích hoạt có cần thống nhất không; nếu sửa mã thì sửa trước khi gắn thẻ]
+
+### 3.9.2. Thanh toán qua SePay {#sec:c3-thanh-toan}
+
+@fig:c3-tuan-tu-thanh-toan trình bày luồng mua một gói trả phí.
+
+![Biểu đồ tuần tự mua gói trả phí qua SePay](hinh/out/c3_tuan_tu_thanh_toan.svg){#fig:c3-tuan-tu-thanh-toan width=16cm}
+
+**Tạo đơn.** Máy chủ backend tạo đơn ở trạng thái `pending` với mã đơn mới, rồi dùng thư viện của SePay tạo các trường biểu mẫu thanh toán đã ký (@sec:c2-sepay). Phương thức thanh toán cố định là chuyển khoản ngân hàng qua mã VietQR, số tiền gửi sang cổng được làm tròn tới đồng. Địa chỉ quay về sau thanh toán chỉ được lấy từ `FRONTEND_URL` hoặc danh sách `CORS_ORIGINS`, nên không ai chuyển được người dùng sang một trang khác sau khi trả tiền. Thiếu cấu hình SePay thì máy chủ backend báo lỗi nêu tên biến thiếu trước khi tạo đơn, để không sinh đơn `pending` không bao giờ được thanh toán.
+
+**Nhận thông báo thanh toán.** SePay gọi `POST /hooks/sepay-payment` qua Nginx. Máy chủ backend xử lý như sau:
+
+1. So tiêu đề `X-Secret-Key` với khóa bí mật cấu hình trên máy chủ, sau khi băm cả hai bằng SHA-256, bằng phép so sánh thời gian hằng. Sai hoặc thiếu thì trả 401 mà không đọc nội dung thông báo.
+2. Với thông báo `ORDER_PAID`: trong một transaction, khóa dòng đơn, kiểm tra số tiền và loại tiền SePay báo khớp với đơn, đánh dấu đơn `completed`, ghi mã giao dịch SePay vào đơn, rồi cập nhật gói và token của người dùng. Một bước lỗi thì cả transaction bị hủy, và lần SePay gửi lại thông báo vẫn kích hoạt được đơn.
+3. Với thông báo `TRANSACTION_VOID`: đơn còn `pending` chuyển sang `cancelled`, và thông báo `ORDER_PAID` của chính giao dịch đó đến sau sẽ không kích hoạt đơn. Đơn đã `completed` bằng giao dịch bị hủy chuyển sang `voided`; gói đã kích hoạt được giữ lại cho tới khi quản trị viên xử lý, vì số dư trước khi kích hoạt không còn được lưu để khôi phục và token có thể đã được dùng.
+4. Loại thông báo khác được nhận với mã 200 nhưng không xử lý.
+
+@tbl:c3-ipn liệt kê cách máy chủ backend phản hồi các tình huống bất thường.
+
+| Tình huống | Phản hồi | Kết quả |
+|---|---|---|
+| Thiếu hoặc sai `X-Secret-Key` | 401 | Không đọc nội dung thông báo |
+| Số tiền hoặc loại tiền không khớp đơn | 409 | Đơn không được kích hoạt, ghi nhật ký để đối soát |
+| Mã giao dịch đã gắn với một đơn khác | 409 | Không kích hoạt, ghi nhật ký |
+| SePay gửi lại thông báo cho đơn đã kích hoạt | 200 | Không cộng token lần nữa |
+| Không tìm thấy đơn | 404 | Không xử lý |
+| Thiếu cấu hình khóa bí mật trên máy chủ | 503 | Không xử lý |
+
+: Phản hồi của máy chủ backend với thông báo thanh toán bất thường {#tbl:c3-ipn}
+
+Thông báo thanh toán và việc SePay chuyển trình duyệt về trang kết quả là hai sự kiện độc lập, có thể đến theo thứ tự bất kỳ. Vì vậy trang kết quả không dựa vào tham số trạng thái trên địa chỉ trả về mà đọc trạng thái đơn từ máy chủ backend, và đọc lại định kỳ khi đơn còn `pending`; chỉ chủ đơn hoặc quản trị viên đọc được đơn. [MISSING: nhóm xác nhận lý do chọn SePay (D-14)]

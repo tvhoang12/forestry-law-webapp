@@ -349,3 +349,14 @@ Các yếu tố sau giới hạn những gì kết quả ở chương này chứ
 [MISSING: danh sách mục tiêu O1 đến O8 đã được nhóm chốt ở Mở đầu; nếu nhóm đổi mục tiêu thì sửa cột "Yêu cầu" cho khớp]
 
 [MISSING: đánh giá của nhóm cho từng mục tiêu, dựa trên số liệu ở các mục trên và các yếu tố ở [mục 5.8](#sec:c5-do-tin-cay): mục tiêu nào đạt, mục tiêu nào chưa, vì sao; các điểm khác với thiết kế ở @tbl:c4-khac-biet ảnh hưởng tới mục tiêu nào]
+
+## 5.10. Tiểu kết chương 5 {#sec:c5-tieu-ket}
+
+Chương này lập kế hoạch kiểm thử ở năm mức và gắn từng yêu cầu của Chương 3 với ca kiểm thử. Kho mã đã có bốn bộ kiểm thử tự động và bán tự động:
+
+- 94 ca kiểm thử đơn vị của dịch vụ AI;
+- 9 ca kiểm thử tích hợp của máy chủ backend;
+- bộ kiểm thử API đầu cuối gồm 15 mục;
+- script đánh giá truy hồi trên bộ 42 câu hỏi.
+
+Chín yêu cầu chưa có ca kiểm thử nào, chủ yếu là các yêu cầu về chất lượng câu trả lời và về triển khai. Các bảng kết quả trong chương được để trống, cho tới khi nhóm chạy kiểm thử trên bản được gắn thẻ. Đánh giá so với mục tiêu ở [mục 5.9](#sec:c5-danh-gia) do nhóm viết dựa trên các kết quả đó, cùng các yếu tố giới hạn độ tin cậy ở [mục 5.8](#sec:c5-do-tin-cay).

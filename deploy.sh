@@ -9,7 +9,7 @@
 # "Dịch vụ, cổng và giới hạn tài nguyên".
 #
 # Script KHÔNG nạp dữ liệu RAG. Lần cài đầu, ai-service chỉ healthy sau khi chạy
-#   docker compose --profile ingest run --rm rag-ingest all
+#   docker compose --profile ingest run --rm rag-ingest ingest
 # (cần image ai-service đã build, Milvus và Neo4j đang chạy); backend chờ ai-service healthy,
 # nên nạp xong thì chạy "docker compose up -d" để khởi động nốt ai-service, backend, frontend.
 # ==============================================================================
@@ -235,7 +235,7 @@ wait_for_healthy "milvus-standalone" 120
 # --- Giai đoạn 3: AI Engine ---
 log_info ">>> Giai đoạn 3/4: Khởi chạy AI Microservice..."
 log_info "ai-service chỉ healthy khi collection Milvus (MILVUS_COLLECTION) đã được nạp; backend chờ ai-service healthy."
-log_info "Lần cài đầu: chạy 'docker compose --profile ingest run --rm rag-ingest all' rồi 'docker compose up -d'."
+log_info "Lần cài đầu: chạy 'docker compose --profile ingest run --rm rag-ingest ingest' rồi 'docker compose up -d'."
 docker compose up -d ai-service
 
 wait_for_healthy "forestry-ai-service" 150

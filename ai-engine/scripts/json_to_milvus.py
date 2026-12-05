@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Nạp kho rag_corpus_v2 vào Milvus, chia cửa sổ theo token để không đoạn nào bị cắt khi nhúng (B16).
+Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Milvus, chia cửa sổ theo token để không đoạn nào bị cắt
+khi nhúng (B16).
 
 Mô hình embedding (EMBEDDING_MODEL_NAME, mặc định paraphrase-multilingual-MiniLM-L12-v2) chỉ đọc
 max_seq_length token (128) và bỏ qua phần sau mà không báo. Script dùng chính tokenizer của mô hình:
@@ -10,7 +11,7 @@ max_seq_length token (128) và bỏ qua phần sau mà không báo. Script dùng
 Mỗi cửa sổ là một dòng Milvus mang chunk_id của đoạn cha và đủ các trường của đoạn (dịch vụ truy hồi
 đọc các dòng window_index = 0 để dựng kho trong bộ nhớ cho BM25 và ghép ngữ cảnh).
 
-Collection lấy tên từ MILVUS_COLLECTION (khuyến nghị tên mới, ví dụ luat_lam_nghiep_v2). Collection đã tồn tại
+Collection lấy tên từ MILVUS_COLLECTION (khuyến nghị tên mới, ví dụ luat_lam_nghiep_v3). Collection đã tồn tại
 thì dừng với lỗi, trừ khi có --recreate. Chỉ mục HNSW, độ đo COSINE (M=8, efConstruction=64).
 Mô tả collection chứa manifest JSON (schema, corpus_sha256, số đoạn, số cửa sổ, mô hình, max_seq_length)
 để dịch vụ kiểm tra collection khớp kho và mô hình đang chạy.
@@ -32,6 +33,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import (  # noqa: E402
     CORPUS_SCHEMA,
     MILVUS_VARCHAR_LIMITS,
@@ -39,7 +41,7 @@ from src.services.legal_text import (  # noqa: E402
     text_bytes,
 )
 
-DEFAULT_CORPUS = BASE_DIR / "data" / "processed" / "rag_corpus_v2.json"
+DEFAULT_CORPUS = corpus_store.DEFAULT_CORPUS_PATH
 DEFAULT_OVERLAP = 32
 MAX_HEADER_TOKENS = 48
 INSERT_BATCH = 256
@@ -196,13 +198,11 @@ def plan_windows(
 # ------------------------------------------------------------
 
 def load_corpus(path: Path) -> Dict[str, Any]:
-    if not path.is_file():
-        raise IngestError(f"Không tìm thấy kho {path}. Chạy bước build trước.")
-    with path.open(encoding="utf-8") as stream:
-        corpus = json.load(stream)
-    if corpus.get("schema") != CORPUS_SCHEMA or not corpus.get("chunks"):
-        raise IngestError(f"{path} không phải kho {CORPUS_SCHEMA} hợp lệ.")
-    return corpus
+    """Kho đã kiểm sha256 và mở rộng đủ trường (corpus_store.load_corpus)."""
+    try:
+        return corpus_store.load_corpus(path)
+    except corpus_store.CorpusFileError as exc:
+        raise IngestError(str(exc)) from exc
 
 
 def row_values(chunk: Dict[str, Any], window_index: int, window_count: int, window_text: str) -> Dict[str, Any]:
@@ -337,7 +337,7 @@ def ingest(corpus_path: Path, recreate: bool, overlap: int) -> Dict[str, Any]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Nạp kho rag_corpus_v2 vào Milvus theo cửa sổ token.")
+    parser = argparse.ArgumentParser(description="Nạp kho rag_corpus_v3 vào Milvus theo cửa sổ token.")
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--recreate", action="store_true", help="Xóa collection cùng tên nếu đã có rồi nạp lại.")
     parser.add_argument("--overlap", type=int, default=DEFAULT_OVERLAP, help="Số token gối giữa hai cửa sổ liền nhau.")

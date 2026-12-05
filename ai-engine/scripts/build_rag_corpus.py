@@ -1,67 +1,32 @@
 #!/usr/bin/env python3
 """
-Dựng kho dữ liệu RAG phiên bản 2 (rag_corpus_v2) từ các file luật đã xử lý thành JSON.
+Dựng kho RAG một file ai-engine/corpus/rag_corpus.json (lược đồ rag_corpus_v3, xem
+src/services/corpus_store.py) từ dữ liệu nguồn trong data_RAG_new.zip (--input-zip, mặc định) hoặc thư mục
+đã giải nén (--input-dir, thư mục chứa processed/ và raw_crawled/).
 
-Đầu vào
-- `data/processed/all_documents_5w1h.json` (bắt buộc) và các file `data/processed/*_5w1h.json` theo
-  từng văn bản (chỉ lấy bản ghi chưa có trong file tổng), đọc thẳng từ `data_RAG_new.zip`
-  (--input-zip) hoặc từ thư mục đã giải nén (--input-dir, thư mục chứa `processed/`).
-- `scripts/luatlamnghiep_2026.json`: ghi chú lịch sử sửa đổi của Luật Lâm nghiệp, ghép vào từng Khoản.
-- `data/raw_crawled/**` trong cùng nguồn: chỉ dùng để đo độ phủ (số Điều trong bản thô).
+Nguồn và cách dùng
+- raw_crawled/{luat,nghi_dinh,thong_tu}/*.md: toàn văn 28 văn bản. scripts/legal_parser.py tách thành Chương,
+  Điều, Khoản; đây là nguồn nội dung của mọi văn bản trừ Luật Lâm nghiệp. Văn bản nào không tách được thành
+  dãy Điều liên tục 1, 2, 3... thì dừng với lỗi.
+- processed/all_documents_5w1h.json và processed/*_5w1h.json:
+  - thông tin văn bản (số hiệu, tên, cơ quan, ngày ban hành, hiệu lực, văn bản bị sửa đổi) của cả 29 văn bản;
+  - nội dung Luật Lâm nghiệp 16/2017/QH14 bản hợp nhất (đã gộp các lần sửa đổi, kèm Điều của luật khác chép
+    vào). Bản thô của luật này (luat_16_2017_qh14_clean.txt) là bản gốc 2017 nên chỉ dùng để đo độ phủ;
+  - các bản ghi mẫu của 28 văn bản còn lại (vài Khoản mỗi văn bản) không vào kho, chỉ dùng để đối chiếu với kết
+    quả tách (báo cáo sample_check). Chúng có lỗi đã biết: nội dung không có trong văn bản (NĐ 42/2026,
+    TT 84/2025), dính tên Chương sau hoặc phần "Nơi nhận", lấy nhầm Điều được trích trong nội dung sửa đổi.
+- scripts/luatlamnghiep_2026.json: ghi chú lịch sử sửa đổi, ghép vào từng Khoản của Luật Lâm nghiệp.
 
-Đầu ra
-- `data/processed/rag_corpus_v2.json`: kho đoạn tinh gọn (lược đồ bên dưới).
-- `data/processed/rag_corpus_v2.report.json`: thống kê, độ phủ theo văn bản, cảnh báo dữ liệu.
-Có lỗi kiểm tra (thiếu trường bắt buộc, chunk_id trùng, nội dung rỗng, vượt giới hạn Milvus,
-ghi chú sửa đổi không khớp đoạn nào) thì không ghi kho, ghi báo cáo kèm lỗi và thoát mã 1.
-
-Lược đồ rag_corpus_v2
-{
-  "schema": "rag_corpus_v2",
-  "generated_at": "<ISO-8601 UTC>",
-  "corpus_sha256": "<sha256 của mảng chunks ở dạng JSON chuẩn>",
-  "inputs": {...đường dẫn và sha256 của file nguồn...},
-  "documents": [ {                          # một mục cho mỗi văn bản
-      "document_id", "document_type", "document_number", "document_label", "document_title",
-      "issuing_authority", "issued_date", "effective_date", "legal_status", "source_file",
-      "amends_document_number"?, "amends_document_id"?     # văn bản mà văn bản này sửa đổi
-  } ],
-  "chunks": [ {                              # một đoạn = một Khoản (hoặc phần dẫn) của một Điều
-      "chunk_id": "{document_id}::D{article_key}::{clause_key}",  # ví dụ luat_16_2017_qh14::D23::K2
-      "document_id", "document_type", "document_number", "document_title",
-      "document_label": "Luật Lâm nghiệp số 16/2017/QH14",       # nhãn trích dẫn ngắn
-      "issuing_authority", "effective_date", "legal_status",
-      "chapter"?,                            # Chương/Mục, bỏ khi không có
-      "article_no": "23",                    # số Điều, chữ thường ('9a')
-      "article_key": "23" | "75@luat_16_2023_qh15",  # thêm văn bản nguồn cho Điều của luật khác
-                                             # được chép vào văn bản hợp nhất
-      "article_title": "Điều 23. ...",
-      "article_source_doc"?,                 # document_id của luật nguồn trong trường hợp trên
-      "clause_id": "Phần dẫn" | "Khoản 2" | "Khoản 2 Điểm a",
-      "clause_key": "PD" | "K2" | "K2.a" (thêm "#2", "#3" khi nguồn có hai Khoản cùng số mà nội dung khác),
-      "position": 0..n-1,                    # thứ tự trong văn bản
-      "citation": "Khoản 2 Điều 23 Luật Lâm nghiệp số 16/2017/QH14",
-      "text": "<nội dung Khoản đã chuẩn hóa, giữ nguyên câu chữ>",
-      "origin": "processed_json" | "raw_markdown",   # raw_markdown chỉ có khi bật --include-raw-full
-      "embedding_text": "<nhãn văn bản | tiêu đề Điều | Khoản>\\n<text>",   # đầu vào embedding
-      "context_text": "[nhãn văn bản] Chương - Điều\\n<Khoản>",          # ngữ cảnh cho LLM
-      "amendment"?: {                        # chỉ có khi Khoản đã bị sửa đổi
-          "amendment_type", "amended_by", "amended_by_document_ids", "effective_from",
-          "change_summary", "original_text_2017"?, "note"
-      },
-      "vbhn_footnotes"?: ["<chú thích văn bản hợp nhất tách khỏi nội dung>"]
-  } ]
-}
-Các trường của bản ghi nguồn không còn trong kho: search_text, parent_context, embedding_text cũ
-(trùng hoặc bị cắt từ original_text), explanation_5w1h và explanation_metadata (bản nháp sinh bằng
-regex, không phải câu chữ luật, nên không đưa vào embedding hay ngữ cảnh), các trường null.
-
-Chuẩn hóa văn bản (src/services/legal_text.py): Unicode NFC, khoảng trắng đặc biệt và ký tự vô hình,
-dấu nháy lạ, chữ dính trước Điều/Khoản ("bổ sungĐiều 4"), dấu cách trước dấu câu, bảng sửa lỗi đã biết
-của normalize_rag_data.py ("0, ha" -> "0,3 ha"), tách chú thích văn bản hợp nhất bị chèn giữa câu.
-
-Tùy chọn --include-raw-full (mặc định tắt) tách toàn văn văn bản từ bản Markdown thô bằng bộ tách
-hiện có; chỉ nhận văn bản qua phép kiểm chất lượng ở expand_from_raw().
+Các bước
+1. Đọc thông tin văn bản và bản ghi từ processed; tách bản thô của từng văn bản.
+2. Chuẩn hóa câu chữ (src/services/legal_text.py và bảng sửa lỗi của normalize_rag_data.py), sinh khóa ổn định.
+3. Ghép ghi chú sửa đổi vào Luật Lâm nghiệp, rồi sửa các lỗi đã biết của bản processed: tách Điều của luật khác
+   bị dính vào Khoản trước (split_glued_embedded_articles), sửa tiêu đề Điều đã bị đổi tên theo lệnh sửa đổi trong
+   bản thô của văn bản sửa đổi và đổi "Phần dẫn" dính đuôi tiêu đề thành Khoản 1 (fix_consolidated_titles), khôi
+   phục số khóa Quốc hội bị cắt trong số hiệu văn bản (restore_qh_numbers).
+4. Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự được chia thành phần (khóa K2.p1, K2.p2...).
+5. Kiểm tra kho đã mở rộng (corpus_store.validate_corpus); có lỗi thì không ghi file, in lỗi và thoát mã 1.
+Báo cáo (số lượng, kết quả tách từng văn bản, đối chiếu bản ghi mẫu, cảnh báo) nằm trong khóa "report" của file.
 """
 
 import argparse
@@ -82,47 +47,38 @@ for _path in (str(BASE_DIR), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import legal_parser  # noqa: E402
 from normalize_rag_data import normalize_value as apply_known_text_fixes  # noqa: E402
+from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import (  # noqa: E402
     CORPUS_SCHEMA,
     LEAD_IN_CLAUSE,
-    MILVUS_VARCHAR_LIMITS,
     article_key as make_article_key,
     article_no_from_title,
     clause_key as make_clause_key,
     doc_number_key,
     document_label as make_document_label,
     embedded_article_source,
-    embedding_header,
     extract_vbhn_footnotes,
     find_doc_numbers,
-    format_chunk_context,
     make_chunk_id,
-    make_citation,
     normalize_legal_text,
-    text_bytes,
 )
 
 DEFAULT_ZIP = BASE_DIR / "data_RAG_new.zip"
-DEFAULT_DATA_DIR = BASE_DIR / "data"
 DEFAULT_AMENDMENTS = SCRIPTS_DIR / "luatlamnghiep_2026.json"
-DEFAULT_OUTPUT = BASE_DIR / "data" / "processed" / "rag_corpus_v2.json"
-DEFAULT_REPORT = BASE_DIR / "data" / "processed" / "rag_corpus_v2.report.json"
+DEFAULT_OUTPUT = corpus_store.DEFAULT_CORPUS_PATH
 
 MAIN_FILE = "processed/all_documents_5w1h.json"
 PER_DOCUMENT_SUFFIX = "_5w1h.json"
 RAW_INDEX = "raw_crawled/documents_index.json"
 CONSOLIDATED_LAW_ID = "luat_16_2017_qh14"
 PARTIAL_COVERAGE_RATIO = 0.9
+SAMPLE_EXAMPLES = 3
 
 REQUIRED_META = ("document_id", "document_type", "document_number", "document_title")
-REQUIRED_CHUNK_FIELDS = (
-    "chunk_id", "document_id", "document_type", "document_number", "document_label", "document_title",
-    "article_no", "article_key", "article_title", "clause_id", "clause_key", "citation",
-    "text", "embedding_text", "context_text",
-)
 
-# Dòng tiêu đề Điều trong bản thô; dòng bắt đầu bằng dấu nháy là Điều được trích trong văn bản sửa đổi.
+# Dòng tiêu đề Điều trong bản thô (đo độ phủ của Luật Lâm nghiệp).
 _RAW_ARTICLE_HEADING = re.compile(r"^\s*(?:#{1,6}\s*)?(?:\*\*\s*)?Điều\s+(\d+[a-zđ]?)\s*[.:]", re.IGNORECASE)
 
 
@@ -145,7 +101,7 @@ class ZipSource:
         self._names = {n[len("data/"):]: n for n in self._zip.namelist() if n.startswith("data/") and not n.endswith("/")}
 
     def describe(self) -> str:
-        return f"zip:{self.path}"
+        return f"zip:{self.path.name}"
 
     def exists(self, rel: str) -> bool:
         return rel in self._names
@@ -168,7 +124,7 @@ class DirSource:
         self.root = root
 
     def describe(self) -> str:
-        return f"dir:{self.root}"
+        return f"dir:{self.root.name}"
 
     def exists(self, rel: str) -> bool:
         return (self.root / rel).is_file()
@@ -199,7 +155,7 @@ def _sha256(data: bytes) -> str:
 
 
 # ------------------------------------------------------------
-# Đọc và gộp bản ghi nguồn
+# Bản ghi đã xử lý (processed)
 # ------------------------------------------------------------
 
 def _record_key(record: Dict[str, Any]) -> Tuple[str, str, str, str]:
@@ -213,36 +169,35 @@ def _record_key(record: Dict[str, Any]) -> Tuple[str, str, str, str]:
 
 
 def load_source_records(source, counts: Counter, inputs: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Bản ghi của file tổng, thêm bản ghi chỉ có trong file theo văn bản (đứng sau bản ghi cùng văn bản)."""
     raw = source.read_bytes(MAIN_FILE)
     inputs["main_file"] = {"path": MAIN_FILE, "sha256": _sha256(raw)}
     records = json.loads(raw.decode("utf-8"))
     if not isinstance(records, list):
         raise CorpusBuildError(f"{MAIN_FILE} phải là mảng JSON các bản ghi.")
-    counts["main_file_records"] = len(records)
+    counts["processed_main_records"] = len(records)
 
     known = {_record_key(r) for r in records}
     per_doc_files = [
         rel for rel in source.list("processed/")
         if rel.endswith(PER_DOCUMENT_SUFFIX) and rel != MAIN_FILE and rel.count("/") == 1
     ]
-    inputs["per_document_files"] = per_doc_files
+    inputs["per_document_files"] = len(per_doc_files)
     added_by_doc: Dict[str, List[Dict[str, Any]]] = OrderedDict()
     for rel in per_doc_files:
         data = _read_json(source, rel)
         if not isinstance(data, list):
             raise CorpusBuildError(f"{rel} phải là mảng JSON các bản ghi.")
-        counts["per_document_file_records"] += len(data)
         for record in data:
             key = _record_key(record)
             if key in known:
                 continue
             known.add(key)
             added_by_doc.setdefault(key[0], []).append(record)
-            counts["per_document_file_added"] += 1
+            counts["processed_per_document_added"] += 1
 
     if not added_by_doc:
         return records
-    # Bản ghi bổ sung đứng ngay sau các bản ghi cùng văn bản trong file tổng.
     merged: List[Dict[str, Any]] = []
     for idx, record in enumerate(records):
         merged.append(record)
@@ -253,6 +208,132 @@ def load_source_records(source, counts: Counter, inputs: Dict[str, Any]) -> List
     for extra in added_by_doc.values():
         merged.extend(extra)
     return merged
+
+
+def _group_by_document(records: Iterable[Dict[str, Any]]) -> "OrderedDict[str, List[Dict[str, Any]]]":
+    groups: "OrderedDict[str, List[Dict[str, Any]]]" = OrderedDict()
+    for record in records:
+        groups.setdefault(_record_key(record)[0], []).append(record)
+    return groups
+
+
+# ------------------------------------------------------------
+# Bản thô
+# ------------------------------------------------------------
+
+def load_raw_index(source) -> Dict[str, str]:
+    """document_id -> đường dẫn bản thô (tương đối so với thư mục dữ liệu), theo raw_crawled/documents_index.json."""
+    index: Dict[str, str] = {}
+    if source.exists(RAW_INDEX):
+        for item in _read_json(source, RAW_INDEX).get("documents", []):
+            md_path = str(item.get("md_path") or "")
+            if item.get("id") and md_path.startswith("data/"):
+                index[item["id"]] = md_path[len("data/"):]
+    return index
+
+
+def _raw_file_for(source, doc_id: str, raw_index: Dict[str, str], suffixes=(".md",)) -> Optional[str]:
+    rel = raw_index.get(doc_id)
+    if rel and source.exists(rel) and rel.endswith(suffixes):
+        return rel
+    candidates = [
+        p for p in source.list("raw_crawled/")
+        if PurePosixPath(p).name.startswith(doc_id) and p.endswith(suffixes)
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def parse_raw_document(
+    source,
+    doc_id: str,
+    meta: Dict[str, Any],
+    raw_index: Dict[str, str],
+    errors: List[str],
+    inputs: Dict[str, Any],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Tách bản thô của một văn bản thành bản ghi (cùng dạng bản ghi processed) và dòng báo cáo."""
+    row: Dict[str, Any] = {"document_id": doc_id}
+    rel = _raw_file_for(source, doc_id, raw_index)
+    if not rel:
+        errors.append(f"Văn bản {doc_id}: không có bản thô Markdown trong raw_crawled/.")
+        return [], row
+    raw = source.read_bytes(rel)
+    inputs.setdefault("raw_files", {})[rel] = _sha256(raw)
+    row["raw_file"] = rel
+    try:
+        parsed = legal_parser.parse_document(raw.decode("utf-8"))
+    except legal_parser.LegalParseError as exc:
+        errors.append(f"Văn bản {doc_id} ({rel}): {exc}")
+        return [], row
+    front_id = str(parsed.meta.get("document_id") or "")
+    front_number = str(parsed.meta.get("document_number") or "")
+    if front_id and front_id != doc_id:
+        errors.append(f"Văn bản {doc_id}: bản thô {rel} ghi document_id '{front_id}'.")
+    if front_number and doc_number_key(front_number) != doc_number_key(str(meta.get("document_number") or "")):
+        errors.append(f"Văn bản {doc_id}: số hiệu bản thô '{front_number}' khác '{meta.get('document_number')}'.")
+    records = [
+        {
+            "document_metadata": meta,
+            "chapter": article.chapter,
+            "article": article.title,
+            "clause_id": clause.clause_id,
+            "original_text": clause.text,
+        }
+        for article in parsed.articles
+        for clause in article.clauses
+    ]
+    row.update({
+        "hard_wrapped": parsed.hard_wrapped,
+        "articles": len(parsed.articles),
+        "last_article": parsed.articles[-1].number,
+        "clauses": len(records),
+        "tail_cut_at": parsed.tail_marker,
+        "tail_paragraphs_cut": parsed.tail_paragraphs,
+    })
+    if parsed.warnings:
+        row["warnings"] = parsed.warnings
+    return records, row
+
+
+def _sample_norm(text: Optional[str]) -> str:
+    value = normalize_legal_text(apply_known_text_fixes(text or ""))
+    value = re.sub(r"^\d{1,3}\.\s*", "", value.strip())
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def sample_check(samples: List[Dict[str, Any]], raw_records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Đối chiếu bản ghi mẫu của processed với kết quả tách: 'exact' cùng Điều, Khoản và câu chữ; 'contained'
+    câu chữ nằm trong Điều cùng số; 'missing' không tìm thấy (ghi ví dụ để người đọc xem bên nào sai).
+    """
+    clauses: Dict[Tuple[str, str], str] = {}
+    articles: Dict[str, List[str]] = {}
+    for record in raw_records:
+        number = article_no_from_title(record["article"])
+        text = _sample_norm(record["original_text"])
+        clauses[(number, record["clause_id"])] = text
+        articles.setdefault(number, []).append(text)
+    full = {k: " ".join(v) for k, v in articles.items()}
+    result: Dict[str, Any] = {"exact": 0, "contained": 0, "missing": 0, "missing_examples": []}
+    for record in samples:
+        try:
+            number = article_no_from_title(normalize_legal_text(record.get("article")))
+        except ValueError:
+            number = ""
+        text = _sample_norm(record.get("original_text"))
+        if clauses.get((number, str(record.get("clause_id") or ""))) == text:
+            result["exact"] += 1
+        elif text and text in full.get(number, ""):
+            result["contained"] += 1
+        else:
+            result["missing"] += 1
+            if len(result["missing_examples"]) < SAMPLE_EXAMPLES:
+                result["missing_examples"].append(
+                    f"{str(record.get('article') or '')[:60]} | {record.get('clause_id')} | {text[:120]}"
+                )
+    if not result["missing_examples"]:
+        del result["missing_examples"]
+    return result
 
 
 # ------------------------------------------------------------
@@ -324,12 +405,40 @@ def resolve_document_ids(text: str, documents: Dict[str, Dict[str, Any]]) -> Lis
 # Đoạn
 # ------------------------------------------------------------
 
+# Khóa Quốc hội theo năm ban hành; năm chuyển khóa (2002, 2007, 2011, 2016, 2021, 2026) không suy ra được.
+_QH_TERM_BY_YEAR = {
+    **{y: 10 for y in range(1997, 2002)},
+    **{y: 11 for y in range(2003, 2007)},
+    **{y: 12 for y in range(2008, 2011)},
+    **{y: 13 for y in range(2012, 2016)},
+    **{y: 14 for y in range(2017, 2021)},
+    **{y: 15 for y in range(2022, 2026)},
+}
+_TRUNCATED_QH_NUMBER = re.compile(r"\b(\d{1,4})/(\d{4})/QH(?![\dA-Za-z])")
+
+
+def restore_qh_numbers(text: str, stats: Counter) -> str:
+    """
+    Bản processed của Luật Lâm nghiệp mất số khóa ở cuối số hiệu ("Luật Giá số 11/2012/QH" thay vì ".../QH13"),
+    có lẽ do bước bỏ số chú thích dính sau chữ. Khôi phục theo năm ban hành; năm chuyển khóa giữ nguyên và đếm.
+    """
+    def _fix(match: "re.Match[str]") -> str:
+        term = _QH_TERM_BY_YEAR.get(int(match.group(2)))
+        if term is None:
+            stats["qh_numbers_left_truncated"] += 1
+            return match.group(0)
+        stats["qh_numbers_restored"] += 1
+        return f"{match.group(1)}/{match.group(2)}/QH{term}"
+
+    return _TRUNCATED_QH_NUMBER.sub(_fix, text)
+
+
 def clean_text(value: Optional[str], stats: Counter) -> Tuple[str, List[str]]:
     original = value or ""
     fixed = apply_known_text_fixes(original)
     if fixed != original:
         stats["known_text_fixes"] += 1
-    text = normalize_legal_text(fixed, stats)
+    text = restore_qh_numbers(normalize_legal_text(fixed, stats), stats)
     text, footnotes = extract_vbhn_footnotes(text)
     if footnotes:
         stats["vbhn_footnotes_extracted"] += len(footnotes)
@@ -344,17 +453,16 @@ def build_chunks(
     stats: Counter,
     counts: Counter,
 ) -> List[Dict[str, Any]]:
+    """Một đoạn (dạng gọn của corpus_store) cho mỗi bản ghi Khoản; vị trí đánh lại sau khi chia phần."""
     chunks: List[Dict[str, Any]] = []
     seen_exact: set = set()
     key_texts: Dict[str, List[str]] = {}
-    positions: Counter = Counter()
 
     for i, record in enumerate(records):
         meta = record.get("document_metadata") or {}
         doc_id = str(meta.get("document_id") or "").strip()
         if doc_id not in documents:
             continue  # lỗi metadata đã ghi ở build_documents
-        doc = documents[doc_id]
         article_title = normalize_legal_text(record.get("article"), stats)
         clause_id = normalize_legal_text(record.get("clause_id"), stats)
         if not article_title:
@@ -365,7 +473,7 @@ def build_chunks(
             continue
         text, footnotes = clean_text(record.get("original_text"), stats)
         if not text:
-            errors.append(f"Bản ghi #{i} ({doc_id}, {article_title[:40]}, {clause_id}): original_text rỗng.")
+            errors.append(f"Bản ghi #{i} ({doc_id}, {article_title[:40]}, {clause_id}): nội dung rỗng.")
             continue
         try:
             article_no = article_no_from_title(article_title)
@@ -395,22 +503,11 @@ def build_chunks(
         variants.append(text)
         cl_key = base_clause_key if len(variants) == 1 else f"{base_clause_key}#{len(variants)}"
         if len(variants) > 1:
-            counts["duplicate_keys_disambiguated"] += 1
-            warnings.append(
-                f"{base_id}: nguồn có {len(variants)} bản ghi cùng Điều/Khoản nhưng nội dung khác; "
-                f"bản ghi sau mang khóa '{cl_key}'. Nên kiểm tra lại bước tách Khoản của văn bản này."
-            )
+            counts["duplicate_keys_disambiguated"] += 1  # cảnh báo ở duplicate_key_warnings, sau các bước sửa
 
         chunk: Dict[str, Any] = {
             "chunk_id": make_chunk_id(doc_id, art_key, cl_key),
             "document_id": doc_id,
-            "document_type": doc["document_type"],
-            "document_number": doc["document_number"],
-            "document_label": doc["document_label"],
-            "document_title": doc["document_title"],
-            "issuing_authority": doc.get("issuing_authority", ""),
-            "effective_date": doc.get("effective_date", ""),
-            "legal_status": doc.get("legal_status", ""),
             "chapter": normalize_legal_text(record.get("chapter"), stats),
             "article_no": article_no,
             "article_key": art_key,
@@ -418,23 +515,42 @@ def build_chunks(
             "article_source_doc": source_doc_id,
             "clause_id": clause_id,
             "clause_key": cl_key,
-            "position": positions[doc_id],
-            "citation": make_citation(clause_id, article_title, doc["document_label"]),
+            "position": 0,
             "text": text,
-            "origin": record.get("_origin", "processed_json"),
         }
-        positions[doc_id] += 1
-        chunk["embedding_text"] = f"{embedding_header(doc['document_label'], article_title, clause_id)}\n{text}"
-        chunk["context_text"] = format_chunk_context(doc["document_label"], chunk["chapter"], article_title, clause_id, text)
         if footnotes:
             chunk["vbhn_footnotes"] = footnotes
-        if clause_id == LEAD_IN_CLAUSE and re.match(r"^[,;)]|^[a-zà-ỹđ]", text) and re.search(r"(?:^|\s)1\.\s", text):
-            warnings.append(
-                f"{chunk['chunk_id']}: phần dẫn bắt đầu bằng phần đuôi của tiêu đề Điều và chứa Khoản 1 "
-                "(lỗi tách tiêu đề ở bản nguồn); giữ nguyên, nên sửa trong file JSON nguồn."
-            )
-        chunks.append({k: v for k, v in chunk.items() if v not in ("", None) or k == "position"})
+        chunks.append(corpus_store.compact_chunk(chunk))
     return chunks
+
+
+def split_long_chunks(chunks: List[Dict[str, Any]], counts: Counter) -> List[Dict[str, Any]]:
+    """
+    Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự thành nhiều đoạn (legal_parser.split_long_clause), khóa
+    '{clause_key}.p{n}'; ghi chú sửa đổi và chú thích VBHN chỉ gắn ở phần đầu. Đánh lại position theo văn bản.
+    """
+    out: List[Dict[str, Any]] = []
+    for chunk in chunks:
+        parts = legal_parser.split_long_clause(chunk["text"])
+        if len(parts) == 1:
+            out.append(chunk)
+            continue
+        counts["long_clauses_split"] += 1
+        counts["parts_from_long_clauses"] += len(parts)
+        for n, part in enumerate(parts, start=1):
+            piece = dict(chunk)
+            piece["clause_key"] = f"{chunk['clause_key']}.p{n}"
+            piece["chunk_id"] = make_chunk_id(chunk["document_id"], chunk["article_key"], piece["clause_key"])
+            piece["text"] = part
+            if n > 1:
+                piece.pop("amendment", None)
+                piece.pop("vbhn_footnotes", None)
+            out.append(piece)
+    positions: Counter = Counter()
+    for chunk in out:
+        chunk["position"] = positions[chunk["document_id"]]
+        positions[chunk["document_id"]] += 1
+    return out
 
 
 # ------------------------------------------------------------
@@ -509,69 +625,208 @@ def merge_amendments(
 
 
 # ------------------------------------------------------------
-# Kiểm tra kho
+# Điều của luật khác chép vào Luật Lâm nghiệp hợp nhất
 # ------------------------------------------------------------
 
-def validate_corpus(corpus: Dict[str, Any]) -> List[str]:
-    """Kiểm tra kho rag_corpus_v2; trả về danh sách lỗi (rỗng là hợp lệ). Dùng chung cho bước validate."""
-    errors: List[str] = []
-    if corpus.get("schema") != CORPUS_SCHEMA:
-        errors.append(f"schema phải là '{CORPUS_SCHEMA}', nhận '{corpus.get('schema')}'.")
-    documents = corpus.get("documents")
-    chunks = corpus.get("chunks")
-    if not isinstance(documents, list) or not documents:
-        errors.append("Thiếu danh sách documents.")
-        documents = []
-    if not isinstance(chunks, list) or not chunks:
-        errors.append("Thiếu danh sách chunks hoặc kho rỗng.")
-        return errors
-
-    doc_ids = [d.get("document_id") for d in documents]
-    if len(doc_ids) != len(set(doc_ids)):
-        errors.append("documents có document_id trùng.")
-    doc_set = set(doc_ids)
-
-    seen: Dict[str, int] = {}
-    for i, chunk in enumerate(chunks):
-        cid = chunk.get("chunk_id") or f"#{i}"
-        for name in REQUIRED_CHUNK_FIELDS:
-            if not str(chunk.get(name) or "").strip():
-                errors.append(f"{cid}: thiếu hoặc rỗng trường '{name}'.")
-        if not isinstance(chunk.get("position"), int):
-            errors.append(f"{cid}: 'position' phải là số nguyên.")
-        if cid in seen:
-            errors.append(f"chunk_id trùng: {cid} (vị trí {seen[cid]} và {i}).")
-        seen[cid] = i
-        if chunk.get("document_id") not in doc_set:
-            errors.append(f"{cid}: document_id không có trong documents.")
-        expected = make_chunk_id(str(chunk.get("document_id")), str(chunk.get("article_key")), str(chunk.get("clause_key")))
-        if chunk.get("chunk_id") and chunk["chunk_id"] != expected:
-            errors.append(f"{cid}: chunk_id không khớp document_id/article_key/clause_key (mong đợi {expected}).")
-        for name, limit in MILVUS_VARCHAR_LIMITS.items():
-            if name in chunk and text_bytes(str(chunk[name])) > limit:
-                errors.append(f"{cid}: trường '{name}' dài {text_bytes(str(chunk[name]))} byte, vượt giới hạn {limit} của Milvus.")
-    return errors
+# Dòng dẫn của văn bản hợp nhất trước khi chép Điều của luật khác, rồi Điều đó bắt đầu bằng “Điều N. <tiêu đề> 1. ...
+_EMBEDDED_INTRO = re.compile(
+    r"\n(?P<intro>Điều\s+\d+[a-zđ]?(?:\s+và\s+Điều\s+\d+[a-zđ]?)?\s+của\s+(?P<law>Luật[^\n]*?\d+/\d{4}/QH\d*)"
+    r"[^\n]*?quy định như sau:)\s*\n[“\"]Điều\s+(?P<no>\d+[a-zđ]?)\.\s*(?P<title>[^\n]+?)\s+(?P<rest>1\.\s.*)$",
+    re.DOTALL,
+)
 
 
-def corpus_sha256(chunks: List[Dict[str, Any]]) -> str:
-    canonical = json.dumps(chunks, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+def split_glued_embedded_articles(
+    chunks: List[Dict[str, Any]],
+    documents: Dict[str, Dict[str, Any]],
+    warnings: List[str],
+    counts: Counter,
+) -> List[str]:
+    """
+    Trong bản processed, phần cuối Khoản 2 Điều 75 (Luật Giá) dính dòng dẫn "Điều 252 và Điều 253 của Luật Đất đai...
+    quy định như sau:" cùng Khoản 1 Điều 252 Luật Đất đai, và các Khoản 2-4 của Điều 252 bị gán vào Điều 75.
+    Bước này tách Khoản 1 thành Điều mới (khóa '252@luat_31_2024_qh15', tiêu đề theo mẫu các Điều chép khác) và chuyển
+    các đoạn tiếp theo của cùng Điều cũ sang Điều mới. Dòng dẫn là chú thích của văn bản hợp nhất nên vào
+    vbhn_footnotes. Chỉ sửa khi Khoản các đoạn tiếp theo chạy liền 2, 3, ...; không thì cảnh báo và giữ nguyên.
+    """
+    done: List[str] = []
+    i = 0
+    while i < len(chunks):
+        chunk = chunks[i]
+        match = _EMBEDDED_INTRO.search(chunk["text"]) if chunk["document_id"] == CONSOLIDATED_LAW_ID else None
+        if not match:
+            i += 1
+            continue
+        src_ids = resolve_document_ids(match.group("law"), documents)
+        old_key = chunk["article_key"]
+        following = []
+        j = i + 1
+        while j < len(chunks) and chunks[j]["document_id"] == CONSOLIDATED_LAW_ID and chunks[j]["article_key"] == old_key:
+            following.append(chunks[j])
+            j += 1
+        numbers = [re.sub(r"\D", "", c["clause_key"].split("#")[0]) for c in following]
+        if len(src_ids) != 1 or numbers != [str(n) for n in range(2, 2 + len(following))]:
+            warnings.append(
+                f"{chunk['chunk_id']}: có Điều của luật khác dính vào nội dung ('{match.group('intro')[:60]}') nhưng "
+                "không tách được (không xác định được văn bản nguồn hoặc Khoản sau không liền nhau); giữ nguyên."
+            )
+            i += 1
+            continue
+        src = documents[src_ids[0]]
+        new_key = make_article_key(match.group("no"), src_ids[0])
+        new_title = f"Điều {match.group('no')} ({src['document_label']}). {match.group('title').strip()}"
+        if any(c["document_id"] == CONSOLIDATED_LAW_ID and c["article_key"] == new_key for c in chunks):
+            warnings.append(f"{chunk['chunk_id']}: Điều {new_key} đã có trong kho; không tách phần dính vào.")
+            i += 1
+            continue
+
+        # Bỏ dấu đóng ngoặc của Điều được chép trước đó: 'Luật này.”.' -> 'Luật này.'
+        chunk["text"] = re.sub(r"\.?”\.?$", ".", chunk["text"][: match.start()].rstrip())
+        first = {
+            k: v for k, v in chunk.items() if k not in ("amendment", "vbhn_footnotes")
+        }
+        first.update({
+            "article_no": match.group("no"),
+            "article_key": new_key,
+            "article_title": new_title,
+            "article_source_doc": src_ids[0],
+            "clause_id": "Khoản 1",
+            "clause_key": make_clause_key("Khoản 1"),
+            "text": match.group("rest").strip(),
+            "vbhn_footnotes": [match.group("intro")],
+        })
+        first["chunk_id"] = make_chunk_id(first["document_id"], new_key, first["clause_key"])
+        moved = [first["chunk_id"]]
+        for c, number in zip(following, numbers):
+            c.update({
+                "article_no": first["article_no"],
+                "article_key": new_key,
+                "article_title": new_title,
+                "article_source_doc": src_ids[0],
+                "clause_id": f"Khoản {number}",
+                "clause_key": make_clause_key(f"Khoản {number}"),
+            })
+            c["chunk_id"] = make_chunk_id(c["document_id"], new_key, c["clause_key"])
+            moved.append(c["chunk_id"])
+        chunks.insert(i + 1, corpus_store.compact_chunk(first))
+        counts["glued_embedded_articles_split"] += 1
+        done.append(f"{chunk['chunk_id']} -> {', '.join(moved)}")
+        i = j + 1  # đã chèn một đoạn nên đoạn cuối của Điều cũ nằm ở j
+    return done
+
+
+def duplicate_key_warnings(chunks: List[Dict[str, Any]], warnings: List[str]) -> None:
+    """Đoạn còn mang khóa 'K2#2' sau các bước sửa: nguồn có hai bản ghi cùng Điều/Khoản với nội dung khác."""
+    for chunk in chunks:
+        if "#" in chunk["clause_key"]:
+            warnings.append(
+                f"{chunk['chunk_id']}: nguồn có nhiều bản ghi cùng Điều/Khoản nhưng nội dung khác; bản ghi sau mang "
+                f"khóa '{chunk['clause_key']}'. Nên kiểm tra lại bước tách Khoản của văn bản này."
+            )
 
 
 # ------------------------------------------------------------
-# Độ phủ so với bản thô
+# Tiêu đề Điều của Luật Lâm nghiệp hợp nhất
 # ------------------------------------------------------------
 
-def _raw_file_for(source, doc_id: str, raw_index: Dict[str, str]) -> Optional[str]:
-    rel = raw_index.get(doc_id)
-    if rel and source.exists(rel):
-        return rel
-    candidates = [
-        p for p in source.list("raw_crawled/")
-        if PurePosixPath(p).name.startswith(doc_id) and p.endswith((".md", ".txt"))
+# Điều của văn bản sửa đổi chứa các lệnh sửa Luật Lâm nghiệp (Điều 248 Luật Đất đai, Điều 8 Luật 146/2025...).
+_AMENDING_ARTICLE = re.compile(r"Sửa đổi, bổ sung một số điều của Luật Lâm nghiệp", re.IGNORECASE)
+# "Sửa đổi, bổ sung Điều 19 như sau: “Điều 19. <tiêu đề>" hoặc "Sửa đổi, bổ sung tên Điều 53 như sau: “Điều 53. <tiêu đề>”".
+_TITLE_INSTRUCTION = re.compile(
+    r"(?:Sửa đổi, bổ sung|Bổ sung)\s+(?:tên\s+)?Điều\s+(\d+[a-zđ]?)\b[^“\"\n]{0,80}?như sau:\s*[“\"]"
+    r"Điều\s+\1\.\s*([^\n“”\"]+)"
+)
+_ARTICLE_TITLE_PREFIX = re.compile(r"^Điều\s+\S+?(?:\s*\([^)]*\))?\.\s*")
+# Phần dẫn bắt đầu bằng phần đuôi của tiêu đề Điều (chữ thường hoặc dấu phẩy) rồi đến Khoản 1.
+_TITLE_TAIL_LEAD_IN = re.compile(r"^([,;]?\s*[a-zà-ỹđ][^\n]*?)\s+(1\.\s.*)$", re.DOTALL)
+
+
+def amended_article_titles(
+    chunks: List[Dict[str, Any]], documents: Dict[str, Dict[str, Any]]
+) -> Dict[str, Tuple[str, str]]:
+    """
+    Tiêu đề hiện hành của các Điều Luật Lâm nghiệp bị sửa tên, đọc từ chính lệnh sửa đổi trong bản thô của văn bản
+    sửa đổi; văn bản có hiệu lực sau ghi đè văn bản trước. Trả về {số Điều: (tiêu đề, chunk_id của lệnh sửa)}.
+    """
+    sources = [
+        c for c in chunks
+        if c["document_id"] != CONSOLIDATED_LAW_ID
+        and documents.get(c["document_id"], {}).get("document_type") == "Luật"
+        and _AMENDING_ARTICLE.search(c["article_title"])
     ]
-    return candidates[0] if len(candidates) == 1 else None
+    # Sắp ổn định theo ngày hiệu lực: trong cùng văn bản giữ thứ tự xuất hiện.
+    sources.sort(key=lambda c: documents[c["document_id"]].get("effective_date") or "")
+    titles: Dict[str, Tuple[str, str]] = {}
+    for chunk in sources:
+        for match in _TITLE_INSTRUCTION.finditer(chunk["text"]):
+            title = match.group(2).strip().rstrip(".;").strip()
+            if title:
+                titles[match.group(1).lower()] = (title, chunk["chunk_id"])
+    return titles
 
+
+def fix_consolidated_titles(
+    chunks: List[Dict[str, Any]],
+    documents: Dict[str, Dict[str, Any]],
+    warnings: List[str],
+    counts: Counter,
+) -> Dict[str, List[Any]]:
+    """
+    Bản processed của Luật Lâm nghiệp giữ tiêu đề năm 2017 cho các Điều đã bị đổi tên, và ở vài Điều phần đuôi của
+    tiêu đề (dòng tiêu đề bị ngắt trong bản hợp nhất) nằm ở đầu "Phần dẫn" trước Khoản 1. Bước này:
+    1. thay tiêu đề bằng tiêu đề trong lệnh sửa đổi (amended_article_titles);
+    2. với Phần dẫn có dạng "<đuôi tiêu đề> 1. ...": nếu tiêu đề kết thúc bằng phần đuôi đó và Điều chưa có Khoản 1
+       thì bỏ phần đuôi và đổi đoạn thành Khoản 1; không thỏa thì giữ nguyên và cảnh báo.
+    Chạy sau merge_amendments vì ghi chú sửa đổi được ghép theo tiêu đề và Khoản của bản processed.
+    """
+    titles = amended_article_titles(chunks, documents)
+    changed: Dict[str, Dict[str, str]] = {}
+    for chunk in chunks:
+        if chunk["document_id"] != CONSOLIDATED_LAW_ID or chunk.get("article_source_doc"):
+            continue
+        found = titles.get(chunk["article_no"].lower())
+        if not found:
+            continue
+        new_title = f"Điều {chunk['article_no']}. {found[0]}"
+        if chunk["article_title"] != new_title:
+            changed.setdefault(chunk["article_key"], {"from": chunk["article_title"], "to": new_title, "source": found[1]})
+            chunk["article_title"] = new_title
+    counts["consolidated_titles_updated"] = len(changed)
+
+    has_k1 = {(c["document_id"], c["article_key"]) for c in chunks if c["clause_key"] == "K1"}
+    repaired: List[str] = []
+    for chunk in chunks:
+        if chunk["document_id"] != CONSOLIDATED_LAW_ID or chunk["clause_id"] != LEAD_IN_CLAUSE:
+            continue
+        match = _TITLE_TAIL_LEAD_IN.match(chunk["text"])
+        if not match:
+            continue
+        tail = match.group(1).strip(" ,;")
+        body = _ARTICLE_TITLE_PREFIX.sub("", chunk["article_title"])
+        key = (chunk["document_id"], chunk["article_key"])
+        if not body.endswith(tail) or key in has_k1:
+            warnings.append(
+                f"{chunk['chunk_id']}: phần dẫn bắt đầu bằng '{tail[:40]}' rồi đến Khoản 1 nhưng không khớp đuôi tiêu đề "
+                "Điều (hoặc Điều đã có Khoản 1); giữ nguyên, nên sửa trong file JSON nguồn."
+            )
+            continue
+        old_id = chunk["chunk_id"]
+        chunk["text"] = match.group(2)
+        chunk["clause_id"] = "Khoản 1"
+        chunk["clause_key"] = make_clause_key("Khoản 1")
+        chunk["chunk_id"] = make_chunk_id(chunk["document_id"], chunk["article_key"], chunk["clause_key"])
+        has_k1.add(key)
+        repaired.append(f"{old_id} -> {chunk['chunk_id']}")
+    counts["title_tail_lead_ins_repaired"] = len(repaired)
+    return {
+        "titles_updated": [{"article_key": k, **v} for k, v in changed.items()],
+        "lead_ins_to_clause_1": repaired,
+    }
+
+
+# ------------------------------------------------------------
+# Độ phủ
+# ------------------------------------------------------------
 
 def raw_article_numbers(text: str) -> List[str]:
     return [m.group(1).lower() for m in (_RAW_ARTICLE_HEADING.match(line) for line in text.splitlines()) if m]
@@ -596,180 +851,24 @@ def sequential_article_numbers(numbers: List[str]) -> List[str]:
     return accepted
 
 
-def coverage_report(source, chunks: List[Dict[str, Any]], documents: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    raw_index: Dict[str, str] = {}
-    if source.exists(RAW_INDEX):
-        for item in _read_json(source, RAW_INDEX).get("documents", []):
-            md_path = str(item.get("md_path") or "")
-            if item.get("id") and md_path.startswith("data/"):
-                raw_index[item["id"]] = md_path[len("data/"):]
-
-    per_doc: Dict[str, Dict[str, Any]] = OrderedDict()
-    for doc_id in documents:
-        per_doc[doc_id] = {"chunks": 0, "articles": set(), "own_articles": set()}
-    for chunk in chunks:
-        entry = per_doc[chunk["document_id"]]
-        entry["chunks"] += 1
-        entry["articles"].add(chunk["article_key"])
-        if not chunk.get("article_source_doc"):
-            entry["own_articles"].add(chunk["article_no"])
-
-    report = []
-    for doc_id, entry in per_doc.items():
-        doc = documents[doc_id]
-        row: Dict[str, Any] = {
-            "document_id": doc_id,
-            "document_label": doc["document_label"],
-            "chunks": entry["chunks"],
-            "articles_in_corpus": len(entry["articles"]),
-        }
-        rel = _raw_file_for(source, doc_id, raw_index)
-        if not rel:
-            row.update({"raw_file": None, "status": "không có bản thô để đối chiếu"})
-            report.append(row)
-            continue
-        numbers = raw_article_numbers(source.read_bytes(rel).decode("utf-8", errors="replace"))
-        own = set(sequential_article_numbers(numbers))
-        covered = entry["own_articles"] & own
-        row.update({
-            "raw_file": rel,
-            "raw_heading_lines": len(numbers),
-            "raw_distinct_articles": len(set(numbers)),
-            "raw_articles": len(own),
-            "articles_matched_in_raw": len(covered),
-        })
-        if not own:
-            row["status"] = "bản thô không có dòng 'Điều N.' ở đầu dòng (định dạng khác), không đo được"
-        else:
-            ratio = len(covered) / len(own)
-            row["coverage_ratio"] = round(ratio, 3)
-            row["status"] = "đầy đủ" if ratio >= PARTIAL_COVERAGE_RATIO else "một phần"
-            if len(numbers) != len(own):
-                row["note"] = (
-                    "bản thô có dòng 'Điều N.' của Điều được trích trong nội dung sửa đổi hoặc phụ lục; "
-                    "raw_articles chỉ đếm dãy Điều 1, 2, 3... của chính văn bản"
-                )
-        report.append(row)
-    return report
-
-
-# ------------------------------------------------------------
-# Tùy chọn (không mặc định): tách toàn văn từ bản thô
-# ------------------------------------------------------------
-
-# Dòng mở đầu phần ký ban hành hoặc phụ lục sau Điều cuối cùng.
-_DOCUMENT_TAIL = re.compile(r"^\**\s*(?:Nơi nhận\s*:|TM\.|KT\.|PHỤ LỤC|Phụ lục\b)")
-RAW_MAX_CLAUSE_CHARS = 6000
-
-
-def _cut_document_tail(content: str) -> str:
-    lines = content.splitlines()
-    for i, line in enumerate(lines):
-        if _DOCUMENT_TAIL.match(line.strip()):
-            return "\n".join(lines[:i]).strip()
-    return content
-
-
-def expand_from_raw(
-    source,
-    records: List[Dict[str, Any]],
-    requested: List[str],
-    warnings: List[str],
-    counts: Counter,
-) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """
-    Tách toàn bộ Điều/Khoản của văn bản từ bản Markdown thô bằng chính bộ tách đã sinh dữ liệu mẫu
-    (batch_generate_all_5w1h.parse_articles/parse_clauses), chỉ cho văn bản qua đủ ba phép kiểm:
-    1. Dãy Điều tách được trùng đúng dãy Điều 1, 2, 3... của bản thô (không lẫn Điều được trích dẫn).
-    2. Mọi bản ghi JSON sẵn có của văn bản được bộ tách tái tạo y hệt (cùng Điều, Khoản, nội dung).
-    3. Không Khoản nào dài quá RAW_MAX_CLAUSE_CHARS ký tự (dấu hiệu lẫn phụ lục, biểu mẫu).
-    Trả về (toàn bộ bản ghi sau khi thay văn bản đạt bằng bản tách toàn văn, kết quả kiểm theo văn bản).
-    """
-    import batch_generate_all_5w1h as chunker  # bộ tách hiện có của dự án
-
-    raw_index: Dict[str, str] = {}
-    if source.exists(RAW_INDEX):
-        for item in _read_json(source, RAW_INDEX).get("documents", []):
-            md_path = str(item.get("md_path") or "")
-            if item.get("id") and md_path.startswith("data/"):
-                raw_index[item["id"]] = md_path[len("data/"):]
-
-    by_doc: Dict[str, List[Dict[str, Any]]] = OrderedDict()
-    for record in records:
-        by_doc.setdefault(_record_key(record)[0], []).append(record)
-    targets = list(by_doc) if requested == ["all"] else requested
-    unknown = [d for d in targets if d not in by_doc]
-    if unknown:
-        raise CorpusBuildError(f"--include-raw-full: văn bản không có trong dữ liệu đã xử lý: {unknown}")
-
-    replaced: Dict[str, List[Dict[str, Any]]] = {}
-    results: List[Dict[str, Any]] = []
-    for doc_id in targets:
-        result: Dict[str, Any] = {"document_id": doc_id, "accepted": False}
-        results.append(result)
-        rel = _raw_file_for(source, doc_id, raw_index)
-        if not rel or not rel.endswith(".md"):
-            result["reason"] = "không có bản Markdown thô"
-            continue
-        text = source.read_bytes(rel).decode("utf-8")
-        _, body = chunker.extract_frontmatter(text)
-        articles = chunker.parse_articles(body)
-        if articles:
-            articles[-1]["content"] = _cut_document_tail(articles[-1]["content"])
-        parsed = [article_no_from_title(a["title"]) for a in articles]
-        expected = sequential_article_numbers(raw_article_numbers(text))
-        if not parsed or parsed != expected:
-            result["reason"] = (
-                f"dãy Điều tách được ({len(parsed)}) khác dãy Điều của văn bản ({len(expected)}): "
-                "có Điều được trích trong nội dung sửa đổi hoặc định dạng tiêu đề khác"
-            )
-            continue
-        produced: List[Tuple[Optional[str], str, str, str]] = []
-        for article in articles:
-            clauses = chunker.parse_clauses(article["content"]) or [("Phần dẫn", article["content"])]
-            for clause_id, clause_text in clauses:
-                cleaned = chunker.clean_text_block(clause_text)
-                if cleaned:
-                    produced.append((article["chapter"], article["title"], clause_id, cleaned))
-        produced_keys = {(t, c, x) for _, t, c, x in produced}
-        existing = by_doc[doc_id]
-        missing = [r for r in existing if (r.get("article"), r.get("clause_id"), r.get("original_text")) not in produced_keys]
-        if missing:
-            result["reason"] = (
-                f"{len(missing)}/{len(existing)} bản ghi JSON không tái tạo được từ bản thô "
-                "(dữ liệu đã được chỉnh tay hoặc tách bằng cách khác), giữ nguyên dữ liệu JSON"
-            )
-            continue
-        too_long = [x for _, _, _, x in produced if len(x) > RAW_MAX_CLAUSE_CHARS]
-        if too_long:
-            result["reason"] = f"{len(too_long)} Khoản dài hơn {RAW_MAX_CLAUSE_CHARS} ký tự (nghi lẫn phụ lục, biểu mẫu)"
-            continue
-        # Văn bản đạt: dùng thứ tự của bản thô; Khoản đã có trong JSON giữ bản ghi JSON.
-        existing_by_key = {(r.get("article"), r.get("clause_id"), r.get("original_text")): r for r in existing}
-        meta = existing[0]["document_metadata"]
-        ordered: List[Dict[str, Any]] = []
-        added = 0
-        for chapter, title, clause_id, cleaned in produced:
-            record = existing_by_key.get((title, clause_id, cleaned))
-            if record is None:
-                record = {
-                    "document_metadata": meta,
-                    "chapter": chapter,
-                    "article": title,
-                    "clause_id": clause_id,
-                    "original_text": cleaned,
-                    "_origin": "raw_markdown",
-                }
-                added += 1
-            ordered.append(record)
-        replaced[doc_id] = ordered
-        result.update({"accepted": True, "raw_file": rel, "articles": len(articles), "records_added": added})
-        counts["raw_full_records_added"] += added
-    for result in results:
-        if not result["accepted"]:
-            warnings.append(f"--include-raw-full bỏ qua {result['document_id']}: {result['reason']}.")
-    merged = [r for doc_id, group in by_doc.items() for r in replaced.get(doc_id, group)]
-    return merged, results
+def consolidated_coverage(source, chunks: List[Dict[str, Any]], raw_index: Dict[str, str]) -> Dict[str, Any]:
+    """Độ phủ Luật Lâm nghiệp hợp nhất so với các Điều 1, 2, 3... của bản thô (bản gốc 2017)."""
+    own = {c["article_no"] for c in chunks if c["document_id"] == CONSOLIDATED_LAW_ID and not c.get("article_source_doc")}
+    rel = _raw_file_for(source, CONSOLIDATED_LAW_ID, raw_index, suffixes=(".md", ".txt"))
+    row: Dict[str, Any] = {"raw_file": rel}
+    if not rel:
+        row["status"] = "không có bản thô để đối chiếu"
+        return row
+    raw = set(sequential_article_numbers(raw_article_numbers(source.read_bytes(rel).decode("utf-8", errors="replace"))))
+    covered = own & raw
+    ratio = len(covered) / len(raw) if raw else 0.0
+    row.update({
+        "raw_articles": len(raw),
+        "articles_matched_in_raw": len(covered),
+        "coverage_ratio": round(ratio, 3),
+        "status": "đầy đủ" if ratio >= PARTIAL_COVERAGE_RATIO else "một phần",
+    })
+    return row
 
 
 def _length_stats(values: Iterable[int]) -> Dict[str, Any]:
@@ -789,104 +888,144 @@ def _length_stats(values: Iterable[int]) -> Dict[str, Any]:
 # Chương trình chính
 # ------------------------------------------------------------
 
-def build_corpus(
-    source,
-    amendments_path: Path,
-    include_raw_full: Optional[List[str]] = None,
-) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
-    """Dựng kho từ nguồn; trả về (kho hoặc None nếu có lỗi, báo cáo)."""
+def build_corpus(source, amendments_path: Path) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """Dựng kho từ nguồn; trả về (kho dạng gọn hoặc None nếu có lỗi, báo cáo)."""
     errors: List[str] = []
     warnings: List[str] = []
     stats: Counter = Counter()
     counts: Counter = Counter()
     inputs: Dict[str, Any] = {"source": source.describe()}
 
-    records = load_source_records(source, counts, inputs)
-    raw_full_results: List[Dict[str, Any]] = []
-    if include_raw_full:
-        records, raw_full_results = expand_from_raw(source, records, include_raw_full, warnings, counts)
+    processed = load_source_records(source, counts, inputs)
+    raw_index = load_raw_index(source)
+    if source.exists(RAW_INDEX):
+        inputs["raw_index"] = {"path": RAW_INDEX, "sha256": _sha256(source.read_bytes(RAW_INDEX))}
+
+    records: List[Dict[str, Any]] = []
+    parse_rows: List[Dict[str, Any]] = []
+    samples: Dict[str, Any] = OrderedDict()
+    doc_sources: Dict[str, Dict[str, Any]] = {}
+    for doc_id, group in _group_by_document(processed).items():
+        meta = group[0].get("document_metadata") or {}
+        if doc_id == CONSOLIDATED_LAW_ID:
+            records.extend(group)
+            doc_sources[doc_id] = {"source": "processed_json"}
+            counts["processed_records_used"] += len(group)
+            continue
+        raw_records, row = parse_raw_document(source, doc_id, meta, raw_index, errors, inputs)
+        parse_rows.append(row)
+        records.extend(raw_records)
+        doc_sources[doc_id] = {"source": "raw_markdown", "raw_file": row.get("raw_file", "")}
+        counts["raw_clauses"] += len(raw_records)
+        counts["processed_samples_not_used"] += len(group)
+        if raw_records:
+            samples[doc_id] = sample_check(group, raw_records)
+
     documents = build_documents(records, errors, warnings, stats)
+    for doc_id, doc in documents.items():
+        doc.update({k: v for k, v in doc_sources.get(doc_id, {}).items() if v})
     chunks = build_chunks(records, documents, errors, warnings, stats, counts)
 
     if not amendments_path.is_file():
         raise CorpusBuildError(f"Không tìm thấy file ghi chú sửa đổi: {amendments_path}")
     amend_raw = amendments_path.read_bytes()
-    inputs["amendments_file"] = {"path": str(amendments_path), "sha256": _sha256(amend_raw)}
+    inputs["amendments_file"] = {"path": amendments_path.name, "sha256": _sha256(amend_raw)}
     notes_records = json.loads(amend_raw.decode("utf-8"))
     if not isinstance(notes_records, list):
         raise CorpusBuildError(f"{amendments_path} phải là mảng JSON các bản ghi.")
     counts["amendment_file_records"] = len(notes_records)
     merge_amendments(chunks, documents, notes_records, errors, warnings, stats, counts)
+    embedded_split = split_glued_embedded_articles(chunks, documents, warnings, counts)
+    law_fixes = fix_consolidated_titles(chunks, documents, warnings, counts)
+    law_fixes["embedded_articles_split"] = embedded_split
+    duplicate_key_warnings(chunks, warnings)
 
+    chunks = split_long_chunks(chunks, counts)
     counts["source_records"] = len(records)
     counts["chunks"] = len(chunks)
     counts["documents"] = len(documents)
     counts["articles"] = len({(c["document_id"], c["article_key"]) for c in chunks})
 
-    corpus = {
-        "schema": CORPUS_SCHEMA,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "corpus_sha256": corpus_sha256(chunks),
-        "inputs": inputs,
-        "documents": list(documents.values()),
-        "chunks": chunks,
-    }
-    errors.extend(validate_corpus(corpus))
+    document_list = list(documents.values())
+    expanded = corpus_store.expand_chunks(document_list, chunks) if not errors else []
+    if expanded:
+        errors.extend(corpus_store.validate_corpus({"schema": CORPUS_SCHEMA, "documents": document_list, "chunks": expanded}))
 
-    per_document_counts = Counter(c["document_id"] for c in chunks)
+    missing_samples = sum(v["missing"] for v in samples.values())
+    if missing_samples:
+        warnings.append(
+            f"{missing_samples} bản ghi mẫu của processed không có trong bản thô đã tách (xem report.sample_check); "
+            "các trường hợp đã kiểm tra đều do bản ghi mẫu sai, kho dùng câu chữ của bản thô."
+        )
+    articles_per_doc = Counter(c["document_id"] for c in {(c["document_id"], c["article_key"]): c for c in chunks}.values())
     report = {
-        "schema": CORPUS_SCHEMA,
-        "generated_at": corpus["generated_at"],
-        "corpus_sha256": corpus["corpus_sha256"],
-        "inputs": inputs,
         "counts": dict(counts),
         "text_fixes": dict(stats),
         "length_stats_chars": {
             "text": _length_stats(len(c["text"]) for c in chunks),
-            "embedding_text": _length_stats(len(c["embedding_text"]) for c in chunks),
-            "context_text": _length_stats(len(c["context_text"]) for c in chunks),
+            "embedding_text": _length_stats(len(c["embedding_text"]) for c in expanded),
+            "context_text": _length_stats(len(c["context_text"]) for c in expanded),
         },
-        "chunks_per_document": dict(per_document_counts),
-        "coverage": coverage_report(source, chunks, documents),
-        "raw_full": raw_full_results,
+        "documents": [
+            {
+                "document_id": doc_id,
+                "source": doc_sources.get(doc_id, {}).get("source"),
+                "articles": articles_per_doc.get(doc_id, 0),
+                "chunks": sum(1 for c in chunks if c["document_id"] == doc_id),
+            }
+            for doc_id in documents
+        ],
+        "raw_parse": parse_rows,
+        "consolidated_law_coverage": consolidated_coverage(source, chunks, raw_index),
+        "consolidated_law_fixes": law_fixes,
+        "sample_check": samples,
         "warnings": warnings,
         "errors": errors,
     }
-    return (None if errors else corpus), report
-
-
-def _write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8", newline="\n") as stream:
-        json.dump(data, stream, ensure_ascii=False, indent=1)
-        stream.write("\n")
-    tmp.replace(path)
+    if errors:
+        return None, report
+    corpus = {
+        "schema": CORPUS_SCHEMA,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "corpus_sha256": corpus_store.corpus_sha256(document_list, chunks),
+        "sources": inputs,
+        "documents": document_list,
+        "chunks": chunks,
+        "report": report,
+    }
+    return corpus, report
 
 
 def print_summary(report: Dict[str, Any]) -> None:
     counts = report["counts"]
-    print(f"Nguồn: {report['inputs']['source']}")
     print(
-        f"Bản ghi nguồn: {counts.get('source_records', 0)} (file tổng {counts.get('main_file_records', 0)}, "
-        f"thêm từ file theo văn bản {counts.get('per_document_file_added', 0)}/{counts.get('per_document_file_records', 0)})"
+        f"Văn bản: {counts.get('documents', 0)} | Điều: {counts.get('articles', 0)} | Đoạn: {counts.get('chunks', 0)} "
+        f"(Khoản dài chia phần: {counts.get('long_clauses_split', 0)} -> {counts.get('parts_from_long_clauses', 0)} phần)"
     )
     print(
-        f"Đoạn trong kho: {counts.get('chunks', 0)} | Điều: {counts.get('articles', 0)} | Văn bản: {counts.get('documents', 0)} | "
-        f"bỏ trùng hệt nhau: {counts.get('exact_duplicates_dropped', 0)} | khóa trùng nội dung khác: {counts.get('duplicate_keys_disambiguated', 0)}"
+        f"Nguồn: {counts.get('raw_clauses', 0)} Khoản tách từ bản thô, {counts.get('processed_records_used', 0)} Khoản "
+        f"Luật Lâm nghiệp hợp nhất từ processed; ghi chú sửa đổi khớp {counts.get('amendment_records_matched', 0)}/"
+        f"{counts.get('amendment_file_records', 0)}, {counts.get('amended_chunks', 0)} đoạn có sửa đổi"
     )
-    print(
-        f"Ghi chú sửa đổi: khớp {counts.get('amendment_records_matched', 0)}/{counts.get('amendment_file_records', 0)} bản ghi, "
-        f"{counts.get('amended_chunks', 0)} đoạn có sửa đổi; chú thích VBHN tách ra: {report['text_fixes'].get('vbhn_footnotes_extracted', 0)}"
-    )
-    print(f"Độ dài (ký tự): {json.dumps(report['length_stats_chars'], ensure_ascii=False)}")
-    for row in report.get("raw_full", []):
-        if row["accepted"]:
-            print(f"Toàn văn từ bản thô: {row['document_id']} ({row['articles']} Điều, thêm {row['records_added']} đoạn)")
-    partial = [r for r in report["coverage"] if r.get("status") == "một phần"]
-    print(f"Văn bản chỉ phủ một phần so với bản thô: {len(partial)}/{len(report['coverage'])}")
-    for row in partial:
-        print(f"  - {row['document_id']}: {row['articles_matched_in_raw']}/{row['raw_articles']} Điều")
+    for row in report.get("raw_parse", []):
+        if "articles" in row:
+            print(
+                f"  {row['document_id']:24s} {row['articles']:4d} Điều {row['clauses']:5d} Khoản"
+                f"{' (ngắt dòng cứng)' if row.get('hard_wrapped') else ''}; cắt từ: {str(row.get('tail_cut_at'))[:40]}"
+            )
+    fixes = report.get("consolidated_law_fixes") or {}
+    for row in fixes.get("titles_updated", []):
+        print(f"  Sửa tiêu đề {row['from'][:50]!r} -> {row['to'][:70]!r} (theo {row['source']})")
+    for row in fixes.get("lead_ins_to_clause_1", []):
+        print(f"  Phần dẫn dính đuôi tiêu đề thành Khoản 1: {row}")
+    for row in fixes.get("embedded_articles_split", []):
+        print(f"  Tách Điều của luật khác bị dính: {row}")
+    checked = report.get("sample_check", {})
+    totals = Counter()
+    for value in checked.values():
+        totals.update({k: v for k, v in value.items() if isinstance(v, int)})
+    print(f"Đối chiếu bản ghi mẫu processed: {dict(totals)}")
+    print(f"Độ dài text (ký tự): {json.dumps(report['length_stats_chars']['text'], ensure_ascii=False)}")
     for warning in report["warnings"]:
         print(f"CẢNH BÁO: {warning}")
     for error in report["errors"]:
@@ -894,39 +1033,31 @@ def print_summary(report: Dict[str, Any]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Dựng kho rag_corpus_v2 từ dữ liệu luật đã xử lý thành JSON.")
+    parser = argparse.ArgumentParser(description="Dựng kho RAG một file (rag_corpus_v3) từ dữ liệu luật thô và đã xử lý.")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--input-zip", type=Path, help=f"File zip dữ liệu (mặc định {DEFAULT_ZIP} khi không chọn --input-dir).")
+    group.add_argument("--input-zip", type=Path, help=f"File zip dữ liệu (mặc định {DEFAULT_ZIP.name} khi không chọn --input-dir).")
     group.add_argument("--input-dir", type=Path, help="Thư mục dữ liệu đã giải nén (chứa processed/ và raw_crawled/).")
     parser.add_argument("--amendments", type=Path, default=DEFAULT_AMENDMENTS, help="File ghi chú sửa đổi của Luật Lâm nghiệp.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT)
-    parser.add_argument(
-        "--include-raw-full",
-        nargs="+",
-        metavar="DOCUMENT_ID",
-        help=(
-            "Tùy chọn, mặc định tắt: tách toàn văn các văn bản này từ bản Markdown thô ('all' cho mọi văn bản). "
-            "Văn bản không qua phép kiểm chất lượng thì giữ dữ liệu JSON và được ghi trong báo cáo."
-        ),
-    )
+    parser.add_argument("--report", type=Path, help="Tùy chọn: ghi riêng báo cáo (kể cả khi dựng lỗi) ra file JSON này.")
     args = parser.parse_args(argv)
 
     try:
         source = DirSource(args.input_dir) if args.input_dir else ZipSource(args.input_zip or DEFAULT_ZIP)
-        corpus, report = build_corpus(source, args.amendments, args.include_raw_full)
+        corpus, report = build_corpus(source, args.amendments)
     except CorpusBuildError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)
         return 1
 
-    _write_json(args.report, report)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print_summary(report)
     if corpus is None:
-        print(f"Kho KHÔNG được ghi vì có {len(report['errors'])} lỗi. Báo cáo: {args.report}", file=sys.stderr)
+        print(f"Kho KHÔNG được ghi vì có {len(report['errors'])} lỗi.", file=sys.stderr)
         return 1
-    _write_json(args.output, corpus)
-    print(f"Đã ghi kho: {args.output}")
-    print(f"Báo cáo: {args.report}")
+    corpus_store.write_corpus(args.output, corpus)
+    print(f"Đã ghi kho: {args.output} ({args.output.stat().st_size // 1024} KB, sha256 {corpus['corpus_sha256'][:12]}…)")
     return 0
 
 

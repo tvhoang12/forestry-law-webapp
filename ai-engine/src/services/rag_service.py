@@ -61,7 +61,7 @@ def _hit_distance(hit: Any) -> float:
 
 class RAGService:
     """
-    Truy hồi lai trên kho rag_corpus_v2:
+    Truy hồi lai trên kho rag_corpus_v3 (nạp từ corpus/rag_corpus.json):
     - vector: Milvus (mỗi dòng là một cửa sổ token của một đoạn, gộp theo chunk_id lấy cosine cao nhất);
     - từ vựng: BM25 trong bộ nhớ trên chính các đoạn đọc từ Milvus (dòng window_index = 0) lúc nạp collection.
       Milvus là nguồn dữ liệu duy nhất, nên BM25 và vector luôn cùng một kho; kho không dựng được thì

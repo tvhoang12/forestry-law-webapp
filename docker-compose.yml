@@ -267,9 +267,9 @@ services:
     logging: *default-logging
 
   # ---- Nạp dữ liệu RAG (chạy theo yêu cầu, không khởi động cùng "docker compose up") ----
-  # docker compose --profile ingest run --rm rag-ingest all [--recreate]
-  # extract (giải nén data_RAG_new.zip có sẵn trong image) -> build (data/processed/rag_corpus_v2.json + báo cáo)
-  # -> validate -> milvus (collection MILVUS_COLLECTION) -> neo4j. Chạy từng bước: thay "all" bằng tên bước.
+  # docker compose --profile ingest run --rm rag-ingest ingest [--recreate]
+  # ingest = validate (kho corpus/rag_corpus.json có sẵn trong image, lược đồ rag_corpus_v3) -> milvus (collection
+  # MILVUS_COLLECTION) -> neo4j. Chạy từng bước: thay "ingest" bằng validate, milvus hoặc neo4j.
   # Nạp lại xong thì khởi động lại ai-service để dựng lại kho BM25 trong bộ nhớ.
   rag-ingest:
     image: forestry-law-ai-service:${IMAGE_TAG:-latest}
@@ -280,7 +280,7 @@ services:
     mem_limit: 3072m
     pids_limit: 512
     entrypoint: ["python", "-X", "utf8", "scripts/rag_pipeline.py"]
-    command: ["all"]
+    command: ["ingest"]
     environment:
       - TOKENIZERS_PARALLELISM=false
       - OMP_NUM_THREADS=3
@@ -293,7 +293,7 @@ services:
       - NEO4J_PASSWORD=${NEO4J_PASSWORD:?NEO4J_PASSWORD must be set in .env}
     volumes:
       - ai_model_cache:/root/.cache/huggingface
-      # Kho và báo cáo dựng ra được giữ lại ở ai-engine/data/processed trên máy chủ.
+      # Chỉ dùng khi dựng lại kho ngay trên máy chủ: "build --data-dir data" đọc dữ liệu nguồn ở ai-engine/data.
       - ./ai-engine/data:/app/data
     healthcheck:
       disable: true

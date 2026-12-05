@@ -18,7 +18,9 @@ import unicodedata
 from collections import Counter
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
-CORPUS_SCHEMA = "rag_corpus_v2"
+# Lược đồ kho RAG: file ai-engine/corpus/rag_corpus.json (src/services/corpus_store.py) và manifest của
+# collection Milvus nạp từ file đó. Dịch vụ truy hồi từ chối collection nạp theo lược đồ khác.
+CORPUS_SCHEMA = "rag_corpus_v3"
 
 # Giới hạn VARCHAR của Milvus tính theo byte UTF-8. Bộ dựng kho kiểm tra trước để
 # bước nạp không phải cắt bớt văn bản.

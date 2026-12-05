@@ -19,7 +19,7 @@ MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 SETTINGS = types.SimpleNamespace(
     MILVUS_URI="http://milvus:19530",
-    MILVUS_COLLECTION="luat_lam_nghiep_v2",
+    MILVUS_COLLECTION="luat_lam_nghiep_v3",
     MODEL_NAME=MODEL,
     NEO4J_URI="bolt://neo4j:7687",
     NEO4J_USER="neo4j",

@@ -82,7 +82,7 @@ async def health_check():
         **rag_service.health,
         "llm": llm_service.health,
     }
-    # Sẵn sàng khi có mô hình embedding, Milvus, collection rag_corpus_v2 và kho BM25 dựng từ collection.
+    # Sẵn sàng khi có mô hình embedding, Milvus, collection rag_corpus_v3 và kho BM25 dựng từ collection.
     required_ready = bool(
         dependencies["embedding"]
         and dependencies["milvus"]

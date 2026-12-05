@@ -7,10 +7,12 @@ Dịch vụ FastAPI (cổng 8001) và các script dữ liệu cho chatbot pháp 
 
 ```
 ai-engine/
-├── data_RAG_new.zip            # Dữ liệu nguồn (processed/*.json, raw_crawled/*.md), có trong image
+├── corpus/rag_corpus.json      # Kho RAG một file (rag_corpus_v3): nguồn duy nhất cho Milvus và Neo4j, có trong image
+├── data_RAG_new.zip            # Dữ liệu nguồn (processed/*.json, raw_crawled/*.md) để dựng lại kho; không vào image
 ├── scripts/
-│   ├── rag_pipeline.py         # Chu trình dữ liệu: extract → build → validate → milvus → neo4j
-│   ├── build_rag_corpus.py     # Dựng kho rag_corpus_v2.json + báo cáo (độ phủ, trùng lặp, độ dài)
+│   ├── rag_pipeline.py         # Chu trình dữ liệu: build → validate → milvus → neo4j (nhóm "ingest", "all")
+│   ├── build_rag_corpus.py     # Dựng corpus/rag_corpus.json từ dữ liệu nguồn (báo cáo nằm trong file)
+│   ├── legal_parser.py         # Tách toàn văn bản thô thành Chương/Điều/Khoản, chia Khoản dài
 │   ├── json_to_milvus.py       # Nhúng theo cửa sổ token, nạp collection Milvus (có manifest)
 │   ├── corpus_to_neo4j.py      # Nạp đồ thị VanBan/Chuong/Dieu/Khoan, id Điều {document_id}::D{n}
 │   ├── evaluate_retrieval.py   # hit@k, MRR, quét ngưỡng trên eval/retrieval_eval.jsonl
@@ -18,9 +20,10 @@ ai-engine/
 │   └── json_to_neo4j.py, update_neo4j_comprehensive.py, hybrid_gemini_cli.py  # Script cũ, đã ngừng dùng (thoát với lỗi)
 ├── src/services/
 │   ├── legal_text.py           # Chuẩn hóa văn bản, định danh Điều/Khoản, tách từ (thuần Python)
+│   ├── corpus_store.py         # Lược đồ, đọc/ghi và kiểm tra file kho (sha256, trường suy ra lúc đọc)
 │   ├── hybrid_ranker.py        # BM25 + vector + RRF, ưu tiên trích dẫn, ngưỡng bằng chứng (thuần Python)
 │   └── rag_service.py          # Milvus/Neo4j + ghép ngữ cảnh cho LLM
-├── data/                       # Kết quả giải nén và kho dựng ra (gitignored)
+├── data/                       # Dữ liệu nguồn đã giải nén: processed/, raw_crawled/ (gitignored)
 ├── tests/unit/                 # Kiểm thử ngoại tuyến (không cần Milvus, Neo4j, mô hình)
 └── requirements.txt
 ```
@@ -45,29 +48,31 @@ pip install -r requirements.txt
 
 ### Chu trình dữ liệu RAG
 
-Kho `rag_corpus_v2` dựng từ `data_RAG_new.zip` là nguồn duy nhất cho Milvus và Neo4j. Mỗi đoạn là một
-Khoản (hoặc phần dẫn của Điều) với `chunk_id` ổn định `{document_id}::D{điều}::{khoản}`; lược đồ đầy đủ ở
-đầu file `scripts/build_rag_corpus.py`. Bước nào lỗi thì chu trình dừng, không bỏ qua.
+File `corpus/rag_corpus.json` (lược đồ `rag_corpus_v3`, khoảng 5 MB) là nguồn duy nhất cho Milvus và Neo4j.
+Nó chứa toàn văn 29 văn bản: 28 văn bản tách từ bản thô `raw_crawled/*.md` bằng `legal_parser.py`, và
+Luật Lâm nghiệp 16/2017/QH14 bản hợp nhất lấy từ `processed/` (kèm ghi chú sửa đổi). Mỗi đoạn là một Khoản
+(hoặc phần dẫn của Điều) với `chunk_id` ổn định `{document_id}::D{điều}::{khoản}`; Khoản dài hơn 3.000 ký tự
+được chia phần (`...::K2.p1`, `...::K2.p2`). Mỗi văn bản chỉ ghi một lần; trích dẫn, `embedding_text` và
+`context_text` tính lại khi đọc. Mỗi đoạn nằm trên một dòng nên `git diff` chỉ đúng đoạn đã đổi. `corpus_sha256`
+phát hiện file bị sửa tay; báo cáo lần dựng (kết quả tách từng văn bản, các lỗi nguồn đã sửa, cảnh báo) nằm
+trong khóa `report`. Lược đồ đầy đủ ở đầu `src/services/corpus_store.py`. Bước nào lỗi thì chu trình dừng.
 
 ```bash
-# Trên máy chủ (dịch vụ rag-ingest, profile "ingest" trong docker-compose.yml)
-docker compose --profile ingest run --rm rag-ingest all              # lần đầu với collection/đồ thị trống
-docker compose --profile ingest run --rm rag-ingest all --recreate   # nạp lại, xóa collection và nút cũ
-docker compose restart ai-service                                    # dựng lại kho BM25 trong bộ nhớ
+# Trên máy chủ (dịch vụ rag-ingest, profile "ingest" trong docker-compose.yml): nạp kho có sẵn trong image
+docker compose --profile ingest run --rm rag-ingest ingest              # lần đầu với collection/đồ thị trống
+docker compose --profile ingest run --rm rag-ingest ingest --recreate   # nạp lại, xóa collection và nút cũ
+docker compose restart ai-service                                       # dựng lại kho BM25 trong bộ nhớ
 
-# Chạy từng bước (cục bộ hoặc trong container)
-python -X utf8 scripts/rag_pipeline.py extract    # giải nén zip vào data/
-python -X utf8 scripts/rag_pipeline.py build      # data/processed/rag_corpus_v2.json + .report.json
+# Trên máy phát triển: dựng lại kho khi dữ liệu nguồn đổi, rồi commit corpus/rag_corpus.json
+python -X utf8 scripts/rag_pipeline.py build --data-dir data   # hoặc không có --data-dir: đọc data_RAG_new.zip
 python -X utf8 scripts/rag_pipeline.py validate
 python -X utf8 scripts/rag_pipeline.py milvus [--recreate] [--overlap 32]
 python -X utf8 scripts/rag_pipeline.py neo4j [--recreate]
-
-# Tùy chọn: bổ sung Điều còn thiếu bằng cách tách bản thô raw_crawled (chỉ nhận văn bản qua đủ phép kiểm)
-python -X utf8 scripts/build_rag_corpus.py --include-raw-full all
+python -X utf8 scripts/rag_pipeline.py extract                 # tùy chọn: giải nén zip vào data/ để xem nguồn
 ```
 
-Collection Milvus phải đặt tên mới (ví dụ `MILVUS_COLLECTION=luat_lam_nghiep_v2`); collection cũ theo lược đồ
-trước không được nạp. Mô tả collection chứa manifest (lược đồ, sha256 của kho, số đoạn, số cửa sổ, mô hình
+Collection Milvus phải đặt tên mới (ví dụ `MILVUS_COLLECTION=luat_lam_nghiep_v3`); collection theo lược đồ
+cũ không được nạp. Mô tả collection chứa manifest (lược đồ, sha256 của kho, số đoạn, số cửa sổ, mô hình
 embedding); ai-service từ chối collection lệch lược đồ, lệch mô hình hoặc nạp dở dang.
 
 ### Đánh giá truy hồi
@@ -94,13 +99,14 @@ curl -s -X POST http://localhost:8001/api/v1/rag/chat -H 'Content-Type: applicat
 ### Chạy Tests
 
 ```bash
-# Kiểm thử ngoại tuyến (dựng kho từ zip, chia cửa sổ, đồ thị, xếp hạng, rag_service với bản giả)
+# Kiểm thử ngoại tuyến (file kho, dựng lại từ zip ra đúng sha256, tách văn bản, chia cửa sổ, đồ thị, xếp hạng,
+# rag_service với bản giả)
 python -X utf8 -m unittest discover -s tests/unit -v
 ```
 
 ## Lưu ý
 
-- Dữ liệu trong `data/` đã được thêm vào `.gitignore`; chu trình tự giải nén từ `data_RAG_new.zip`
+- Dữ liệu nguồn trong `data/` nằm trong `.gitignore`; `build` đọc thẳng `data_RAG_new.zip` khi không có `--data-dir`
 - Backend không đọc file dữ liệu nào; mọi truy hồi đi qua ai-service
 - Bước milvus/neo4j cần Milvus và Neo4j đang chạy
 
@@ -148,4 +154,4 @@ python tests/test_tunnel_llm.py
 AI_SERVICE_URL=http://localhost:8001 python tests/test_multi_agent_chat.py
 ```
 
-Endpoint `/health` chỉ trả HTTP 200 khi embedding model đã nạp, collection Milvus đúng lược đồ `rag_corpus_v2` đã nạp và kho BM25 trong bộ nhớ đã dựng (`dependencies.corpus_index`, lý do lỗi ở `dependencies.corpus_error`). Vì backend chờ ai-service healthy, phải chạy `rag-ingest` trước lần khởi động đầu tiên. Trạng thái mô hình ngôn ngữ nằm ở trường `dependencies.llm` (provider, model, lần gọi thành công gần nhất, lỗi gần nhất).
+Endpoint `/health` chỉ trả HTTP 200 khi embedding model đã nạp, collection Milvus đúng lược đồ `rag_corpus_v3` đã nạp và kho BM25 trong bộ nhớ đã dựng (`dependencies.corpus_index`, lý do lỗi ở `dependencies.corpus_error`). Vì backend chờ ai-service healthy, phải chạy `rag-ingest` trước lần khởi động đầu tiên. Trạng thái mô hình ngôn ngữ nằm ở trường `dependencies.llm` (provider, model, lần gọi thành công gần nhất, lỗi gần nhất).

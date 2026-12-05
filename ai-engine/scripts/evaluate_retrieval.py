@@ -11,7 +11,7 @@ Câu trong phạm vi được tính trúng khi một đoạn thuộc Điều n�
 Hai chế độ:
   service  (mặc định) chạy trong container ai-service, dùng đúng rag_service.rank: Milvus + mô hình embedding
            + BM25 + RRF. Cần Milvus đã nạp collection MILVUS_COLLECTION và mô hình embedding.
-  lexical  chạy ngoại tuyến trên file kho rag_corpus_v2.json, chỉ có BM25 và trích dẫn (không mô hình,
+  lexical  chạy ngoại tuyến trên file kho corpus/rag_corpus.json, chỉ có BM25 và trích dẫn (không mô hình,
            không Milvus), để hiệu chỉnh RAG_MIN_LEXICAL_COVERAGE.
 
 Kết quả in ra:
@@ -24,7 +24,7 @@ Bộ câu hỏi nhỏ, nên kết quả là căn cứ để chọn ngưỡng ch�
 
 Chạy:
   docker compose exec ai-service python -X utf8 scripts/evaluate_retrieval.py [--json /tmp/eval.json]
-  python -X utf8 scripts/evaluate_retrieval.py --mode lexical --corpus data/processed/rag_corpus_v2.json
+  python -X utf8 scripts/evaluate_retrieval.py --mode lexical [--corpus corpus/rag_corpus.json]
 Lỗi (thiếu file, nhãn trỏ tới Điều không có trong kho, Milvus chưa sẵn sàng) thì thoát mã 1.
 """
 
@@ -42,6 +42,7 @@ for _path in (str(BASE_DIR), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+from src.services import corpus_store  # noqa: E402
 from src.services.hybrid_ranker import (  # noqa: E402
     DEFAULT_DOCUMENT_ID,
     DEFAULT_MIN_LEXICAL_COVERAGE,
@@ -54,7 +55,7 @@ from src.services.hybrid_ranker import (  # noqa: E402
 )
 
 DEFAULT_EVAL = SCRIPTS_DIR / "eval" / "retrieval_eval.jsonl"
-DEFAULT_CORPUS = BASE_DIR / "data" / "processed" / "rag_corpus_v2.json"
+DEFAULT_CORPUS = corpus_store.DEFAULT_CORPUS_PATH
 KINDS = ("semantic", "citation", "out_of_scope")
 SIMILARITY_GRID = [round(0.30 + 0.05 * i, 2) for i in range(9)]  # 0.30 .. 0.70
 COVERAGE_GRID = [round(0.40 + 0.05 * i, 2) for i in range(13)]  # 0.40 .. 1.00
@@ -251,7 +252,7 @@ def _fmt(value: Optional[float]) -> str:
 # ------------------------------------------------------------
 
 def lexical_ranker(corpus: Dict[str, object], min_coverage: float):
-    """Kho dựng từ nội dung rag_corpus_v2.json, đúng các trường mà dòng window_index = 0 của Milvus mang."""
+    """Kho dựng từ file kho rag_corpus_v3, đúng các trường mà dòng window_index = 0 của Milvus mang."""
     import json_to_milvus
 
     rows = [json_to_milvus.row_values(chunk, 0, 1, "") for chunk in corpus["chunks"]]
@@ -368,7 +369,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Đánh giá truy hồi: hit@k, MRR, quét ngưỡng bằng chứng.")
     parser.add_argument("--mode", choices=("service", "lexical"), default="service")
     parser.add_argument("--eval", type=Path, default=DEFAULT_EVAL, help="Bộ câu hỏi JSONL có nhãn.")
-    parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS, help="Kho rag_corpus_v2.json (chế độ lexical).")
+    parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS, help="File kho rag_corpus_v3 (chế độ lexical).")
     parser.add_argument("--json", type=Path, help="Ghi chi tiết từng câu và bảng quét ra file JSON.")
     args = parser.parse_args(argv)
 

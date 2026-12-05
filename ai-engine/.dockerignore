@@ -14,6 +14,7 @@ scripts/*.py
 # Chu trình dữ liệu RAG (scripts/rag_pipeline.py) và các module nó dùng
 !scripts/rag_pipeline.py
 !scripts/build_rag_corpus.py
+!scripts/legal_parser.py
 !scripts/batch_generate_all_5w1h.py
 !scripts/normalize_rag_data.py
 !scripts/json_to_milvus.py
@@ -21,6 +22,9 @@ scripts/*.py
 !scripts/evaluate_retrieval.py
 scripts/*.md
 scripts/*.sh
+# Dữ liệu nguồn chỉ dùng khi dựng lại kho trên máy phát triển; image mang corpus/rag_corpus.json.
+data_RAG_new.zip
+data/
 scripts/*.csv
 scripts/*.parquet
 scripts/*.bin

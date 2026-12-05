@@ -81,3 +81,54 @@ Yêu cầu phi chức năng của hệ thống thuộc ba nhóm: tính đúng đ
 
 Hai yêu cầu R8.2 và R8.3 chưa có ngưỡng. Tệp Compose đặt tổng giới hạn bộ nhớ của chín dịch vụ là 10.912 MB, trong đó riêng dịch vụ AI được 8.192 MB ([mục 2.9](#sec:c2-docker)). Kho mã chưa ghi cấu hình của máy chủ thật, và các tài liệu cũ của dự án ghi hai cấu hình khác nhau, nên cấu hình máy đích phải được chốt trước khi đo. [MISSING: cấu hình máy chủ triển khai thật của nhóm: nhà cung cấp, CPU, RAM, hệ điều hành]
 
+## 3.3. Đặc tả các ca sử dụng chính {#sec:c3-ca-su-dung}
+
+Mục này đặc tả bốn ca sử dụng mang phần nghiệp vụ chính của hệ thống: hỏi đáp với chatbot, đăng nhập và đăng xuất, mua gói trả phí, đề xuất và duyệt nội dung. Các ca còn lại là thao tác thêm, sửa, xóa, xem thông thường trên một bảng dữ liệu và được liệt kê trong thiết kế API ([mục 3.10](#sec:c3-api)).
+
+| Mục | Nội dung |
+|---|---|
+| Tác nhân | Người dùng; nhà phát triển (qua khóa API) |
+| Yêu cầu | R2.1 đến R4.2, R6.1, R6.3 |
+| Tiền điều kiện | Đã đăng nhập hoặc gửi khóa API hợp lệ; số dư token của tài khoản không nhỏ hơn mức tối thiểu cho một câu hỏi (50 token) |
+| Luồng chính | (1) Tác nhân gửi câu hỏi, kèm mã phiên hội thoại nếu hỏi tiếp. (2) Máy chủ backend kiểm tra số dư token. (3) Máy chủ backend lưu câu hỏi, tạo phiên nếu chưa có, và đọc 10 tin nhắn gần nhất của phiên làm lịch sử. (4) Máy chủ backend gửi câu hỏi, lịch sử và loại gói (`free` hoặc trả phí) cho dịch vụ AI. (5) Dịch vụ AI truy hồi các đoạn văn bản liên quan và sinh câu trả lời ([mục 3.7](#sec:c3-truy-hoi)). (6) Máy chủ backend lưu câu trả lời và trừ token trong cùng một transaction. (7) Tác nhân nhận câu trả lời, danh sách Điều được trích dẫn và số dư còn lại |
+| Luồng thay thế | Không đoạn nào đạt ngưỡng bằng chứng: câu trả lời là thông báo không tìm thấy điều khoản liên quan. Câu hỏi là lời chào: tác tử trò chuyện trả lời, không truy hồi. Số dư sau khi trừ nhỏ hơn 50 token: câu trả lời kèm thông báo hết token trong ngày |
+| Ngoại lệ | Số dư không đủ: HTTP 429, không gọi dịch vụ AI. Phiên thuộc người khác: 403. Không lưu được câu hỏi: 503, không gọi dịch vụ AI. Dịch vụ AI lỗi hoặc quá thời gian: 502, 503 hoặc 504, không trừ token. Không lưu được câu trả lời hoặc không trừ được token: cả hai cùng bị hủy, trả 500 |
+| Hậu điều kiện | Câu hỏi và câu trả lời nằm trong phiên; số dư giảm theo số token mô hình đã dùng, không xuống dưới 0 |
+
+: Đặc tả ca sử dụng "Hỏi đáp với chatbot" {#tbl:c3-uc-chatbot}
+
+| Mục | Nội dung |
+|---|---|
+| Tác nhân | Khách (đăng nhập), người dùng (đăng xuất); Google, GitHub |
+| Yêu cầu | R5.1, R7.4, R7.5 |
+| Tiền điều kiện | Đăng nhập bằng mật khẩu: tài khoản đã đăng ký và xác minh email |
+| Luồng chính | (1) Khách nhập tên đăng nhập, email hoặc số điện thoại cùng mật khẩu. (2) Máy chủ backend kiểm tra bộ đếm đăng nhập sai. (3) Máy chủ backend kiểm tra mật khẩu. (4) Máy chủ backend phát hành JWT mang mã phiên `jti`, đặt vào cookie `fl_jwt` có thuộc tính HttpOnly và SameSite=Strict, và trả thông tin tài khoản. (5) Khi đăng xuất, máy chủ backend ghi `jti` vào danh sách thu hồi và xóa cookie |
+| Luồng thay thế | Đăng nhập bằng Google hoặc GitHub: máy chủ backend tạo giá trị `state` dùng một lần, lưu vào cookie và chuyển khách sang nhà cung cấp; khi nhà cung cấp chuyển về, máy chủ kiểm tra `state` khớp cookie, đổi mã ủy quyền lấy thông tin tài khoản, đặt cookie `fl_jwt` rồi chuyển về ứng dụng web. Ứng dụng web gọi `POST /api/auth/session` để lấy thông tin phiên |
+| Ngoại lệ | Sai thông tin, không có tài khoản, hoặc tài khoản chỉ đăng nhập bằng OAuth: cùng một mã lỗi 400, để không lộ tài khoản nào tồn tại. Quá 5 lần sai cho một cặp tài khoản và địa chỉ IP, hoặc 20 lần sai cho một địa chỉ IP, trong 15 phút: 429 kèm thời gian chờ, kể cả khi mật khẩu đúng. Không ghi được danh sách thu hồi khi đăng xuất: 500, cookie chưa bị xóa |
+| Hậu điều kiện | Đăng nhập: trình duyệt giữ cookie phiên. Đăng xuất: token cũ bị mọi guard từ chối dù chưa hết hạn |
+
+: Đặc tả ca sử dụng "Đăng nhập" và "Đăng xuất" {#tbl:c3-uc-dang-nhap}
+
+| Mục | Nội dung |
+|---|---|
+| Tác nhân | Người dùng; SePay |
+| Yêu cầu | R6.1, R6.2 |
+| Tiền điều kiện | Đã đăng nhập; gói được chọn là gói trả phí đang bán |
+| Luồng chính | (1) Người dùng chọn gói trên trang bảng giá. (2) Máy chủ backend tạo đơn hàng ở trạng thái `pending` và các trường biểu mẫu thanh toán đã ký. (3) Trình duyệt gửi biểu mẫu sang trang thanh toán của SePay; người dùng quét mã VietQR để chuyển khoản. (4) SePay gọi webhook của hệ thống với thông báo `ORDER_PAID`. (5) Máy chủ backend xác thực khóa bí mật, đối chiếu số tiền và loại tiền với đơn, rồi kích hoạt gói và cấp hạn mức token trong một transaction. (6) SePay chuyển người dùng về trang kết quả; trang này đọc trạng thái đơn từ máy chủ backend |
+| Luồng thay thế | Gói giá 0 đồng (`free`): kích hoạt ngay, không qua SePay. Người dùng hủy trên trang SePay: đơn giữ trạng thái `pending`. SePay gửi `TRANSACTION_VOID`: giao dịch bị ghi nhận là đã hủy |
+| Ngoại lệ | Sai hoặc thiếu khóa bí mật: 401, không đọc nội dung thông báo. Số tiền hoặc loại tiền không khớp: 409, đơn không được kích hoạt. Thông báo lặp lại cho cùng giao dịch: trả 200, không cấp thêm token. Thông báo của giao dịch khác cho đơn đã kích hoạt: không kích hoạt lần hai, ghi vào đơn để đối soát |
+| Hậu điều kiện | Gói của người dùng đổi sang gói đã mua, chu kỳ 30 ngày; hạn mức token mỗi ngày theo gói mới |
+
+: Đặc tả ca sử dụng "Mua gói trả phí" {#tbl:c3-uc-mua-goi}
+
+| Mục | Nội dung |
+|---|---|
+| Tác nhân | Người dùng gói `pro` hoặc `max`; quản trị viên |
+| Yêu cầu | R5.5, R5.8 |
+| Tiền điều kiện | Gói hiện tại của người dùng cho phép đề xuất nội dung |
+| Luồng chính | (1) Người dùng gửi tin tức hoặc văn bản đề xuất. (2) Máy chủ backend lưu nội dung ở trạng thái chờ duyệt, kèm người gửi. (3) Quản trị viên xem danh sách đề xuất và duyệt hoặc từ chối, kèm ghi chú. (4) Nội dung được duyệt xuất hiện trong danh sách công khai |
+| Ngoại lệ | Gói không cho phép đề xuất: 403 kèm lời mời nâng cấp gói. Nội dung chưa duyệt hoặc bị từ chối: không hiển thị với người khác ngoài người gửi và quản trị viên |
+| Hậu điều kiện | Người gửi xem được trạng thái các đề xuất của mình |
+
+: Đặc tả ca sử dụng "Đề xuất và duyệt nội dung" {#tbl:c3-uc-de-xuat}
+

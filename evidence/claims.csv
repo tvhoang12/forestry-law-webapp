@@ -74,3 +74,7 @@ c2-min-cov,"0,5",main@c65bc37:ai-engine/src/services/hybrid_ranker.py#DEFAULT_MI
 c2-jwt-range,60 giây đến 30 ngày,main@c65bc37:backend/src/common/security/session-ttl.util.ts (thông báo lỗi JWT_EXPIRES_IN_INVALID dòng 27-28),
 c2-pbkdf2-legacy,1.000 vòng lặp (định dạng cũ),main@c65bc37:backend/src/common/security/password-hash.util.ts#LEGACY_ITERATIONS (dòng 27),
 c3-van-ban-khac-loai,3 luật; 14 nghị định; 11 thông tư (28 văn bản),main@c65bc37:ai-engine/corpus/rag_corpus.json#documents.document_type (trùng md-kho-luat-nd-tt),
+c3-min-token-ask,50 token,main@c65bc37:database/migrations/2026_add_subscription_tokens_and_proposals.sql#SubscriptionPlans.minTokenAsk (seed 4 gói),
+c3-history-msgs,10 tin nhắn gần nhất,main@c65bc37:backend/src/modules/chatbot/chatbot.service.ts#saveUserTurn (LIMIT 10),
+c3-login-limit,"5 lần sai mỗi (tài khoản, IP); 20 lần sai mỗi IP; cửa sổ 15 phút",main@c65bc37:backend/src/common/security/login-rate-limiter.ts (dòng 23-25),
+c3-cycle-days,30 ngày,main@c65bc37:backend/src/modules/subscription/subscription.service.ts#calculateCycleEndUtc (dòng 69; gọi ở dòng 871),

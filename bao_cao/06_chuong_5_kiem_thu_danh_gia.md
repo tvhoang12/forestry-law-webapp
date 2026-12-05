@@ -248,3 +248,27 @@ python -X utf8 scripts/evaluate_retrieval.py --mode lexical --json eval_lexical.
 : Kết quả từ chối theo ngưỡng bằng chứng hiện hành {#tbl:c5-tu-choi}
 
 Các ngưỡng hiện hành là 0,45 cho độ tương đồng cosine và 0,5 cho độ phủ từ khóa ([mục 2.2](#sec:c2-vector)). Chú thích trong `config.py` ghi rằng ngưỡng 0,5 được hiệu chỉnh bằng chế độ `lexical` của chính script này, trên chính bộ câu hỏi này. Vì vậy, kết quả trên bộ câu hỏi này không phải một phép đo độc lập của chất lượng truy hồi ([mục 5.8](#sec:c5-do-tin-cay)). [MISSING: một bộ câu hỏi kiểm tra do nhóm soạn và gán nhãn trước khi đo, tách khỏi bộ đã dùng để chọn ngưỡng; cỡ mẫu và cơ sở chọn cỡ mẫu; người kiểm tra nhãn]
+
+## 5.6. Đánh giá câu trả lời {#sec:c5-cau-tra-loi}
+
+Các yêu cầu R3.1, R3.3, R4.1 và R4.2, cùng phần đầu cuối của R3.2, chỉ kiểm chứng được bằng câu trả lời của mô hình thật. Kho mã chưa có dữ liệu nào cho các yêu cầu này. Việc đánh giá gồm bốn bước:
+
+1. **Xác nhận đường sinh câu trả lời.** Chạy `ai-engine/tests/test_multi_agent_chat.py` trên máy chủ, với mô hình Qwen thật. Script gửi thẳng hai lượt hỏi tới dịch vụ AI; lượt thứ hai là câu hỏi nối tiếp ở gói trả phí, có kèm lịch sử. Mỗi lượt đạt khi có điều luật được truy hồi và câu trả lời nhắc tới một Điều. Đây là phép thử khói, chưa phải đánh giá chất lượng.
+2. **Lấy câu trả lời.** Gửi một mẫu câu hỏi qua API của máy chủ backend bằng hai tài khoản, một gói `free` và một gói trả phí. Lưu câu hỏi, câu trả lời, danh sách trích dẫn, câu hỏi đã viết lại và giá trị `retrievalMethod` của từng lượt.
+3. **Chấm câu trả lời** theo tiêu chí viết trước khi chấm.
+4. **Thống kê** đường xử lý (R3.3) từ cột `retrievalMethod` của bảng `ChatMessages`, và số bản nháp bị tác tử kiểm duyệt từ chối (R4.2) từ các dòng `Critic Agent rejected draft` trong nhật ký của dịch vụ AI.
+
+@tbl:c5-tieu-chi gợi ý các tiêu chí rút ra từ nội dung của R3.1, R3.2 và R4.1.
+
+| Tiêu chí | Yêu cầu | Cách chấm | Kết quả |
+|---|---|---|---|
+| Mọi Điều, Khoản được trích dẫn có trong ngữ cảnh truy hồi | R3.1 | So danh sách trích dẫn với ngữ cảnh của lượt đó | [MISSING] |
+| Câu trả lời không thêm thông tin ngoài ngữ cảnh | R3.1 | Người chấm đọc câu trả lời và ngữ cảnh | [MISSING] |
+| Câu hỏi ngoài phạm vi nhận câu "không tìm thấy" | R3.2 | So câu trả lời với câu cố định của hệ thống | [MISSING] |
+| Câu hỏi phụ thuộc lượt trước được viết lại thành câu tự đủ nghĩa | R4.1 | Người chấm đọc câu hỏi đã viết lại | [MISSING] |
+
+: Tiêu chí chấm câu trả lời {#tbl:c5-tieu-chi}
+
+[MISSING: tiêu chí chấm do nhóm chốt trước khi chấm; mẫu câu hỏi và bộ hội thoại nhiều lượt; cỡ mẫu và cơ sở chọn; người chấm và hiểu biết pháp luật của người chấm; cách xử lý khi hai người chấm khác nhau]
+
+Ở mã `c65bc37`, câu hỏi ngoài phạm vi gửi bằng tài khoản gói `free` nhận mã 502 thay vì câu "không tìm thấy" (@tbl:c4-khac-biet, điểm 1). Nếu lỗi này chưa được sửa trước khi gắn thẻ, kết quả của tiêu chí thứ ba cho gói `free` phải ghi đúng là không đạt.

@@ -19,3 +19,6 @@ tableTitle: "Bảng"
 titleDelim: "."
 lofTitle: "DANH MỤC CÁC HÌNH VẼ"
 lotTitle: "DANH MỤC CÁC BẢNG"
+# Đoạn mã: ```{#lst:ten .ngon-ngu caption="..."}, tham chiếu bằng @lst:ten
+lstPrefix: "Đoạn mã"
+listingTitle: "Đoạn mã"

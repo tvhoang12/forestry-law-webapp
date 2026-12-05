@@ -38,6 +38,7 @@ services:
       - ./database/migrations/2026_add_subscription_tokens_and_proposals.sql:/docker-entrypoint-initdb.d/04-subscription-tokens-and-proposals.sql:ro
       - ./database/migrations/2026_add_api_key_developers.sql:/docker-entrypoint-initdb.d/05-api-key-developers.sql:ro
       - ./database/migrations/2026_add_sepay_transaction_id.sql:/docker-entrypoint-initdb.d/06-sepay-transaction-id.sql:ro
+      - ./database/migrations/2026_add_revoked_sessions.sql:/docker-entrypoint-initdb.d/07-revoked-sessions.sql:ro
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci

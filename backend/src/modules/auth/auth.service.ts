@@ -2,7 +2,11 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { SigninDto } from './dto/signin.dto';
 import { UserService } from '../user/user.service';
 import { httpError } from '../../common/utils/http-error.util';
-import { AuthErrorCode, verifySessionToken } from '../../common/security/session-token.util';
+import {
+  AuthErrorCode,
+  revokeRequestSessions,
+  verifyActiveSessionToken,
+} from '../../common/security/session-token.util';
 
 /**
  * Đăng nhập, đăng xuất và đọc phiên. Không có đăng ký ở đây: tài khoản công khai chỉ tạo qua OTP
@@ -22,16 +26,18 @@ export class AuthService {
     );
   }
 
-  async signout() {
+  /** Đăng xuất: thu hồi JWT phiên trong request (xem revokeRequestSessions); controller xóa cookie sau đó. */
+  async signout(headers: Record<string, string | string[] | undefined>) {
+    await revokeRequestSessions(headers);
     return this.userService.logout();
   }
 
   /**
    * Phiên hiện tại từ JWT (cookie fl_jwt hoặc Bearer): trả { user } lấy từ bảng Users, không trả token.
-   * Lỗi 401: AUTH_REQUIRED, AUTH_SESSION_INVALID, AUTH_ACCOUNT_NOT_FOUND.
+   * Lỗi 401: AUTH_REQUIRED, AUTH_SESSION_INVALID (cả khi phiên đã đăng xuất), AUTH_ACCOUNT_NOT_FOUND.
    */
   async getSession(token: string) {
-    const claims = verifySessionToken(token, { required: 'Không có phiên đăng nhập.' });
+    const claims = await verifyActiveSessionToken(token, { required: 'Không có phiên đăng nhập.' });
     const user = await this.userService.getSessionUser(claims.id);
     if (!user) {
       throw httpError(

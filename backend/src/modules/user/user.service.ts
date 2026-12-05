@@ -677,7 +677,7 @@ export class UserService {
     return newUser;
   }
 
-  /** Cookie fl_jwt do controller xóa; client tự lưu token (gọi API bằng Bearer) thì tự bỏ token đó. */
+  /** Controller đã thu hồi JWT phiên (RevokedSessions) và xóa cookie fl_jwt. */
   async logout() {
     return {
       message: 'Đăng xuất thành công.',

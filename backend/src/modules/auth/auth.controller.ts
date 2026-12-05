@@ -49,11 +49,17 @@ export class AuthController {
   }
 
   @Post('signout')
-  @ApiOperation({ summary: 'User signout (xóa cookie fl_jwt)' })
+  @ApiOperation({
+    summary: 'User signout (thu hồi JWT phiên, xóa cookie fl_jwt)',
+    description:
+      'Thu hồi JWT trong cookie fl_jwt và header Authorization: Bearer (nếu có): token đó không dùng lại được dù chưa hết hạn. Không có token hoặc token đã hết hạn vẫn trả 201.',
+  })
   @ApiResponse({ status: 201, description: 'Signout successful; header Set-Cookie xóa fl_jwt' })
-  signout(@Res({ passthrough: true }) response: Response) {
+  @ApiResponse({ status: 500, description: 'code DB_UNAVAILABLE: không ghi được thu hồi, cookie chưa bị xóa' })
+  async signout(@Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.signout(req.headers);
     clearAuthCookie(response);
-    return this.authService.signout();
+    return result;
   }
 
   @Get('providers')

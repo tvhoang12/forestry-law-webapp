@@ -890,9 +890,14 @@ sec_auth() {
       fi
     fi
 
+    # Token thứ hai chỉ dùng để thử đăng xuất; UA_TOKEN còn dùng cho các mục sau nên không đăng xuất nó.
+    local tok_out="" tok_out2=""
     api POST /auth/signin --json "$(jo username "$UA_EMAIL" password "$UA_PASS")"
     if expect "POST /api/auth/signin trả 201 kèm token" 201 'typeof r.token==="string" && r.user && r.user.id'; then
+      tok_out=$(jg 'r.token')
       if has_cookie fl_jwt; then pass "POST /api/auth/signin đặt cookie fl_jwt"; else fail "POST /api/auth/signin đặt cookie fl_jwt" "" nobody; fi
+      if [ -n "$tok_out" ] && [ "$tok_out" != "$UA_TOKEN" ]; then pass "Mỗi lần đăng nhập cấp JWT khác nhau (jti riêng)"
+      else fail "Mỗi lần đăng nhập cấp JWT khác nhau (jti riêng)" "Hai lần đăng nhập liên tiếp nhận cùng một token." nobody; fi
     fi
 
     api POST /auth/session --cookie "fl_jwt=$UA_TOKEN"
@@ -908,13 +913,37 @@ sec_auth() {
     api GET /user-info/profile --bearer "$UA_TOKEN"
     expect "Guard nhận Authorization: Bearer" 200
 
-    api POST /user/logout --cookie "fl_jwt=$UA_TOKEN"
-    if expect "POST /api/user/logout thành công" 2xx; then
-      if ck fl_jwt 'c.value==="" || c.attrs["max-age"]==="0" || /1970/.test(String(c.attrs.expires||""))'; then
-        pass "Đăng xuất xóa cookie fl_jwt"
-      else
-        fail "Đăng xuất xóa cookie fl_jwt" "Không thấy Set-Cookie fl_jwt rỗng / Max-Age=0." nobody
+    if [ -n "$tok_out" ]; then
+      api POST /user/logout --cookie "fl_jwt=$tok_out"
+      if expect "POST /api/user/logout thành công" 2xx; then
+        if ck fl_jwt 'c.value==="" || c.attrs["max-age"]==="0" || /1970/.test(String(c.attrs.expires||""))'; then
+          pass "Đăng xuất xóa cookie fl_jwt"
+        else
+          fail "Đăng xuất xóa cookie fl_jwt" "Không thấy Set-Cookie fl_jwt rỗng / Max-Age=0." nobody
+        fi
       fi
+      # Thu hồi JWT: token đã đăng xuất bị mọi guard từ chối dù chưa hết hạn.
+      api POST /auth/session --cookie "fl_jwt=$tok_out"
+      expect "JWT đã đăng xuất: POST /api/auth/session trả 401 AUTH_SESSION_INVALID" 401 'r.code==="AUTH_SESSION_INVALID"'
+      api GET /user-info/profile --bearer "$tok_out"
+      expect "JWT đã đăng xuất bị JwtAuthGuard từ chối khi gửi lại bằng Bearer (401)" 401 'r.code==="AUTH_SESSION_INVALID"'
+      api GET /subscription/my-plan --bearer "$tok_out"
+      expect "JWT đã đăng xuất bị UserAuthGuard từ chối (401)" 401
+      api POST /user/logout --cookie "fl_jwt=$tok_out"
+      expect "Đăng xuất lại bằng token đã thu hồi vẫn thành công (không lỗi)" 2xx
+      api GET /user-info/profile --bearer "$UA_TOKEN"
+      expect "Đăng xuất một phiên không ảnh hưởng phiên khác của cùng tài khoản" 200
+    fi
+    # /api/auth/signout thu hồi token gửi bằng Bearer.
+    api POST /auth/signin --json "$(jo username "$UA_EMAIL" password "$UA_PASS")"
+    if st_in 2xx; then tok_out2=$(jg 'r.token'); fi
+    if [ -n "$tok_out2" ]; then
+      api POST /auth/signout --bearer "$tok_out2"
+      expect "POST /api/auth/signout (Bearer) thành công" 2xx
+      api GET /user-info/profile --bearer "$tok_out2"
+      expect "JWT đã đăng xuất qua /api/auth/signout bị từ chối (401)" 401 'r.code==="AUTH_SESSION_INVALID"'
+    else
+      skip "POST /api/auth/signout thu hồi token Bearer" "không đăng nhập lại được để lấy token riêng"
     fi
 
     # Mỗi lần chạy chỉ có vài lần đăng nhập sai để không chạm giới hạn 20 lần/IP/15 phút.

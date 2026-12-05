@@ -49,7 +49,7 @@ forrestry_law_webapp/
 │
 ├── database/
 │   ├── init.sql                # lược đồ MySQL 8
-│   ├── migrations/             # 5 migration, chạy sau init.sql (xem mục Cơ sở dữ liệu)
+│   ├── migrations/             # 6 migration, chạy sau init.sql (xem mục Cơ sở dữ liệu)
 │   ├── database.sql            # lược đồ SQL Server cũ, không dùng
 │   └── database_mysql.sql      # bản MySQL cũ (tự tạo database ForestryLawDB), Docker không dùng
 │
@@ -295,18 +295,20 @@ MySQL 8 (driver `mysql2`). Lược đồ gồm `database/init.sql` và các migr
 4. `database/migrations/2026_add_subscription_tokens_and_proposals.sql`
 5. `database/migrations/2026_add_api_key_developers.sql`
 6. `database/migrations/2026_add_sepay_transaction_id.sql`
+7. `database/migrations/2026_add_revoked_sessions.sql`
 
 Các file không tự chọn database theo tên: chúng chạy trên database đang chọn (`DB_NAME`). Mọi file chạy lại
 nhiều lần đều không lỗi.
 
 ```bash
-# Docker Compose, volume MySQL còn trống: MySQL tự chạy cả 6 file khi khởi động lần đầu
+# Docker Compose, volume MySQL còn trống: MySQL tự chạy cả 7 file khi khởi động lần đầu
 docker compose up -d mysql
 
 # Docker Compose, volume đã có dữ liệu: các file trên KHÔNG tự chạy lại; chạy tay các migration còn thiếu,
-# theo đúng thứ tự trên, ví dụ hai migration mới nhất:
+# theo đúng thứ tự trên, ví dụ ba migration mới nhất:
 docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < database/migrations/2026_add_api_key_developers.sql
 docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < database/migrations/2026_add_sepay_transaction_id.sql
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < database/migrations/2026_add_revoked_sessions.sql
 
 # MySQL cài trên máy
 mysql -u root -p <DB_NAME> < database/init.sql
@@ -317,6 +319,9 @@ mysql -u root -p <DB_NAME> < database/migrations/2026_add_oauth_columns.sql
 `2026_add_sepay_transaction_id.sql` phải chạy sau `2026_add_subscription_tokens_and_proposals.sql` (file
 đó tạo bảng `SubscriptionOrders`). Backend cũng tự thêm cột `sepayTransactionId` và chỉ mục của nó nếu
 thiếu, khi khởi tạo các bảng gói cước.
+
+`2026_add_revoked_sessions.sql` tạo bảng `RevokedSessions` (JWT đã đăng xuất). Backend không tự tạo bảng
+này: thiếu bảng thì mọi request đã đăng nhập trả 500, nên phải chạy migration trước khi chạy bản backend mới.
 
 ---
 
@@ -351,6 +356,10 @@ có route `/api/appointments`; hai endpoint lịch hẹn trong `user-info` cũng
 
 - JWT ký HS256, hạn theo `JWT_EXPIRES_IN` (mặc định 1 ngày). Trình duyệt nhận JWT trong cookie HttpOnly
   `fl_jwt` (SameSite=Strict, Secure khi `NODE_ENV=production`); client khác gửi `Authorization: Bearer <jwt>`.
+- Đăng xuất (`POST /api/user/logout`, `POST /api/auth/signout`) thu hồi JWT trong cookie và header Bearer:
+  mỗi JWT mang `jti` ngẫu nhiên, `jti` đã đăng xuất được ghi vào bảng `RevokedSessions` và mọi guard từ chối
+  nó (401 `AUTH_SESSION_INVALID`) dù token chưa hết hạn. Mỗi request đã đăng nhập tra bảng này một lần theo
+  khóa chính. JWT cấp trước khi có `jti` bị từ chối, người dùng đăng nhập lại một lần.
 - Tài khoản công khai chỉ tạo được qua mã OTP gửi email (cần cấu hình `SMTP_*`; thiếu thì trả 503).
   Mã 6 chữ số, sống 10 phút, mỗi lượt sai tối đa 10 lần, gửi lại cách nhau ít nhất 60 giây, mỗi email tối
   đa 5 mã trong 24 giờ cho mỗi luồng (đăng ký, quên mật khẩu, đổi email).

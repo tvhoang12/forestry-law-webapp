@@ -3,6 +3,7 @@ import { ApiKeyService } from '../../modules/api-key/api-key.service';
 import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.util';
 import { AiQuotaException } from '../exceptions/ai-quota.exception';
 import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
+import { isSessionRevoked, SESSION_REVOKED_MESSAGE } from '../security/session-revocation.util';
 
 export const API_KEY_NOT_ALLOWED_MESSAGE =
   'Khóa API chỉ dùng cho chatbot (/api/chatbot). Endpoint này cần đăng nhập bằng tài khoản (cookie fl_jwt hoặc Bearer JWT).';
@@ -50,14 +51,20 @@ export class UserAuthGuard implements CanActivate {
     }
 
     // 2. JWT của người dùng website: header Authorization: Bearer <jwt> nếu có, nếu không thì cookie fl_jwt.
+    // Phiên đã đăng xuất (jti trong RevokedSessions) bị từ chối; lỗi cơ sở dữ liệu ném nguyên (500).
     const jwtToken = extractSessionToken(request.headers);
     if (jwtToken) {
+      let claims;
       try {
-        request.user = verifySessionToken(jwtToken);
-        return true;
+        claims = verifySessionToken(jwtToken);
       } catch {
         throw AiQuotaException.unauthenticated('Token JWT không hợp lệ hoặc đã hết hạn.');
       }
+      if (await isSessionRevoked(claims.jti)) {
+        throw AiQuotaException.unauthenticated(SESSION_REVOKED_MESSAGE);
+      }
+      request.user = claims;
+      return true;
     }
 
     throw AiQuotaException.unauthenticated('Authentication is required. Provide a valid JWT or API key.');

@@ -236,3 +236,60 @@ Nhờ vậy, khi máy chủ backend hết thời gian chờ, mã 504 mà nó tr�
 **Gửi câu hỏi.** Trên trang chatbot, người dùng chọn một chế độ yêu cầu. Ứng dụng gắn vào đầu câu hỏi một dòng `[Chế độ yêu cầu: ...]`. Khi trang được mở kèm tham số `document` trên địa chỉ, ứng dụng gắn thêm dòng `[Văn bản liên quan: ...]`. Dịch vụ AI bỏ dòng chế độ trước khi truy hồi ([mục 3.7.2](#sec:c3-do-thi-tac-tu)). Dòng văn bản liên quan thì được giữ lại và đi vào truy vấn.
 
 **Giao diện.** [MISSING: ảnh chụp màn hình các trang chính trên bản triển khai: trang chủ, tra cứu văn bản, hội thoại với chatbot có trích dẫn, bảng giá và trang kết quả thanh toán, trang quản trị duyệt đề xuất; mỗi ảnh cắt sát phần được bàn tới, theo docs/figures.md]
+
+## 4.5. Đóng gói và triển khai {#sec:c4-trien-khai}
+
+**Image.** Ba dịch vụ ứng dụng được dựng từ ba Dockerfile:
+
+- máy chủ backend được dựng hai giai đoạn trên `node:20-slim`. Giai đoạn đầu cài đủ thư viện và biên dịch TypeScript. Giai đoạn sau chỉ cài thư viện chạy (`npm ci --omit=dev`), chép mã đã biên dịch và đặt `NODE_ENV=production`;
+- ứng dụng web cũng được dựng hai giai đoạn. Giai đoạn đầu dựng bằng Vite trên `node:20-alpine`. Giai đoạn sau chép các tệp tĩnh vào `nginx:alpine`, cùng cấu hình hai server của Nginx;
+- dịch vụ AI được dựng một giai đoạn trên `python:3.11-slim`. PyTorch bản CPU được cài trước, từ kho gói riêng của PyTorch, để pip không kéo theo các thư viện CUDA. Image chứa mã, các script và tệp kho `rag_corpus.json`.
+
+Mỗi image có lệnh kiểm tra sức khỏe riêng. Dịch vụ nạp dữ liệu `rag-ingest` dùng lại image của dịch vụ AI, với điểm vào là `scripts/rag_pipeline.py`. Dịch vụ này thuộc profile `ingest`, nên không chạy cùng lệnh `docker compose up`.
+
+**Giới hạn tài nguyên.** @tbl:c4-tai-nguyen ghi giới hạn CPU và bộ nhớ mà tệp Compose đặt cho từng dịch vụ, cùng các tham số bộ nhớ riêng của từng dịch vụ. Đây là mức trần mỗi container được dùng, không phải mức dùng đo được.
+
+| Dịch vụ | CPU | Bộ nhớ (MB) | Tham số riêng |
+|---|---|---|---|
+| MySQL | 0,75 | 384 | Bộ đệm InnoDB 128 MB; tối đa 50 kết nối |
+| Redis | 0,25 | 64 | |
+| etcd | 0,25 | 96 | |
+| MinIO | 0,50 | 192 | |
+| Milvus | 1,00 | 896 | |
+| Neo4j | 0,75 | 640 | Heap 128 đến 384 MB; page cache 128 MB |
+| Dịch vụ AI | 1,00 | 8.192 | 3 luồng OpenMP và MKL |
+| Máy chủ backend | 0,75 | 384 | Heap Node.js tối đa 384 MB |
+| Ứng dụng web (Nginx) | 0,25 | 64 | |
+| **Tổng chín dịch vụ** | **5,5** | **10.912** | |
+| `rag-ingest`, chỉ khi nạp dữ liệu | 1,00 | 3.072 | 3 luồng OpenMP và MKL |
+
+: Giới hạn tài nguyên của các dịch vụ trong tệp Compose {#tbl:c4-tai-nguyen}
+
+Khi chạy thêm `rag-ingest`, tổng giới hạn là 6,5 CPU và 13.984 MB. [MISSING: mức bộ nhớ và CPU dùng thật của từng container trên máy chủ, đo bằng `docker stats` khi rảnh và khi đang trả lời câu hỏi]
+
+**Cấu hình.** Hệ thống đọc hai tệp biến môi trường:
+
+- tệp `.env` ở thư mục gốc cấp biến cho tệp Compose: mật khẩu của MySQL, Redis và Neo4j, địa chỉ ứng dụng web, các nguồn được phép của CORS, tên mô hình embedding, tên collection và địa chỉ máy chủ mô hình. Thiếu một biến bắt buộc thì Compose dừng và nêu tên biến đó;
+- tệp `backend/.env` cấp phần còn lại cho máy chủ backend, gồm khóa ký JWT, mã tài khoản quản trị, cấu hình SMTP và SePay.
+
+Dịch vụ AI cũng đọc toàn bộ `backend/.env`, nên nhận cả các khóa bí mật mà nó không dùng tới. Cả hai tệp đều không nằm trong git; kho mã chỉ có các tệp mẫu `.env.example`. MinIO dùng tài khoản mặc định ghi thẳng trong tệp Compose, và không mở cổng nào ra máy chủ.
+
+**Hai cách triển khai.** Kho mã có hai script triển khai.
+
+- `deploy.sh` dựng image ngay trên máy chủ. Trước khi dựng, nếu swap hiện có dưới 4 GB, script tạo một tệp swap 8 GB, hoặc 4 GB khi ổ đĩa còn trống dưới 12 GB. Sau đó script dựng lần lượt ba image, rồi khởi động các dịch vụ theo bốn tầng: MySQL, Redis, etcd, MinIO; rồi Milvus, Neo4j; rồi dịch vụ AI; cuối cùng là máy chủ backend và ứng dụng web.
+- `build-images.sh` dựng image trên một máy khác. Script từ chối dựng khi cây làm việc còn thay đổi chưa commit, và gắn cho image thẻ bằng mã commit. Mỗi image được nén thành một tệp, kèm tệp `SHA256SUMS` ghi mã băm của các tệp nén. Trên máy chủ, người triển khai kiểm tra mã băm, nạp image bằng `docker load`, rồi chạy `docker compose up -d --no-build`.
+
+**Thứ tự cài đặt lần đầu.** Lần cài đầu trên một máy chủ mới gồm sáu bước:
+
+1. tạo hai tệp `.env` từ tệp mẫu và điền giá trị thật;
+2. dựng image, hoặc nạp image dựng sẵn;
+3. khởi động MySQL, Redis, etcd, MinIO, Milvus và Neo4j. Khi volume của MySQL còn trống, MySQL chạy `database/init.sql` và sáu tệp migration để tạo lược đồ ([mục 3.5.1](#sec:c3-du-lieu-mysql));
+4. chạy `rag-ingest ingest` để nạp tệp kho vào Milvus và Neo4j;
+5. khởi động dịch vụ AI, máy chủ backend và ứng dụng web;
+6. chạy `create-admin.sh` để tạo tài khoản quản trị có mã bằng `ADMIN_USER_ID`. Script băm mật khẩu theo cùng cách với máy chủ backend, và không đưa mật khẩu vào tham số dòng lệnh của tiến trình.
+
+Bước 4 phải chạy trước bước 5. Lý do là dịch vụ AI chỉ khỏe khi collection đã được nạp, còn máy chủ backend chỉ khởi động sau khi dịch vụ AI khỏe. `deploy.sh` không chạy bước 4. Vì vậy, ở lần cài đầu, máy chủ backend không khởi động được cho tới khi nạp xong dữ liệu và chạy lại `docker compose up -d`.
+
+**HTTPS.** Image của máy chủ backend đặt `NODE_ENV=production`, nên cookie phiên có cờ `Secure`. Trình duyệt chỉ lưu cookie này khi trang được mở qua HTTPS, hoặc qua `localhost`. Nginx trong kho mã chỉ nghe HTTP, nên phải có một lớp HTTPS đặt trước cổng 8080. Lớp này chưa được ghi trong kho mã ([mục 3.4](#sec:c3-kien-truc)).
+
+**Triển khai thực tế.** [MISSING: nhật ký triển khai bản được gắn thẻ trên máy chủ: cấu hình máy chủ, cách triển khai đã dùng (deploy.sh hay build-images.sh), kết quả `docker compose ps` và `docker stats`, thời gian từ lúc khởi động tới khi mọi dịch vụ khỏe; các bước nâng cấp từ bản đang chạy theo mục G14 của docs/proposal/plan.md]

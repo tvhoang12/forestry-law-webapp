@@ -388,7 +388,7 @@ Mỗi endpoint cần xác thực được gắn một guard của NestJS. Guard 
 
 | Guard | Nhận | Kiểm tra | Số endpoint |
 |---|---|---|---|
-| `JwtAuthGuard` | JWT | Phiên chưa bị thu hồi; tài khoản còn trong bảng `Users`, thông tin người dùng đọc lại từ cơ sở dữ liệu | 23 |
+| `JwtAuthGuard` | JWT | Phiên chưa bị thu hồi; tài khoản còn trong bảng `Users`, thông tin người dùng đọc lại từ cơ sở dữ liệu | 25 |
 | `UserAuthGuard` | JWT; khóa API bị từ chối với mã 403 | Phiên chưa bị thu hồi; thông tin người dùng lấy từ nội dung JWT | 9 |
 | `ChatbotAuthGuard` | JWT hoặc khóa API | Như `UserAuthGuard`; với khóa API: khóa còn hạn, chưa bị thu hồi, nhà phát triển và tài khoản sở hữu còn tồn tại | 5 |
 | `OptionalUserAuthGuard` | Không bắt buộc; khóa API bị từ chối với mã 403 | JWT hợp lệ và chưa bị thu hồi thì gắn người dùng, ngược lại coi như khách | 3 |
@@ -396,6 +396,8 @@ Mỗi endpoint cần xác thực được gắn một guard của NestJS. Guard 
 | `AdminAuthGuard` | JWT; không bao giờ nhận khóa API | Mã người dùng bằng `ADMIN_USER_ID` và vai trò `admin`, kiểm tra cả trong JWT lẫn trong bảng `Users` | 19 |
 
 : Các guard của máy chủ backend {#tbl:c3-guard}
+
+Ở module khóa API, `JwtAuthGuard` được gắn cho cả controller, nên áp cho cả năm endpoint; endpoint tạo khóa còn có thêm `AdminAuthGuard`. 23 endpoint còn lại không gắn guard; danh sách đầy đủ nằm ở [Phụ lục A](#sec:pl-api).
 
 Từ @tbl:c3-guard có ba điểm thiết kế:
 
@@ -492,3 +494,49 @@ Hai đường kích hoạt ở mã c65bc37 khác nhau ở ba điểm: cách tín
 : Phản hồi của máy chủ backend với thông báo thanh toán bất thường {#tbl:c3-ipn}
 
 Thông báo thanh toán và việc SePay chuyển trình duyệt về trang kết quả là hai sự kiện độc lập, có thể đến theo thứ tự bất kỳ. Vì vậy trang kết quả không dựa vào tham số trạng thái trên địa chỉ trả về mà đọc trạng thái đơn từ máy chủ backend, và đọc lại định kỳ khi đơn còn `pending`; chỉ chủ đơn hoặc quản trị viên đọc được đơn. [MISSING: nhóm xác nhận lý do chọn SePay (D-14)]
+
+## 3.10. Thiết kế API {#sec:c3-api}
+
+### 3.10.1. API của máy chủ backend {#sec:c3-api-backend}
+
+Máy chủ backend cung cấp 84 endpoint theo kiểu REST, trả dữ liệu JSON. Trừ hai endpoint kiểm tra trạng thái và endpoint nhận thông báo của SePay dưới `/hooks`, mọi endpoint có tiền tố `/api`. @tbl:c3-api tóm tắt số endpoint theo module và theo mức truy cập; danh sách đầy đủ nằm ở [Phụ lục A](#sec:pl-api).
+
+| Module | Tiền tố | Số endpoint | Công khai | Không bắt buộc đăng nhập | Cần đăng nhập | Chỉ quản trị viên |
+|---|---|---|---|---|---|---|
+| Kiểm tra trạng thái | `/`, `/health` | 2 | 2 | | | |
+| Xác thực | `/api/auth` | 8 | 8 | | | |
+| Tài khoản | `/api/user` | 13 | 8 | | | 5 |
+| Thông tin cá nhân | `/api/user-info` | 20 | | | 20 | |
+| Tin tức | `/api/news` | 11 | 1 | 1 | 2 | 7 |
+| Văn bản | `/api/documents` | 10 | 1 | 2 | 2 | 5 |
+| Chatbot | `/api/chatbot` | 7 | 1 | 1 | 5 | |
+| Khóa API | `/api/api-keys` | 5 | | | 4 | 1 |
+| Gói dịch vụ | `/api/subscription` | 5 | 1 | | 3 | 1 |
+| Thanh toán | `/api/payment`, `/hooks` | 3 | 1 | | 2 | |
+| **Tổng** | | **84** | **23** | **4** | **38** | **19** |
+
+: Số endpoint của máy chủ backend theo module và mức truy cập {#tbl:c3-api}
+
+Endpoint công khai duy nhất của module thanh toán là `POST /hooks/sepay-payment`, được xác thực bằng khóa bí mật trong tiêu đề thay cho guard (@sec:c3-thanh-toan). Các endpoint công khai của module tài khoản là các bước đăng ký, đăng nhập, đăng xuất, quên mật khẩu và gửi lại mã.
+
+Các quy ước chung của API:
+
+- **Kiểm tra dữ liệu vào.** Với các endpoint khai báo lớp DTO, thân yêu cầu được kiểm tra theo các ràng buộc `class-validator` của lớp đó. Trường không khai báo trong DTO làm yêu cầu bị từ chối với mã 400, thay vì bị bỏ qua. Thân yêu cầu JSON tối đa 15 MB, và Nginx nhận tối đa 25 MB cho mỗi yêu cầu, để chứa tệp tải lên.
+- **Định dạng lỗi.** Có hai định dạng. Phần lớn lỗi theo định dạng mặc định của NestJS, gồm `statusCode` và `message`; các lỗi mà ứng dụng web cần phân biệt có thêm trường `code`, ví dụ `AUTH_SESSION_INVALID`, `OTP_ATTEMPTS_EXCEEDED`, `CHAT_PERSIST_FAILED`. Lỗi từ `UserAuthGuard`, `ChatbotAuthGuard` và lỗi hết hạn mức token nằm trong một đối tượng `error` gồm `code`, `message`, `status` và danh sách `details` ghi lý do, ví dụ `API_KEY_NOT_ALLOWED`.
+- **CORS.** Máy chủ backend chỉ chấp nhận yêu cầu khác nguồn từ các địa chỉ trong biến `CORS_ORIGINS`, có gửi kèm cookie. Ở môi trường production mà biến này để trống thì không nguồn nào được chấp nhận.
+- **Tài liệu API.** Trang Swagger `/api-docs` được sinh từ chú thích trong mã. Ở môi trường production, trang chỉ bật khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị (@sec:c3-kien-truc).
+
+### 3.10.2. API của dịch vụ AI {#sec:c3-api-ai}
+
+Dịch vụ AI có năm endpoint, đều không có xác thực riêng; chúng chỉ nghe trên 127.0.0.1 của máy chủ và trong mạng nội bộ của Docker Compose (@tbl:c3-thanh-phan). Máy chủ backend chỉ gọi hai endpoint là `GET /health` và `POST /api/v1/rag/chat`. Ba endpoint còn lại, `POST /api/v1/embeddings`, `POST /api/v1/rag/search` và `POST /api/v1/rag/ask`, lần lượt trả vector nhúng, trả kết quả truy hồi lai, và trả lời một câu hỏi bằng một lần sinh không qua đồ thị tác tử; máy chủ backend không gọi ba endpoint này.
+
+| Trường | Ràng buộc |
+|---|---|
+| `message` | Bắt buộc, từ 1 đến 4.000 ký tự |
+| `session_id` | Từ 1 đến 128 ký tự |
+| `user_tier` | `free` hoặc `paid` |
+| `history` | Tối đa 12 tin nhắn; mỗi tin nhắn có vai trò `user`, `assistant` hoặc `system` và nội dung tối đa 10.000 ký tự |
+
+: Thân yêu cầu của `POST /api/v1/rag/chat` {#tbl:c3-api-chat}
+
+Phản hồi thành công gồm câu trả lời, mã phiên, hạng gói, ngữ cảnh, danh sách trích dẫn, câu hỏi đã viết lại, tên mô hình, tên bộ điều phối và số token (`prompt_tokens`, `completion_tokens`, `total_tokens`, `llm_calls`). Mã lỗi theo @tbl:c3-loi-hoi-dap.

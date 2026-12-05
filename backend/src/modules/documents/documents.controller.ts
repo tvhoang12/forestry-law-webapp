@@ -5,6 +5,7 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
+import { OptionalUserAuthGuard } from '../../common/guards/optional-user-auth.guard';
 import { ReviewProposalDto } from '../../common/dto/review-proposal.dto';
 import { isAdminUser } from '../../common/utils/admin.util';
 
@@ -65,22 +66,26 @@ export class DocumentsController {
     @Body() dto: ReviewProposalDto,
     @Req() req: any,
   ) {
-    const adminId = req.user?.id || 1;
-    return this.documentsService.reviewProposal(id, adminId, dto.action, dto.reviewNote);
+    // AdminAuthGuard đã gắn req.user là quản trị viên.
+    return this.documentsService.reviewProposal(id, Number(req.user.id), dto.action, dto.reviewNote);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get document by ID' })
+  @UseGuards(OptionalUserAuthGuard)
+  @ApiOperation({ summary: 'Get document by ID', description: 'Văn bản chưa duyệt chỉ quản trị viên và người đề xuất xem được.' })
   @ApiResponse({ status: 200, description: 'Document details' })
-  findOne(@Param('id') id: string) {
-    return this.documentsService.findOne(id);
+  @ApiResponse({ status: 404, description: 'Không tìm thấy văn bản (hoặc văn bản chưa duyệt)' })
+  findOne(@Param('id') id: string, @Req() req: any) {
+    return this.documentsService.findOne(id, req.user);
   }
 
   @Get(':id/download')
+  @UseGuards(OptionalUserAuthGuard)
   @ApiOperation({ summary: 'Download document PDF' })
   @ApiResponse({ status: 200, description: 'Document downloaded' })
-  download(@Param('id') id: string) {
-    return this.documentsService.download(id);
+  @ApiResponse({ status: 404, description: 'Không tìm thấy văn bản (hoặc văn bản chưa duyệt)' })
+  download(@Param('id') id: string, @Req() req: any) {
+    return this.documentsService.download(id, req.user);
   }
 
   @Post()

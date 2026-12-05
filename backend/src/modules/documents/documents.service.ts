@@ -3,6 +3,9 @@ import { sql, poolPromise } from '../../core/database/database.provider';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { isAdminUser } from '../../common/utils/admin.util';
+
+type DocumentViewer = { id?: number | string; role?: string; isApiKey?: boolean };
 
 @Injectable()
 export class DocumentsService implements OnModuleInit {
@@ -38,12 +41,12 @@ export class DocumentsService implements OnModuleInit {
     return { message: 'Lấy danh sách văn bản thành công', data: result.recordset };
   }
 
-  async findOne(id: string) {
-    return { message: 'Lấy thông tin văn bản thành công', data: await this.getById(id) };
+  async findOne(id: string, viewer?: DocumentViewer) {
+    return { message: 'Lấy thông tin văn bản thành công', data: await this.getVisibleById(id, viewer) };
   }
 
-  async download(id: string) {
-    const document = await this.getById(id);
+  async download(id: string, viewer?: DocumentViewer) {
+    const document = await this.getVisibleById(id, viewer);
     return { message: 'Tải văn bản thành công', data: { fileUrl: document.fileUrl, fileType: document.fileType } };
   }
 
@@ -205,6 +208,21 @@ export class DocumentsService implements OnModuleInit {
     const result = await pool.request().input('id', sql.Int, Number(id)).query('DELETE FROM `LegalDocuments` WHERE `id` = @id');
     if (!result.rowsAffected?.[0]) throw new NotFoundException('Không tìm thấy văn bản.');
     return { message: 'Xóa văn bản thành công' };
+  }
+
+  /**
+   * Văn bản chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất
+   * xem/tải được; người khác nhận 404 như văn bản không tồn tại.
+   */
+  private async getVisibleById(id: string, viewer?: DocumentViewer) {
+    const document = await this.getById(id);
+    const approved = document.status === 'approved' || document.status === null || document.status === undefined;
+    const isOwner =
+      viewer && document.submittedBy !== null && document.submittedBy !== undefined && Number(document.submittedBy) === Number(viewer.id);
+    if (!approved && !isAdminUser(viewer as any) && !isOwner) {
+      throw new NotFoundException(`Không tìm thấy văn bản với ID: ${id}`);
+    }
+    return document;
   }
 
   private async getById(id: string) {

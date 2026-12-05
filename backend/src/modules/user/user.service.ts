@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, NotFoundException, InternalServerErrorException, HttpStatus } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { sql, poolPromise, IDbPool } from '../../core/database/database.provider';
 import { MailService } from '../../core/mail/mail.service';
 import { RegisterUserDto } from './dto/register-user.dto';
@@ -15,6 +16,33 @@ import { verificationCodes, devCodeForResponse } from '../../common/security/ver
 import { loginRateLimiter, normalizeLoginAccount } from '../../common/security/login-rate-limiter';
 import { signSessionToken } from '../../common/security/session-token.util';
 import { httpError } from '../../common/utils/http-error.util';
+
+/**
+ * Đăng nhập sai vì bất kỳ lý do nào (không có tài khoản, sai mật khẩu, tài khoản chỉ dùng Google/GitHub)
+ * đều trả cùng một mã và câu thông báo, để không ai dò được email/tên đăng nhập nào đã có tài khoản.
+ */
+const LOGIN_INVALID_CREDENTIALS = 'LOGIN_INVALID_CREDENTIALS';
+const LOGIN_INVALID_MESSAGE =
+  'Tên đăng nhập hoặc mật khẩu không đúng. Nếu bạn đã đăng ký bằng Google hoặc GitHub, hãy đăng nhập bằng nút tương ứng.';
+
+/** Câu trả lời chung của bước quên mật khẩu, giống nhau dù email có tài khoản hay không. */
+const FORGOT_PASSWORD_MESSAGE =
+  'Nếu email này đã đăng ký tài khoản, mã xác thực khôi phục mật khẩu đã được gửi tới hộp thư. Vui lòng kiểm tra email.';
+
+/**
+ * Chuỗi băm dùng để chạy PBKDF2 khi không có mật khẩu để so (không có tài khoản, tài khoản OAuth), để thời
+ * gian trả lời của mọi lần đăng nhập sai như nhau. Tạo một lần khi cần.
+ */
+/** Dữ liệu của lượt quên mật khẩu; userId null là lượt của email không có tài khoản. */
+interface ForgotCodeData {
+  userId: number | null;
+}
+
+let dummyPasswordHash: Promise<string> | null = null;
+function getDummyPasswordHash(): Promise<string> {
+  dummyPasswordHash ??= hashPassword(crypto.randomBytes(32).toString('hex'));
+  return dummyPasswordHash;
+}
 
 /** Các cột của bảng Users được phép trả về client. Không bao giờ chứa `password`. */
 const PUBLIC_USER_COLUMNS =
@@ -306,12 +334,15 @@ export class UserService {
       .input('email', sql.NVarChar, cleanEmail)
       .query('SELECT id, username, email, firstName, lastName FROM Users WHERE email = @email');
 
+    // Email không có tài khoản: vẫn tạo một lượt xác minh (mã không gửi đi đâu) để mọi phản hồi về sau
+    // (câu trả lời, chờ 60 giây, giới hạn 5 mã/ngày, gửi lại mã) giống hệt email có tài khoản.
     if (check.recordset.length === 0) {
-      throw new BadRequestException('Không tìm thấy tài khoản nào gắn với địa chỉ email này.');
+      const decoyCode = verificationCodes.issue<ForgotCodeData>('forgot', cleanEmail, { userId: null });
+      return { message: FORGOT_PASSWORD_MESSAGE, email: cleanEmail, devCode: devCodeForResponse(decoyCode) };
     }
 
     const user = check.recordset[0];
-    const code = verificationCodes.issue('forgot', cleanEmail, { userId: Number(user.id) });
+    const code = verificationCodes.issue<ForgotCodeData>('forgot', cleanEmail, { userId: Number(user.id) });
 
     await this.sendCodeOrDiscard('forgot', cleanEmail, {
       to: cleanEmail,
@@ -321,11 +352,7 @@ export class UserService {
       userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.username,
     });
 
-    return {
-      message: 'Mã xác thực khôi phục mật khẩu đã được gửi đến email của bạn.',
-      email: cleanEmail,
-      devCode: devCodeForResponse(code),
-    };
+    return { message: FORGOT_PASSWORD_MESSAGE, email: cleanEmail, devCode: devCodeForResponse(code) };
   }
 
   /**
@@ -365,10 +392,14 @@ export class UserService {
     this.validatePasswordStrength(password);
 
     // Cần lượt quên mật khẩu đã xác minh mã và đúng mã đó; mã dùng một lần.
-    const { userId } = verificationCodes.verify<{ userId: number }>('forgot', cleanEmail, cleanCode, {
+    const { userId } = verificationCodes.verify<ForgotCodeData>('forgot', cleanEmail, cleanCode, {
       requireVerified: true,
     });
     verificationCodes.consume('forgot', cleanEmail);
+    if (userId === null) {
+      // Lượt của email không có tài khoản (mã không được gửi cho ai).
+      throw new BadRequestException('Không thể cập nhật mật khẩu. Tài khoản không tồn tại hoặc email đã thay đổi.');
+    }
 
     const pool = await poolPromise;
     if (!pool) {
@@ -406,7 +437,12 @@ export class UserService {
   async resendCode(dto: ResendCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const type = dto.type;
-    const { code } = verificationCodes.reissue(type, cleanEmail);
+    const { code, data } = verificationCodes.reissue<{ userId?: number | null }>(type, cleanEmail);
+
+    // Lượt quên mật khẩu của email không có tài khoản: không gửi thư, trả lời giống hệt.
+    if (type === 'forgot' && data?.userId === null) {
+      return { message: 'Mã xác thực mới đã được gửi lại vào email của bạn.', email: cleanEmail, devCode: devCodeForResponse(code) };
+    }
 
     const subject =
       type === 'register'
@@ -440,8 +476,9 @@ export class UserService {
    * mỗi IP trong 15 phút. Vượt thì ném 429 LOGIN_RATE_LIMITED trước khi kiểm tra mật khẩu. Đăng nhập đúng
    * xóa bộ đếm (tài khoản, IP).
    *
-   * Lỗi 400: LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY (tài khoản chỉ đăng nhập bằng Google/GitHub),
-   * LOGIN_WRONG_PASSWORD. Cả ba đều tính là một lần sai.
+   * Lỗi 400 LOGIN_INVALID_CREDENTIALS, cùng một câu thông báo cho cả ba trường hợp: không có tài khoản, tài
+   * khoản chỉ đăng nhập bằng Google/GitHub, sai mật khẩu (đều chạy PBKDF2 nên thời gian trả lời như nhau).
+   * Cả ba đều tính là một lần sai.
    */
   async login(dto: LoginUserDto, clientIp: string) {
     const { username, password } = dto;
@@ -484,28 +521,17 @@ export class UserService {
       // không có tài khoản thì theo chuỗi đã nhập. Đã sai quá 5 lần thì 429, kể cả khi mật khẩu đúng.
       attempt.bindAccount(normalizeLoginAccount(user?.email || identifier));
 
-      if (!user) {
+      if (!user || !user.password) {
+        // Không có tài khoản hoặc tài khoản chỉ dùng OAuth: vẫn chạy PBKDF2 để thời gian trả lời không lộ.
+        await verifyPassword(password, await getDummyPasswordHash());
         attempt.fail();
-        throw httpError(
-          HttpStatus.BAD_REQUEST,
-          'LOGIN_ACCOUNT_NOT_FOUND',
-          'Tài khoản không tồn tại. Vui lòng kiểm tra lại tên đăng nhập, email hoặc số điện thoại.',
-        );
-      }
-
-      if (!user.password) {
-        attempt.fail();
-        throw httpError(
-          HttpStatus.BAD_REQUEST,
-          'LOGIN_OAUTH_ONLY',
-          'Tài khoản này được đăng ký qua Google hoặc GitHub. Vui lòng chọn đăng nhập bằng Google hoặc GitHub.',
-        );
+        throw httpError(HttpStatus.BAD_REQUEST, LOGIN_INVALID_CREDENTIALS, LOGIN_INVALID_MESSAGE);
       }
 
       const passwordCheck = await verifyPassword(password, user.password);
       if (!passwordCheck.valid) {
         attempt.fail();
-        throw httpError(HttpStatus.BAD_REQUEST, 'LOGIN_WRONG_PASSWORD', 'Mật khẩu không chính xác.');
+        throw httpError(HttpStatus.BAD_REQUEST, LOGIN_INVALID_CREDENTIALS, LOGIN_INVALID_MESSAGE);
       }
       attempt.succeed();
 

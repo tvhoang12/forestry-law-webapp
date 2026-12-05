@@ -4,16 +4,31 @@ import { extractApiKeyFromHeader, isValidApiKeyFormat } from '../utils/api-key.u
 import { AiQuotaException } from '../exceptions/ai-quota.exception';
 import { extractSessionToken, verifySessionToken } from '../security/session-token.util';
 
+export const API_KEY_NOT_ALLOWED_MESSAGE =
+  'Khóa API chỉ dùng cho chatbot (/api/chatbot). Endpoint này cần đăng nhập bằng tài khoản (cookie fl_jwt hoặc Bearer JWT).';
+
+/**
+ * Bắt buộc đăng nhập bằng phiên của người dùng (Bearer JWT hoặc cookie fl_jwt).
+ *
+ * Khóa API chỉ dùng cho chatbot (xem admin.util.ts): request gửi khóa API (X-API-Key hoặc
+ * Authorization: Bearer flapikey-...) tới endpoint dùng guard này nhận 403 API_KEY_NOT_ALLOWED, kể cả
+ * khi khóa hợp lệ. Endpoint của chatbot dùng ChatbotAuthGuard để nhận khóa API.
+ */
 @Injectable()
 export class UserAuthGuard implements CanActivate {
+  protected readonly allowApiKey: boolean = false;
+
   constructor(private readonly apiKeyService: ApiKeyService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
-    // 1. Try API Key auth first if header contains 'flapikey-'
+    // 1. Khóa API (header có 'flapikey-' hoặc X-API-Key): chỉ nhận ở chatbot.
     const apiKey = extractApiKeyFromHeader(request.headers);
     if (apiKey) {
+      if (!this.allowApiKey) {
+        throw AiQuotaException.apiKeyNotAllowed(API_KEY_NOT_ALLOWED_MESSAGE);
+      }
       if (!isValidApiKeyFormat(apiKey)) {
         throw AiQuotaException.unauthenticated('Invalid API key format. API key must start with "flapikey-".');
       }
@@ -47,4 +62,10 @@ export class UserAuthGuard implements CanActivate {
 
     throw AiQuotaException.unauthenticated('Authentication is required. Provide a valid JWT or API key.');
   }
+}
+
+/** Bắt buộc đăng nhập; nhận cả khóa API. Chỉ dùng cho endpoint của chatbot. */
+@Injectable()
+export class ChatbotAuthGuard extends UserAuthGuard {
+  protected readonly allowApiKey: boolean = true;
 }

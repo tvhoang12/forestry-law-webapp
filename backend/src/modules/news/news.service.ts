@@ -1,10 +1,28 @@
-import { Injectable, InternalServerErrorException, Logger, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, NotFoundException, ForbiddenException, OnModuleInit, HttpStatus } from '@nestjs/common';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { httpError } from '../../common/utils/http-error.util';
+import { ALLOWED_EMBEDDED_MEDIA_LABEL, decodeEmbeddedMedia } from '../../common/utils/image-upload.util';
 import { sql, poolPromise } from '../../core/database/database.provider';
 import { CreateNewsDto, NewsMediaDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
 import { SubscriptionService } from '../subscription/subscription.service';
+import { isAdminUser } from '../../common/utils/admin.util';
+
+/**
+ * Bài chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất xem
+ * được; người khác nhận 404 như bài không tồn tại.
+ */
+function isVisibleTo(
+  record: { status?: string | null; submittedBy?: number | string | null },
+  viewer?: { id?: number | string; role?: string; isApiKey?: boolean },
+): boolean {
+  if (record.status === 'approved' || record.status === null || record.status === undefined) return true;
+  if (!viewer) return false;
+  if (isAdminUser(viewer as any)) return true;
+  return record.submittedBy !== null && record.submittedBy !== undefined && Number(record.submittedBy) === Number(viewer.id);
+}
 
 @Injectable()
 export class NewsService implements OnModuleInit {
@@ -82,6 +100,11 @@ export class NewsService implements OnModuleInit {
    * Bóc tách các ảnh/video base64 có trong HTML content hoặc mảng media:
    * Lưu vật lý thành file tĩnh trong /uploads/news/, thay thế link nội bộ /api/uploads/news/...
    * và gom metadata vào danh sách media để lưu DB (không lưu file nhị phân vào DB).
+   *
+   * Mọi phần tử được kiểm tra trước khi ghi tệp nào (decodeEmbeddedMedia: chỉ ảnh raster và video
+   * mp4/webm/ogg, chữ ký nhị phân khớp kiểu, đuôi tệp theo kiểu đã kiểm tra). Một phần tử sai thì cả
+   * request bị 400 và không tệp nào được ghi. Ghi tệp lỗi thì xóa các tệp đã ghi và báo lỗi, không giữ
+   * nguyên chuỗi base64 trong nội dung.
    */
   private processBase64Media(
     rawContent: string,
@@ -89,62 +112,60 @@ export class NewsService implements OnModuleInit {
   ): { cleanContent: string; mediaList: NewsMediaDto[] } {
     const uploadDir = this.ensureUploadsDir();
     let content = rawContent || '';
-    const mediaList: NewsMediaDto[] = Array.isArray(existingMedia) ? [...existingMedia] : [];
+    const mediaList: NewsMediaDto[] = Array.isArray(existingMedia) ? existingMedia.map((m) => ({ ...m })) : [];
+    const pending: { filePath: string; buffer: Buffer }[] = [];
+
+    const stage = (mimeType: string, base64Data: string, prefix: string) => {
+      const media = decodeEmbeddedMedia(mimeType, base64Data);
+      const fileName = `${prefix}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${media.ext}`;
+      pending.push({ filePath: path.join(uploadDir, fileName), buffer: media.buffer });
+      return {
+        url: `/api/uploads/news/${fileName}`,
+        type: media.type,
+        fileName,
+        size: media.buffer.length,
+        mimeType: media.mimeType,
+      };
+    };
 
     // 1. Quét chuỗi base64 có trong nội dung content (ví dụ thẻ <img> hoặc <video>)
     const base64Regex = /data:(image|video)\/([a-zA-Z0-9\+\-\.]+);base64,([A-Za-z0-9+/=]+)/g;
-
-    content = content.replace(base64Regex, (match, mediaCategory, subType, base64Data) => {
-      try {
-        const ext = subType === 'svg+xml' ? 'svg' : subType.toLowerCase();
-        const fileName = `news-paste-${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
-        const filePath = path.join(uploadDir, fileName);
-        const buffer = Buffer.from(base64Data, 'base64');
-
-        fs.writeFileSync(filePath, buffer);
-
-        const relativeUrl = `/api/uploads/news/${fileName}`;
-        const type: 'image' | 'video' = mediaCategory === 'video' ? 'video' : 'image';
-
-        mediaList.push({
-          url: relativeUrl,
-          type,
-          fileName,
-          size: buffer.length,
-          mimeType: `${mediaCategory}/${subType}`,
-        });
-
-        return relativeUrl;
-      } catch (err: any) {
-        this.logger.error(`Lỗi khi lưu base64 media: ${err.message}`);
-        return match;
-      }
+    content = content.replace(base64Regex, (_match, mediaCategory, subType, base64Data) => {
+      const item = stage(`${mediaCategory}/${subType}`, base64Data, 'news-paste');
+      mediaList.push(item);
+      return item.url;
     });
 
     // 2. Quét các item trong mảng media nếu có phần tử chứa URL dạng base64
-    for (let i = 0; i < mediaList.length; i++) {
-      const item = mediaList[i];
+    for (const item of mediaList) {
       if (item.url && item.url.startsWith('data:')) {
         const m = item.url.match(/^data:(image|video)\/([a-zA-Z0-9\+\-\.]+);base64,([A-Za-z0-9+/=]+)$/);
-        if (m) {
-          try {
-            const [, mediaCategory, subType, base64Data] = m;
-            const ext = subType === 'svg+xml' ? 'svg' : subType.toLowerCase();
-            const fileName = `news-media-${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
-            const filePath = path.join(uploadDir, fileName);
-            const buffer = Buffer.from(base64Data, 'base64');
-            fs.writeFileSync(filePath, buffer);
-
-            item.url = `/api/uploads/news/${fileName}`;
-            item.fileName = fileName;
-            item.size = buffer.length;
-            item.mimeType = `${mediaCategory}/${subType}`;
-            item.type = mediaCategory === 'video' ? 'video' : 'image';
-          } catch (err: any) {
-            this.logger.error(`Lỗi giải mã base64 trong media item: ${err.message}`);
-          }
+        if (!m) {
+          throw httpError(
+            HttpStatus.BAD_REQUEST,
+            'UPLOAD_TYPE_NOT_ALLOWED',
+            `media[].url dạng data: phải là data:image/<kiểu>;base64,... hoặc data:video/<kiểu>;base64,... (${ALLOWED_EMBEDDED_MEDIA_LABEL}).`,
+          );
         }
+        const [, mediaCategory, subType, base64Data] = m;
+        Object.assign(item, stage(`${mediaCategory}/${subType}`, base64Data, 'news-media'));
       }
+    }
+
+    // 3. Ghi tệp sau khi mọi phần tử đã hợp lệ.
+    const written: string[] = [];
+    try {
+      for (const file of pending) {
+        fs.writeFileSync(file.filePath, file.buffer);
+        written.push(file.filePath);
+      }
+    } catch (err: any) {
+      for (const filePath of written) fs.rmSync(filePath, { force: true });
+      throw httpError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        'UPLOAD_WRITE_FAILED',
+        `Không lưu được ảnh/video nhúng trong nội dung: ${err.message}`,
+      );
     }
 
     return { cleanContent: content, mediaList };
@@ -325,8 +346,11 @@ export class NewsService implements OnModuleInit {
     };
   }
 
-  async findOne(id: number | string) {
+  async findOne(id: number | string, viewer?: { id?: number | string; role?: string; isApiKey?: boolean }) {
     const record = await this.getById(id);
+    if (!isVisibleTo(record, viewer)) {
+      throw new NotFoundException(`Không tìm thấy bài viết tin tức với ID: ${id}`);
+    }
     return { message: 'Lấy chi tiết tin tức thành công', data: this.formatNewsRecord(record) };
   }
 

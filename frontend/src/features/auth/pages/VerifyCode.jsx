@@ -206,6 +206,13 @@ export default function VerifyCode() {
                   <strong>{email}</strong> để xác nhận chuyển sang email mới:{" "}
                   <strong>{newEmail}</strong>.
                 </>
+              ) : flow === "forgot" ? (
+                // Máy chủ trả cùng câu trả lời dù email có tài khoản hay không (chống dò tài khoản),
+                // nên trang không khẳng định đã gửi mã.
+                <>
+                  Nếu địa chỉ <strong>{email || "này"}</strong> đã đăng ký tài khoản, mã xác thực một lần
+                  đã được gửi tới hộp thư đó.
+                </>
               ) : (
                 <>
                   Mã xác thực một lần đã phát hành đến địa chỉ:{" "}

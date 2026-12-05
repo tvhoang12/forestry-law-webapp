@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const CODE_LABELS = {
+  LOGIN_INVALID_CREDENTIALS: "TÀI KHOẢN HOẶC MẬT KHẨU KHÔNG ĐÚNG",
   LOGIN_RATE_LIMITED: "TẠM KHÓA ĐĂNG NHẬP DO THỬ SAI QUÁ NHIỀU LẦN",
   OTP_DAILY_LIMIT: "ĐÃ HẾT SỐ LẦN GỬI MÃ XÁC THỰC TRONG NGÀY",
   OTP_RESEND_TOO_SOON: "YÊU CẦU MÃ MỚI QUÁ SỚM",
@@ -26,6 +27,12 @@ const CODE_LABELS = {
   CHAT_STORAGE_UNAVAILABLE: "KHÔNG ĐỌC/GHI ĐƯỢC LỊCH SỬ TRÒ CHUYỆN",
   CHAT_PERSIST_FAILED: "KHÔNG LƯU ĐƯỢC LƯỢT HỎI ĐÁP",
   CHAT_DATA_INVALID: "DỮ LIỆU TRÒ CHUYỆN ĐÃ LƯU BỊ HỎNG",
+  // Gói cước và tệp tải lên
+  SUBSCRIPTION_ALREADY_ACTIVE: "ĐANG DÙNG GÓI NÀY",
+  UPLOAD_TYPE_NOT_ALLOWED: "CHỈ NHẬN ẢNH JPG, PNG, GIF, WEBP",
+  UPLOAD_INVALID_IMAGE: "NỘI DUNG TỆP KHÔNG PHẢI ẢNH HỢP LỆ",
+  UPLOAD_INVALID_VIDEO: "NỘI DUNG KHÔNG PHẢI VIDEO HỢP LỆ",
+  UPLOAD_WRITE_FAILED: "MÁY CHỦ KHÔNG LƯU ĐƯỢC TỆP",
 };
 
 /** Các mã lỗi kèm `retryAfterSeconds`: phải chờ hết thời gian này mới gửi lại được. */

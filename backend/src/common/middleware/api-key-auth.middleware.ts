@@ -50,11 +50,18 @@ export class ApiKeyAuthMiddleware implements NestMiddleware {
       // 5. Attach authenticated key details to request object
       req.apiKey = validation.keyRecord;
 
-      // 6. Log API key usage asynchronously (non-blocking)
+      // 6. Ghi log dùng khóa khi response đã gửi xong, với mã HTTP thật (trước đây luôn ghi 200 vì ghi trước
+      // khi request được xử lý). Ghi log không chặn request.
       const endpoint = req.originalUrl || req.url;
-      const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket?.remoteAddress || '';
+      // req.ip (trust proxy = 1): IP do nginx ghi, client không tự khai được qua X-Forwarded-For.
+      const ipAddress = String(req.ip || req.socket?.remoteAddress || '');
       const userAgent = (req.headers['user-agent'] as string) || '';
-      this.apiKeyService.logApiKeyUsage(validation.keyRecord.id, endpoint, ipAddress, userAgent, 200).catch(() => {});
+      const keyId = validation.keyRecord.id;
+      // 'close' phát cả khi client ngắt giữa chừng; khi đó ghi 499 (quy ước của nginx: client đóng kết nối).
+      res.once('close', () => {
+        const statusCode = res.writableFinished ? res.statusCode : 499;
+        this.apiKeyService.logApiKeyUsage(keyId, endpoint, ipAddress, userAgent, statusCode).catch(() => {});
+      });
 
       return next();
     }

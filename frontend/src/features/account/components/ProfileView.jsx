@@ -252,7 +252,7 @@ export default function ProfileView({ user, setUser }) {
           <div className="profile-avatar-actions">
             <label className="btn-avatar-upload">
               Chọn ảnh mới
-              <input type="file" accept="image/*" onChange={uploadAvatar} hidden />
+              <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={uploadAvatar} hidden />
             </label>
             {avatar && !avatar.includes("avatar-default-") && (
               <button type="button" className="btn-avatar-remove" onClick={removeAvatar}>

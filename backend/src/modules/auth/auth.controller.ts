@@ -36,7 +36,7 @@ export class AuthController {
       'Như POST /api/user/login: đặt cookie HttpOnly fl_jwt (SameSite=Strict) và trả { message, token, user }.',
   })
   @ApiResponse({ status: 201, description: 'Signin successful; header Set-Cookie: fl_jwt=...' })
-  @ApiResponse({ status: 400, description: 'code LOGIN_ACCOUNT_NOT_FOUND, LOGIN_OAUTH_ONLY hoặc LOGIN_WRONG_PASSWORD' })
+  @ApiResponse({ status: 400, description: 'code LOGIN_INVALID_CREDENTIALS (chung cho không có tài khoản, sai mật khẩu, tài khoản chỉ dùng OAuth)' })
   @ApiResponse({
     status: 429,
     description:

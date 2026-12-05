@@ -546,7 +546,16 @@ export class SubscriptionService {
       now < new Date(currentSub.expiresAt);
 
     if (!hasActiveCycle) {
-      // Đang dùng Free hoặc gói cũ đã hết hạn chu kỳ: được phép đăng ký bất kỳ gói nào
+      // Đang dùng Free (getUserSubscription đã đưa gói hết hạn chu kỳ về Free). Kích hoạt lại đúng gói
+      // đang dùng bị từ chối: nếu không, mỗi lần gọi lại đặt tokenBalance về hạn mức ngày, tức là tự nạp
+      // token không giới hạn qua gói Free.
+      if (targetPlan === currentPlan) {
+        throw codedHttpError(
+          ConflictException,
+          'SUBSCRIPTION_ALREADY_ACTIVE',
+          `Bạn đang sử dụng gói ${currentPlan.toUpperCase()}. Kích hoạt lại không cấp thêm token; số dư được đặt lại lúc 00:00:00 UTC mỗi ngày.`,
+        );
+      }
       return { isUpgrade: targetPlan !== 'free' };
     }
 

@@ -1,0 +1,41 @@
+@startuml c3_ca_su_dung_nguoi_dung
+!include style.puml
+' Bieu do ca su dung phia khach, nguoi dung, nha phat trien. Nguon: controller cua backend va route cua
+' frontend tai main@c65bc37. Dat lich tu van (R5.3) da tat, khong ve.
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Khách" as Khach
+actor "Người dùng" as ND
+actor "Nhà phát triển" as NPT
+
+rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
+  usecase "Xem tin tức, văn bản,\nbảng giá gói" as UC1
+  usecase "Đăng ký,\nquên mật khẩu" as UC2
+  usecase "Đăng nhập" as UC3
+  usecase "Hỏi đáp với chatbot" as UC4
+  usecase "Quản lý phiên hội thoại" as UC5
+  usecase "Quản lý hồ sơ, tin và\nvăn bản đã lưu" as UC6
+  usecase "Mua gói trả phí" as UC7
+  usecase "Đề xuất tin tức,\nvăn bản" as UC8
+  usecase "Đăng xuất" as UC9
+}
+
+actor "SePay" as SePay <<bên ngoài>>
+actor "Google, GitHub" as OAuth <<bên ngoài>>
+
+ND -up-|> Khach
+
+Khach --> UC1
+Khach --> UC2
+Khach --> UC3
+ND --> UC4
+ND --> UC5
+ND --> UC6
+ND --> UC7
+ND --> UC8
+ND --> UC9
+NPT --> UC4
+UC3 --> OAuth
+UC7 --> SePay
+@enduml

@@ -377,3 +377,58 @@ Hệ thống không có đường trả lời dự phòng: khi một bước l�
 Trong mọi trường hợp ở @tbl:c3-loi-hoi-dap, người dùng không bị trừ token. Câu hỏi đã được lưu ở bước 2 vẫn nằm trong phiên, không có câu trả lời đi kèm.
 
 [MISSING: mã tại c65bc37 có một trường hợp lệch với thiết kế: với gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng đi qua đồ thị mà không gọi mô hình lần nào, nên tổng số token bằng 0 và máy chủ backend trả 502 thay vì câu "không tìm thấy"; nhóm sửa mã trước khi gắn thẻ, hoặc mô tả hành vi này ở Chương 4 và Chương 5]
+
+## 3.8. Xác thực, phân quyền và thu hồi phiên {#sec:c3-xac-thuc}
+
+Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0, PBKDF2 và cách lưu khóa API, đã được trình bày ở @sec:c2-bao-mat. Mục này trình bày cách máy chủ backend dùng chúng để quyết định ai được gọi endpoint nào.
+
+### 3.8.1. Guard và phân quyền {#sec:c3-guard}
+
+Mỗi endpoint cần xác thực được gắn một guard của NestJS. Guard đọc JWT từ tiêu đề `Authorization: Bearer` hoặc, nếu không có, từ cookie `fl_jwt`; đọc khóa API từ tiêu đề `X-API-Key` hoặc `Authorization: Bearer flapikey-...`. @tbl:c3-guard liệt kê sáu guard đang được dùng.
+
+| Guard | Nhận | Kiểm tra | Số endpoint |
+|---|---|---|---|
+| `JwtAuthGuard` | JWT | Phiên chưa bị thu hồi; tài khoản còn trong bảng `Users`, thông tin người dùng đọc lại từ cơ sở dữ liệu | 23 |
+| `UserAuthGuard` | JWT; khóa API bị từ chối với mã 403 | Phiên chưa bị thu hồi; thông tin người dùng lấy từ nội dung JWT | 9 |
+| `ChatbotAuthGuard` | JWT hoặc khóa API | Như `UserAuthGuard`; với khóa API: khóa còn hạn, chưa bị thu hồi, nhà phát triển và tài khoản sở hữu còn tồn tại | 5 |
+| `OptionalUserAuthGuard` | Không bắt buộc; khóa API bị từ chối với mã 403 | JWT hợp lệ và chưa bị thu hồi thì gắn người dùng, ngược lại coi như khách | 3 |
+| `OptionalChatbotAuthGuard` | Không bắt buộc; nhận cả khóa API | Như `OptionalUserAuthGuard` | 1 |
+| `AdminAuthGuard` | JWT; không bao giờ nhận khóa API | Mã người dùng bằng `ADMIN_USER_ID` và vai trò `admin`, kiểm tra cả trong JWT lẫn trong bảng `Users` | 19 |
+
+: Các guard của máy chủ backend {#tbl:c3-guard}
+
+Từ @tbl:c3-guard có ba điểm thiết kế:
+
+- Khóa API chỉ dùng được cho chatbot. Gửi khóa API tới endpoint khác bị từ chối với mã 403, kể cả khi khóa hợp lệ, thay vì bị coi như khách. Yêu cầu bằng khóa API mang quyền của tài khoản sở hữu khóa nhưng không bao giờ mang quyền quản trị.
+- Quản trị viên là một tài khoản duy nhất, cố định bằng biến môi trường. Phiên hợp lệ của người khác gọi endpoint quản trị nhận 403, còn thiếu cấu hình `ADMIN_USER_ID` thì mọi endpoint quản trị bị từ chối.
+- `UserAuthGuard` và `ChatbotAuthGuard` dùng nội dung JWT mà không tra bảng `Users`. Vì vậy với một tài khoản đã bị xóa, JWT còn hạn vẫn qua được hai guard này, tới khi token hết hạn.
+
+Bộ lọc ở Nginx (@sec:c3-kien-truc) là lớp chặn thêm phía trước: API quản trị không tới được máy chủ backend từ cổng công khai.
+
+### 3.8.2. Phiên đăng nhập và thu hồi {#sec:c3-thu-hoi}
+
+Khi đăng nhập thành công, máy chủ backend phát hành JWT mang mã phiên `jti` và đặt vào cookie `fl_jwt`. Cookie có thuộc tính HttpOnly, nên mã JavaScript trên trang không đọc được, và SameSite=Strict, nên trình duyệt không gửi cookie kèm yêu cầu khởi phát từ trang web khác. Thuộc tính Secure được bật khi biến `NODE_ENV` là `production`, giá trị đặt sẵn trong image của máy chủ backend; khi đó trình duyệt chỉ gửi cookie qua HTTPS. Điều này đòi hỏi bản triển khai có HTTPS ở phía trước Nginx, nơi chưa được xác định ở @sec:c3-kien-truc.
+
+Thu hồi phiên theo quyết định D-25:
+
+- Khi đăng xuất, máy chủ backend ghi `jti` của token trong cookie và trong tiêu đề `Authorization`, nếu có, vào bảng `RevokedSessions` cùng thời điểm hết hạn của token, rồi mới xóa cookie. Không ghi được thì trả 500 và giữ nguyên cookie, để người dùng biết phiên chưa được đăng xuất.
+- Mọi guard nhận JWT đều tra `RevokedSessions` sau khi kiểm tra chữ ký và hạn dùng. Không tra được, ví dụ khi mất kết nối cơ sở dữ liệu, thì yêu cầu bị từ chối thay vì cho qua.
+- Token không mang `jti` hợp lệ, gồm các token cấp trước khi có cơ chế thu hồi, bị từ chối; người dùng chỉ cần đăng nhập lại một lần.
+
+[MISSING: nhóm xác nhận D-25 và nêu lý do chọn bảng MySQL thay vì Redis cho danh sách thu hồi]
+
+### 3.8.3. Mã xác minh, giới hạn đăng nhập và OAuth {#sec:c3-otp}
+
+**Mã xác minh qua email.** Ba luồng đăng ký, quên mật khẩu và đổi email dùng chung một kho mã xác minh với các quy tắc:
+
+- mã gồm 6 chữ số, sinh bằng bộ sinh số ngẫu nhiên an toàn mật mã, có hiệu lực 10 phút;
+- mỗi lượt xác minh được nhập sai tối đa 10 lần; lần sai thứ 10 hủy mã và trả 429, người dùng phải bắt đầu lượt mới;
+- gửi lại mã trong cùng lượt thì đổi mã nhưng giữ bộ đếm số lần sai; hai lần phát mã cho cùng một đối tượng cách nhau ít nhất 60 giây;
+- mỗi địa chỉ email nhận tối đa 5 mã trong 24 giờ cho mỗi luồng; lần gửi thư thất bại không bị tính;
+- mã được so sánh bằng phép so sánh thời gian hằng `crypto.timingSafeEqual`, để thời gian phản hồi không lộ mã đúng tới đâu.
+
+**Giới hạn đăng nhập sai.** Bộ đếm đăng nhập sai có hai mức: 5 lần sai cho một cặp tài khoản và địa chỉ IP, và 20 lần sai cho một địa chỉ IP, trong cửa sổ 15 phút. Vượt một trong hai mức thì yêu cầu đăng nhập bị từ chối với mã 429 kèm thời gian chờ, kể cả khi mật khẩu đúng. Địa chỉ IP được lấy từ phần tử cuối của tiêu đề `X-Forwarded-For` do Nginx nối vào, nên người dùng không giả được địa chỉ bằng cách tự gửi tiêu đề này. Cách lấy địa chỉ này giả định máy chủ backend đứng sau đúng một proxy là Nginx. Nếu đặt thêm một proxy trước Nginx, ví dụ để kết thúc TLS, phần tử cuối sẽ là địa chỉ của proxy đó, mọi người dùng chung một địa chỉ, và cấu hình này phải được xem lại.
+
+Mã xác minh và bộ đếm đăng nhập sai đều nằm trong bộ nhớ của tiến trình máy chủ backend. Thiết kế này đúng khi chỉ chạy một bản máy chủ backend, như cấu hình Docker Compose hiện tại; khởi động lại máy chủ backend thì mất cả mã lẫn bộ đếm.
+
+**OAuth.** Khi bắt đầu đăng nhập bằng Google hoặc GitHub, máy chủ backend sinh giá trị `state` gồm 32 byte ngẫu nhiên, lưu vào cookie HttpOnly SameSite=Lax có hiệu lực 10 phút cùng tên nhà cung cấp, rồi chuyển trình duyệt sang nhà cung cấp. Ở bước nhà cung cấp chuyển về, máy chủ backend so `state` nhận được với cookie trước mọi bước khác và xóa cookie ngay, nên mỗi `state` chỉ dùng một lần. Không khớp thì dừng trước khi đổi mã ủy quyền lấy thông tin tài khoản. Cookie này dùng SameSite=Lax thay vì Strict vì yêu cầu quay về đến từ trang của nhà cung cấp; với Strict, trình duyệt sẽ không gửi cookie kèm yêu cầu đó.

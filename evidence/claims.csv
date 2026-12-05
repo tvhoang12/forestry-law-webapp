@@ -102,3 +102,6 @@ c3-history-chars,1.200 ký tự mỗi tin nhắn,main@c65bc37:ai-engine/src/serv
 c3-max-tokens,"2.048 token (tổng hợp); 512 token (định tuyến, viết lại, kiểm duyệt, trò chuyện)",main@c65bc37:ai-engine/src/config.py#LLM_MAX_TOKENS; multi_agent_graph.py#AUX_MAX_TOKENS,
 c3-llm-calls-max,1 (free); 5 (trả phí),suy ra từ main@c65bc37:multi_agent_graph.py: free = tổng hợp 1; trả phí = định tuyến 1 + viết lại 1 + tổng hợp 2 + kiểm duyệt 1,
 c3-paid-worst-wait,600 giây,suy ra: c3-llm-calls-max (trả phí) × c3-llm-timeout = 5 × 120 > c3-ai-timeout 300,
+c3-otp-rules,6 chữ số; hiệu lực 10 phút; tối đa 10 lần sai; cách nhau ít nhất 60 giây; tối đa 5 mã mỗi email mỗi luồng trong 24 giờ,main@c65bc37:backend/src/common/security/verification-code.store.ts (dòng 29-33),
+c3-oauth-state,32 byte ngẫu nhiên; cookie hiệu lực 10 phút,main@c65bc37:backend/src/modules/auth/oauth.service.ts (dòng 11; createState dòng 54),
+c3-guard-counts,JwtAuthGuard 23; UserAuthGuard 9; ChatbotAuthGuard 5; OptionalUserAuthGuard 3; OptionalChatbotAuthGuard 1; AdminAuthGuard 19,main@c65bc37:backend/src/modules/**/*.controller.ts (đếm @UseGuards; ApiKeyGuard không được dùng),

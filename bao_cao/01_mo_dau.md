@@ -36,12 +36,12 @@ Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện c
 - kỹ thuật RAG, kết hợp truy hồi lai trên cơ sở dữ liệu vector với ghi chú lịch sử sửa đổi lưu trong cơ sở dữ liệu đồ thị, và điều phối đa tác tử khi sinh câu trả lời;
 - ứng dụng web cung cấp chức năng tra cứu văn bản và hỏi đáp cho người dùng, kèm gói dịch vụ có hạn mức token và thanh toán trực tuyến.
 
-**Phạm vi dữ liệu.** Kho dữ liệu pháp luật gồm 624 đoạn văn bản:
+**Phạm vi dữ liệu.** Kho dữ liệu pháp luật gồm 29 văn bản, chia thành 4.787 đoạn văn bản:
 
-- 421 đoạn thuộc Luật Lâm nghiệp số 16/2017/QH14, bản hợp nhất các lần sửa đổi, bổ sung;
-- 203 đoạn thuộc 28 văn bản khác, gồm 3 luật, 14 nghị định và 11 thông tư. Mỗi văn bản trong nhóm này chỉ có từ 1 đến 8 đoạn trong kho.
+- 422 đoạn thuộc Luật Lâm nghiệp số 16/2017/QH14, bản hợp nhất các lần sửa đổi, bổ sung;
+- 4.365 đoạn thuộc 28 văn bản khác, gồm 3 luật, 14 nghị định và 11 thông tư. Các văn bản này được đưa vào kho với toàn văn; mỗi văn bản có từ 14 đến 1.281 đoạn.
 
-Văn bản được thu thập từ trang Thư viện Pháp luật. [MISSING: xác nhận số đoạn thực tế đã nạp vào Milvus, so với 624]
+Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). [MISSING: xác nhận số đoạn đã nạp vào Milvus trên máy chủ, đọc từ manifest của collection, so với 4.787] [MISSING: nhóm xác nhận phạm vi kho gồm toàn văn 28 văn bản hướng dẫn (quyết định D-06) và nêu lý do]
 
 **Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ [MISSING: tên tag git của phiên bản đánh giá]. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
 

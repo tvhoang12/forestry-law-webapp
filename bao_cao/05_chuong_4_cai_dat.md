@@ -293,3 +293,21 @@ Bước 4 phải chạy trước bước 5. Lý do là dịch vụ AI chỉ kh�
 **HTTPS.** Image của máy chủ backend đặt `NODE_ENV=production`, nên cookie phiên có cờ `Secure`. Trình duyệt chỉ lưu cookie này khi trang được mở qua HTTPS, hoặc qua `localhost`. Nginx trong kho mã chỉ nghe HTTP, nên phải có một lớp HTTPS đặt trước cổng 8080. Lớp này chưa được ghi trong kho mã ([mục 3.4](#sec:c3-kien-truc)).
 
 **Triển khai thực tế.** [MISSING: nhật ký triển khai bản được gắn thẻ trên máy chủ: cấu hình máy chủ, cách triển khai đã dùng (deploy.sh hay build-images.sh), kết quả `docker compose ps` và `docker stats`, thời gian từ lúc khởi động tới khi mọi dịch vụ khỏe; các bước nâng cấp từ bản đang chạy theo mục G14 của docs/proposal/plan.md]
+
+## 4.6. Những điểm khác so với thiết kế {#sec:c4-khac-biet}
+
+Đối chiếu mã tại `c65bc37` với thiết kế ở Chương 3 cho thấy bảy điểm khác, liệt kê trong @tbl:c4-khac-biet. Ba điểm đầu đã được nêu ở Chương 3.
+
+| STT | Điểm khác | Hệ quả | Yêu cầu |
+|---|---|---|---|
+| 1 | Ở gói `free`, câu hỏi không có đoạn nào đạt ngưỡng bằng chứng đi qua đồ thị mà không gọi mô hình, nên số token bằng 0 ([mục 3.7.3](#sec:c3-loi-hoi-dap)) | Máy chủ backend trả 502 thay vì câu "không tìm thấy" | R3.2 |
+| 2 | Gói trả phí gọi mô hình tối đa 5 lần, mỗi lần chờ tối đa 120 giây ([mục 3.7.2](#sec:c3-do-thi-tac-tu)) | Một lượt hỏi có thể vượt thời gian chờ 300 giây của máy chủ backend; người dùng nhận 504 | R8.2 |
+| 3 | Đường kích hoạt gói qua thanh toán không kiểm tra thứ bậc gói và không bảo lưu gói cũ ([mục 3.9.1](#sec:c3-han-muc)) | Gọi thẳng API vẫn tạo được đơn cho gói thấp hơn gói hiện tại | R6.2 |
+| 4 | `UserAuthGuard`, `ChatbotAuthGuard` và `OptionalUserAuthGuard` lấy người dùng từ JWT, không đọc bảng `Users`. Dòng `UserSubscriptions` của tài khoản đã xóa vẫn còn ([mục 3.5.1](#sec:c3-du-lieu-mysql)) | Sau khi quản trị viên xóa một tài khoản, JWT của tài khoản đó vẫn qua được các guard này cho tới khi hết hạn, mặc định sau 1 ngày. Ví dụ, với chatbot, câu hỏi vẫn được lưu và dịch vụ AI vẫn được gọi, rồi lượt hỏi lỗi ở bước trừ token, vì bảng `TokenUsageLogs` có khóa ngoại tới `Users` | R5.5 |
+| 5 | Script `seed:rag` của máy chủ backend xóa collection Milvus có tên bằng biến `MILVUS_COLLECTION` rồi tạo lại theo lược đồ cũ, và xóa toàn bộ đồ thị Neo4j | Chạy script này với cấu hình hiện tại làm mất kho đang dùng. Dịch vụ AI báo chưa sẵn sàng cho tới khi nạp lại bằng `rag-ingest` | R1.1, R1.2 |
+| 6 | Dịch vụ thư không kiểm tra chứng chỉ TLS của máy chủ thư; ở cổng khác 465 thì không mã hóa ([mục 4.3](#sec:c4-backend)) | Trên đường truyền tới máy chủ thư, mã xác minh và mật khẩu SMTP có thể bị đọc | R5.1 |
+| 7 | Mã không dùng còn trong kho: module đặt lịch tư vấn, `ApiKeyGuard`, lớp lỗi và bộ lọc lỗi dành cho Gemini, bộ lọc `HttpExceptionFilter`, 10 bảng MySQL ([mục 3.5.1](#sec:c3-du-lieu-mysql)) và 14 script dữ liệu ([mục 4.2](#sec:c4-ai)) | Không đổi hành vi của hệ thống; người đọc mã khó phân biệt phần đang dùng | — |
+
+: Các điểm mã nguồn khác với thiết kế và yêu cầu {#tbl:c4-khac-biet}
+
+[MISSING: nhóm quyết định với từng điểm trong @tbl:c4-khac-biet: sửa mã trước khi gắn thẻ, hay giữ nguyên và ghi vào phần Hạn chế của Kết luận. Điểm nào được sửa thì cập nhật bảng theo commit sửa và mô tả lại hành vi ở Chương 3]

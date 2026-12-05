@@ -1,0 +1,40 @@
+@startuml c3_kien_truc
+!include style.puml
+' So do kien truc. Nguon: docker-compose.yml, frontend/nginx.conf, nginx-common.conf tai main@c65bc37.
+' Mau #DDDDDD: dich vu ben ngoai. Dich vu nap du lieu rag-ingest ve o hinh cua muc 3.6.
+top to bottom direction
+skinparam linetype ortho
+
+actor "Trình duyệt" as Browser
+rectangle "SePay" as SePay <<bên ngoài>>
+rectangle "Google, GitHub" as OAuth <<bên ngoài>>
+rectangle "Máy chủ thư" as SMTP <<bên ngoài>>
+
+node "Máy chủ (Docker Compose)" {
+  component "Nginx, ứng dụng web\n:8080 công khai\n127.0.0.1:8081 quản trị" as FE
+  component "Máy chủ backend\nNestJS :3001" as BE
+  component "Dịch vụ AI\nFastAPI :8001" as AI
+  database "MySQL" as MySQL
+  database "Redis" as Redis
+  database "Milvus\n(etcd, MinIO)" as Milvus
+  database "Neo4j" as Neo4j
+}
+
+rectangle "Máy chủ Qwen" as LLM <<bên ngoài>>
+
+Browser -[hidden]right- SePay
+SePay -[hidden]right- OAuth
+OAuth -[hidden]right- SMTP
+
+Browser --> FE
+SePay --> FE : /hooks
+FE --> BE : /api, /hooks
+BE --> MySQL
+BE --> Redis
+BE --> AI : /api/v1/rag/chat
+BE -up-> OAuth
+BE -up-> SMTP
+AI --> Milvus
+AI --> Neo4j
+AI --> LLM : /v1/chat/completions
+@enduml

@@ -132,3 +132,52 @@ Mục này đặc tả bốn ca sử dụng mang phần nghiệp vụ chính c�
 
 : Đặc tả ca sử dụng "Đề xuất và duyệt nội dung" {#tbl:c3-uc-de-xuat}
 
+
+## 3.4. Kiến trúc tổng thể {#sec:c3-kien-truc}
+
+Hệ thống gồm ba dịch vụ ứng dụng và bốn kho dữ liệu, cùng chạy trên một máy chủ bằng Docker Compose (@sec:c2-docker). Ngoài máy chủ có bốn hệ thống bên ngoài: máy chủ chạy mô hình Qwen, SePay, Google và GitHub, máy chủ thư. @fig:c3-kien-truc trình bày các thành phần và đường gọi giữa chúng.
+
+![Sơ đồ kiến trúc tổng thể của hệ thống](hinh/out/c3_kien_truc.svg){#fig:c3-kien-truc width=16cm}
+
+@tbl:c3-thanh-phan nêu vai trò của từng thành phần và cổng mà nó nghe trên máy chủ.
+
+| Thành phần | Vai trò | Cổng trên máy chủ |
+|---|---|---|
+| Ứng dụng web (Nginx) | Phục vụ ứng dụng React; chuyển tiếp `/api`, `/uploads` và `/hooks` tới máy chủ backend | 8080 công khai; 8081 chỉ trên 127.0.0.1 |
+| Máy chủ backend (NestJS) | Xác thực, phân quyền, quản lý nội dung, gói dịch vụ, thanh toán, lưu hội thoại; gọi dịch vụ AI khi hỏi đáp | 3001, chỉ trên 127.0.0.1 |
+| Dịch vụ AI (FastAPI) | Truy hồi lai, điều phối đa tác tử và gọi mô hình ngôn ngữ | 8001, chỉ trên 127.0.0.1 |
+| MySQL | Cơ sở dữ liệu chính của máy chủ backend | 3306, chỉ trên 127.0.0.1 |
+| Redis | Máy chủ backend kết nối và kiểm tra trạng thái (@sec:c2-web) | 6379, chỉ trên 127.0.0.1 |
+| Milvus, cùng etcd và MinIO | Lưu vector của các cửa sổ văn bản pháp luật | 19530 và 9091, chỉ trên 127.0.0.1; etcd và MinIO không mở cổng |
+| Neo4j | Lưu đồ thị văn bản, Điều và ghi chú sửa đổi | 7474 và 7687, chỉ trên 127.0.0.1 |
+
+: Thành phần của hệ thống và cổng trên máy chủ {#tbl:c3-thanh-phan}
+
+**Phân chia truy cập dữ liệu.** Trình duyệt chỉ nói chuyện với Nginx. Máy chủ backend là thành phần duy nhất truy cập MySQL và Redis, và không tự truy hồi điều luật: khi người dùng hỏi, nó gửi câu hỏi cùng lịch sử hội thoại tới `POST /api/v1/rag/chat` của dịch vụ AI. Dịch vụ AI là thành phần duy nhất đọc dữ liệu từ Milvus và Neo4j và gọi máy chủ Qwen; nó không truy cập MySQL. Máy chủ backend cũng mở kết nối tới Milvus và Neo4j, nhưng chỉ để trả lời yêu cầu kiểm tra trạng thái `GET /api/chatbot/health`: kiểm tra collection có tồn tại trong Milvus và chạy một truy vấn thử trên Neo4j. Vì dịch vụ AI không đọc MySQL, nó không biết người hỏi là ai hay còn bao nhiêu token: máy chủ backend kiểm tra hạn mức trước khi gọi và trừ token sau khi nhận câu trả lời (@sec:c3-goi).
+
+**Trang công khai và trang quản trị.** Container ứng dụng web chạy hai máy chủ Nginx dùng chung phần cấu hình chuyển tiếp:
+
+- máy chủ công khai nghe cổng 80 trong container, được ánh xạ ra cổng 8080 của máy chủ. Máy chủ này trả 404 cho trang quản trị `/admin`, cho trang tài liệu API `/api-docs`, và cho các API mà máy chủ backend chỉ cho quản trị viên gọi;
+- máy chủ quản trị nghe cổng 8081, chỉ được ánh xạ ra 127.0.0.1:8081. Quản trị viên vào trang này qua đường hầm SSH tới máy chủ.
+
+Danh sách API quản trị bị chặn ở máy chủ công khai được khai báo tay trong `frontend/nginx.conf`, theo các route có guard quản trị trong mã của máy chủ backend; khi thêm route quản trị mới phải cập nhật danh sách này. Lớp chặn ở Nginx không thay cho guard: một yêu cầu tới được API quản trị vẫn phải qua kiểm tra quyền của máy chủ backend (@sec:c3-xac-thuc).
+
+Trừ cổng 8080, mọi cổng khác trong @tbl:c3-thanh-phan chỉ nghe trên 127.0.0.1, nên không truy cập được từ Internet. Các dịch vụ gọi nhau theo tên dịch vụ trong mạng nội bộ của Docker Compose. [MISSING: tên miền của máy chủ thật và nơi kết thúc TLS (Nginx trên máy chủ, reverse proxy khác hay dịch vụ như Cloudflare); README tại c65bc37 cũng để trống mục này]
+
+**Thời gian chờ.** Một câu hỏi có thể đi qua nhiều lần gọi mô hình ngôn ngữ (@sec:c3-truy-hoi), nên thời gian chờ được đặt theo từng chặng:
+
+- Nginx chờ máy chủ backend 30 giây cho các đường dẫn `/api`, 60 giây cho `/hooks`, và 310 giây riêng cho `POST /api/chatbot/message`;
+- máy chủ backend chờ dịch vụ AI tối đa 300 giây (biến `AI_SERVICE_TIMEOUT`), quá thời gian thì trả 504;
+- dịch vụ AI chờ máy chủ Qwen tối đa 120 giây cho mỗi lần gọi (biến `TUNNEL_TIMEOUT`).
+
+Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để lỗi 504 do máy chủ backend trả về tới được trình duyệt thay vì kết nối bị Nginx cắt trước.
+
+**Nạp dữ liệu.** Dịch vụ `rag-ingest` dùng cùng ảnh với dịch vụ AI nhưng thuộc profile `ingest`, nên không chạy cùng `docker compose up`. Nhóm chạy nó bằng tay khi cần nạp lại kho dữ liệu vào Milvus và Neo4j; luồng này được trình bày ở @sec:c3-kho.
+
+**Các quyết định kiến trúc.** Kiến trúc trên phản ánh ba quyết định trong nhật ký quyết định của nhóm:
+
+- D-03: dùng MySQL làm cơ sở dữ liệu chính, thay cho SQL Server dùng ở giai đoạn đầu;
+- D-04: tách phần RAG thành dịch vụ Python riêng chạy FastAPI, sau một giai đoạn phần này được viết bằng Node.js trong máy chủ backend;
+- D-05: truy hồi trên Milvus và lấy ghi chú sửa đổi từ Neo4j.
+
+[MISSING: lý do của nhóm cho D-03, D-04 và D-05, và các phương án đã cân nhắc cho D-05, ví dụ chỉ dùng truy hồi vector hoặc truy hồi từ khóa trên MySQL; xem docs/proposal/decisions.md]

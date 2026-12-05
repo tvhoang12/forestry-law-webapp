@@ -328,3 +328,24 @@ Các yếu tố sau giới hạn những gì kết quả ở chương này chứ
 - **Phiên bản image không cố định.** Bốn image chỉ ghi phiên bản chính ([mục 4.1](#sec:c4-moi-truong)), nên một lần chạy lại vào thời điểm khác có thể dùng phiên bản khác.
 
 [MISSING: các yếu tố khác nhóm nhận thấy khi chạy kiểm thử, và cách nhóm giảm ảnh hưởng của từng yếu tố, ví dụ soạn bộ câu hỏi kiểm tra riêng hoặc nhờ người có chuyên môn kiểm tra nhãn]
+
+## 5.9. Đánh giá so với mục tiêu {#sec:c5-danh-gia}
+
+@tbl:c5-muc-tieu gắn mỗi mục tiêu với các yêu cầu và mục chứa kết quả của nó. Hai cột cuối do nhóm điền sau khi có kết quả.
+
+| Mục tiêu | Yêu cầu | Kết quả ở | Đạt, đạt một phần hay chưa đạt | Căn cứ |
+|---|---|---|---|---|
+| O1 | R1.1 đến R1.3 | [mục 5.4.1](#sec:c5-don-vi) | [MISSING] | [MISSING] |
+| O2 | R2.1 đến R2.3 | [mục 5.5](#sec:c5-truy-hoi) | [MISSING] | [MISSING] |
+| O3 | R3.1 đến R3.4 | [mục 5.5](#sec:c5-truy-hoi), [mục 5.6](#sec:c5-cau-tra-loi) | [MISSING] | [MISSING] |
+| O4 | R4.1, R4.2 | [mục 5.6](#sec:c5-cau-tra-loi) | [MISSING] | [MISSING] |
+| O5 | R5.1 đến R5.8 | [mục 5.4.3](#sec:c5-api) | [MISSING] | [MISSING] |
+| O6 | R6.1 đến R6.3 | [mục 5.4.2](#sec:c5-tich-hop), [mục 5.4.3](#sec:c5-api) | [MISSING] | [MISSING] |
+| O7 | R7.1 đến R7.5 | [mục 5.4.2](#sec:c5-tich-hop), [mục 5.4.3](#sec:c5-api) | [MISSING] | [MISSING] |
+| O8 | R8.1 đến R8.3 | [mục 5.7](#sec:c5-trien-khai) | [MISSING] | [MISSING] |
+
+: Đánh giá theo mục tiêu {#tbl:c5-muc-tieu}
+
+[MISSING: danh sách mục tiêu O1 đến O8 đã được nhóm chốt ở Mở đầu; nếu nhóm đổi mục tiêu thì sửa cột "Yêu cầu" cho khớp]
+
+[MISSING: đánh giá của nhóm cho từng mục tiêu, dựa trên số liệu ở các mục trên và các yếu tố ở [mục 5.8](#sec:c5-do-tin-cay): mục tiêu nào đạt, mục tiêu nào chưa, vì sao; các điểm khác với thiết kế ở @tbl:c4-khac-biet ảnh hưởng tới mục tiêu nào]

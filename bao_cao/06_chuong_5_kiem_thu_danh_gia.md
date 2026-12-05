@@ -77,3 +77,25 @@ Mức thứ năm chưa có bộ kiểm thử. Kho mã chưa có bộ hội tho�
 Ngoài các yêu cầu trên, mục `nginx` của bộ kiểm thử API kiểm tra thiết kế tách cổng quản trị ở [mục 3.4](#sec:c3-kien-truc).
 
 Chín yêu cầu chưa có ca kiểm thử nào: R1.3, R3.1, R3.3, R4.1, R4.2, R7.3, R8.1, R8.2 và R8.3. Ba yêu cầu R8.1 đến R8.3 cần đo trên máy chủ ([mục 5.7](#sec:c5-trien-khai)). Năm yêu cầu R1.3, R3.1, R3.3, R4.1 và R4.2 cần người kiểm tra hoặc chấm ([mục 5.6](#sec:c5-cau-tra-loi)). R7.3 cần một lần rà soát cấu hình và lịch sử git. [MISSING: nhóm quyết định bổ sung ca kiểm thử cho các yêu cầu này, hay ghi chúng là chưa được kiểm chứng]
+
+## 5.3. Môi trường kiểm thử {#sec:c5-moi-truong}
+
+@tbl:c5-moi-truong ghi môi trường của các lần chạy. Bảng được điền sau khi nhóm chạy kiểm thử.
+
+| Hạng mục | Giá trị |
+|---|---|
+| Phiên bản mã | [MISSING: thẻ và mã commit] |
+| Máy chạy kiểm thử đơn vị và kiểm thử tích hợp | [MISSING: hệ điều hành, phiên bản Python và Node.js] |
+| Cơ sở dữ liệu của kiểm thử tích hợp | [MISSING: máy và phiên bản MySQL] |
+| Máy chủ triển khai | [MISSING: nhà cung cấp, CPU, RAM, ổ đĩa, hệ điều hành] |
+| Máy chủ mô hình ngôn ngữ | [MISSING: phần mềm phục vụ, mô hình, GPU] |
+| Ngày chạy và người chạy | [MISSING] |
+
+: Môi trường kiểm thử {#tbl:c5-moi-truong}
+
+Các bộ kiểm thử ghi dữ liệu vào hệ thống được thử, nên cần chạy trên một môi trường thử nghiệm, không chạy trên hệ thống đang phục vụ người dùng:
+
+- kiểm thử tích hợp tạo và xóa hai người dùng có mã 888801 và 888802, cùng các dòng của hai người này trong năm bảng;
+- kiểm thử API tạo người dùng thử. Đơn hàng, dòng gói dịch vụ và nhật ký token của người dùng thử không có API để xóa, nên vẫn nằm lại trong cơ sở dữ liệu;
+- chế độ giả lập thông báo thanh toán của kiểm thử API tự ký thông báo bằng khóa bí mật của máy chủ backend. Chế độ này cấp gói và token thật mà không có giao dịch thật;
+- mục `ratelimit` khóa địa chỉ IP của máy chạy kiểm thử trong 15 phút.

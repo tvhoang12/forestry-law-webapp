@@ -62,7 +62,7 @@ c2-apikey-bytes,24 byte (48 ký tự hex),main@c65bc37:backend/src/common/utils/
 c2-apikey-prefixlen,16 ký tự,main@c65bc37:backend/src/common/utils/api-key.util.ts#generateRawApiKey (dòng 22),
 c2-apikey-maxdays,90 ngày,main@c65bc37:backend/src/modules/api-key/api-key.service.ts (dòng 177-179),
 c2-sepay-drift,5 phút,https://developer.sepay.vn/en/sepay-webhooks/xac-thuc,
-c2-compose-memtotal,"10.912 MB (khoảng 10,9 GB)","derived: 384+64+96+192+896+640+8192+384+64, docker-compose.yml#mem_limit của 9 dịch vụ",
+c2-compose-memtotal,10.912 MB,"derived: 384+64+96+192+896+640+8192+384+64, docker-compose.yml#mem_limit của 9 dịch vụ (đơn vị m của Docker là MiB; bỏ quy đổi 10,9 GB vì sai đơn vị)",
 c2-compose-ai-mem,8.192 MB,docker-compose.yml#ai-service.mem_limit,
 c1-luat146-so-luat,15 luật (Luật số 146/2025/QH15 sửa đổi một số điều của 15 luật trong lĩnh vực nông nghiệp và môi trường),https://luatvietnam.vn/nong-nghiep/van-ban-hop-nhat-68-vbhn-vpqh-2026-hop-nhat-luat-lam-nghiep-430272-d5.html (tên luật trong phần căn cứ; cần đối chiếu bản Công báo),
 md-kho-tong-van-ban,29 văn bản,main@c65bc37:ai-engine/corpus/rag_corpus.json#documents (số phần tử),

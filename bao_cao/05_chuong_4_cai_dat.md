@@ -205,3 +205,34 @@ Câu `SELECT ... FOR UPDATE` khóa dòng số dư của người dùng cho tới
 - `seed:rag` dựng một collection Milvus và một đồ thị Neo4j, bằng mô hình embedding chạy trong Node.js (`@xenova/transformers`).
 
 Cả ba script không thuộc luồng nạp của dịch vụ AI. Image của máy chủ backend chỉ cài thư viện chạy, không có ts-node, nên các script này không chạy được trong container. Hệ quả khi chạy `seed:rag` với cấu hình hiện tại được nêu ở [mục 4.6](#sec:c4-khac-biet).
+
+## 4.4. Ứng dụng web {#sec:c4-web}
+
+Ứng dụng web là một ứng dụng trang đơn (single-page application) viết bằng React. Vite dựng ứng dụng thành các tệp tĩnh, và Nginx phục vụ các tệp đó. Mã trong `frontend/src/` được chia như sau:
+
+- `features/`: theo chức năng, gồm tài khoản, đăng nhập, chatbot, văn bản, tin tức và gói dịch vụ;
+- `pages/`: trang chủ và các trang quản trị;
+- `services/`: các hàm gọi API và quản lý phiên.
+
+**Định tuyến.** `App.jsx` khai báo các đường dẫn bằng react-router, chia ba nhóm:
+
+- trang công khai: trang chủ, tin tức, văn bản, chatbot, bảng giá, kết quả thanh toán, và các trang đăng ký, đăng nhập, quên mật khẩu, xác minh mã;
+- trang của người dùng: tài khoản và thông tin cá nhân. Các trang này chỉ mở sau khi máy chủ backend xác nhận phiên;
+- trang quản trị, dưới `/admin`: tổng quan, tin tức, tài khoản, văn bản, duyệt đề xuất và khóa API, cùng một trang đăng nhập riêng.
+
+Ba đường dẫn `/library`, `/guide` và `/quiz` chỉ chuyển hướng sang trang khác. Việc kiểm tra vai trò ở ứng dụng web chỉ quyết định trang nào được hiển thị. Quyền thật được kiểm tra ở hai nơi: guard của máy chủ backend, và Nginx, vốn chỉ phục vụ trang quản trị ở cổng 8081 ([mục 3.4](#sec:c3-kien-truc)).
+
+**Phiên đăng nhập.** JWT nằm trong cookie HttpOnly, nên mã JavaScript của ứng dụng không đọc được và không lưu token. Khi tải trang, ứng dụng gọi `POST /api/auth/session` để biết người dùng hiện tại. Mọi yêu cầu sau đó gửi kèm cookie (`credentials: "include"`). Khi một yêu cầu nhận mã 401, ứng dụng gọi lại `POST /api/auth/session` để kiểm tra phiên còn hiệu lực hay không.
+
+**Gọi API.** Mọi yêu cầu đi qua một hàm chung trong `services/api.js`. Hàm này đặt thời gian chờ 30 giây cho mỗi yêu cầu; riêng yêu cầu gửi câu hỏi cho chatbot chờ 320 giây. Thời gian chờ giảm dần từ trình duyệt vào trong:
+
+- trình duyệt: 320 giây;
+- Nginx: 310 giây;
+- máy chủ backend: 300 giây;
+- dịch vụ AI: 120 giây cho mỗi lần gọi mô hình.
+
+Nhờ vậy, khi máy chủ backend hết thời gian chờ, mã 504 mà nó trả về tới được giao diện, thay vì bị tầng ngoài cắt trước. Lỗi trả về cho trang giữ ba thông tin: mã HTTP, trường `code` và thời gian phải chờ (`retryAfterSeconds`). Nhờ đó, mỗi trang xử lý riêng được các trường hợp như nhập sai mã xác minh quá số lần hay bị chặn đăng nhập.
+
+**Gửi câu hỏi.** Trên trang chatbot, người dùng chọn một chế độ yêu cầu. Ứng dụng gắn vào đầu câu hỏi một dòng `[Chế độ yêu cầu: ...]`. Khi trang được mở kèm tham số `document` trên địa chỉ, ứng dụng gắn thêm dòng `[Văn bản liên quan: ...]`. Dịch vụ AI bỏ dòng chế độ trước khi truy hồi ([mục 3.7.2](#sec:c3-do-thi-tac-tu)). Dòng văn bản liên quan thì được giữ lại và đi vào truy vấn.
+
+**Giao diện.** [MISSING: ảnh chụp màn hình các trang chính trên bản triển khai: trang chủ, tra cứu văn bản, hội thoại với chatbot có trích dẫn, bảng giá và trang kết quả thanh toán, trang quản trị duyệt đề xuất; mỗi ảnh cắt sát phần được bàn tới, theo docs/figures.md]

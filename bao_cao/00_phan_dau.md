@@ -78,38 +78,58 @@ Hà Nội, [MISSING: năm]
 | ALQAC | Automated Legal Question Answering Competition | Cuộc thi hỏi đáp pháp luật tự động |
 | ANN | Approximate Nearest Neighbor | Tìm kiếm lân cận gần đúng |
 | API | Application Programming Interface | Giao diện lập trình ứng dụng |
+| ASGI | Asynchronous Server Gateway Interface | Giao diện cổng máy chủ bất đồng bộ của Python |
+| BM25 | Best Matching 25 | Hàm xếp hạng theo từ khóa Okapi BM25 |
 | BNNMT | | Bộ Nông nghiệp và Môi trường |
 | BNNPTNT | | Bộ Nông nghiệp và Phát triển nông thôn |
+| CORS | Cross-Origin Resource Sharing | Chia sẻ tài nguyên giữa các nguồn gốc khác nhau |
 | CPU | Central Processing Unit | Bộ xử lý trung tâm |
+| CUDA | Compute Unified Device Architecture | Nền tảng tính toán song song trên GPU của NVIDIA |
 | DTO | Data Transfer Object | Đối tượng truyền dữ liệu |
 | ES | ECMAScript | Chuẩn ngôn ngữ kịch bản ECMAScript |
 | FIPS | Federal Information Processing Standards | Tiêu chuẩn xử lý thông tin liên bang (Hoa Kỳ) |
+| GPU | Graphics Processing Unit | Bộ xử lý đồ họa |
 | HMAC | Keyed-Hash Message Authentication Code | Mã xác thực thông điệp dùng hàm băm có khóa |
 | HNSW | Hierarchical Navigable Small World | Đồ thị thế giới nhỏ phân tầng, dùng cho tìm kiếm lân cận gần đúng |
 | HS256 | HMAC using SHA-256 | Thuật toán ký HMAC dùng SHA-256 |
 | HTTP | Hypertext Transfer Protocol | Giao thức truyền siêu văn bản |
 | HTTPS | Hypertext Transfer Protocol Secure | Giao thức truyền siêu văn bản bảo mật |
+| IDF | Inverse Document Frequency | Tần suất nghịch đảo văn bản |
+| IP | Internet Protocol | Giao thức Internet |
 | IPN | Instant Payment Notification | Thông báo thanh toán tức thời |
 | JSON | JavaScript Object Notation | Định dạng dữ liệu JSON |
 | JWT | JSON Web Token | Chuỗi xác thực dạng JSON có chữ ký |
 | LLM | Large Language Model | Mô hình ngôn ngữ lớn |
+| MKL | Math Kernel Library | Thư viện hàm toán học của Intel |
+| MRR | Mean Reciprocal Rank | Trung bình nghịch đảo thứ hạng |
 | NAPAS | National Payment Corporation of Vietnam | Công ty Cổ phần Thanh toán Quốc gia Việt Nam |
 | NĐ-CP | | Nghị định của Chính phủ |
 | NIST | National Institute of Standards and Technology | Viện Tiêu chuẩn và Công nghệ Quốc gia (Hoa Kỳ) |
 | OAuth | Open Authorization | Khung ủy quyền mở |
+| ORM | Object-Relational Mapping | Ánh xạ đối tượng sang cơ sở dữ liệu quan hệ |
 | OWASP | Open Worldwide Application Security Project | Dự án mở về bảo mật ứng dụng |
 | PBKDF2 | Password-Based Key Derivation Function 2 | Hàm dẫn xuất khóa từ mật khẩu, phiên bản 2 |
+| PDF | Portable Document Format | Định dạng tài liệu di động |
 | QĐ | | Quyết định |
 | QH | | Quốc hội |
 | QR | Quick Response | Mã phản hồi nhanh |
 | RAG | Retrieval-Augmented Generation | Sinh câu trả lời tăng cường truy hồi |
+| RAM | Random Access Memory | Bộ nhớ truy cập ngẫu nhiên |
+| REST | Representational State Transfer | Kiểu kiến trúc truyền trạng thái đại diện |
 | RFC | Request for Comments | Tài liệu đặc tả kỹ thuật của IETF |
+| RRF | Reciprocal Rank Fusion | Hợp nhất theo nghịch đảo thứ hạng |
 | SDK | Software Development Kit | Bộ công cụ phát triển phần mềm |
 | SHA | Secure Hash Algorithm | Thuật toán băm an toàn |
+| SMTP | Simple Mail Transfer Protocol | Giao thức truyền thư đơn giản |
 | SP | Special Publication | Ấn phẩm đặc biệt (của NIST) |
 | SQL | Structured Query Language | Ngôn ngữ truy vấn có cấu trúc |
+| SSH | Secure Shell | Giao thức truy cập máy từ xa có mã hóa |
+| STT | | Số thứ tự |
+| TLS | Transport Layer Security | Giao thức bảo mật tầng giao vận |
 | UML | Unified Modeling Language | Ngôn ngữ mô hình hóa thống nhất |
 | URL | Uniform Resource Locator | Địa chỉ tài nguyên trên web |
+| UTC | Coordinated Universal Time | Giờ phối hợp quốc tế |
+| UUID | Universally Unique Identifier | Định danh duy nhất toàn cục |
 | VBHN-VPQH | | Văn bản hợp nhất của Văn phòng Quốc hội |
 | YAML | YAML Ain't Markup Language | Định dạng tệp cấu hình YAML |
 

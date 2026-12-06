@@ -104,13 +104,11 @@ Hệ thống gồm ba thành phần ứng dụng viết bằng ba khung làm vi�
 
 **React và Vite (ứng dụng web).** React xây giao diện từ các component và cập nhật khi trạng thái thay đổi [@react_learn]; Vite phục vụ mã theo mô-đun ES khi phát triển và đóng gói cho môi trường chạy thật [@vite_why]. Ưu điểm là component tái sử dụng được và vòng lặp phát triển nhanh; nhược điểm là React chỉ lo phần giao diện nên hệ thống phải thêm react-router, TipTap cho trình soạn thảo của quản trị viên và Nginx để phục vụ.
 
-**FastAPI (dịch vụ AI).** FastAPI là khung làm việc Python xây trên Starlette và Pydantic, kiểm tra dữ liệu theo kiểu khai báo và sinh tài liệu OpenAPI [@fastapi_home]. Nhóm tách phần RAG thành dịch vụ Python riêng để tương thích với các tác tử trong dịch vụ AI; cái giá là thêm một dịch vụ bằng ngôn ngữ thứ hai phải triển khai và gọi qua HTTP ([mục 3.3](#sec:c3-kien-truc)).
+**FastAPI (dịch vụ AI).** FastAPI là khung làm việc Python xây trên Starlette và Pydantic, kiểm tra dữ liệu theo kiểu khai báo và sinh tài liệu OpenAPI [@fastapi_home]. Ưu điểm là viết bằng Python nên tương thích với các tác tử trong dịch vụ AI, vì vậy phần RAG được tách thành dịch vụ riêng; nhược điểm là thêm một dịch vụ bằng ngôn ngữ thứ hai phải triển khai và gọi qua HTTP ([mục 3.3](#sec:c3-kien-truc)).
 
-**MySQL.** MySQL là hệ quản trị cơ sở dữ liệu quan hệ dùng SQL [@mysql_intro]. Hệ thống chạy MySQL 8.0, truy cập bằng `mysql2` qua một lớp bọc của nhóm ([mục 4.3](#sec:c4-backend)). Mô hình quan hệ có transaction phù hợp với việc trừ token và kích hoạt gói, nhưng MySQL không lưu được vector hay đồ thị nên cần thêm Milvus và Neo4j. Nhóm chọn MySQL vì thuận tiện khi dựng và triển khai trên Linux.
+**MySQL.** MySQL là hệ quản trị cơ sở dữ liệu quan hệ dùng SQL [@mysql_intro]. Hệ thống chạy MySQL 8.0, truy cập bằng `mysql2` qua một lớp bọc của nhóm ([mục 4.3](#sec:c4-backend)). Ưu điểm là dựng và triển khai thuận tiện trên Linux, và mô hình quan hệ có transaction phù hợp với việc trừ token và kích hoạt gói; nhược điểm là không lưu được vector hay đồ thị nên cần thêm Milvus và Neo4j.
 
 **Redis.** Redis là kho dữ liệu cấu trúc lưu trong bộ nhớ, truy cập theo khóa [@redis_store] và có thể đặt thời gian sống cho từng khóa [@redis_expire], nên hợp với dữ liệu tạm. Trong hệ thống, máy chủ backend chỉ dùng Redis để kiểm tra trạng thái kết nối; mã xác minh và bộ đếm đăng nhập sai nằm trong bộ nhớ tiến trình backend, nên chỉ đúng khi chạy một bản backend.
-
-[MISSING: lý do nhóm chọn NestJS, React, Vite và Redis, và cân nhắc phương án khác nếu có]
 
 ## 2.7. Xác thực và bảo mật {#sec:c2-bao-mat}
 

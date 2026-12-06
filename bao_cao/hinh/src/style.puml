@@ -61,3 +61,6 @@ skinparam participant<<bên ngoài>> {
 skinparam node<<bên ngoài>> {
   BackgroundColor #DDDDDD
 }
+skinparam actor<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}

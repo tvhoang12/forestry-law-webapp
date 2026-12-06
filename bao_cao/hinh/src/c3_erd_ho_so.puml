@@ -1,0 +1,75 @@
+@startuml c3_erd_ho_so
+!include style.puml
+' ERD ca ho so, tin tuc va van ban da luu. Nguon: database/init.sql, migrations/2026_add_user_data_tables.sql,
+' 2026_add_subscription_tokens_and_proposals.sql tai main@c65bc37. Net lien: co FOREIGN KEY.
+hide circle
+hide empty methods
+left to right direction
+skinparam linetype ortho
+
+entity "Users" as Users {
+  * id <<PK>>
+  --
+  username, email
+  firstName, lastName
+  phoneNumber
+  gender, dateOfBirth
+  address, organization
+  citizenId, bio
+  avatarUrl
+}
+
+entity "News" as News {
+  * id <<PK>>
+  --
+  title, content
+  status
+}
+
+entity "LegalDocuments" as Docs {
+  * id <<PK>>
+  --
+  title
+  fileUrl
+  status
+}
+
+entity "UserSavedNews" as SavedNews {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  newsId <<FK>>
+}
+
+entity "UserNewsHistory" as NewsHist {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  newsId <<FK>>
+  viewedAt
+}
+
+entity "UserSavedDocuments" as SavedDocs {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  documentId <<FK>>
+}
+
+entity "UserDocumentHistory" as DocHist {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  documentId <<FK>>
+  viewedAt
+}
+
+Users ||--o{ SavedNews
+Users ||--o{ NewsHist
+Users ||--o{ SavedDocs
+Users ||--o{ DocHist
+SavedNews }o--|| News
+NewsHist }o--|| News
+SavedDocs }o--|| Docs
+DocHist }o--|| Docs
+@enduml

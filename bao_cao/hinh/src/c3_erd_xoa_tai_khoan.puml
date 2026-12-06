@@ -1,0 +1,40 @@
+@startuml c3_erd_xoa_tai_khoan
+!include style.puml
+' ERD cac bang lien quan Users khi xoa tai khoan. Nguon: database/migrations/*.sql, chatbot.service.ts,
+' subscription.service.ts tai main@c65bc37. Net lien: FOREIGN KEY, ON DELETE CASCADE. Net dut: khong co rang buoc, dong con lai.
+hide circle
+hide empty methods
+hide members
+left to right direction
+skinparam nodesep 6
+skinparam ranksep 40
+
+entity "Users" as Users
+package "Bị xóa theo (khóa ngoại, ON DELETE CASCADE)" {
+  entity "UserSavedNews" as T1
+  entity "UserNewsHistory" as T2
+  entity "UserSavedDocuments" as T3
+  entity "UserDocumentHistory" as T4
+  entity "SubscriptionOrders" as T5
+  entity "TokenUsageLogs" as T6
+  entity "Developers" as T7
+}
+package "Còn nằm lại (không có khóa ngoại)" {
+  entity "ChatSessions" as N1
+  entity "UserSubscriptions" as N2
+  entity "RevokedSessions" as N3
+  entity "ApiKeys" as N4
+}
+
+Users ||--o{ T1
+Users ||--o{ T2
+Users ||--o{ T3
+Users ||--o{ T4
+Users ||--o{ T5
+Users ||--o{ T6
+Users ||--o{ T7
+Users ||..o{ N1
+Users ||..o| N2
+Users ||..o{ N3
+T7 ||..o{ N4
+@enduml

@@ -1,0 +1,59 @@
+@startuml c3_erd_hoi_dap
+!include style.puml
+' ERD cac bang cua ca hoi dap. Nguon: chatbot.service.ts (ChatSessions, ChatMessages), database/migrations/
+' 2026_add_subscription_tokens_and_proposals.sql, subscription.service.ts tai main@c65bc37.
+' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
+hide circle
+hide empty methods
+skinparam linetype ortho
+
+entity "Users" as Users {
+  * id <<PK>>
+}
+
+entity "ChatSessions" as Sessions {
+  * id <<PK>>
+  --
+  userId
+  title
+  createdAt, updatedAt
+}
+
+entity "ChatMessages" as Messages {
+  * id <<PK>>
+  --
+  sessionId
+  role, content
+  contextReferences
+  retrievalMethod
+  rewrittenQuery
+}
+
+entity "UserSubscriptions" as Subs {
+  * id <<PK>>
+  --
+  userId <<UQ>>
+  plan
+  tokenBalance
+  totalTokensUsed
+}
+
+entity "TokenUsageLogs" as Usage {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  sessionId
+  promptTokens
+  completionTokens
+  totalTokens
+  tokensBefore
+  tokensAfter
+  model, userQuestion
+}
+
+Users ||..o{ Sessions
+Sessions ||..o{ Messages
+Users ||..o| Subs
+Users ||--o{ Usage
+Sessions |o..o{ Usage
+@enduml

@@ -1,0 +1,23 @@
+@startuml c3_tt_khoa_api
+!include style.puml
+' Cap khoa va dung khoa API. Nguon: api-key.controller.ts, api-key.service.ts#generateApiKey, #verifyApiKey,
+' api-key-auth.middleware.ts, user-auth.guard.ts tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Quản trị viên" as A
+participant "Ứng dụng của\nnhà phát triển" as D
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+
+== Cấp khóa ==
+A -> BE : POST /api/api-keys/generate\n(developerId, tên, hạn)
+BE -> DB : developer đang active và\nchủ tài khoản còn tồn tại?
+BE -> DB : lưu tiền tố và băm SHA-256,\nhạn tối đa 90 ngày
+BE --> A : khóa gốc, chỉ trả một lần
+== Dùng khóa ==
+D -> BE : POST /api/chatbot/message\n(X-API-Key)
+BE -> DB : tra băm của khóa; xác định\nchủ khóa qua Developers
+BE --> D : câu trả lời, trừ token\ncủa tài khoản chủ khóa
+BE -> DB : ghi ApiKeyLogs (endpoint,\nIP, mã HTTP) khi response đóng
+@enduml

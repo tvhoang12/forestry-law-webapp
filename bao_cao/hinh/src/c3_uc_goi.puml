@@ -1,0 +1,26 @@
+@startuml c3_uc_goi
+!include style.puml
+' Ca su dung goi dich vu va thanh toan. Nguon: subscription.controller.ts, payment.controller.ts tai main@c65bc37.
+left to right direction
+skinparam packageStyle rectangle
+skinparam nodesep 8
+
+actor "Khách" as K
+actor "Người dùng" as ND
+actor "SePay" as SP <<bên ngoài>>
+
+rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
+  usecase "Xem bảng giá gói" as UC1
+  usecase "Xem gói và số dư token" as UC2
+  usecase "Kích hoạt gói miễn phí" as UC3
+  usecase "Mua gói trả phí" as UC4
+  usecase "Xem lịch sử đơn" as UC5
+}
+
+K --> UC1
+ND --> UC2
+ND --> UC3
+ND --> UC4
+ND --> UC5
+UC4 --> SP
+@enduml

@@ -1,0 +1,23 @@
+@startuml c3_tt_oauth
+!include style.puml
+' Dang nhap OAuth 2.0. Nguon: auth.controller.ts#startOAuth, #finishOAuth, oauth.service.ts,
+' user.service.ts#findOrCreateOAuthUser tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ\nbackend" as BE
+participant "Google hoặc\nGitHub" as P <<bên ngoài>>
+database "MySQL" as DB
+
+B -> BE : GET /api/auth/google (hoặc github)
+BE --> B : cookie state, chuyển\nsang nhà cung cấp
+B -> P : đăng nhập, cấp quyền
+P --> B : chuyển về .../callback?code&state
+B -> BE : GET .../callback (kèm cookie state)
+BE -> P : so state với cookie; đổi code\nlấy token, đọc hồ sơ và email
+BE -> DB : tìm hoặc liên kết theo email,\nhoặc tạo tài khoản
+BE --> B : cookie fl_jwt, chuyển về /auth/callback
+B -> BE : POST /api/auth/session
+BE --> B : thông tin người dùng
+@enduml

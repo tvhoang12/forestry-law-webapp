@@ -1,0 +1,49 @@
+@startuml c3_erd_de_xuat
+!include style.puml
+' ERD ca de xuat va duyet noi dung. Nguon: database/migrations/2026_add_subscription_tokens_and_proposals.sql,
+' news.service.ts, documents.service.ts tai main@c65bc37. Cot submittedBy, reviewedBy khong co rang buoc FOREIGN KEY.
+hide circle
+hide empty methods
+left to right direction
+
+entity "Users" as Users {
+  * id <<PK>>
+}
+
+entity "SubscriptionPlans" as Plans {
+  * id <<PK>>
+  --
+  code <<UQ>>
+  canProposeContent
+}
+
+entity "News" as News {
+  * id <<PK>>
+  --
+  title, content
+  status
+  submittedBy
+  submittedByName
+  reviewNote
+  reviewedBy
+  reviewedAt
+}
+
+entity "LegalDocuments" as Docs {
+  * id <<PK>>
+  --
+  title, description
+  fileUrl, fileType
+  status
+  submittedBy
+  submittedByName
+  reviewNote
+  reviewedBy
+  reviewedAt
+}
+
+Users |o..o{ News : đề xuất
+Users |o..o{ Docs : đề xuất
+Users |o..o{ News : duyệt
+Users |o..o{ Docs : duyệt
+@enduml

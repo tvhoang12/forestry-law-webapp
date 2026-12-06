@@ -1,0 +1,20 @@
+@startuml c3_tt_dang_ky
+!include style.puml
+' Dang ky co xac minh email. Nguon: user.controller.ts, user.service.ts#requestRegisterCode, #verifyRegisterCode,
+' verification-code.store.ts tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+participant "Máy chủ thư" as MAIL <<bên ngoài>>
+
+B -> BE : POST .../register/send-code\n(thông tin đăng ký)
+BE -> DB : tên đăng nhập hoặc\nemail đã có?
+BE -> MAIL : gửi mã 6 chữ số\n(mật khẩu băm giữ trong bộ nhớ)
+BE --> B : đã gửi mã
+B -> BE : POST .../register/verify\n(email, mã)
+BE -> DB : kiểm tra trùng lần nữa,\nthêm dòng Users (customer)
+BE --> B : tài khoản đã kích hoạt
+@enduml

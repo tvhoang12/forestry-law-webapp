@@ -1,0 +1,18 @@
+@startuml c3_tt_dang_xuat
+!include style.puml
+' Dang xuat va thu hoi phien. Nguon: auth.controller.ts#signout, session-token.util.ts#revokeRequestSessions,
+' session-revocation.util.ts, user-auth.guard.ts tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+
+B -> BE : POST /api/auth/signout\n(cookie fl_jwt)
+BE -> DB : ghi jti, userId, hạn token\nvào RevokedSessions
+BE --> B : xóa cookie fl_jwt
+B -> BE : yêu cầu mang JWT cũ
+BE -> DB : jti có trong\nRevokedSessions?
+BE --> B : 401, phiên đã đăng xuất
+@enduml

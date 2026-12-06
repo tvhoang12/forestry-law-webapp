@@ -1,0 +1,22 @@
+@startuml c3_tt_quen_mat_khau
+!include style.puml
+' Quen va dat lai mat khau. Nguon: user.service.ts#forgotPassword, #verifyForgotCode, #resetPassword,
+' verification-code.store.ts tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+participant "Máy chủ thư" as MAIL <<bên ngoài>>
+
+B -> BE : POST .../forgot-password (email)
+BE -> DB : tìm tài khoản theo email
+BE -> MAIL : phát mã, gửi thư\n(email không có tài khoản: không gửi)
+BE --> B : cùng một câu trả lời
+B -> BE : POST .../forgot-password/verify\n(email, mã)
+BE --> B : mã đúng, mở 15 phút
+B -> BE : POST .../reset-password\n(email, mã, mật khẩu mới)
+BE -> DB : cập nhật mật khẩu băm
+BE --> B : đặt lại thành công
+@enduml

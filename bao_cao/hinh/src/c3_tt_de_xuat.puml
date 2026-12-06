@@ -1,0 +1,21 @@
+@startuml c3_tt_de_xuat
+!include style.puml
+' De xuat va duyet tin tuc (van ban theo cung luong). Nguon: news.service.ts#propose, #reviewProposal,
+' subscription.service.ts#canUserProposeContent tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Người dùng" as U
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+participant "Quản trị viên" as A
+
+U -> BE : POST /api/news/propose
+BE -> DB : đọc gói; thêm bài\nvới status = pending
+BE --> U : đã chuyển chờ duyệt\n(403 nếu gói không được đề xuất)
+A -> BE : GET /api/news/admin/proposals
+BE --> A : danh sách đề xuất
+A -> BE : PATCH .../proposals/{id}/review\n(approve hoặc reject, ghi chú)
+BE -> DB : đặt status, reviewNote,\nreviewedBy, reviewedAt
+BE --> A : kết quả duyệt
+@enduml

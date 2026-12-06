@@ -1,0 +1,25 @@
+@startuml c3_uc_de_xuat
+!include style.puml
+' Ca su dung de xuat va duyet noi dung. Nguon: news.controller.ts, documents.controller.ts,
+' subscription.service.ts#canUserProposeContent tai main@c65bc37.
+left to right direction
+skinparam packageStyle rectangle
+skinparam nodesep 8
+
+actor "Người dùng\n(gói pro, max)" as ND
+actor "Quản trị viên" as QTV
+
+rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
+  usecase "Đề xuất tin tức,\nvăn bản" as UC1
+  usecase "Kiểm tra quyền\nđề xuất" as UC2
+  usecase "Xem đề xuất\ncủa mình" as UC3
+  usecase "Xem danh sách\nđề xuất" as UC4
+  usecase "Duyệt hoặc từ chối\nđề xuất" as UC5
+}
+
+ND --> UC1
+ND --> UC3
+UC1 ..> UC2 : <<include>>
+UC4 -- QTV
+UC5 -- QTV
+@enduml

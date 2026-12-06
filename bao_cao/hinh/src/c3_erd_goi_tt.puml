@@ -1,0 +1,65 @@
+@startuml c3_erd_goi_tt
+!include style.puml
+' ERD ca goi dich vu va thanh toan. Nguon: database/migrations/2026_add_subscription_tokens_and_proposals.sql,
+' 2026_add_sepay_transaction_id.sql, subscription.service.ts tai main@c65bc37.
+' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
+hide circle
+hide empty methods
+left to right direction
+skinparam linetype ortho
+
+entity "Users" as Users {
+  * id <<PK>>
+}
+
+entity "SubscriptionPlans" as Plans {
+  * id <<PK>>
+  --
+  code <<UQ>>
+  price, currency
+  tokenQuota
+  minTokenAsk
+  canProposeContent
+  isActive
+}
+
+entity "UserSubscriptions" as Subs {
+  * id <<PK>>
+  --
+  userId <<UQ>>
+  plan, status
+  tokenBalance
+  dailyTokensUsed
+  lastResetDate
+  startDate, expiresAt
+  upgradedFromPlan
+  oldPlanExpiresAt
+}
+
+entity "SubscriptionOrders" as Orders {
+  * id <<PK>>
+  --
+  orderCode <<UQ>>
+  userId <<FK>>
+  planCode
+  amount
+  tokensGranted
+  paymentStatus
+  sepayTransactionId <<UQ>>
+}
+
+entity "TokenUsageLogs" as Usage {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  totalTokens
+  tokensBefore
+  tokensAfter
+}
+
+Users ||..o| Subs
+Subs }o..|| Plans
+Users ||--o{ Orders
+Orders }o..|| Plans
+Users ||--o{ Usage
+@enduml

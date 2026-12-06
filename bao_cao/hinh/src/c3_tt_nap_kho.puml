@@ -1,0 +1,21 @@
+@startuml c3_tt_nap_kho
+!include style.puml
+' Nap kho vao Milvus va Neo4j. Nguon: docker-compose.yml (rag-ingest), rag_pipeline.py, json_to_milvus.py,
+' corpus_to_neo4j.py tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Nhóm\nphát triển" as T
+participant "Dịch vụ\nrag-ingest" as R
+database "Milvus" as M
+database "Neo4j" as N
+participant "Dịch vụ AI" as AI
+
+T -> R : docker compose run\nrag-ingest ingest
+R -> R : validate: mã băm, lược đồ,\ngiới hạn trường
+R -> M : chia cửa sổ, nhúng,\nnạp collection kèm bản kê
+R -> N : nạp nút và quan hệ\ncủa đồ thị
+R --> T : thoát mã 0\n(bước lỗi: mã khác 0)
+T -> AI : khởi động lại
+AI -> M : đọc đoạn,\ndựng kho BM25
+@enduml

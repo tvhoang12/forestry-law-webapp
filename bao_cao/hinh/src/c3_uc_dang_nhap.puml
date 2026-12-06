@@ -1,0 +1,23 @@
+@startuml c3_uc_dang_nhap
+!include style.puml
+' Ca su dung dang nhap, dang xuat. Nguon: auth.controller.ts, user.controller.ts, session-revocation.util.ts tai main@c65bc37.
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Khách" as K
+actor "Người dùng" as ND
+actor "Google, GitHub" as OA <<bên ngoài>>
+
+rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
+  usecase "Đăng nhập bằng mật khẩu" as UC1
+  usecase "Đăng nhập bằng\nGoogle hoặc GitHub" as UC2
+  usecase "Khôi phục phiên\nkhi tải trang" as UC3
+  usecase "Đăng xuất,\nthu hồi phiên" as UC4
+}
+
+K --> UC1
+K --> UC2
+ND --> UC3
+ND --> UC4
+UC2 --> OA
+@enduml

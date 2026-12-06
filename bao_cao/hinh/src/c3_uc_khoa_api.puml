@@ -1,0 +1,28 @@
+@startuml c3_uc_khoa_api
+!include style.puml
+' Ca su dung khoa API. Nguon: api-key.controller.ts (JwtAuthGuard, AdminAuthGuard), user-auth.guard.ts
+' (ChatbotAuthGuard) tai main@c65bc37. Chu khoa la nguoi dung so huu ban ghi Developers cua khoa.
+left to right direction
+skinparam packageStyle rectangle
+skinparam nodesep 8
+
+actor "Quản trị viên" as QTV
+actor "Người dùng\n(chủ khóa)" as ND
+actor "Nhà phát triển" as NPT
+
+rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
+  usecase "Cấp khóa API" as UC1
+  usecase "Xem khóa và nhật ký\nsử dụng" as UC2
+  usecase "Thu hồi, xóa khóa" as UC3
+  usecase "Hỏi đáp bằng khóa API" as UC4
+  usecase "Xác thực khóa API" as UC5
+}
+
+QTV --> UC1
+QTV --> UC2
+QTV --> UC3
+ND --> UC2
+ND --> UC3
+NPT --> UC4
+UC4 ..> UC5 : <<include>>
+@enduml

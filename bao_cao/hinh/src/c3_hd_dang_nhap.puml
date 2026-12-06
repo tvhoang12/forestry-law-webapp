@@ -1,0 +1,19 @@
+@startuml c3_hd_dang_nhap
+!include style.puml
+' Dang nhap bang mat khau. Nguon: user.service.ts#login, login-rate-limiter.ts, auth.controller.ts tai main@c65bc37.
+start
+:Nhận tài khoản và mật khẩu;
+if (Đã sai 5 lần với (tài khoản, IP)\nhoặc 20 lần với IP\ntrong 15 phút?) then (có)
+  :429 kèm thời gian chờ;
+  detach
+endif
+:Tìm tài khoản, chạy PBKDF2\n(với băm giả nếu không có tài khoản\nhoặc tài khoản chỉ dùng OAuth);
+if (Có mật khẩu và mật khẩu đúng?) then (không)
+  :Tính một lần sai;
+  :400, câu thông báo chung;
+  detach
+endif
+:Xóa bộ đếm (tài khoản, IP);
+:Phát JWT có jti, đặt cookie fl_jwt\n(HttpOnly, SameSite=Strict);
+stop
+@enduml

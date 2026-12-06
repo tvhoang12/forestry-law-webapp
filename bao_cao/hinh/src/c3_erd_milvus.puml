@@ -1,0 +1,24 @@
+@startuml c3_erd_milvus
+!include style.puml
+' Collection Milvus rag_corpus_v3. Nguon: ai-engine/scripts/json_to_milvus.py#build_schema tai main@c65bc37.
+hide circle
+hide empty methods
+
+entity "Collection Milvus (một dòng mỗi cửa sổ)" as C {
+  * id <<PK>> INT64, tự sinh
+  --
+  Trường của đoạn (VARCHAR), chép vào mọi cửa sổ
+  chunk_id, document_id, document_type
+  document_number, document_label, document_title
+  issuing_authority, effective_date, legal_status
+  chapter, article_no, article_key, article_title
+  article_source_doc, clause_id, clause_key
+  citation, text
+  --
+  position INT64
+  window_index INT64
+  window_count INT64
+  window_text VARCHAR
+  vector FLOAT_VECTOR (chỉ mục HNSW, COSINE)
+}
+@enduml

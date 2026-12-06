@@ -19,6 +19,7 @@ rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
   usecase "Mua gói trả phí" as UC7
   usecase "Đề xuất tin tức,\nvăn bản" as UC8
   usecase "Đăng xuất" as UC9
+  usecase "Quản lý khóa API\ncủa mình" as UC10
 }
 
 actor "SePay" as SePay <<bên ngoài>>
@@ -35,6 +36,7 @@ ND --> UC6
 ND --> UC7
 ND --> UC8
 ND --> UC9
+ND --> UC10
 NPT --> UC4
 UC3 --> OAuth
 UC7 --> SePay

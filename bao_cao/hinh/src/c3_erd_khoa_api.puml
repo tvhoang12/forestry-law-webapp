@@ -1,0 +1,47 @@
+@startuml c3_erd_khoa_api
+!include style.puml
+' ERD ca khoa API. Nguon: database/migrations/2026_add_api_key_developers.sql, api-key.service.ts,
+' database/init.sql tai main@c65bc37. Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot.
+hide circle
+hide empty methods
+left to right direction
+
+entity "Users" as Users {
+  * id <<PK>>
+}
+
+entity "Developers" as Devs {
+  * id <<PK>>
+  --
+  userId <<FK>>
+  name
+  status
+}
+
+entity "ApiKeys" as Keys {
+  * id <<PK>>
+  --
+  developerId
+  name
+  keyPrefix
+  keyHash <<UQ>>
+  status
+  expiresAt
+  lastUsedAt
+  revokedAt
+}
+
+entity "ApiKeyLogs" as KeyLogs {
+  * id <<PK>>
+  --
+  keyId
+  endpoint
+  ipAddress
+  statusCode
+  timestamp
+}
+
+Users ||--o{ Devs
+Devs ||..o{ Keys
+Keys ||..o{ KeyLogs
+@enduml

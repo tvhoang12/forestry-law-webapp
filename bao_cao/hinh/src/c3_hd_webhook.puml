@@ -1,0 +1,30 @@
+@startuml c3_hd_webhook
+!include style.puml
+' Xu ly thong bao cua SePay. Nguon: payment.service.ts#processWebhook, subscription.service.ts#completePaidOrder tai main@c65bc37.
+start
+if (X-Secret-Key khớp\nkhóa cấu hình?) then (không)
+  :401;
+  detach
+endif
+if (Loại thông báo là\nORDER_PAID?) then (không)
+  :TRANSACTION_VOID: đơn pending\nthành cancelled, đơn completed\nthành voided. Loại khác: bỏ qua.\nTrả 200;
+  detach
+endif
+:Mở transaction, khóa dòng đơn;
+if (Đơn đã completed?) then (có)
+  :200, không cộng token lần nữa;
+  detach
+endif
+if (Đơn không còn pending?) then (có)
+  :Đơn bị hủy bởi chính giao dịch này:\n200, không kích hoạt\nTrạng thái khác: 409;
+  detach
+endif
+if (Số tiền và loại tiền\nkhớp đơn?) then (không)
+  :409;
+  detach
+endif
+:Đánh dấu đơn completed, ghi mã giao dịch;
+:Ghi gói, hạn 30 ngày; cộng hạn mức\nngày của gói vào số dư;
+:Cam kết transaction, trả 200;
+stop
+@enduml

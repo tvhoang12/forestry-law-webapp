@@ -1,0 +1,18 @@
+@startuml c3_tt_quan_tri
+!include style.puml
+' Xoa tai khoan qua cong quan tri. Nguon: frontend/nginx.conf, admin-auth.guard.ts, user.controller.ts,
+' user.service.ts#remove tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt\n(quản trị viên)" as B
+participant "Nginx\ncổng quản trị" as N
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+
+B -> N : DELETE /api/user/{id}\n(qua đường hầm SSH, cổng 8081)
+N -> BE : chuyển tiếp
+BE -> DB : AdminAuthGuard: phiên chưa thu hồi,\nđúng mã và vai trò quản trị
+BE -> DB : xóa đúng một dòng Users\n(trừ tài khoản quản trị)
+BE --> B : đã xóa (404 nếu không có)
+@enduml

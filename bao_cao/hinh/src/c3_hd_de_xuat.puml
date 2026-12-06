@@ -1,0 +1,24 @@
+@startuml c3_hd_de_xuat
+!include style.puml
+' Vong doi mot de xuat va quyen xem. Nguon: news.service.ts, documents.service.ts#getVisibleById tai main@c65bc37.
+start
+if (Quản trị viên, hoặc gói có\ncanProposeContent, hoặc gói pro, max?) then (không)
+  :403;
+  detach
+endif
+:Ghi bài với status = pending,\nsubmittedBy = người đề xuất;
+:Quản trị viên duyệt;
+if (Hành động?) then (approve)
+  :status = approved;
+else (reject)
+  :status = rejected;
+endif
+:Ghi reviewNote, reviewedBy, reviewedAt;
+:Người khác mở bài theo mã;
+if (approved, hoặc người xem là\nquản trị viên hoặc chủ bài?) then (không)
+  :404;
+else (có)
+  :Trả nội dung;
+endif
+stop
+@enduml

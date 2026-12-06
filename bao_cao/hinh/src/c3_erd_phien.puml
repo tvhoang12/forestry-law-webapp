@@ -1,0 +1,29 @@
+@startuml c3_erd_phien
+!include style.puml
+' ERD ca dang nhap, dang xuat. Nguon: database/init.sql, database/migrations/2026_add_revoked_sessions.sql tai main@c65bc37.
+' Net dut: lien ket theo cot, khong co rang buoc FOREIGN KEY.
+hide circle
+hide empty methods
+left to right direction
+
+entity "Users" as Users {
+  * id <<PK>>
+  --
+  username <<UQ>>
+  email
+  password NULL
+  role
+  authProvider
+  providerId
+}
+
+entity "RevokedSessions" as Revoked {
+  * jti <<PK>>
+  --
+  userId
+  expiresAt
+  revokedAt
+}
+
+Users ||..o{ Revoked
+@enduml

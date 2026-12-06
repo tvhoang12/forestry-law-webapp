@@ -1,0 +1,19 @@
+@startuml c3_tt_doi_email
+!include style.puml
+' Doi email. Nguon: user-info.controller.ts, user-info.service.ts#requestChangeEmail, #verifyChangeEmail tai main@c65bc37.
+hide footbox
+autonumber
+
+participant "Trình duyệt" as B
+participant "Máy chủ\nbackend" as BE
+database "MySQL" as DB
+participant "Máy chủ thư" as MAIL <<bên ngoài>>
+
+B -> BE : POST .../change-email/request\n(email mới)
+BE -> DB : email mới có người dùng chưa?
+BE -> MAIL : gửi mã tới email hiện tại (cũ)
+BE --> B : đã gửi mã
+B -> BE : POST .../change-email/verify\n(mã, email mới)
+BE -> DB : đổi email, chỉ khi email hiện tại\nvẫn là email đã nhận mã
+BE --> B : hồ sơ đã cập nhật
+@enduml

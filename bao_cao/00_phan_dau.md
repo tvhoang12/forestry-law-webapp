@@ -4,63 +4,113 @@ Số trang La Mã i, ii, iii từ Lời cảm ơn đến Danh mục hình vẽ.
 Ghi chú trong cặp dấu <!- - ... - -> là ghi chú cho nhóm, không in ra.
 -->
 
-# BÌA NGOÀI {.unnumbered .unlisted}
+::: {custom-style="Bia Giua"}
+**BỘ KHOA HỌC VÀ CÔNG NGHỆ**
 
-<!-- Mẫu 1. Trình bày trong khung viền theo mẫu của khoa; logo PTIT lấy từ trang của Học viện. -->
+**HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG**
+:::
 
-HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG
+```{=openxml}
+<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>
+```
 
-KHOA [MISSING: tên khoa]
-
----
+::: {custom-style="Bia Giua"}
+![](build/logo_ptit.png){width=7.6cm}
 
 **ĐỒ ÁN TỐT NGHIỆP ĐẠI HỌC**
 
-**ĐỀ TÀI: [MISSING: tên đề tài chính thức trên phiếu giao đề tài, viết in hoa]**
+**ĐỀ TÀI: Xây dựng chatbot tư vấn luật lâm nghiệp Việt Nam**
+:::
 
-| | |
-|---|---|
-| Giảng viên hướng dẫn | [MISSING: học hàm, học vị, họ tên] |
-| Sinh viên thực hiện | [MISSING: họ tên thành viên 1], [MISSING: họ tên thành viên 2], [MISSING: họ tên thành viên 3] |
-| Mã sinh viên | [MISSING: mã sinh viên của từng thành viên] |
-| Lớp | [MISSING: lớp] |
-| Khóa | [MISSING: khóa] |
-| Hệ đào tạo | [MISSING: hệ đào tạo] |
-| Ngành | [MISSING: ngành] |
++----------------------+------------------------------------+
+| Giảng viên hướng dẫn | PGS.TS Nguyễn Trọng Khánh          |
++----------------------+------------------------------------+
+| Sinh viên thực hiện  | Trần Văn Hoàng – B22DCAT129        |
+|                      |                                    |
+|                      | Nguyễn Minh Khiêm – B22DCDT170     |
+|                      |                                    |
+|                      | Nguyễn Hoàng Nguyên – B22DCVT383   |
++----------------------+------------------------------------+
+| Lớp                  | E22HTTT                            |
++----------------------+------------------------------------+
+| Khóa                 | D22                                |
++----------------------+------------------------------------+
+| Hệ đào tạo           | Chính quy                          |
++----------------------+------------------------------------+
+| Ngành                | Công Nghệ Thông Tin 1              |
++----------------------+------------------------------------+
 
-Hà Nội, [MISSING: năm]
-
-# TRANG LÓT VÀ BÌA PHỤ {.unnumbered .unlisted}
-
-<!-- Mẫu 2. Nội dung như bìa ngoài, thêm đơn vị công tác của giảng viên hướng dẫn nếu mẫu yêu cầu. -->
-
-Đơn vị công tác của giảng viên hướng dẫn: [MISSING: đơn vị công tác]
-
-# PHÊ DUYỆT, GIAO NHIỆM VỤ ĐỀ TÀI {.unnumbered .unlisted}
-
-<!-- Bản giấy có đủ chữ ký. Chèn bản quét vào đây khi dựng quyển. -->
-
-[MISSING: bản quét phiếu phê duyệt và giao nhiệm vụ đề tài có đủ chữ ký]
+::: {custom-style="Bia Cuoi"}
+**Hà Nội, 2026**
+:::
 
 # PHÂN CÔNG NHIỆM VỤ VÀ TỰ ĐÁNH GIÁ CỦA NHÓM {.unnumbered .unlisted}
 
-<!-- Mẫu 3. Hỏi giảng viên hướng dẫn vị trí đặt mục này. Mỗi thành viên tự ghi phần mình xác nhận là của mình; lịch sử git chỉ để gợi nhớ, không quyết định bảng này. -->
-
 : Phân công nhiệm vụ và tự đánh giá của các thành viên {#tbl:phan-cong}
 
-| Thành viên | Mã sinh viên | Nhiệm vụ trong sản phẩm | Phần báo cáo phụ trách | Tự đánh giá |
-|---|---|---|---|---|
-| [MISSING: họ tên] | [MISSING] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] |
-| [MISSING: họ tên] | [MISSING] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] |
-| [MISSING: họ tên] | [MISSING] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] | [MISSING: thành viên tự ghi] |
+| TT | Công việc / Nhiệm vụ | SV thực hiện | Thời hạn hoàn thành |
+|:------:|--------------------------------------------|----------------------|:--------------:|
+| 1 | Thiết kế kiến trúc hệ thống và cơ sở dữ liệu, đóng gói bằng Docker | Trần Văn Hoàng | 20/10/2026 |
+| 2 | Thiết kế và xử lý backend cho module tin tức | Trần Văn Hoàng | 24/10/2026 |
+| 3 | Thiết kế và tạo backend cho trang tài liệu | Trần Văn Hoàng | 08/08/2026 |
+| 4 | Tạo bộ dữ liệu RAG, truy hồi lai bằng Milvus và Neo4j | Trần Văn Hoàng | 04/10/2026 |
+| 5 | Xây dựng đa tác tử bằng LangChain và LangGraph để chatbot hiểu lịch sử và ngữ cảnh trò chuyện | Trần Văn Hoàng | 17/09/2026 |
+| 6 | Cấu hình máy chủ, tên miền, bảo mật IP với Cloudflare và triển khai mã nguồn | Trần Văn Hoàng | 22/10/2026 |
+| 7 | Thiết kế và tạo chatbot dùng Qwen3.5-4B làm mô hình lõi | Trần Văn Hoàng | 28/10/2026 |
+| 8 | Chức năng tài khoản: đăng ký, đăng nhập, xác thực email, đăng nhập Google và GitHub, hồ sơ cá nhân | Nguyễn Minh Khiêm | 23/10/2026 |
+| 9 | Tích hợp cổng thanh toán và kiểm thử | Nguyễn Minh Khiêm | 30/10/2026 |
+| 10 | Thiết kế giao diện người dùng (mockup Figma) | Nguyễn Hoàng Nguyên | 24/10/2026 |
+| 11 | Kiểm thử hồi quy và viết tài liệu hướng dẫn | Nguyễn Hoàng Nguyên | 02/11/2026 |
+
+# NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ {.unnumbered .unlisted}
+
+::: {custom-style="Table Caption"}
+Bảng 1.1: Bảng đánh giá thành viên
+:::
+
+| TT | SV thực hiện | Thái độ tham gia | Mức hoàn thành CV | Kỹ năng giao tiếp | Kỹ năng hợp tác | Kỹ năng lãnh đạo |
+|:------:|--------------------|:----------------:|:----------------:|:----------------:|:----------------:|:----------------:|
+| 1 | Trần Văn Hoàng | [MISSING] | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| 2 | Nguyễn Hoàng Nguyên | [MISSING] | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+| 3 | Nguyễn Minh Khiêm | [MISSING] | [MISSING] | [MISSING] | [MISSING] | [MISSING] |
+
+Ghi chú:
+
+- Thái độ tham gia: Đánh giá điểm thái độ tham gia công việc chung của nhóm (từ 0: không tham gia, đến 5: chủ động, tích cực).
+- Mức hoàn thành CV: Đánh giá điểm mức độ hoàn thành công việc được giao (từ 0: không hoàn thành, đến 5: hoàn thành xuất sắc).
+- Kỹ năng giao tiếp: Đánh giá điểm khả năng tương tác, giao tiếp trong nhóm (từ 0: không hoặc giao tiếp rất yếu, đến 5: giao tiếp xuất sắc).
+- Kỹ năng hợp tác: Đánh giá điểm khả năng hợp tác, hỗ trợ lẫn nhau, giải quyết mâu thuẫn, xung đột.
+- Kỹ năng lãnh đạo: Đánh giá điểm khả năng lãnh đạo (từ 0: không có khả năng lãnh đạo, đến 5: có khả năng lãnh đạo tốt, tổ chức và điều phối công việc trong nhóm hiệu quả).
 
 # LỜI CAM ĐOAN {.unnumbered}
 
-<!-- Mẫu 5. Nhóm tự viết theo mẫu của khoa; công cụ AI không viết thay lời cam đoan. Hỏi giảng viên hướng dẫn vị trí đặt mục này. -->
+Chúng em xin cam đoan rằng đây là đồ án do nhóm sinh viên thực hiện, có sự hỗ trợ từ tập thể giáo viên hướng dẫn. Các nội dung nghiên cứu và kết quả trong đề tài này là trung thực và do thành viên trong nhóm thực hiện. Những số liệu trong các bảng đều phục vụ cho việc phân tích nhận xét, đánh giá được các thành viên trong nhóm thu thập từ các nguồn khác nhau có ghi trong phần tài liệu tham khảo hoặc lấy từ thực nghiệm.
+
+Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên trong nhóm xin chịu hoàn toàn trách nhiệm.
 
 # LỜI CẢM ƠN {.unnumbered}
 
-<!-- Mẫu 6. Nhóm tự viết, hoặc gửi ý chính để soạn từ lời của nhóm. -->
+Lời đầu tiên, em xin gửi lời cảm ơn chân thành và sâu sắc đến quý thầy cô trong Khoa Công nghệ thông tin 1, Học viện Công nghệ bưu chính viễn thông. Trong suốt thời gian học tập tại trường, thầy cô đã tận tâm giảng dạy, truyền đạt cho em những kiến thức quý báu và kinh nghiệm thực tiễn, tạo nền tảng vững chắc để em có thể thực hiện đồ án tốt nghiệp này.
+
+Đặc biệt, em xin bày tỏ lòng biết ơn đến thầy  , người đã trực tiếp hướng dẫn em trong quá trình thực hiện đồ án. Thầy/cô đã dành thời gian định hướng đề tài, góp ý chuyên môn, chỉ ra những thiếu sót và động viên em vượt qua khó khăn để hoàn thiện sản phẩm cũng như báo cáo.
+
+Em cũng xin cảm ơn quý thầy cô trong khoa đã luôn quan tâm, hỗ trợ và tạo điều kiện thuận lợi cho em trong quá trình nghiên cứu và thực hiện đồ án. Bên cạnh đó, em xin cảm ơn gia đình và bạn bè đã luôn đồng hành, khích lệ em trong suốt thời gian qua.
+
+Mặc dù đã cố gắng hết sức, nhưng do kiến thức và kinh nghiệm còn hạn chế, đồ án khó tránh khỏi những thiếu sót. Em rất mong nhận được những ý kiến đóng góp của quý thầy cô để đề tài được hoàn thiện hơn, đồng thời giúp em rút ra bài học cho công việc sau này.
+
+Cuối cùng, em xin kính chúc quý thầy cô luôn dồi dào sức khỏe, hạnh phúc và thành công trong sự nghiệp giảng dạy.
+
+Em xin chân thành cảm ơn!
+
+::: {custom-style="Ky Ten"}
+Hà Nội, ngày … tháng … năm 2026
+
+**Đại diện nhóm sinh viên thực hiện**
+
+Trưởng nhóm
+
+Trần Văn Hoàng
+:::
 
 # MỤC LỤC {.unnumbered}
 
@@ -78,7 +128,6 @@ Hà Nội, [MISSING: năm]
 | ALQAC | Automated Legal Question Answering Competition | Cuộc thi hỏi đáp pháp luật tự động |
 | ANN | Approximate Nearest Neighbor | Tìm kiếm lân cận gần đúng |
 | API | Application Programming Interface | Giao diện lập trình ứng dụng |
-| ASGI | Asynchronous Server Gateway Interface | Giao diện cổng máy chủ bất đồng bộ của Python |
 | BM25 | Best Matching 25 | Hàm xếp hạng theo từ khóa Okapi BM25 |
 | BNNMT | | Bộ Nông nghiệp và Môi trường |
 | BNNPTNT | | Bộ Nông nghiệp và Phát triển nông thôn |
@@ -109,10 +158,8 @@ Hà Nội, [MISSING: năm]
 | ORM | Object-Relational Mapping | Ánh xạ đối tượng sang cơ sở dữ liệu quan hệ |
 | OWASP | Open Worldwide Application Security Project | Dự án mở về bảo mật ứng dụng |
 | PBKDF2 | Password-Based Key Derivation Function 2 | Hàm dẫn xuất khóa từ mật khẩu, phiên bản 2 |
-| PDF | Portable Document Format | Định dạng tài liệu di động |
 | QĐ | | Quyết định |
 | QH | | Quốc hội |
-| QR | Quick Response | Mã phản hồi nhanh |
 | RAG | Retrieval-Augmented Generation | Sinh câu trả lời tăng cường truy hồi |
 | RAM | Random Access Memory | Bộ nhớ truy cập ngẫu nhiên |
 | REST | Representational State Transfer | Kiểu kiến trúc truyền trạng thái đại diện |
@@ -121,7 +168,6 @@ Hà Nội, [MISSING: năm]
 | SDK | Software Development Kit | Bộ công cụ phát triển phần mềm |
 | SHA | Secure Hash Algorithm | Thuật toán băm an toàn |
 | SMTP | Simple Mail Transfer Protocol | Giao thức truyền thư đơn giản |
-| SP | Special Publication | Ấn phẩm đặc biệt (của NIST) |
 | SQL | Structured Query Language | Ngôn ngữ truy vấn có cấu trúc |
 | SSH | Secure Shell | Giao thức truy cập máy từ xa có mã hóa |
 | STT | | Số thứ tự |

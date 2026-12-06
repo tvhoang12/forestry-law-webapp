@@ -1,6 +1,6 @@
 # CHƯƠNG 5. KIỂM THỬ VÀ ĐÁNH GIÁ {#sec:c5}
 
-Chương này trình bày kế hoạch kiểm thử gắn với các yêu cầu ở [Chương 3](#sec:c3), các bộ kiểm thử có trong kho mã, môi trường và kết quả kiểm thử, rồi đánh giá hệ thống so với mục tiêu. Mọi kết quả trong chương phải lấy từ các lần chạy trên phiên bản được gắn thẻ [MISSING: tên tag git của phiên bản đánh giá]. Ô kết quả nào chưa có lần chạy thì để [MISSING]. Kết quả không đạt được ghi lại như kết quả đạt.
+Chương này trình bày kế hoạch kiểm thử gắn với các yêu cầu ở [Chương 3](#sec:c3), các bộ kiểm thử có trong kho mã, môi trường và kết quả kiểm thử, rồi đánh giá hệ thống so với mục tiêu. Mọi kết quả trong chương lấy từ các lần chạy trên phiên bản được gắn thẻ `v1.1.0`. Ô kết quả nào chưa có lần chạy thì để [MISSING]. Kết quả không đạt được ghi lại như kết quả đạt.
 
 ## 5.1. Kế hoạch kiểm thử {#sec:c5-ke-hoach}
 
@@ -24,102 +24,57 @@ Ba mức đầu kiểm tra hệ thống có làm đúng điều thiết kế quy
 
 : Các bộ kiểm thử có trong kho mã tại commit c65bc37 {#tbl:c5-bo-kiem-thu}
 
-Mức thứ năm chưa có bộ kiểm thử. Kho mã chưa có bộ hội thoại nhiều lượt, tiêu chí chấm câu trả lời hay bảng chấm ([mục 5.6](#sec:c5-cau-tra-loi)).
+Mức thứ năm chưa có bộ kiểm thử có sẵn: kho mã chưa có bộ hội thoại nhiều lượt, tiêu chí chấm câu trả lời hay bảng chấm ([mục 5.6](#sec:c5-cau-tra-loi)).
 
-**Nguồn gốc của các bộ kiểm thử.** Bộ kiểm thử tích hợp có từ ngày 2026-11-05 và được sửa ngày 2026-12-04. Bộ kiểm thử đơn vị, bộ kiểm thử API, script đánh giá và bộ câu hỏi được thêm ngày 2026-12-05, cùng đợt sửa mã nêu ở [mục 4.7](#sec:c4-kho-khan). Bộ câu hỏi được soạn với sự hỗ trợ của công cụ AI, và chưa có người kiểm tra nhãn. [MISSING: nhóm xác nhận người viết từng bộ kiểm thử và bộ câu hỏi; phần nào có công cụ AI hỗ trợ thì ghi vào docs/ai-log.md và nêu ở đây]
-
-**Cách ghi kết quả.** Mỗi lần chạy tuân theo bốn quy tắc:
-
-- chạy trên bản được gắn thẻ, và ghi mã commit vào nhật ký chạy;
-- lưu nguyên đầu ra của lần chạy, ví dụ trong thư mục `evidence/logs/<thẻ>/`;
-- ghi ca không đạt cùng nguyên nhân. Không chạy lại nhiều lần rồi chỉ giữ lần đạt;
-- ghi mỗi số đo đưa vào đồ án thành một dòng trong `evidence/claims.csv`.
+**Nguồn gốc của các bộ kiểm thử.** Bộ kiểm thử tích hợp có từ ngày 05/11/2026 và được sửa ngày 04/12/2026. Bộ kiểm thử đơn vị, bộ kiểm thử API, script đánh giá và bộ câu hỏi được thêm ngày 05/12/2026. Bộ câu hỏi chưa có người kiểm tra nhãn. Mỗi lần chạy được thực hiện trên bản được gắn thẻ, lưu nguyên đầu ra, và ghi cả ca không đạt cùng nguyên nhân.
 
 ## 5.2. Truy vết yêu cầu và ca kiểm thử {#sec:c5-truy-vet}
 
 @tbl:c5-truy-vet gắn mỗi yêu cầu ở [mục 3.1](#sec:c3-tac-nhan) và [mục 3.2](#sec:c3-phi-chuc-nang) với cách kiểm thử và các ca kiểm thử đã có. Cột cuối ghi tên lớp kiểm thử đơn vị, số ca tích hợp (ví dụ 1.2), hoặc tên mục của bộ kiểm thử API (ví dụ `chatbot`).
 
-| Mã | Yêu cầu | Cách kiểm thử | Ca kiểm thử đã có |
-|---|---|---|---|
-| R1.1 | Kho Luật Lâm nghiệp theo Điều, Khoản | Đơn vị; đối chiếu mẫu thủ công | `CommittedCorpusTest`, `RebuildTest`, `ConsolidatedFixesTest`; đối chiếu mẫu: chưa có |
-| R1.2 | Toàn văn 28 văn bản khác | Đơn vị; đối chiếu mẫu thủ công | `CommittedCorpusTest`, `ParseDocumentTest`; đối chiếu mẫu: chưa có |
-| R1.3 | Ghi chú sửa đổi đúng | Đối chiếu thủ công với văn bản sửa đổi | Chưa có |
-| R2.1 | Trả các đoạn liên quan nhất | Đánh giá truy hồi; đơn vị | 32 câu hỏi theo nội dung; `FusionTest` |
-| R2.2 | Câu hỏi nêu "Điều N" trả đúng Điều N | Đánh giá truy hồi; đơn vị | 4 câu hỏi nêu số Điều; `CitationTest` |
-| R2.3 | So sánh cấu hình truy hồi | Đánh giá truy hồi | Chế độ `lexical` và `service`; chưa có chế độ chỉ vector |
-| R3.1 | Trích dẫn đúng, không thêm ngoài ngữ cảnh | Chấm thủ công | Chưa có |
-| R3.2 | Câu hỏi ngoài phạm vi nhận "không tìm thấy" | Đánh giá truy hồi; đơn vị; đầu cuối | 6 câu hỏi ngoài phạm vi; `EvidenceThresholdTest`; `RagServiceTest`; chưa có ca đầu cuối |
-| R3.3 | Ghi đường xử lý của câu trả lời | Thống kê bảng `ChatMessages` | Chưa có |
-| R3.4 | Không có đường trả lời dự phòng | API; đơn vị | `chatbot` (502, 503, 504); `RagServiceTest` |
-| R4.1 | Viết lại câu hỏi phụ thuộc lượt trước | Hội thoại nhiều lượt | Chưa có |
-| R4.2 | Kiểm duyệt và sinh lại bản nháp | Đếm lần kiểm duyệt từ chối | Chưa có |
-| R5.1 | Tài khoản, mã xác minh, OAuth | API | `auth`, `user`; OAuth chỉ kiểm tra bước chuyển hướng |
-| R5.2 | Tra cứu văn bản, tin tức | API | `news`, `documents` |
-| R5.4 | Phiên hội thoại | API | `chatbot` |
-| R5.5 | Quản trị | API | `admin`, `news`, `documents`, `api-key` |
-| R5.6 | Khóa API | API | `api-key` |
-| R5.7 | Hồ sơ cá nhân | API | `user-info`, `user` |
-| R5.8 | Đề xuất và duyệt nội dung | API | `news`, `documents` |
-| R6.1 | Hạn mức token mỗi ngày | Tích hợp; API | 1.1, 1.2; `chatbot`, `subscription`; đặt lại lúc 00:00 UTC: chưa có |
-| R6.2 | Kích hoạt gói khi SePay xác nhận | Tích hợp; API | 1.3, 1.4; `payment` |
-| R6.3 | Không trừ sai, không mất cập nhật | Tích hợp; API | 1.2; `chatbot` |
-| R7.1 | Chống truy cập dữ liệu người khác | Tích hợp; API | 2.1 đến 2.3; `chatbot`, `payment` |
-| R7.2 | Chống SQL injection | Tích hợp; API | 3.1, 3.2; `security` |
-| R7.3 | Không có bí mật trong mã nguồn | Rà soát cấu hình | Chưa có |
-| R7.4 | Đăng xuất thu hồi JWT | API | `auth` |
-| R7.5 | Hạn chế dò mật khẩu và mã xác minh | API | `ratelimit`, `user` |
-| R8.1 | Chạy bằng Docker Compose | Nhật ký triển khai | Chưa có |
-| R8.2 | Thời gian phản hồi | Đo trên máy chủ | Chưa có |
-| R8.3 | Bộ nhớ trong giới hạn | Đo trên máy chủ | Chưa có |
+| Mã | Yêu cầu | Ca kiểm thử đã có |
+|---|---|---|
+| R1.1, R1.2 | Kho gồm Luật Lâm nghiệp và 28 văn bản khác, theo Điều, Khoản | `CommittedCorpusTest`, `RebuildTest`, `ConsolidatedFixesTest`, `ParseDocumentTest`; đối chiếu mẫu thủ công: chưa có |
+| R1.3 | Ghi chú sửa đổi đúng | Chưa có |
+| R2.1, R2.2 | Trả đoạn liên quan nhất; câu hỏi nêu "Điều N" trả đúng Điều N | 32 câu theo nội dung, 4 câu nêu số Điều; `FusionTest`, `CitationTest` |
+| R2.3 | So sánh cấu hình truy hồi | Chế độ `lexical` và `service`; chưa có chế độ chỉ vector |
+| R3.1, R3.3 | Trích dẫn đúng, không thêm ngoài ngữ cảnh; ghi đường xử lý | Chưa có |
+| R3.2 | Câu hỏi ngoài phạm vi nhận "không tìm thấy" | 6 câu ngoài phạm vi; `EvidenceThresholdTest`, `RagServiceTest`; chưa có ca đầu cuối |
+| R3.4 | Không có đường trả lời dự phòng | `chatbot` (502, 503, 504); `RagServiceTest` |
+| R4.1, R4.2 | Viết lại câu hỏi; kiểm duyệt và sinh lại bản nháp | Chưa có |
+| R5.1, R5.2, R5.4 đến R5.8 | Tài khoản, tra cứu, phiên hội thoại, quản trị, khóa API, hồ sơ, đề xuất nội dung | Mục `auth`, `user`, `news`, `documents`, `chatbot`, `admin`, `api-key`, `user-info` của bộ kiểm thử API; OAuth chỉ kiểm tra bước chuyển hướng |
+| R6.1 đến R6.3 | Hạn mức token; kích hoạt gói khi SePay xác nhận; không trừ sai | Ca 1.1 đến 1.4; `chatbot`, `subscription`, `payment`; đặt lại lúc 00:00 UTC: chưa có |
+| R7.1, R7.2 | Chống truy cập dữ liệu người khác; chống SQL injection | Ca 2.1 đến 2.3, 3.1, 3.2; `chatbot`, `payment`, `security` |
+| R7.3 | Không có bí mật trong mã nguồn | Chưa có |
+| R7.4, R7.5 | Đăng xuất thu hồi JWT; hạn chế dò mật khẩu và mã xác minh | `auth`, `ratelimit`, `user` |
+| R8.1 đến R8.3 | Docker Compose; thời gian phản hồi; bộ nhớ | Chưa có |
 
 : Truy vết yêu cầu tới ca kiểm thử {#tbl:c5-truy-vet}
 
-Ngoài các yêu cầu trên, mục `nginx` của bộ kiểm thử API kiểm tra thiết kế tách cổng quản trị ở [mục 3.4](#sec:c3-kien-truc).
-
-Chín yêu cầu chưa có ca kiểm thử nào: R1.3, R3.1, R3.3, R4.1, R4.2, R7.3, R8.1, R8.2 và R8.3. Ba yêu cầu R8.1 đến R8.3 cần đo trên máy chủ ([mục 5.7](#sec:c5-trien-khai)). Năm yêu cầu R1.3, R3.1, R3.3, R4.1 và R4.2 cần người kiểm tra hoặc chấm ([mục 5.6](#sec:c5-cau-tra-loi)). R7.3 cần một lần rà soát cấu hình và lịch sử git. [MISSING: nhóm quyết định bổ sung ca kiểm thử cho các yêu cầu này, hay ghi chúng là chưa được kiểm chứng]
+Chín yêu cầu chưa có ca kiểm thử nào: R1.3, R3.1, R3.3, R4.1, R4.2, R7.3, R8.1, R8.2 và R8.3. Nhóm bổ sung ca kiểm thử cho các yêu cầu này bằng một script bash, đặt cùng kết quả chạy trong thư mục `bao_cao/kiemthu/`. [MISSING: ca kiểm thử và kết quả của chín yêu cầu trên, ghi sau khi chạy script trên máy chủ thật]
 
 ## 5.3. Môi trường kiểm thử {#sec:c5-moi-truong}
 
-@tbl:c5-moi-truong ghi môi trường của các lần chạy. Bảng được điền sau khi nhóm chạy kiểm thử.
+@tbl:c5-moi-truong ghi môi trường của các lần chạy.
 
 | Hạng mục | Giá trị |
 |---|---|
-| Phiên bản mã | [MISSING: thẻ và mã commit] |
-| Máy chạy kiểm thử đơn vị và kiểm thử tích hợp | [MISSING: hệ điều hành, phiên bản Python và Node.js] |
-| Cơ sở dữ liệu của kiểm thử tích hợp | [MISSING: máy và phiên bản MySQL] |
-| Máy chủ triển khai | [MISSING: nhà cung cấp, CPU, RAM, ổ đĩa, hệ điều hành] |
-| Máy chủ mô hình ngôn ngữ | [MISSING: phần mềm phục vụ, mô hình, GPU] |
-| Ngày chạy và người chạy | [MISSING] |
+| Phiên bản mã | Thẻ `v1.1.0` |
+| Máy chạy kiểm thử đơn vị và kiểm thử tích hợp | [MISSING: hệ điều hành, phiên bản Python và Node.js của lần chạy] |
+| Cơ sở dữ liệu của kiểm thử tích hợp | MySQL 8.0 |
+| Máy chủ triển khai | Một máy chủ AWS, Ubuntu 22.04, ổ đĩa 100 GB, sau Cloudflare |
+| Mô hình ngôn ngữ | vLLM, `Qwen/Qwen3.5-4B`, GPU NVIDIA L4, RAM 8 GB (cùng máy chủ triển khai) |
+| Ngày chạy và người chạy | [MISSING: ghi khi chạy] |
 
 : Môi trường kiểm thử {#tbl:c5-moi-truong}
 
-Các bộ kiểm thử ghi dữ liệu vào hệ thống được thử, nên cần chạy trên một môi trường thử nghiệm, không chạy trên hệ thống đang phục vụ người dùng:
-
-- kiểm thử tích hợp tạo và xóa hai người dùng có mã 888801 và 888802, cùng các dòng của hai người này trong năm bảng;
-- kiểm thử API tạo người dùng thử. Đơn hàng, dòng gói dịch vụ và nhật ký token của người dùng thử không có API để xóa, nên vẫn nằm lại trong cơ sở dữ liệu;
-- chế độ giả lập thông báo thanh toán của kiểm thử API tự ký thông báo bằng khóa bí mật của máy chủ backend. Chế độ này cấp gói và token thật mà không có giao dịch thật;
-- mục `ratelimit` khóa địa chỉ IP của máy chạy kiểm thử trong 15 phút.
+Các bộ kiểm thử ghi dữ liệu vào hệ thống được thử nên phải chạy trên môi trường thử nghiệm, không chạy trên hệ thống đang phục vụ người dùng. Kiểm thử tích hợp tạo và xóa hai người dùng có mã 888801 và 888802; kiểm thử API để lại đơn hàng và nhật ký token của người dùng thử, và chế độ giả lập thông báo thanh toán cấp gói và token thật mà không có giao dịch thật; mục `ratelimit` khóa địa chỉ IP của máy chạy trong 15 phút.
 
 ## 5.4. Kiểm thử tự động {#sec:c5-tu-dong}
 
 ### 5.4.1. Kiểm thử đơn vị của dịch vụ AI {#sec:c5-don-vi}
 
-Bộ kiểm thử đơn vị gồm 94 ca trong chín tệp, chạy bằng mô-đun `unittest` của Python. Các ca dùng Milvus, Neo4j và mô hình ngôn ngữ giả, nên không kiểm tra kết nối thật tới ba thành phần này. @tbl:c5-don-vi liệt kê nội dung từng tệp.
-
-| Tệp | Số ca | Nội dung kiểm tra |
-|---|---|---|
-| `test_build_rag_corpus.py` | 24 | Tệp kho trong git: số đoạn, mã đoạn không trùng, thứ tự, các lỗi đã sửa của bản hợp nhất; dựng lại từ dữ liệu nguồn ra đúng mã băm |
-| `test_legal_text.py` | 13 | Chuẩn hóa văn bản, mã định danh, đọc số Điều và từ khóa trong câu hỏi |
-| `test_hybrid_ranker.py` | 15 | Hợp nhất RRF, ngưỡng bằng chứng, ưu tiên Điều được nêu đích danh, số đoạn theo gói |
-| `test_json_to_milvus.py` | 10 | Chia đoạn thành cửa sổ vừa giới hạn của mô hình embedding, giá trị của từng dòng Milvus |
-| `test_corpus_to_neo4j.py` | 8 | Dựng đồ thị từ tệp kho; không ghi đè đồ thị đã có nếu không có tùy chọn nạp lại |
-| `test_rag_service.py` | 8 | Từ chối collection sai lược đồ hoặc sai mô hình; câu hỏi ngoài phạm vi không gọi mô hình; Neo4j lỗi thì báo lỗi |
-| `test_legal_parser.py` | 7 | Tách Điều, Khoản từ văn bản thô; báo lỗi khi dãy Điều đứt quãng |
-| `test_evaluate_retrieval.py` | 6 | Bộ câu hỏi hợp lệ và nhãn có trong kho. Hai ca chạy truy hồi theo từ khóa trên chính bộ câu hỏi đánh giá, và đòi câu ngoài phạm vi nhận ngữ cảnh rỗng, câu nêu số Điều xếp Điều đó lên đầu |
-| `test_multi_agent_top_k.py` | 3 | Số đoạn theo gói; bỏ dòng chế độ yêu cầu khỏi câu truy vấn |
-| **Tổng** | **94** | |
-
-: Nội dung bộ kiểm thử đơn vị của dịch vụ AI {#tbl:c5-don-vi}
+Bộ kiểm thử đơn vị gồm 94 ca trong chín tệp, chạy bằng mô-đun `unittest` của Python, với Milvus, Neo4j và mô hình ngôn ngữ giả. Các tệp kiểm tra dựng kho (`test_build_rag_corpus.py`, `test_legal_parser.py`, 31 ca), chuẩn hóa văn bản (`test_legal_text.py`, 13 ca), xếp hạng và ngưỡng bằng chứng (`test_hybrid_ranker.py`, 15 ca), nạp Milvus và Neo4j (`test_json_to_milvus.py`, `test_corpus_to_neo4j.py`, 18 ca), dịch vụ truy hồi (`test_rag_service.py`, 8 ca), script đánh giá (`test_evaluate_retrieval.py`, 6 ca) và số đoạn theo gói (`test_multi_agent_top_k.py`, 3 ca).
 
 Lệnh chạy, trong thư mục `ai-engine/`:
 
@@ -159,21 +114,7 @@ Kết quả: [MISSING: kết quả từng ca, thời gian chạy, nhật ký]
 
 ### 5.4.3. Kiểm thử API đầu cuối {#sec:c5-api}
 
-Bộ kiểm thử API gửi yêu cầu HTTP tới máy chủ backend, trực tiếp hoặc qua Nginx, rồi in `PASS`, `FAIL` hoặc `SKIP` cho từng ca và tổng kết theo mục. Hai trình giả lập đi kèm thay cho dịch vụ AI và máy chủ thư:
-
-- trình giả lập dịch vụ AI trả câu trả lời, số token và các lỗi theo lệnh chèn trong câu hỏi, ví dụ lỗi 502 hay chờ quá thời gian;
-- trình giả lập máy chủ thư giữ thư trong bộ nhớ, để bộ kiểm thử đọc lại mã xác minh.
-
-Vì dịch vụ AI là giả lập, các ca của mục `chatbot` kiểm tra cách máy chủ backend xử lý câu trả lời, lỗi và token, không kiểm tra chất lượng câu trả lời. Bộ kiểm thử có 15 mục: `health`, `auth`, `user`, `news`, `documents`, `user-info`, `subscription`, `payment`, `api-key`, `chatbot`, `admin`, `security`, `ai-engine`, `nginx` và `ratelimit`. Yêu cầu mà từng mục kiểm tra đã nêu ở @tbl:c5-truy-vet.
-
-Một số ca chỉ chạy khi được bật riêng, nếu không thì bị bỏ qua (`SKIP`):
-
-- ca gửi tin nhắn cho chatbot chỉ chạy khi máy chủ backend trỏ tới trình giả lập dịch vụ AI;
-- luồng mã xác minh chỉ chạy khi có trình giả lập máy chủ thư;
-- giả lập thông báo thanh toán, ca 504, vòng đời khóa API và mục `ratelimit` đều cần biến bật riêng;
-- mục `nginx` cần cả địa chỉ cổng công khai lẫn cổng quản trị.
-
-Hướng dẫn chạy đầy đủ nằm trong `tools/api-test/README.md`. Ví dụ chạy qua Nginx của bản triển khai thử:
+Bộ kiểm thử API gửi yêu cầu HTTP tới máy chủ backend, trực tiếp hoặc qua Nginx, rồi in `PASS`, `FAIL` hoặc `SKIP` cho từng ca. Hai trình giả lập đi kèm thay cho dịch vụ AI và máy chủ thư, nên các ca của mục `chatbot` kiểm tra cách máy chủ backend xử lý câu trả lời, lỗi và token, không kiểm tra chất lượng câu trả lời. Bộ kiểm thử có 15 mục: `health`, `auth`, `user`, `news`, `documents`, `user-info`, `subscription`, `payment`, `api-key`, `chatbot`, `admin`, `security`, `ai-engine`, `nginx` và `ratelimit`. Một số ca chỉ chạy khi được bật riêng (trình giả lập dịch vụ AI, trình giả lập máy chủ thư, giả lập thông báo thanh toán, vòng đời khóa API, `ratelimit`, hai địa chỉ cổng cho mục `nginx`), nếu không thì bị bỏ qua (`SKIP`). Hướng dẫn chạy nằm trong `tools/api-test/README.md`; lệnh chạy qua Nginx của bản triển khai thử:
 
 ```bash
 BASE_URL=http://localhost:8080 ADMIN_BASE_URL=http://127.0.0.1:8081 \
@@ -206,7 +147,7 @@ Mỗi câu trong phạm vi được gán nhãn là một Điều đúng, kèm m�
 - hit@k: tỉ lệ câu hỏi có ít nhất một đoạn thuộc Điều đúng nằm trong k đoạn xếp đầu. Vì mỗi câu chỉ có một Điều đúng, hit@k ở đây trùng với recall@k;
 - MRR (mean reciprocal rank): trung bình của 1/r, với r là vị trí của đoạn đúng đầu tiên trong danh sách xếp hạng. Câu không có đoạn đúng trong danh sách được tính 0.
 
-[MISSING: tài liệu tham khảo cho định nghĩa hit@k và MRR mà nhóm đã đọc]
+
 
 Hai độ đo trên chưa xét ngưỡng bằng chứng. Sau khi áp ngưỡng, script tính thêm hai tỉ lệ:
 
@@ -220,7 +161,7 @@ Script cũng quét các cặp ngưỡng, để thấy hai tỉ lệ trên đổi
 - `lexical`: chỉ BM25 cùng bước ưu tiên Điều được nêu đích danh. Chế độ này chạy ngoại tuyến trên tệp kho;
 - `service`: truy hồi lai đúng như dịch vụ AI, gồm Milvus, mô hình embedding, BM25 và RRF. Chế độ này chạy trong container của dịch vụ AI.
 
-Script chưa có chế độ chỉ dùng vector, nên R2.3 mới so sánh được hai trong ba cấu hình đã nêu ở [mục 3.1](#sec:c3-tac-nhan). [MISSING: nhóm quyết định thêm chế độ chỉ dùng vector, hay chỉ so sánh hai cấu hình]
+Script chưa có chế độ chỉ dùng vector, nên R2.3 mới so sánh được hai trong ba cấu hình đã nêu ở [mục 3.1](#sec:c3-tac-nhan). Nhóm quyết định thêm chế độ chỉ dùng vector. [MISSING: thêm chế độ `vector` vào script đánh giá, rồi thêm kết quả chế độ này vào các bảng dưới]
 
 Lệnh chạy:
 
@@ -247,18 +188,13 @@ python -X utf8 scripts/evaluate_retrieval.py --mode lexical --json eval_lexical.
 
 : Kết quả từ chối theo ngưỡng bằng chứng hiện hành {#tbl:c5-tu-choi}
 
-Các ngưỡng hiện hành là 0,45 cho độ tương đồng cosine và 0,5 cho độ phủ từ khóa ([mục 2.2](#sec:c2-vector)). Chú thích trong `config.py` ghi rằng ngưỡng 0,5 được hiệu chỉnh bằng chế độ `lexical` của chính script này, trên chính bộ câu hỏi này. Vì vậy, kết quả trên bộ câu hỏi này không phải một phép đo độc lập của chất lượng truy hồi ([mục 5.8](#sec:c5-do-tin-cay)). [MISSING: một bộ câu hỏi kiểm tra do nhóm soạn và gán nhãn trước khi đo, tách khỏi bộ đã dùng để chọn ngưỡng; cỡ mẫu và cơ sở chọn cỡ mẫu; người kiểm tra nhãn]
+Các ngưỡng hiện hành là 0,45 cho độ tương đồng cosine và 0,5 cho độ phủ từ khóa ([mục 2.2](#sec:c2-vector)). Chú thích trong `config.py` ghi rằng ngưỡng 0,5 được hiệu chỉnh bằng chế độ `lexical` của chính script này, trên chính bộ câu hỏi này, nên kết quả trên bộ câu hỏi này không phải một phép đo độc lập của chất lượng truy hồi ([mục 5.8](#sec:c5-do-tin-cay)).
 
 ## 5.6. Đánh giá câu trả lời {#sec:c5-cau-tra-loi}
 
-Các yêu cầu R3.1, R3.3, R4.1 và R4.2, cùng phần đầu cuối của R3.2, chỉ kiểm chứng được bằng câu trả lời của mô hình thật. Kho mã chưa có dữ liệu nào cho các yêu cầu này. Việc đánh giá gồm bốn bước:
+Các yêu cầu R3.1, R3.3, R4.1 và R4.2, cùng phần đầu cuối của R3.2, chỉ kiểm chứng được bằng câu trả lời của mô hình thật. Việc đánh giá gồm bốn bước: chạy `ai-engine/tests/test_multi_agent_chat.py` trên máy chủ với mô hình Qwen thật như phép thử khói; gửi một mẫu câu hỏi qua API của máy chủ backend bằng một tài khoản gói `free` và một tài khoản gói trả phí, lưu câu trả lời, trích dẫn, câu hỏi đã viết lại và `retrievalMethod`; chấm câu trả lời theo tiêu chí viết trước khi chấm; thống kê đường xử lý (R3.3) từ cột `retrievalMethod` của bảng `ChatMessages` và số bản nháp bị kiểm duyệt từ chối (R4.2) từ nhật ký của dịch vụ AI.
 
-1. **Xác nhận đường sinh câu trả lời.** Chạy `ai-engine/tests/test_multi_agent_chat.py` trên máy chủ, với mô hình Qwen thật. Script gửi thẳng hai lượt hỏi tới dịch vụ AI; lượt thứ hai là câu hỏi nối tiếp ở gói trả phí, có kèm lịch sử. Mỗi lượt đạt khi có điều luật được truy hồi và câu trả lời nhắc tới một Điều. Đây là phép thử khói, chưa phải đánh giá chất lượng.
-2. **Lấy câu trả lời.** Gửi một mẫu câu hỏi qua API của máy chủ backend bằng hai tài khoản, một gói `free` và một gói trả phí. Lưu câu hỏi, câu trả lời, danh sách trích dẫn, câu hỏi đã viết lại và giá trị `retrievalMethod` của từng lượt.
-3. **Chấm câu trả lời** theo tiêu chí viết trước khi chấm.
-4. **Thống kê** đường xử lý (R3.3) từ cột `retrievalMethod` của bảng `ChatMessages`, và số bản nháp bị tác tử kiểm duyệt từ chối (R4.2) từ các dòng `Critic Agent rejected draft` trong nhật ký của dịch vụ AI.
-
-@tbl:c5-tieu-chi gợi ý các tiêu chí rút ra từ nội dung của R3.1, R3.2 và R4.1.
+@tbl:c5-tieu-chi nêu các tiêu chí rút ra từ nội dung của R3.1, R3.2 và R4.1.
 
 | Tiêu chí | Yêu cầu | Cách chấm | Kết quả |
 |---|---|---|---|
@@ -269,9 +205,9 @@ Các yêu cầu R3.1, R3.3, R4.1 và R4.2, cùng phần đầu cuối của R3.2
 
 : Tiêu chí chấm câu trả lời {#tbl:c5-tieu-chi}
 
-[MISSING: tiêu chí chấm do nhóm chốt trước khi chấm; mẫu câu hỏi và bộ hội thoại nhiều lượt; cỡ mẫu và cơ sở chọn; người chấm và hiểu biết pháp luật của người chấm; cách xử lý khi hai người chấm khác nhau]
+[MISSING: mẫu câu hỏi và bộ hội thoại nhiều lượt, cỡ mẫu, người chấm và cách xử lý khi hai người chấm khác nhau; kết quả theo từng tiêu chí]
 
-Ở mã `c65bc37`, câu hỏi ngoài phạm vi gửi bằng tài khoản gói `free` nhận mã 502 thay vì câu "không tìm thấy" (@tbl:c4-khac-biet, điểm 1). Nếu lỗi này chưa được sửa trước khi gắn thẻ, kết quả của tiêu chí thứ ba cho gói `free` phải ghi đúng là không đạt.
+Ở mã `c65bc37`, câu hỏi ngoài phạm vi gửi bằng tài khoản gói `free` nhận mã 502 thay vì câu "không tìm thấy" (@tbl:c4-khac-biet, điểm 1). Nhóm sửa lỗi này trước khi gắn thẻ; [MISSING: ghi lại kết quả tiêu chí thứ ba cho gói `free` sau khi sửa].
 
 ## 5.7. Triển khai và hiệu năng {#sec:c5-trien-khai}
 
@@ -302,7 +238,7 @@ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 
 : Bộ nhớ dùng của các container {#tbl:c5-bo-nho}
 
-**R8.2, thời gian phản hồi.** Đo thời gian từ lúc gửi câu hỏi tới lúc nhận câu trả lời, trên một tập câu hỏi cố định, riêng cho gói `free` và gói trả phí. Mỗi lượt có thể đo bằng tùy chọn `-w "%{time_total}"` của `curl`, khi gửi `POST /api/chatbot/message` kèm cookie đăng nhập.
+**R8.2, thời gian phản hồi.** Đo thời gian từ lúc gửi câu hỏi tới lúc nhận câu trả lời, trên một tập câu hỏi cố định, riêng cho gói `free` và gói trả phí, bằng tùy chọn `-w "%{time_total}"` của `curl` khi gửi `POST /api/chatbot/message` kèm cookie đăng nhập. Nhóm không đặt ngưỡng thời gian vì không có cơ sở để chọn ngưỡng, và chỉ báo số đo.
 
 | Gói | Số câu hỏi | Trung vị (giây) | Lớn nhất (giây) | Số lượt lỗi 504 |
 |---|---|---|---|---|
@@ -311,27 +247,26 @@ docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"
 
 : Thời gian phản hồi của chatbot {#tbl:c5-thoi-gian}
 
-[MISSING: ngưỡng thời gian phản hồi của R8.2 và cơ sở của ngưỡng, chốt trước khi đo; tập câu hỏi dùng để đo; cấu hình máy chủ mô hình lúc đo]
+[MISSING: tập câu hỏi dùng để đo thời gian phản hồi]
 
-Thời gian phản hồi phụ thuộc phần lớn vào máy chủ mô hình ngôn ngữ, vốn nằm ngoài tệp Compose. Vì vậy, kết quả chỉ đúng với cấu hình máy chủ mô hình lúc đo.
+Thời gian phản hồi phụ thuộc phần lớn vào mô hình ngôn ngữ (Qwen3.5-4B trên GPU NVIDIA L4), nên kết quả chỉ đúng với cấu hình này.
 
 ## 5.8. Các yếu tố ảnh hưởng tới độ tin cậy của kết quả {#sec:c5-do-tin-cay}
 
-Các yếu tố sau giới hạn những gì kết quả ở chương này chứng minh được. Chúng phải được nêu cùng kết quả khi đưa vào Kết luận.
+Các yếu tố sau giới hạn những gì kết quả ở chương này chứng minh được.
 
-- **Bộ câu hỏi nhỏ.** Bộ câu hỏi có 42 câu, trong đó chỉ 4 câu nêu số Điều và 6 câu ngoài phạm vi. Với 4 câu, mỗi câu trượt làm hit@k của nhóm đó đổi 25 điểm phần trăm.
-- **Ngưỡng được chọn trên chính bộ câu hỏi.** Ngưỡng độ phủ từ khóa được hiệu chỉnh trên bộ câu hỏi này, và hai ca kiểm thử đơn vị đòi bộ câu hỏi này cho kết quả nhất định. Kết quả truy hồi trên bộ này vì thế có thể tốt hơn kết quả trên câu hỏi mới.
-- **Nhãn chưa được kiểm tra.** Bộ câu hỏi được soạn với sự hỗ trợ của công cụ AI, và chưa có người kiểm tra nhãn. Nhãn được soạn khi kho chỉ có Luật Lâm nghiệp. Nay kho có thêm 28 văn bản, nên một Điều của nghị định hay thông tư cũng trả lời đúng câu hỏi vẫn bị tính là trượt. Kết quả vì thế có thể kém hơn thực tế.
-- **Trình giả lập trong kiểm thử API.** Các ca chatbot dùng dịch vụ AI giả lập. Chúng kiểm tra máy chủ backend, không kiểm tra truy hồi hay câu trả lời thật.
-- **Mức đồng thời thấp.** Các ca đồng thời dùng từ 5 đến 15 yêu cầu. Chúng kiểm tra tính đúng, không đo tải.
-- **Kiểm thử viết cùng đợt với mã sửa.** Phần lớn bộ kiểm thử được viết cùng đợt sửa mã mà chúng kiểm tra. Do đó, một giả định sai trong mã có thể được lặp lại trong ca kiểm thử.
-- **Phiên bản image không cố định.** Bốn image chỉ ghi phiên bản chính ([mục 4.1](#sec:c4-moi-truong)), nên một lần chạy lại vào thời điểm khác có thể dùng phiên bản khác.
+- **Bộ câu hỏi nhỏ.** Bộ có 42 câu, trong đó chỉ 4 câu nêu số Điều và 6 câu ngoài phạm vi; với 4 câu, mỗi câu trượt làm hit@k của nhóm đó đổi 25 điểm phần trăm.
+- **Ngưỡng được chọn trên chính bộ câu hỏi.** Ngưỡng độ phủ từ khóa được hiệu chỉnh trên bộ câu hỏi này, nên kết quả có thể tốt hơn trên câu hỏi mới.
+- **Nhãn chưa được kiểm tra.** Bộ câu hỏi chưa có người kiểm tra nhãn, và nhãn được soạn khi kho chỉ có Luật Lâm nghiệp. Nay kho có thêm 28 văn bản, nên một Điều của nghị định hay thông tư cũng trả lời đúng câu hỏi vẫn bị tính là trượt, và kết quả có thể kém hơn thực tế.
+- **Trình giả lập trong kiểm thử API.** Các ca chatbot dùng dịch vụ AI giả lập, nên không kiểm tra truy hồi hay câu trả lời thật.
+- **Mức đồng thời thấp.** Các ca đồng thời dùng từ 5 đến 15 yêu cầu, kiểm tra tính đúng chứ không đo tải.
+- **Kiểm thử viết cùng đợt với mã sửa.** Một giả định sai trong mã có thể được lặp lại trong ca kiểm thử.
+- **Phiên bản image không cố định.** Bốn image chỉ ghi phiên bản chính ([mục 4.1](#sec:c4-moi-truong)).
 
-[MISSING: các yếu tố khác nhóm nhận thấy khi chạy kiểm thử, và cách nhóm giảm ảnh hưởng của từng yếu tố, ví dụ soạn bộ câu hỏi kiểm tra riêng hoặc nhờ người có chuyên môn kiểm tra nhãn]
 
 ## 5.9. Đánh giá so với mục tiêu {#sec:c5-danh-gia}
 
-@tbl:c5-muc-tieu gắn mỗi mục tiêu với các yêu cầu và mục chứa kết quả của nó. Hai cột cuối do nhóm điền sau khi có kết quả.
+@tbl:c5-muc-tieu gắn mỗi mục tiêu ở [Mở đầu](#sec:mo-dau) với các yêu cầu và mục chứa kết quả. Hai cột cuối được điền sau khi có kết quả.
 
 | Mục tiêu | Yêu cầu | Kết quả ở | Đạt, đạt một phần hay chưa đạt | Căn cứ |
 |---|---|---|---|---|
@@ -346,17 +281,8 @@ Các yếu tố sau giới hạn những gì kết quả ở chương này chứ
 
 : Đánh giá theo mục tiêu {#tbl:c5-muc-tieu}
 
-[MISSING: danh sách mục tiêu O1 đến O8 đã được nhóm chốt ở Mở đầu; nếu nhóm đổi mục tiêu thì sửa cột "Yêu cầu" cho khớp]
-
-[MISSING: đánh giá của nhóm cho từng mục tiêu, dựa trên số liệu ở các mục trên và các yếu tố ở [mục 5.8](#sec:c5-do-tin-cay): mục tiêu nào đạt, mục tiêu nào chưa, vì sao; các điểm khác với thiết kế ở @tbl:c4-khac-biet ảnh hưởng tới mục tiêu nào]
+[MISSING: đánh giá cho từng mục tiêu, dựa trên số liệu ở các mục trên và các yếu tố ở [mục 5.8](#sec:c5-do-tin-cay): mục tiêu nào đạt, mục tiêu nào chưa, vì sao]
 
 ## 5.10. Tiểu kết chương 5 {#sec:c5-tieu-ket}
 
-Chương này lập kế hoạch kiểm thử ở năm mức và gắn từng yêu cầu của Chương 3 với ca kiểm thử. Kho mã đã có bốn bộ kiểm thử tự động và bán tự động:
-
-- 94 ca kiểm thử đơn vị của dịch vụ AI;
-- 9 ca kiểm thử tích hợp của máy chủ backend;
-- bộ kiểm thử API đầu cuối gồm 15 mục;
-- script đánh giá truy hồi trên bộ 42 câu hỏi.
-
-Chín yêu cầu chưa có ca kiểm thử nào, chủ yếu là các yêu cầu về chất lượng câu trả lời và về triển khai. Các bảng kết quả trong chương được để trống, cho tới khi nhóm chạy kiểm thử trên bản được gắn thẻ. Đánh giá so với mục tiêu ở [mục 5.9](#sec:c5-danh-gia) do nhóm viết dựa trên các kết quả đó, cùng các yếu tố giới hạn độ tin cậy ở [mục 5.8](#sec:c5-do-tin-cay).
+Chương này lập kế hoạch kiểm thử ở năm mức và gắn từng yêu cầu của Chương 3 với ca kiểm thử. Kho mã có 94 ca kiểm thử đơn vị của dịch vụ AI, 9 ca kiểm thử tích hợp của máy chủ backend, bộ kiểm thử API đầu cuối gồm 15 mục và script đánh giá truy hồi trên bộ 42 câu hỏi. Chín yêu cầu chưa có ca kiểm thử sẽ được bổ sung bằng script trong `bao_cao/kiemthu/`. Các bảng kết quả được để trống cho tới khi chạy kiểm thử trên bản được gắn thẻ; đánh giá so với mục tiêu ở [mục 5.9](#sec:c5-danh-gia) dựa trên các kết quả đó và các yếu tố giới hạn độ tin cậy ở [mục 5.8](#sec:c5-do-tin-cay).

@@ -2,138 +2,19 @@
 
 ## Phụ lục A. Danh sách endpoint của máy chủ backend {#sec:pl-api .unnumbered}
 
-Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại mã c65bc37. Module đặt lịch tư vấn không được nạp nên không có trong danh sách. Cột Guard ghi guard áp cho endpoint, theo @tbl:c3-guard; "công khai" là endpoint không gắn guard.
+Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại mã c65bc37. Module đặt lịch tư vấn không được nạp nên không có trong danh sách.
 
-**Kiểm tra trạng thái**, 2 endpoint
-
-| Phương thức | Đường dẫn | Guard |
+| Module | Số endpoint | Endpoint |
 |---|---|---|
-| GET | `/` | công khai |
-| GET | `/health` | công khai |
+| Kiểm tra trạng thái | 2 | GET `/`; GET `/health` |
+| Xác thực (`auth`) | 8 | POST `/api/auth/signin`; POST `/api/auth/signout`; GET `/api/auth/providers`; POST `/api/auth/session`; GET `/api/auth/google`; GET `/api/auth/google/callback`; GET `/api/auth/github`; GET `/api/auth/github/callback` |
+| Tài khoản (`user`) | 13 | POST `/api/user/register/send-code`; POST `/api/user/register/verify`; POST `/api/user/forgot-password`; POST `/api/user/forgot-password/verify`; POST `/api/user/reset-password`; POST `/api/user/resend-code`; POST `/api/user/login`; POST `/api/user/logout`; GET `/api/user`; GET `/api/user/:id`; POST `/api/user`; PUT `/api/user/:id`; DELETE `/api/user/:id` |
+| Thông tin cá nhân (`user-info`) | 20 | GET `/api/user-info/profile`; PUT `/api/user-info/profile`; POST `/api/user-info/change-email/request`; POST `/api/user-info/change-email/verify`; POST `/api/user-info/change-email/resend`; POST `/api/user-info/change-password`; POST `/api/user-info/avatar`; DELETE `/api/user-info/avatar`; GET `/api/user-info/saved-news`; POST `/api/user-info/saved-news/:newsId`; DELETE `/api/user-info/saved-news/:newsId`; GET `/api/user-info/news-history`; POST `/api/user-info/news-history/:newsId`; DELETE `/api/user-info/news-history`; GET `/api/user-info/saved-documents`; POST `/api/user-info/saved-documents/:documentId`; DELETE `/api/user-info/saved-documents/:documentId`; GET `/api/user-info/document-history`; POST `/api/user-info/document-history/:documentId`; DELETE `/api/user-info/document-history` |
+| Tin tức (`news`) | 11 | GET `/api/news`; POST `/api/news/propose`; GET `/api/news/my-proposals`; GET `/api/news/admin/proposals`; PATCH `/api/news/admin/proposals/:id/review`; GET `/api/news/:id`; POST `/api/news/upload-image`; POST `/api/news`; POST `/api/news/bulk`; PUT `/api/news/:id`; DELETE `/api/news/:id` |
+| Văn bản (`documents`) | 10 | GET `/api/documents`; POST `/api/documents/propose`; GET `/api/documents/my-proposals`; GET `/api/documents/admin/proposals`; PATCH `/api/documents/admin/proposals/:id/review`; GET `/api/documents/:id`; GET `/api/documents/:id/download`; POST `/api/documents`; PUT `/api/documents/:id`; DELETE `/api/documents/:id` |
+| Chatbot (`chatbot`) | 7 | GET `/api/chatbot/health`; GET `/api/chatbot/sessions`; POST `/api/chatbot/sessions`; GET `/api/chatbot/sessions/:id`; DELETE `/api/chatbot/sessions/:id`; PATCH `/api/chatbot/sessions/:id`; POST `/api/chatbot/message` |
+| Khóa API (`api-key`) | 5 | POST `/api/api-keys/generate`; GET `/api/api-keys/developer/:developerId`; POST `/api/api-keys/:id/revoke`; DELETE `/api/api-keys/:id`; GET `/api/api-keys/logs` |
+| Gói dịch vụ (`subscription`) | 5 | GET `/api/subscription/plans`; GET `/api/subscription/my-plan`; POST `/api/subscription/upgrade`; GET `/api/subscription/orders`; GET `/api/subscription/admin/orders` |
+| Thanh toán (`payment`) | 3 | POST `/api/payment/checkout`; GET `/api/payment/order/:orderCode`; POST `/hooks/sepay-payment` |
 
-**Xác thực (`auth`)**, 8 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| POST | `/api/auth/signin` | công khai |
-| POST | `/api/auth/signout` | công khai |
-| GET | `/api/auth/providers` | công khai |
-| POST | `/api/auth/session` | công khai |
-| GET | `/api/auth/google` | công khai |
-| GET | `/api/auth/google/callback` | công khai |
-| GET | `/api/auth/github` | công khai |
-| GET | `/api/auth/github/callback` | công khai |
-
-**Tài khoản (`user`)**, 13 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| POST | `/api/user/register/send-code` | công khai |
-| POST | `/api/user/register/verify` | công khai |
-| POST | `/api/user/forgot-password` | công khai |
-| POST | `/api/user/forgot-password/verify` | công khai |
-| POST | `/api/user/reset-password` | công khai |
-| POST | `/api/user/resend-code` | công khai |
-| POST | `/api/user/login` | công khai |
-| POST | `/api/user/logout` | công khai |
-| GET | `/api/user` | `AdminAuthGuard` |
-| GET | `/api/user/:id` | `AdminAuthGuard` |
-| POST | `/api/user` | `AdminAuthGuard` |
-| PUT | `/api/user/:id` | `AdminAuthGuard` |
-| DELETE | `/api/user/:id` | `AdminAuthGuard` |
-
-**Thông tin cá nhân (`user-info`)**, 20 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| GET | `/api/user-info/profile` | `JwtAuthGuard` |
-| PUT | `/api/user-info/profile` | `JwtAuthGuard` |
-| POST | `/api/user-info/change-email/request` | `JwtAuthGuard` |
-| POST | `/api/user-info/change-email/verify` | `JwtAuthGuard` |
-| POST | `/api/user-info/change-email/resend` | `JwtAuthGuard` |
-| POST | `/api/user-info/change-password` | `JwtAuthGuard` |
-| POST | `/api/user-info/avatar` | `JwtAuthGuard` |
-| DELETE | `/api/user-info/avatar` | `JwtAuthGuard` |
-| GET | `/api/user-info/saved-news` | `JwtAuthGuard` |
-| POST | `/api/user-info/saved-news/:newsId` | `JwtAuthGuard` |
-| DELETE | `/api/user-info/saved-news/:newsId` | `JwtAuthGuard` |
-| GET | `/api/user-info/news-history` | `JwtAuthGuard` |
-| POST | `/api/user-info/news-history/:newsId` | `JwtAuthGuard` |
-| DELETE | `/api/user-info/news-history` | `JwtAuthGuard` |
-| GET | `/api/user-info/saved-documents` | `JwtAuthGuard` |
-| POST | `/api/user-info/saved-documents/:documentId` | `JwtAuthGuard` |
-| DELETE | `/api/user-info/saved-documents/:documentId` | `JwtAuthGuard` |
-| GET | `/api/user-info/document-history` | `JwtAuthGuard` |
-| POST | `/api/user-info/document-history/:documentId` | `JwtAuthGuard` |
-| DELETE | `/api/user-info/document-history` | `JwtAuthGuard` |
-
-**Tin tức (`news`)**, 11 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| GET | `/api/news` | công khai |
-| POST | `/api/news/propose` | `UserAuthGuard` |
-| GET | `/api/news/my-proposals` | `UserAuthGuard` |
-| GET | `/api/news/admin/proposals` | `AdminAuthGuard` |
-| PATCH | `/api/news/admin/proposals/:id/review` | `AdminAuthGuard` |
-| GET | `/api/news/:id` | `OptionalUserAuthGuard` |
-| POST | `/api/news/upload-image` | `AdminAuthGuard` |
-| POST | `/api/news` | `AdminAuthGuard` |
-| POST | `/api/news/bulk` | `AdminAuthGuard` |
-| PUT | `/api/news/:id` | `AdminAuthGuard` |
-| DELETE | `/api/news/:id` | `AdminAuthGuard` |
-
-**Văn bản (`documents`)**, 10 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| GET | `/api/documents` | công khai |
-| POST | `/api/documents/propose` | `UserAuthGuard` |
-| GET | `/api/documents/my-proposals` | `UserAuthGuard` |
-| GET | `/api/documents/admin/proposals` | `AdminAuthGuard` |
-| PATCH | `/api/documents/admin/proposals/:id/review` | `AdminAuthGuard` |
-| GET | `/api/documents/:id` | `OptionalUserAuthGuard` |
-| GET | `/api/documents/:id/download` | `OptionalUserAuthGuard` |
-| POST | `/api/documents` | `AdminAuthGuard` |
-| PUT | `/api/documents/:id` | `AdminAuthGuard` |
-| DELETE | `/api/documents/:id` | `AdminAuthGuard` |
-
-**Chatbot (`chatbot`)**, 7 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| GET | `/api/chatbot/health` | công khai |
-| GET | `/api/chatbot/sessions` | `OptionalChatbotAuthGuard` |
-| POST | `/api/chatbot/sessions` | `ChatbotAuthGuard` |
-| GET | `/api/chatbot/sessions/:id` | `ChatbotAuthGuard` |
-| DELETE | `/api/chatbot/sessions/:id` | `ChatbotAuthGuard` |
-| PATCH | `/api/chatbot/sessions/:id` | `ChatbotAuthGuard` |
-| POST | `/api/chatbot/message` | `ChatbotAuthGuard` |
-
-**Khóa API (`api-key`)**, 5 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| POST | `/api/api-keys/generate` | `JwtAuthGuard` + `AdminAuthGuard` |
-| GET | `/api/api-keys/developer/:developerId` | `JwtAuthGuard` |
-| POST | `/api/api-keys/:id/revoke` | `JwtAuthGuard` |
-| DELETE | `/api/api-keys/:id` | `JwtAuthGuard` |
-| GET | `/api/api-keys/logs` | `JwtAuthGuard` |
-
-**Gói dịch vụ (`subscription`)**, 5 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| GET | `/api/subscription/plans` | công khai |
-| GET | `/api/subscription/my-plan` | `UserAuthGuard` |
-| POST | `/api/subscription/upgrade` | `UserAuthGuard` |
-| GET | `/api/subscription/orders` | `UserAuthGuard` |
-| GET | `/api/subscription/admin/orders` | `AdminAuthGuard` |
-
-**Thanh toán (`payment`)**, 3 endpoint
-
-| Phương thức | Đường dẫn | Guard |
-|---|---|---|
-| POST | `/api/payment/checkout` | `UserAuthGuard` |
-| GET | `/api/payment/order/:orderCode` | `UserAuthGuard` |
-| POST | `/hooks/sepay-payment` | khóa bí mật `X-Secret-Key` |
+: Endpoint của máy chủ backend theo module {#tbl:pl-api}

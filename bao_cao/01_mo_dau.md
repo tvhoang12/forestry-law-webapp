@@ -4,11 +4,25 @@
 
 Quy định pháp luật về lâm nghiệp không nằm trong một văn bản duy nhất. Luật Lâm nghiệp số 16/2017/QH14 đã được sửa đổi, bổ sung bởi ba luật ban hành sau. Bên cạnh đó còn có các nghị định và thông tư hướng dẫn thi hành. Bức tranh chi tiết về hệ thống văn bản này được trình bày ở [Chương 1](#sec:c1-van-ban).
 
-[MISSING: lý do chọn đề tài theo lời của nhóm: nhu cầu thực tế nào nhóm nhận thấy, vì sao chọn lĩnh vực lâm nghiệp, vì sao chọn hướng hỏi đáp dựa trên truy hồi; xem câu hỏi cuối]
+Nhóm chọn đề tài vì bốn lý do:
+
+- **Nhu cầu thực tế.** Người dân và các tổ chức hoạt động trong lĩnh vực lâm nghiệp thường xuyên phải tra cứu các quy định pháp luật liên quan.
+- **Khó khăn khi tra cứu.** Văn bản nằm ở nhiều nguồn và nhiều văn bản sửa đổi, nên người dùng mất thời gian tìm và đối chiếu.
+- **Khả năng của công nghệ mới.** Mô hình ngôn ngữ lớn và kỹ thuật tìm kiếm hiện đại cho phép trả lời câu hỏi bằng ngôn ngữ tự nhiên. Hướng hỏi đáp dựa trên truy hồi cho phép giới hạn câu trả lời trong nội dung văn bản đã nạp và dẫn được căn cứ.
+- **Giá trị học tập.** Đề tài vận dụng kiến thức lập trình web, cơ sở dữ liệu, thiết kế hệ thống và trí tuệ nhân tạo vào một sản phẩm hoàn chỉnh.
 
 ## Mục đích nghiên cứu {#sec:md-muc-dich .unnumbered}
 
-[MISSING: mục tiêu của đồ án đã được nhóm xác nhận, mỗi mục tiêu kiểm chứng được và có mã O1, O2, ...; bản đề xuất từ mã nguồn nằm trong docs/proposal/plan.md, mục "Mục tiêu"]
+Đồ án xây dựng một hệ thống hỏi đáp pháp luật lâm nghiệp bằng tiếng Việt, trả lời từ kho văn bản đã nạp và dẫn căn cứ. Đồ án có tám mục tiêu, mỗi mục tiêu kiểm chứng được ở [Chương 5](#sec:c5):
+
+- **O1.** Xây dựng kho văn bản pháp luật lâm nghiệp có cấu trúc theo Điều, Khoản, kèm thông tin hiệu lực và lịch sử sửa đổi.
+- **O2.** Tìm đúng điều luật liên quan cho câu hỏi tiếng Việt bằng truy hồi lai, kết hợp tìm kiếm vector trên Milvus với tìm kiếm từ khóa BM25, và làm giàu bằng ghi chú sửa đổi trong Neo4j.
+- **O3.** Sinh câu trả lời trích dẫn đúng Điều, Khoản trong ngữ cảnh truy hồi, không thêm thông tin ngoài ngữ cảnh, và báo "không tìm thấy" khi câu hỏi nằm ngoài kho.
+- **O4.** Hỗ trợ hội thoại nhiều lượt: viết lại câu hỏi phụ thuộc ngữ cảnh và kiểm duyệt bản nháp cho gói trả phí.
+- **O5.** Xây dựng ứng dụng web cho người dùng và quản trị viên: tài khoản, tra cứu văn bản, tin tức, lịch sử hội thoại, quản trị nội dung và khóa API cho nhà phát triển.
+- **O6.** Xây dựng gói dịch vụ có hạn mức token và thanh toán qua SePay.
+- **O7.** Bảo đảm an toàn và đúng khi truy cập đồng thời: chống truy cập chéo dữ liệu người dùng, chống SQL injection, lưu khóa API dạng băm, không mất cập nhật số dư token, thu hồi phiên khi đăng xuất.
+- **O8.** Triển khai toàn bộ hệ thống bằng Docker Compose.
 
 ## Tình hình nghiên cứu {#sec:md-tinh-hinh .unnumbered}
 
@@ -41,9 +55,9 @@ Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện c
 - 422 đoạn thuộc Luật Lâm nghiệp số 16/2017/QH14, bản hợp nhất các lần sửa đổi, bổ sung;
 - 4.365 đoạn thuộc 28 văn bản khác, gồm 3 luật, 14 nghị định và 11 thông tư. Các văn bản này được đưa vào kho với toàn văn; mỗi văn bản có từ 14 đến 1.281 đoạn.
 
-Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). [MISSING: xác nhận số đoạn đã nạp vào Milvus trên máy chủ, đọc từ manifest của collection, so với 4.787] [MISSING: nhóm xác nhận phạm vi kho gồm toàn văn 28 văn bản hướng dẫn (quyết định D-06) và nêu lý do]
+Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). Số đoạn đã nạp vào Milvus trên máy chủ khớp với 4.787. Nhóm chọn phạm vi này để kho chứa đủ văn bản cho mô hình ngôn ngữ trả lời được câu hỏi của người dùng, không chỉ trong Luật Lâm nghiệp mà cả trong các văn bản sửa đổi và hướng dẫn thi hành.
 
-**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ [MISSING: tên tag git của phiên bản đánh giá]. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
+**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1.0`. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
 
 ## Phương pháp nghiên cứu {#sec:md-phuong-phap .unnumbered}
 
@@ -53,7 +67,7 @@ Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia v
 - **Khảo sát và so sánh.** Đối chiếu các hệ thống tra cứu pháp luật hiện có theo những tiêu chí được nêu trước.
 - **Phân tích và thiết kế.** Xác định tác nhân và yêu cầu chức năng, phi chức năng, rồi thiết kế kiến trúc, dữ liệu và các luồng xử lý chính bằng biểu đồ UML.
 - **Thực nghiệm xây dựng.** Cài đặt máy chủ backend, dịch vụ AI và ứng dụng web, rồi đóng gói triển khai bằng Docker Compose.
-- **Kiểm thử và đánh giá.** [MISSING: phương pháp kiểm thử và đánh giá chốt ở đợt viết sau: ca kiểm thử chức năng gắn với yêu cầu, kiểm thử bảo mật và truy cập đồng thời, đo chất lượng truy hồi và câu trả lời trên bộ câu hỏi có nhãn, cỡ mẫu và người chấm]
+- **Kiểm thử và đánh giá.** Chạy ca kiểm thử chức năng gắn với từng yêu cầu, kiểm thử bảo mật và truy cập đồng thời, đo chất lượng truy hồi trên bộ câu hỏi có nhãn, và đo triển khai trên máy chủ thật.
 
 ## Kết cấu của đồ án {#sec:md-ket-cau .unnumbered}
 

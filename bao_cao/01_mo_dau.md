@@ -75,6 +75,6 @@ Ngoài Mở đầu, Kết luận, Tài liệu tham khảo và Phụ lục, đồ
 
 - [Chương 1](#sec:c1), **Tổng quan bài toán và các hệ thống liên quan**. Trình bày hệ thống văn bản pháp luật về lâm nghiệp và các nhóm người dùng, rồi so sánh các hệ thống tra cứu pháp luật hiện có theo tiêu chí.
 - [Chương 2](#sec:c2), **Cơ sở lý thuyết và công nghệ**. Trình bày các khái niệm và công nghệ mà hệ thống sử dụng, gồm RAG, vector nhúng, cơ sở dữ liệu vector và đồ thị, mô hình ngôn ngữ lớn, điều phối đa tác tử, các nền tảng web, cơ chế xác thực, cổng thanh toán và cách triển khai.
-- [Chương 3](#sec:c3), **Phân tích và thiết kế hệ thống**. Trình bày tác nhân, yêu cầu, ca sử dụng, kiến trúc, thiết kế dữ liệu và các luồng xử lý chính.
+- [Chương 3](#sec:c3), **Phân tích và thiết kế hệ thống**. Trình bày tác nhân, yêu cầu và kiến trúc, rồi thiết kế theo từng nhóm ca sử dụng: mỗi nhóm có biểu đồ ca sử dụng, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động.
 - [Chương 4](#sec:c4), **Cài đặt hệ thống**. Trình bày môi trường, cách cài đặt từng thành phần và những điểm khác so với thiết kế.
 - [Chương 5](#sec:c5), **Kiểm thử và đánh giá**. Trình bày kế hoạch kiểm thử gắn với yêu cầu, kết quả kiểm thử và đánh giá so với mục tiêu.

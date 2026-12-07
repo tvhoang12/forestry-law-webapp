@@ -59,7 +59,7 @@ Tên mục theo cấu trúc đồ án dạng `build`: Mở đầu, C1 Vấn đ�
 | O5 | ~~R5.3 Đặt lịch tư vấn~~ | A4 (`appointments`, không được mount) | — | — | ngoài phạm vi: tính năng đã tắt ở backend và frontend, commit `10a531d` (D-23, chờ xác nhận) |
 | O5 | R5.4 Phiên hội thoại: tạo, xem lịch sử, đổi tên, xóa | A4 (`chatbot`), A5 | Ca kiểm thử chức năng | C3, C4, C5 | partial |
 | O5 | R5.5 Quản trị: tài khoản, văn bản, tin tức, duyệt đề xuất nội dung | A4, A5 (`/admin/*`) | Ca kiểm thử chức năng | C3, C4, C5 | partial |
-| O5 | ~~R5.6 Khóa API cho nhà phát triển~~ | A4 (`api-key`, module không được nạp) | — | — | ngoài phạm vi: tính năng chưa phát hành, tắt ở thẻ `v1.1` (D-28) |
+| O5 | ~~R5.6 Khóa API cho nhà phát triển~~ | A4 (`api-key`, module không được nạp) | — | — | ngoài phạm vi: tính năng chưa phát hành, tắt ở thẻ `v1.1.1` (D-28) |
 | O6 | R6.1 Hạn mức token mỗi ngày (đặt lại lúc 00:00 UTC) theo gói `free` 10.000, `plus` 100.000, `pro` 500.000, `max` 2.000.000 token; trừ tới hết số dư rồi chặn. Gói `plus`, `pro`, `max` được chatbot coi là gói trả phí: 8 đoạn ngữ cảnh và kiểm duyệt bản nháp; `free` 5 đoạn. `premium`, `business` là cấu hình cũ đã comment trong mã | A4 (`subscription`; dữ liệu gói trong `database/migrations/2026_add_subscription_tokens_and_proposals.sql`), A8 | Ca 1.2 của A8 | C3, C5 | partial: có test, chưa lưu kết quả |
 | O6 | R6.2 Thanh toán SePay: gói trả phí chỉ kích hoạt khi IPN xác nhận đơn (xác thực `X-Secret-Key`, đối chiếu số tiền), IPN trùng không cấp token hai lần | A4 (`payment`), A8 | Ca 1.3, 1.4 của A8, thêm kịch bản ở môi trường thử của SePay | C3, C4, C5 | partial |
 | O7 | R7.1 Người dùng không xem hoặc xóa được dữ liệu của người khác (IDOR) | A4, A8 | Ca 2.1 đến 2.3 của A8 | C5 | partial |

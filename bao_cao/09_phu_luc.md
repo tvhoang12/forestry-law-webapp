@@ -2,7 +2,7 @@
 
 ## Phụ lục A. Danh sách endpoint của máy chủ backend {#sec:pl-api .unnumbered}
 
-Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại thẻ `v1.1`. Module đặt lịch tư vấn và module khóa API (chưa phát hành) không được nạp, nên không có trong danh sách.
+Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại thẻ `v1.1.1`. Module đặt lịch tư vấn và module khóa API (chưa phát hành) không được nạp, nên không có trong danh sách.
 
 | Module | Số endpoint | Endpoint |
 |---|---|---|

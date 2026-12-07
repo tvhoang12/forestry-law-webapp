@@ -57,7 +57,7 @@ Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện c
 
 Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). Số đoạn đã nạp vào Milvus trên máy chủ khớp với 4.787. Nhóm chọn phạm vi này để kho chứa đủ văn bản cho mô hình ngôn ngữ trả lời được câu hỏi của người dùng, không chỉ trong Luật Lâm nghiệp mà cả trong các văn bản sửa đổi và hướng dẫn thi hành.
 
-**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1`. Tính năng khóa API cho nhà phát triển chưa phát hành nên đã tắt ở phiên bản này và không thuộc phạm vi đồ án. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
+**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1.1`. Tính năng khóa API cho nhà phát triển chưa phát hành nên đã tắt ở phiên bản này và không thuộc phạm vi đồ án. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
 
 ## Phương pháp nghiên cứu {#sec:md-phuong-phap .unnumbered}
 

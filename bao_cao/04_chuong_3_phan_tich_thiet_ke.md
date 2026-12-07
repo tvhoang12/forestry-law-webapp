@@ -1,6 +1,6 @@
 # CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG {#sec:c3}
 
-Chương này trình bày tác nhân và yêu cầu của hệ thống, kiến trúc tổng thể, rồi thiết kế theo từng nhóm ca sử dụng. Mỗi nhóm ca sử dụng là một mục (từ [mục 3.4](#sec:c3-truy-hoi) đến [mục 3.11](#sec:c3-kho)), và mục con của nó lần lượt là biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động. Nội dung mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1`. Các yêu cầu được nhóm lập trước khi xây dựng hệ thống, và được đối chiếu lại với mã của phiên bản này ở cuối chương.
+Chương này trình bày tác nhân và yêu cầu của hệ thống, kiến trúc tổng thể, rồi thiết kế theo từng nhóm ca sử dụng. Mỗi nhóm ca sử dụng là một mục (từ [mục 3.4](#sec:c3-truy-hoi) đến [mục 3.11](#sec:c3-kho)), và mục con của nó lần lượt là biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động. Nội dung mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1.1`. Các yêu cầu được nhóm lập trước khi xây dựng hệ thống, và được đối chiếu lại với mã của phiên bản này ở cuối chương.
 
 ## 3.1. Tác nhân và yêu cầu chức năng {#sec:c3-tac-nhan}
 
@@ -50,7 +50,7 @@ Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên
 
 : Yêu cầu chức năng {#tbl:c3-yeu-cau}
 
-Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. Khóa API cho nhà phát triển (R5.6) cũng nằm ngoài phạm vi: tính năng chưa phát hành nên được tắt ở phiên bản `v1.1` (D-28). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, các guard chỉ nhận JWT, và giao diện không có đường dẫn tới nó.
+Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. Khóa API cho nhà phát triển (R5.6) cũng nằm ngoài phạm vi: tính năng chưa phát hành nên được tắt ở phiên bản `v1.1.1` (D-28). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, các guard chỉ nhận JWT, và giao diện không có đường dẫn tới nó.
 
 @tbl:c3-uc-muc cho biết mỗi nhóm yêu cầu được thiết kế ở mục nào.
 

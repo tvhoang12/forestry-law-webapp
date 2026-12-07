@@ -16,14 +16,14 @@ skinparam actor<<bên ngoài>> {
   BackgroundColor #DDDDDD
 }
 ' Ca su dung hoi dap va quan ly phien hoi thoai. Nguon: chatbot.controller.ts (ChatbotAuthGuard),
-' chatbot.service.ts, subscription.service.ts#checkTokenAllowance tai main@c65bc37.
+' chatbot.service.ts, subscription.service.ts#checkTokenAllowance tai v1.1.
+' Khoa API (nha phat trien) chua phat hanh o v1.1, da tat trong ma, khong ve.
 left to right direction
 skinparam packageStyle rectangle
 skinparam ranksep 30
 skinparam nodesep 8
 
 actor "Người dùng" as ND
-actor "Nhà phát triển" as NPT
 actor "Máy chủ mô hình\nngôn ngữ" as LLM <<bên ngoài>>
 
 rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
@@ -38,8 +38,6 @@ rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
 
 ND --> UC1
 ND --> UC3
-NPT --> UC1
-NPT --> UC3
 UC1 ..> UC2 : <<include>>
 UC1 --> LLM
 UC31 --|> UC3

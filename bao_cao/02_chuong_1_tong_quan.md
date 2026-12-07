@@ -19,12 +19,11 @@ Việc tra cứu trong hệ thống này gặp một số khó khăn có thể q
 
 Pháp luật lâm nghiệp ảnh hưởng trực tiếp đến những người đang quản lý, sử dụng rừng. Theo Quyết định số 1106/QĐ-BNNMT ngày 31/3/2026 của Bộ trưởng BNNMT về hiện trạng rừng toàn quốc năm 2025, cả nước có 14.971.553 ha rừng, trong đó hộ gia đình, cá nhân trong nước quản lý 3.297.847 ha và cộng đồng dân cư quản lý 1.069.196 ha [@qd1106]. Hai nhóm này cộng lại là 4.367.043 ha, tương đương 29,2% tổng diện tích rừng. Phần còn lại thuộc các ban quản lý rừng, Ủy ban nhân dân cấp xã, tổ chức kinh tế và các chủ quản lý khác [@qd1106]. Số liệu này cho biết quy mô của nhóm người chịu tác động của pháp luật lâm nghiệp. Đồ án không có khảo sát riêng về nhu cầu tra cứu của họ.
 
-Hệ thống mà đồ án xây dựng phân biệt bốn nhóm người dùng theo cách họ truy cập.
+Hệ thống mà đồ án xây dựng phân biệt ba nhóm người dùng theo cách họ truy cập.
 
 - **Khách** là người truy cập chưa đăng nhập. Khách xem được các trang công khai của ứng dụng web.
 - **Người dùng** là người có tài khoản đã đăng nhập. Người dùng đặt câu hỏi cho chatbot trong giới hạn hạn mức token của gói dịch vụ mà họ đang dùng.
-- **Quản trị viên** quản lý tin tức, tài khoản, tài liệu và khóa API trên trang quản trị.
-- **Nhà phát triển** tích hợp khả năng hỏi đáp vào phần mềm của họ qua khóa API.
+- **Quản trị viên** quản lý tin tức, tài khoản và tài liệu trên trang quản trị.
 
 Các nhóm này là nhóm sử dụng hệ thống được xây dựng, chưa phải kết quả khảo sát nhu cầu bên ngoài.
 

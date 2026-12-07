@@ -1,17 +1,16 @@
 # CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG {#sec:c3}
 
-Chương này trình bày tác nhân và yêu cầu của hệ thống, kiến trúc tổng thể, rồi thiết kế theo từng nhóm ca sử dụng. Mỗi nhóm ca sử dụng là một mục (từ [mục 3.4](#sec:c3-truy-hoi) đến [mục 3.12](#sec:c3-kho)), và mục con của nó lần lượt là biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động. Nội dung mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1.0`. Các yêu cầu được nhóm lập trước khi xây dựng hệ thống, và được đối chiếu lại với mã của phiên bản này ở cuối chương.
+Chương này trình bày tác nhân và yêu cầu của hệ thống, kiến trúc tổng thể, rồi thiết kế theo từng nhóm ca sử dụng. Mỗi nhóm ca sử dụng là một mục (từ [mục 3.4](#sec:c3-truy-hoi) đến [mục 3.11](#sec:c3-kho)), và mục con của nó lần lượt là biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động. Nội dung mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1`. Các yêu cầu được nhóm lập trước khi xây dựng hệ thống, và được đối chiếu lại với mã của phiên bản này ở cuối chương.
 
 ## 3.1. Tác nhân và yêu cầu chức năng {#sec:c3-tac-nhan}
 
-**Tác nhân.** Hệ thống có bốn tác nhân là người hoặc hệ thống gọi tới nó, và bốn hệ thống bên ngoài mà nó gọi tới hoặc nhận thông báo từ đó. @tbl:c3-tac-nhan liệt kê các tác nhân và cách mỗi tác nhân được xác thực.
+**Tác nhân.** Hệ thống có ba tác nhân là người hoặc hệ thống gọi tới nó, và bốn hệ thống bên ngoài mà nó gọi tới hoặc nhận thông báo từ đó. @tbl:c3-tac-nhan liệt kê các tác nhân và cách mỗi tác nhân được xác thực.
 
 | Tác nhân | Mô tả | Xác thực |
 |---|---|---|
 | Khách | Người truy cập chưa đăng nhập | Không |
 | Người dùng | Tài khoản đã đăng nhập, có một gói dịch vụ | JWT trong cookie `fl_jwt` hoặc tiêu đề `Authorization` |
 | Quản trị viên | Một tài khoản duy nhất, có mã bằng biến môi trường `ADMIN_USER_ID` và vai trò quản trị | JWT, kèm kiểm tra mã và vai trò trong bảng `Users` |
-| Nhà phát triển | Hệ thống bên ngoài gọi chatbot bằng khóa API. Mỗi khóa thuộc một nhà phát triển, và mỗi nhà phát triển gắn với một tài khoản người dùng | Khóa API có tiền tố `flapikey-` |
 | SePay (bên ngoài) | Cổng thanh toán, gửi kết quả thanh toán về hệ thống | Khóa bí mật dùng chung trong tiêu đề `X-Secret-Key` |
 | Google, GitHub (bên ngoài) | Nhà cung cấp đăng nhập OAuth 2.0 | Theo OAuth 2.0 |
 | Máy chủ mô hình ngôn ngữ (bên ngoài) | Máy chủ riêng của nhóm chạy Qwen, được dịch vụ AI gọi | Khóa API của máy chủ, nếu được cấu hình |
@@ -19,11 +18,11 @@ Chương này trình bày tác nhân và yêu cầu của hệ thống, kiến t
 
 : Tác nhân và hệ thống bên ngoài {#tbl:c3-tac-nhan}
 
-Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên kế thừa các ca sử dụng của người dùng và không bị trừ token khi hỏi đáp. Yêu cầu gửi bằng khóa API mang quyền của tài khoản sở hữu khóa, dùng hạn mức token của tài khoản đó, và không bao giờ mang quyền quản trị. Hệ thống không có giao diện để đăng ký nhà phát triển: bản ghi nhà phát triển được thêm trực tiếp vào cơ sở dữ liệu, sau đó quản trị viên cấp khóa API cho nhà phát triển đó.
+Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên kế thừa các ca sử dụng của người dùng và không bị trừ token khi hỏi đáp.
 
-**Ca sử dụng.** @fig:c3-uc-nguoi-dung là bức tranh chung các ca sử dụng của khách, người dùng và nhà phát triển. Từng ca được phân tích riêng ở các mục từ 3.4 đến 3.12; ca của quản trị viên ở [mục 3.11](#sec:c3-quan-tri). Nhà phát triển chỉ dùng được các endpoint của chatbot (hỏi đáp và phiên hội thoại), và ca mua gói trả phí là ca duy nhất có SePay tham gia.
+**Ca sử dụng.** @fig:c3-uc-nguoi-dung là bức tranh chung các ca sử dụng của khách và người dùng. Từng ca được phân tích riêng ở các mục từ 3.4 đến 3.11; ca của quản trị viên ở [mục 3.10](#sec:c3-quan-tri). Ca mua gói trả phí là ca duy nhất có SePay tham gia.
 
-![Biểu đồ ca sử dụng của khách, người dùng và nhà phát triển](hinh/out/c3_ca_su_dung_nguoi_dung.svg){#fig:c3-uc-nguoi-dung width=16cm}
+![Biểu đồ ca sử dụng của khách và người dùng](hinh/out/c3_ca_su_dung_nguoi_dung.svg){#fig:c3-uc-nguoi-dung width=16cm}
 
 **Yêu cầu chức năng.** @tbl:c3-yeu-cau liệt kê yêu cầu chức năng theo nhóm. Mã yêu cầu giữ nguyên trong các chương sau để gắn với ca kiểm thử ở Chương 5.
 
@@ -32,27 +31,26 @@ Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên
 | R1.1 | Kho dữ liệu chứa Luật Lâm nghiệp số 16/2017/QH14 bản hợp nhất, chia theo Điều và Khoản | — |
 | R1.2 | Kho dữ liệu chứa toàn văn 28 văn bản khác (3 luật, 14 nghị định, 11 thông tư), chia theo Điều và Khoản | — |
 | R1.3 | Điều đã được sửa đổi có ghi chú lịch sử sửa đổi đúng với văn bản sửa đổi | — |
-| R2.1 | Trả về các đoạn văn bản liên quan nhất với câu hỏi | Người dùng, nhà phát triển |
-| R2.2 | Câu hỏi nêu đích danh "Điều N" trả về đoạn thuộc đúng Điều N của đúng văn bản | Người dùng, nhà phát triển |
+| R2.1 | Trả về các đoạn văn bản liên quan nhất với câu hỏi | Người dùng |
+| R2.2 | Câu hỏi nêu đích danh "Điều N" trả về đoạn thuộc đúng Điều N của đúng văn bản | Người dùng |
 | R2.3 | Có thể so sánh các cấu hình truy hồi: chỉ từ khóa, chỉ vector, lai | Nhóm phát triển |
-| R3.1 | Câu trả lời trích dẫn Điều, Khoản có trong ngữ cảnh truy hồi, không thêm thông tin ngoài ngữ cảnh | Người dùng, nhà phát triển |
-| R3.2 | Câu hỏi ngoài phạm vi kho nhận câu trả lời "không tìm thấy" | Người dùng, nhà phát triển |
+| R3.1 | Câu trả lời trích dẫn Điều, Khoản có trong ngữ cảnh truy hồi, không thêm thông tin ngoài ngữ cảnh | Người dùng |
+| R3.2 | Câu hỏi ngoài phạm vi kho nhận câu trả lời "không tìm thấy" | Người dùng |
 | R3.3 | Ghi lại câu hỏi đã viết lại, các Điều được trích dẫn và đường xử lý của từng câu trả lời | — |
 | R4.1 | Câu hỏi phụ thuộc lượt trước được viết lại thành câu hỏi độc lập (gói trả phí) | Người dùng |
 | R4.2 | Bản nháp câu trả lời được kiểm duyệt và sinh lại tối đa một lần (gói trả phí) | Người dùng |
 | R5.1 | Đăng ký có xác minh mã qua email, quên và đặt lại mật khẩu, đăng nhập bằng mật khẩu hoặc Google, GitHub, đăng xuất | Khách, người dùng |
 | R5.2 | Tra cứu văn bản pháp luật và tin tức | Khách, người dùng |
 | R5.4 | Tạo, xem, đổi tên, xóa phiên hội thoại | Người dùng |
-| R5.5 | Quản trị tài khoản, tin tức, văn bản, khóa API; duyệt đề xuất nội dung | Quản trị viên |
-| R5.6 | Khóa API: tiền tố `flapikey-`, chỉ lưu bản băm, thu hồi được, ghi nhật ký sử dụng, chỉ dùng cho chatbot | Quản trị viên, nhà phát triển |
+| R5.5 | Quản trị tài khoản, tin tức, văn bản; duyệt đề xuất nội dung | Quản trị viên |
 | R5.7 | Hồ sơ cá nhân: đổi email có xác minh, đổi mật khẩu, ảnh đại diện; lưu tin tức, văn bản và lịch sử xem | Người dùng |
 | R5.8 | Người dùng gói `pro`, `max` đề xuất tin tức, văn bản; nội dung chỉ hiển thị sau khi được duyệt | Người dùng, quản trị viên |
-| R6.1 | Hạn mức token mỗi ngày theo gói, đặt lại lúc 00:00 UTC; hết hạn mức thì chặn câu hỏi | Người dùng, nhà phát triển |
+| R6.1 | Hạn mức token mỗi ngày theo gói, đặt lại lúc 00:00 UTC; hết hạn mức thì chặn câu hỏi | Người dùng |
 | R6.2 | Gói trả phí chỉ kích hoạt khi SePay xác nhận thanh toán đúng số tiền; thông báo trùng không cấp token hai lần | Người dùng, SePay |
 
 : Yêu cầu chức năng {#tbl:c3-yeu-cau}
 
-Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó.
+Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. Khóa API cho nhà phát triển (R5.6) cũng nằm ngoài phạm vi: tính năng chưa phát hành nên được tắt ở phiên bản `v1.1` (D-28). Mã của tính năng còn trong kho nhưng không có endpoint nào, và giao diện không có đường dẫn tới nó.
 
 @tbl:c3-uc-muc cho biết mỗi nhóm yêu cầu được thiết kế ở mục nào.
 
@@ -64,9 +62,8 @@ Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên
 | 3.7 | Hồ sơ cá nhân, tin tức và văn bản đã lưu | R5.2, R5.7 |
 | 3.8 | Đề xuất và duyệt nội dung | R5.8 |
 | 3.9 | Gói dịch vụ, hạn mức token và thanh toán | R6.1 đến R6.3 |
-| 3.10 | Khóa API cho nhà phát triển | R5.6 |
-| 3.11 | Quản trị tài khoản, tin tức, văn bản | R5.5 |
-| 3.12 | Dựng và nạp kho dữ liệu pháp luật | R1.1 đến R1.3 |
+| 3.10 | Quản trị tài khoản, tin tức, văn bản | R5.5 |
+| 3.11 | Dựng và nạp kho dữ liệu pháp luật | R1.1 đến R1.3 |
 
 : Nhóm ca sử dụng và yêu cầu {#tbl:c3-uc-muc}
 
@@ -113,28 +110,28 @@ Hệ thống gồm ba dịch vụ ứng dụng và bốn kho dữ liệu, đư�
 
 **Phân chia truy cập dữ liệu.** Trình duyệt chỉ nói chuyện với Nginx. Máy chủ backend là thành phần duy nhất truy cập MySQL và Redis, và không tự truy hồi điều luật: khi người dùng hỏi, nó gửi câu hỏi cùng lịch sử hội thoại tới `POST /api/v1/rag/chat` của dịch vụ AI. Dịch vụ AI là thành phần duy nhất đọc Milvus và Neo4j và gọi máy chủ Qwen; nó không truy cập MySQL, nên không biết người hỏi là ai hay còn bao nhiêu token. Vì vậy máy chủ backend kiểm tra hạn mức trước khi gọi và trừ token sau khi nhận câu trả lời ([mục 3.9](#sec:c3-goi)). Máy chủ backend cũng mở kết nối tới Milvus và Neo4j, nhưng chỉ để trả lời yêu cầu kiểm tra trạng thái `GET /api/chatbot/health`.
 
-**Trang công khai và trang quản trị.** Container ứng dụng web chạy hai máy chủ Nginx dùng chung phần cấu hình chuyển tiếp. Máy chủ công khai ánh xạ ra cổng 8080 của máy chủ và trả 404 cho trang quản trị `/admin`, trang tài liệu API `/api-docs` và các API chỉ dành cho quản trị viên. Máy chủ quản trị nghe cổng 8081, chỉ ánh xạ ra 127.0.0.1:8081; quản trị viên vào trang này qua đường hầm SSH. Danh sách API quản trị bị chặn được khai báo tay trong `frontend/nginx.conf`, và lớp chặn này không thay cho guard của máy chủ backend ([mục 3.11.4](#sec:c3-guard-quan-tri)).
+**Trang công khai và trang quản trị.** Container ứng dụng web chạy hai máy chủ Nginx dùng chung phần cấu hình chuyển tiếp. Máy chủ công khai ánh xạ ra cổng 8080 của máy chủ và trả 404 cho trang quản trị `/admin`, trang tài liệu API `/api-docs` và các API chỉ dành cho quản trị viên. Máy chủ quản trị nghe cổng 8081, chỉ ánh xạ ra 127.0.0.1:8081; quản trị viên vào trang này qua đường hầm SSH. Danh sách API quản trị bị chặn được khai báo tay trong `frontend/nginx.conf`, và lớp chặn này không thay cho guard của máy chủ backend ([mục 3.10.4](#sec:c3-guard-quan-tri)).
 
 Trừ cổng 8080, mọi cổng khác trong @tbl:c3-thanh-phan chỉ nghe trên 127.0.0.1 nên không truy cập được từ Internet; các dịch vụ gọi nhau theo tên trong mạng nội bộ của Docker Compose. Hệ thống được truy cập tại https://forestrylaw.app/, đặt sau Cloudflare.
 
 **Thời gian chờ.** Một câu hỏi có thể đi qua nhiều lần gọi mô hình ngôn ngữ ([mục 3.4.4](#sec:c3-do-thi-tac-tu)), nên thời gian chờ được đặt theo từng chặng: Nginx chờ máy chủ backend 30 giây cho các đường dẫn `/api` và 310 giây riêng cho `POST /api/chatbot/message`; máy chủ backend chờ dịch vụ AI tối đa 300 giây (`AI_SERVICE_TIMEOUT`) rồi trả 504; dịch vụ AI chờ máy chủ Qwen tối đa 120 giây cho mỗi lần gọi (`TUNNEL_TIMEOUT`).
-Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để lỗi 504 do máy chủ backend trả về tới được trình duyệt thay vì bị Nginx cắt trước. Dịch vụ `rag-ingest` dùng cùng image với dịch vụ AI nhưng thuộc profile `ingest`, nên không chạy cùng `docker compose up`; nhóm chạy nó bằng tay khi cần nạp lại kho dữ liệu ([mục 3.12](#sec:c3-kho)).
+Nginx giữ kết nối hỏi đáp lâu hơn máy chủ backend 10 giây, để lỗi 504 do máy chủ backend trả về tới được trình duyệt thay vì bị Nginx cắt trước. Dịch vụ `rag-ingest` dùng cùng image với dịch vụ AI nhưng thuộc profile `ingest`, nên không chạy cùng `docker compose up`; nhóm chạy nó bằng tay khi cần nạp lại kho dữ liệu ([mục 3.11](#sec:c3-kho)).
 
 **Các quyết định kiến trúc.** D-03: dùng MySQL 8.0 làm cơ sở dữ liệu quan hệ chính, vì thuận tiện khi dựng và triển khai trên Linux. D-04: tách phần RAG thành dịch vụ Python FastAPI riêng, sau một giai đoạn viết bằng Node.js trong máy chủ backend, để tương thích với các tác tử chạy trong dịch vụ AI. Ở môi trường phát triển, dịch vụ AI và mô hình ngôn ngữ chạy trên máy ảo có GPU tách khỏi máy ảo chạy máy chủ backend và ứng dụng web để giảm chi phí; ở môi trường triển khai, toàn bộ hệ thống chạy trên một máy chủ. D-05: truy hồi trên Milvus và lấy ghi chú sửa đổi từ Neo4j, vì dữ liệu pháp luật có cấu trúc đồ thị ([mục 2.3](#sec:c2-neo4j)).
 
 ### 3.3.1. Cơ sở dữ liệu MySQL {#sec:c3-du-lieu-mysql}
 
-Dữ liệu của hệ thống nằm trong ba kho. MySQL giữ dữ liệu nghiệp vụ: tài khoản, nội dung, hội thoại, gói dịch vụ, đơn thanh toán và khóa API. Milvus giữ kho văn bản pháp luật đã chia đoạn, kèm vector của từng cửa sổ. Neo4j giữ đồ thị văn bản, Điều và ghi chú sửa đổi, đã trình bày ở [mục 2.3](#sec:c2-neo4j). Redis không giữ dữ liệu nghiệp vụ nào ([mục 2.6](#sec:c2-web)). Sơ đồ thực thể liên kết của từng nhóm bảng nằm ở mục con thứ ba của mỗi nhóm ca sử dụng; Milvus và Neo4j ở [mục 3.12.3](#sec:c3-du-lieu-milvus).
+Dữ liệu của hệ thống nằm trong ba kho. MySQL giữ dữ liệu nghiệp vụ: tài khoản, nội dung, hội thoại, gói dịch vụ và đơn thanh toán. Milvus giữ kho văn bản pháp luật đã chia đoạn, kèm vector của từng cửa sổ. Neo4j giữ đồ thị văn bản, Điều và ghi chú sửa đổi, đã trình bày ở [mục 2.3](#sec:c2-neo4j). Redis không giữ dữ liệu nghiệp vụ nào ([mục 2.6](#sec:c2-web)). Sơ đồ thực thể liên kết của từng nhóm bảng nằm ở mục con thứ ba của mỗi nhóm ca sử dụng; Milvus và Neo4j ở [mục 3.11.3](#sec:c3-du-lieu-milvus).
 
-**Cách tạo lược đồ.** Khi volume dữ liệu của MySQL còn trống, container MySQL chạy `database/init.sql` rồi sáu tệp trong `database/migrations/`; ngoài ra, khi máy chủ backend khởi động, một số module tự tạo bảng hoặc cột còn thiếu. Hai đường khai báo tổng cộng 27 bảng, trong đó các module đang nạp dùng 17 bảng: tài khoản và phiên (`Users`, `RevokedSessions`); nội dung (`News`, `LegalDocuments`); dữ liệu cá nhân (`UserSavedNews`, `UserNewsHistory`, `UserSavedDocuments`, `UserDocumentHistory`); hội thoại (`ChatSessions`, `ChatMessages`); gói và thanh toán (`SubscriptionPlans`, `UserSubscriptions`, `SubscriptionOrders`, `TokenUsageLogs`); khóa API (`Developers`, `ApiKeys`, `ApiKeyLogs`). Trong các sơ đồ thực thể liên kết sau đây, đường liền chỉ liên kết có ràng buộc khóa ngoại; đường nét đứt chỉ liên kết qua giá trị của cột, không có ràng buộc trong cơ sở dữ liệu.
+**Cách tạo lược đồ.** Khi volume dữ liệu của MySQL còn trống, container MySQL chạy `database/init.sql` rồi sáu tệp trong `database/migrations/`; ngoài ra, khi máy chủ backend khởi động, một số module tự tạo bảng hoặc cột còn thiếu. Hai đường khai báo tổng cộng 27 bảng, trong đó các module đang nạp dùng 14 bảng: tài khoản và phiên (`Users`, `RevokedSessions`); nội dung (`News`, `LegalDocuments`); dữ liệu cá nhân (`UserSavedNews`, `UserNewsHistory`, `UserSavedDocuments`, `UserDocumentHistory`); hội thoại (`ChatSessions`, `ChatMessages`); gói và thanh toán (`SubscriptionPlans`, `UserSubscriptions`, `SubscriptionOrders`, `TokenUsageLogs`). Trong các sơ đồ thực thể liên kết sau đây, đường liền chỉ liên kết có ràng buộc khóa ngoại; đường nét đứt chỉ liên kết qua giá trị của cột, không có ràng buộc trong cơ sở dữ liệu.
 
-**Ràng buộc khóa ngoại.** Ràng buộc khóa ngoại chỉ có ở bảy bảng: bốn bảng dữ liệu cá nhân, `SubscriptionOrders`, `TokenUsageLogs` và `Developers`; tất cả đều xóa theo khi dòng được tham chiếu bị xóa ([mục 3.11.3](#sec:c3-erd-quan-tri)).
+**Ràng buộc khóa ngoại.** Trong các bảng đang dùng, ràng buộc khóa ngoại chỉ có ở sáu bảng: bốn bảng dữ liệu cá nhân, `SubscriptionOrders` và `TokenUsageLogs`; tất cả đều xóa theo khi dòng được tham chiếu bị xóa ([mục 3.10.3](#sec:c3-erd-quan-tri)).
 
-**Các bảng không được dùng.** Mười bảng còn lại không được module nào đang nạp đọc hay ghi: `Appointments` của tính năng đặt lịch (ngoài phạm vi), `UserDailyUsage`, và tám bảng mô tả cấu trúc văn bản pháp luật trong MySQL. Văn bản mà chatbot dùng được lấy từ Milvus và Neo4j.
+**Các bảng không được dùng.** Mười ba bảng còn lại không được module nào đang nạp đọc hay ghi: `Appointments` của tính năng đặt lịch và ba bảng `Developers`, `ApiKeys`, `ApiKeyLogs` của tính năng khóa API (đều ngoài phạm vi), `UserDailyUsage`, và tám bảng mô tả cấu trúc văn bản pháp luật trong MySQL. Văn bản mà chatbot dùng được lấy từ Milvus và Neo4j.
 
 ### 3.3.2. Giao diện lập trình {#sec:c3-api}
 
-Máy chủ backend cung cấp 84 endpoint theo kiểu REST, trả dữ liệu JSON: 23 endpoint công khai, 4 không bắt buộc đăng nhập, 38 cần đăng nhập và 19 chỉ dành cho quản trị viên, thuộc mười module (kiểm tra trạng thái, xác thực, tài khoản, thông tin cá nhân, tin tức, văn bản, chatbot, khóa API, gói dịch vụ, thanh toán). Trừ hai endpoint kiểm tra trạng thái và endpoint nhận thông báo của SePay dưới `/hooks`, mọi endpoint có tiền tố `/api`. Danh sách đầy đủ ở [Phụ lục A](#sec:pl-api), và các endpoint của từng ca sử dụng được nêu ở mục 3.4 đến 3.12. Dữ liệu vào của các endpoint có lớp DTO được kiểm tra, trường không khai báo bị từ chối với mã 400. Máy chủ backend chỉ chấp nhận yêu cầu khác nguồn từ các địa chỉ trong `CORS_ORIGINS`. Trang Swagger `/api-docs` chỉ bật ngoài production hoặc khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị.
+Máy chủ backend cung cấp 79 endpoint theo kiểu REST, trả dữ liệu JSON: 23 endpoint công khai, 4 không bắt buộc đăng nhập, 34 cần đăng nhập và 18 chỉ dành cho quản trị viên, thuộc chín module (kiểm tra trạng thái, xác thực, tài khoản, thông tin cá nhân, tin tức, văn bản, chatbot, gói dịch vụ, thanh toán). Trừ hai endpoint kiểm tra trạng thái và endpoint nhận thông báo của SePay dưới `/hooks`, mọi endpoint có tiền tố `/api`. Danh sách đầy đủ ở [Phụ lục A](#sec:pl-api), và các endpoint của từng ca sử dụng được nêu ở mục 3.4 đến 3.11. Dữ liệu vào của các endpoint có lớp DTO được kiểm tra, trường không khai báo bị từ chối với mã 400. Máy chủ backend chỉ chấp nhận yêu cầu khác nguồn từ các địa chỉ trong `CORS_ORIGINS`. Trang Swagger `/api-docs` chỉ bật ngoài production hoặc khi đặt `SWAGGER_ENABLED=true`, và chỉ vào được qua cổng quản trị.
 
 Dịch vụ AI có năm endpoint, không có xác thực riêng, chỉ nghe trên 127.0.0.1 và trong mạng nội bộ của Docker Compose. Máy chủ backend chỉ gọi `GET /health` và `POST /api/v1/rag/chat`; ba endpoint còn lại (`/api/v1/embeddings`, `/api/v1/rag/search`, `/api/v1/rag/ask`) trả vector nhúng, kết quả truy hồi lai, và câu trả lời bằng một lần sinh không qua đồ thị tác tử. Thân yêu cầu của `POST /api/v1/rag/chat` gồm `message` (1 đến 4.000 ký tự), `session_id`, `user_tier` (`free` hoặc `paid`) và `history` (tối đa 12 tin nhắn). Phản hồi thành công gồm câu trả lời, ngữ cảnh, danh sách trích dẫn, câu hỏi đã viết lại, tên mô hình và số token. Mã lỗi theo @tbl:c3-loi-hoi-dap.
 
@@ -144,7 +141,7 @@ Mục này trình bày đường đi của một câu hỏi: từ máy chủ bac
 
 ### 3.4.1. Biểu đồ ca sử dụng {#sec:c3-uc-hoi-dap}
 
-@fig:c3-uc-hoi-dap trình bày hai ca của người dùng và nhà phát triển. Các endpoint phiên hội thoại dùng chung guard với hỏi đáp (`ChatbotAuthGuard`), nên khóa API cũng quản lý được phiên của tài khoản chủ khóa.
+@fig:c3-uc-hoi-dap trình bày hai ca của người dùng. Các endpoint phiên hội thoại dùng chung guard với hỏi đáp (`ChatbotAuthGuard`).
 
 ![Biểu đồ ca sử dụng hỏi đáp và quản lý phiên hội thoại](hinh/out/c3_uc_hoi_dap.svg){#fig:c3-uc-hoi-dap width=16cm}
 
@@ -152,9 +149,9 @@ Mục này trình bày đường đi của một câu hỏi: từ máy chủ bac
 
 | Mục | Nội dung |
 |---|---|
-| Tác nhân | Người dùng; nhà phát triển (qua khóa API) |
+| Tác nhân | Người dùng |
 | Yêu cầu | R2.1 đến R4.2, R6.1, R6.3 |
-| Tiền điều kiện | Đã đăng nhập hoặc gửi khóa API hợp lệ; số dư token của tài khoản không nhỏ hơn mức tối thiểu cho một câu hỏi (50 token) |
+| Tiền điều kiện | Đã đăng nhập; số dư token của tài khoản không nhỏ hơn mức tối thiểu cho một câu hỏi (50 token) |
 | Luồng chính | (1) Tác nhân gửi câu hỏi, kèm mã phiên hội thoại nếu hỏi tiếp. (2) Máy chủ backend kiểm tra số dư token. (3) Máy chủ backend lưu câu hỏi, tạo phiên nếu chưa có, và đọc 10 tin nhắn gần nhất của phiên làm lịch sử. (4) Máy chủ backend gửi câu hỏi, lịch sử và loại gói (`free` hoặc trả phí) cho dịch vụ AI. (5) Dịch vụ AI truy hồi các đoạn văn bản liên quan và sinh câu trả lời ([mục 3.4.4](#sec:c3-do-thi-tac-tu)). (6) Máy chủ backend lưu câu trả lời và trừ token trong cùng một transaction. (7) Tác nhân nhận câu trả lời, danh sách Điều được trích dẫn và số dư còn lại |
 | Luồng thay thế | Không đoạn nào đạt ngưỡng bằng chứng: câu trả lời là thông báo không tìm thấy điều khoản liên quan. Câu hỏi là lời chào: tác tử trò chuyện trả lời, không truy hồi. Số dư sau khi trừ nhỏ hơn 50 token: câu trả lời kèm thông báo hết token trong ngày |
 | Ngoại lệ | Số dư không đủ: HTTP 429, không gọi dịch vụ AI. Phiên thuộc người khác: 403. Không lưu được câu hỏi: 503, không gọi dịch vụ AI. Dịch vụ AI lỗi hoặc quá thời gian: 502, 503 hoặc 504, không trừ token. Không lưu được câu trả lời hoặc không trừ được token: cả hai cùng bị hủy, trả 500 |
@@ -166,7 +163,7 @@ Mục này trình bày đường đi của một câu hỏi: từ máy chủ bac
 
 ### 3.4.2. Biểu đồ tuần tự {#sec:c3-luot-hoi-dap}
 
-@fig:c3-tuan-tu-hoi-dap trình bày một lượt hỏi đáp thành công, với trình duyệt là bên gửi; yêu cầu bằng khóa API đi theo cùng luồng.
+@fig:c3-tuan-tu-hoi-dap trình bày một lượt hỏi đáp thành công, với trình duyệt là bên gửi.
 
 ![Biểu đồ tuần tự một lượt hỏi đáp với chatbot](hinh/out/c3_tuan_tu_hoi_dap.svg){#fig:c3-tuan-tu-hoi-dap width=16cm}
 
@@ -202,7 +199,7 @@ Trong mọi trường hợp ở @tbl:c3-loi-hoi-dap, người dùng không bị 
 
 ![Sơ đồ thực thể liên kết của ca hỏi đáp](hinh/out/c3_erd_hoi_dap.svg){#fig:c3-erd-hoi-dap width=10.9cm}
 
-Mã của `ChatSessions` là chuỗi UUID do máy chủ backend sinh; mỗi dòng `ChatMessages` lưu thêm các đoạn được trích dẫn, cách truy hồi và câu hỏi đã viết lại do dịch vụ AI trả về. Mỗi người dùng có nhiều nhất một dòng `UserSubscriptions`, giữ số dư token. `TokenUsageLogs` ghi số token của từng câu trả lời và số dư trước, sau khi trừ. Văn bản pháp luật mà câu trả lời dựa vào không nằm trong MySQL mà trong Milvus và Neo4j ([mục 3.12.3](#sec:c3-du-lieu-milvus)).
+Mã của `ChatSessions` là chuỗi UUID do máy chủ backend sinh; mỗi dòng `ChatMessages` lưu thêm các đoạn được trích dẫn, cách truy hồi và câu hỏi đã viết lại do dịch vụ AI trả về. Mỗi người dùng có nhiều nhất một dòng `UserSubscriptions`, giữ số dư token. `TokenUsageLogs` ghi số token của từng câu trả lời và số dư trước, sau khi trừ. Văn bản pháp luật mà câu trả lời dựa vào không nằm trong MySQL mà trong Milvus và Neo4j ([mục 3.11.3](#sec:c3-du-lieu-milvus)).
 
 ### 3.4.4. Biểu đồ hoạt động {#sec:c3-do-thi-tac-tu}
 
@@ -241,7 +238,7 @@ Hai quyết định khác của đồ thị tác tử đã được nhóm xác n
 
 ## 3.5. Đăng ký, quên và đặt lại mật khẩu {#sec:c3-dang-ky}
 
-Tài khoản công khai chỉ được tạo qua mã xác minh gửi tới email. Ngoài đường này chỉ có đăng nhập OAuth, nơi nhà cung cấp đã xác minh email ([mục 3.6](#sec:c3-xac-thuc)), và việc quản trị viên tạo tài khoản ([mục 3.11](#sec:c3-quan-tri)).
+Tài khoản công khai chỉ được tạo qua mã xác minh gửi tới email. Ngoài đường này chỉ có đăng nhập OAuth, nơi nhà cung cấp đã xác minh email ([mục 3.6](#sec:c3-xac-thuc)), và việc quản trị viên tạo tài khoản ([mục 3.10](#sec:c3-quan-tri)).
 
 ### 3.5.1. Biểu đồ ca sử dụng {#sec:c3-uc-dang-ky}
 
@@ -281,7 +278,7 @@ Mã gồm 6 chữ số, sinh bằng bộ sinh số ngẫu nhiên an toàn mật 
 
 ## 3.6. Đăng nhập, đăng xuất và thu hồi phiên {#sec:c3-xac-thuc}
 
-Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0, PBKDF2 và cách lưu khóa API, đã được trình bày ở [mục 2.7](#sec:c2-bao-mat). Mục này trình bày cách máy chủ backend dùng chúng để quyết định ai được gọi endpoint nào.
+Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0 và PBKDF2, đã được trình bày ở [mục 2.7](#sec:c2-bao-mat). Mục này trình bày cách máy chủ backend dùng chúng để quyết định ai được gọi endpoint nào.
 
 ### 3.6.1. Biểu đồ ca sử dụng {#sec:c3-uc-dang-nhap}
 
@@ -289,19 +286,19 @@ Các cơ chế mật mã của phần này, gồm JWT, OAuth 2.0, PBKDF2 và cá
 
 ![Biểu đồ ca sử dụng đăng nhập và đăng xuất](hinh/out/c3_uc_dang_nhap.svg){#fig:c3-uc-dang-nhap width=15.2cm}
 
-**Guard và phân quyền.** Mỗi endpoint cần xác thực được gắn một guard của NestJS. Guard đọc JWT từ tiêu đề `Authorization: Bearer` hoặc từ cookie `fl_jwt`, và khóa API từ tiêu đề `X-API-Key` hoặc `Authorization: Bearer flapikey-...`. Mọi guard nhận JWT đều kiểm tra phiên chưa bị thu hồi. @tbl:c3-guard liệt kê sáu guard đang được dùng; các endpoint không gắn guard là endpoint công khai, danh sách đầy đủ ở [Phụ lục A](#sec:pl-api).
+**Guard và phân quyền.** Mỗi endpoint cần xác thực được gắn một guard của NestJS. Guard đọc JWT từ tiêu đề `Authorization: Bearer` hoặc từ cookie `fl_jwt`. Mọi guard nhận JWT đều kiểm tra phiên chưa bị thu hồi. @tbl:c3-guard liệt kê sáu guard đang được dùng; các endpoint không gắn guard là endpoint công khai, danh sách đầy đủ ở [Phụ lục A](#sec:pl-api).
 
 | Guard | Nhận | Số endpoint |
 |---|---|---|
-| `JwtAuthGuard` | JWT; đọc lại người dùng từ bảng `Users` | 25 |
-| `UserAuthGuard` | JWT; khóa API bị từ chối với mã 403 | 9 |
-| `ChatbotAuthGuard` | JWT hoặc khóa API còn hạn | 5 |
+| `JwtAuthGuard` | JWT; đọc lại người dùng từ bảng `Users` | 20 |
+| `UserAuthGuard` | JWT, không tra bảng `Users` | 9 |
+| `ChatbotAuthGuard` | Như `UserAuthGuard`, gắn cho chatbot | 5 |
 | `OptionalUserAuthGuard`, `OptionalChatbotAuthGuard` | Không bắt buộc; coi như khách nếu không hợp lệ | 3, 1 |
-| `AdminAuthGuard` | JWT; mã người dùng bằng `ADMIN_USER_ID` và vai trò `admin` | 19 |
+| `AdminAuthGuard` | JWT; mã người dùng bằng `ADMIN_USER_ID` và vai trò `admin` | 18 |
 
 : Các guard của máy chủ backend {#tbl:c3-guard}
 
-Từ @tbl:c3-guard có ba điểm thiết kế. Thứ nhất, khóa API chỉ dùng được cho chatbot; gửi khóa tới endpoint khác bị từ chối với mã 403 và yêu cầu bằng khóa không bao giờ mang quyền quản trị. Thứ hai, quản trị viên là một tài khoản duy nhất, cố định bằng biến `ADMIN_USER_ID`. Thứ ba, `UserAuthGuard` và `ChatbotAuthGuard` dùng nội dung JWT mà không tra bảng `Users`, nên JWT của một tài khoản đã bị xóa vẫn qua hai guard này tới khi token hết hạn.
+Từ @tbl:c3-guard có hai điểm thiết kế. Thứ nhất, quản trị viên là một tài khoản duy nhất, cố định bằng biến `ADMIN_USER_ID`. Thứ hai, `UserAuthGuard` và `ChatbotAuthGuard` dùng nội dung JWT mà không tra bảng `Users`, nên JWT của một tài khoản đã bị xóa vẫn qua hai guard này tới khi token hết hạn.
 
 ### 3.6.2. Biểu đồ tuần tự {#sec:c3-tt-dang-nhap}
 
@@ -459,45 +456,17 @@ SePay gọi `POST /hooks/sepay-payment` qua Nginx; @fig:c3-hd-webhook trình bà
 
 ![Biểu đồ hoạt động xử lý thông báo thanh toán của SePay](hinh/out/c3_hd_webhook.svg){#fig:c3-hd-webhook width=16cm}
 
-## 3.10. Khóa API cho nhà phát triển {#sec:c3-khoa-api}
+## 3.10. Quản trị tài khoản, tin tức, văn bản {#sec:c3-quan-tri}
 
-### 3.10.1. Biểu đồ ca sử dụng {#sec:c3-uc-khoa-api}
+### 3.10.1. Biểu đồ ca sử dụng {#sec:c3-uc-quan-tri}
 
-@fig:c3-uc-khoa-api trình bày các ca liên quan tới khóa API (R5.6). Chỉ quản trị viên cấp được khóa, và chỉ cho một nhà phát triển đã có sẵn trong bảng `Developers`. Việc xem khóa, xem nhật ký, thu hồi và xóa khóa thuộc về quản trị viên với mọi khóa, và thuộc về người dùng sở hữu nhà phát triển với khóa của mình; khóa của người khác nhận 403.
-
-![Biểu đồ ca sử dụng khóa API](hinh/out/c3_uc_khoa_api.svg){#fig:c3-uc-khoa-api width=16cm}
-
-Khóa gồm tiền tố `flapikey-` và 48 ký tự thập lục phân sinh ngẫu nhiên. Hạn dùng mặc định là 90 ngày và không quá 90 ngày kể từ lúc cấp; hạn yêu cầu phải ở tương lai. Khóa gốc chỉ hiện một lần ở phản hồi khi cấp.
-
-### 3.10.2. Biểu đồ tuần tự {#sec:c3-tt-khoa-api}
-
-@fig:c3-tt-khoa-api trình bày việc cấp khóa và việc nhà phát triển dùng khóa để hỏi đáp. Luồng hỏi đáp sau khi xác định chủ khóa là luồng của [mục 3.4.2](#sec:c3-luot-hoi-dap), và token bị trừ vào tài khoản chủ khóa.
-
-![Biểu đồ tuần tự cấp và dùng khóa API](hinh/out/c3_tt_khoa_api.svg){#fig:c3-tt-khoa-api width=16cm}
-
-### 3.10.3. Sơ đồ thực thể liên kết {#sec:c3-erd-khoa-api}
-
-@fig:c3-erd-khoa-api trình bày ba bảng của ca này. Bảng `ApiKeys` chỉ lưu tiền tố 16 ký tự đầu của khóa và giá trị băm SHA-256, không lưu khóa gốc ([mục 2.7](#sec:c2-bao-mat)). Mỗi khóa thuộc một nhà phát triển, và nhà phát triển thuộc một tài khoản; chỉ liên kết `Developers` với `Users` có khóa ngoại.
-
-![Sơ đồ thực thể liên kết của ca khóa API](hinh/out/c3_erd_khoa_api.svg){#fig:c3-erd-khoa-api width=16cm}
-
-### 3.10.4. Biểu đồ hoạt động {#sec:c3-hd-khoa-api-hd}
-
-@fig:c3-hd-khoa-api trình bày cách một yêu cầu mang khóa API được xác thực. Bước kiểm tra khóa chạy ở một middleware gắn vào mọi route của chatbot, và guard `ChatbotAuthGuard` kiểm tra lại rồi xác định chủ khóa. Middleware ghi một dòng `ApiKeyLogs` khi response đóng, với mã HTTP thật của phản hồi; client ngắt kết nối giữa chừng thì ghi 499.
-
-![Biểu đồ hoạt động xác thực khóa API](hinh/out/c3_hd_khoa_api.svg){#fig:c3-hd-khoa-api width=16cm}
-
-## 3.11. Quản trị tài khoản, tin tức, văn bản {#sec:c3-quan-tri}
-
-### 3.11.1. Biểu đồ ca sử dụng {#sec:c3-uc-quan-tri}
-
-@fig:c3-uc-quan-tri trình bày các ca riêng của quản trị viên (R5.5). Quản trị viên kế thừa các ca của người dùng ([mục 3.1](#sec:c3-tac-nhan)). Mọi ca đều bao gồm bước xác thực quản trị ở [mục 3.11.4](#sec:c3-guard-quan-tri).
+@fig:c3-uc-quan-tri trình bày các ca riêng của quản trị viên (R5.5). Quản trị viên kế thừa các ca của người dùng ([mục 3.1](#sec:c3-tac-nhan)). Mọi ca đều bao gồm bước xác thực quản trị ở [mục 3.10.4](#sec:c3-guard-quan-tri).
 
 ![Biểu đồ ca sử dụng của quản trị viên](hinh/out/c3_ca_su_dung_quan_tri.svg){#fig:c3-uc-quan-tri width=16cm}
 
-Quản lý tài khoản gồm xem danh sách, xem một tài khoản, tạo, sửa và xóa (`/api/user`); không xóa được tài khoản quản trị. Quản lý tin tức và văn bản gồm tạo, sửa, xóa, tạo hàng loạt tin tức và tải ảnh cho tin tức. Quản lý khóa API ở [mục 3.10](#sec:c3-khoa-api), duyệt đề xuất ở [mục 3.8](#sec:c3-de-xuat), và xem toàn bộ đơn hàng qua `GET /api/subscription/admin/orders`, tối đa 100 đơn mới nhất.
+Quản lý tài khoản gồm xem danh sách, xem một tài khoản, tạo, sửa và xóa (`/api/user`); không xóa được tài khoản quản trị. Quản lý tin tức và văn bản gồm tạo, sửa, xóa, tạo hàng loạt tin tức và tải ảnh cho tin tức. Duyệt đề xuất ở [mục 3.8](#sec:c3-de-xuat), và xem toàn bộ đơn hàng qua `GET /api/subscription/admin/orders`, tối đa 100 đơn mới nhất.
 
-### 3.11.2. Biểu đồ tuần tự {#sec:c3-tt-quan-tri}
+### 3.10.2. Biểu đồ tuần tự {#sec:c3-tt-quan-tri}
 
 @fig:c3-tt-quan-tri trình bày việc xóa một tài khoản, một thao tác đại diện cho mọi thao tác quản trị: yêu cầu đi qua cổng quản trị của Nginx, rồi guard xác thực quản trị viên trước khi thao tác chạy.
 
@@ -505,23 +474,25 @@ Quản lý tài khoản gồm xem danh sách, xem một tài khoản, tạo, s�
 ![Biểu đồ tuần tự xóa tài khoản qua cổng quản trị](hinh/out/c3_tt_quan_tri.svg){#fig:c3-tt-quan-tri width=16.9cm}
 :::
 
-### 3.11.3. Sơ đồ thực thể liên kết {#sec:c3-erd-quan-tri}
+### 3.10.3. Sơ đồ thực thể liên kết {#sec:c3-erd-quan-tri}
 
-@fig:c3-erd-xoa-tai-khoan trình bày các bảng chịu ảnh hưởng khi xóa một dòng `Users`. Các dòng trong bảy bảng có khóa ngoại bị xóa theo. Các dòng trong `ChatSessions`, `ChatMessages`, `UserSubscriptions`, `RevokedSessions` và `ApiKeys` vẫn nằm lại. Khóa API còn lại không dùng được nữa, vì khi xác thực khóa, máy chủ backend đòi hỏi nhà phát triển và tài khoản sở hữu đều còn tồn tại.
+@fig:c3-erd-xoa-tai-khoan trình bày các bảng chịu ảnh hưởng khi xóa một dòng `Users`. Các dòng trong sáu bảng có khóa ngoại bị xóa theo. Các dòng trong `ChatSessions`, `ChatMessages`, `UserSubscriptions` và `RevokedSessions` vẫn nằm lại.
 
-![Sơ đồ thực thể liên kết của các bảng liên quan khi xóa tài khoản](hinh/out/c3_erd_xoa_tai_khoan.svg){#fig:c3-erd-xoa-tai-khoan width=16cm}
+::: ngang
+![Sơ đồ thực thể liên kết của các bảng liên quan khi xóa tài khoản](hinh/out/c3_erd_xoa_tai_khoan.svg){#fig:c3-erd-xoa-tai-khoan width=23.5cm}
+:::
 
-### 3.11.4. Biểu đồ hoạt động {#sec:c3-guard-quan-tri}
+### 3.10.4. Biểu đồ hoạt động {#sec:c3-guard-quan-tri}
 
 @fig:c3-hd-quan-tri trình bày các kiểm tra của `AdminAuthGuard`, chạy ở mọi endpoint quản trị. Guard đọc lại tài khoản quản trị từ bảng `Users` ở mỗi yêu cầu, nên tài khoản quản trị bị xóa hoặc đổi vai trò thì mất quyền ngay, khác với `UserAuthGuard` ([mục 3.6.1](#sec:c3-uc-dang-nhap)). Lớp chặn ở Nginx công khai ([mục 3.3](#sec:c3-kien-truc)) không thay cho guard này.
 
 ![Biểu đồ hoạt động kiểm tra quyền quản trị](hinh/out/c3_hd_quan_tri.svg){#fig:c3-hd-quan-tri width=11.6cm}
 
-## 3.12. Dựng và nạp kho dữ liệu pháp luật {#sec:c3-kho}
+## 3.11. Dựng và nạp kho dữ liệu pháp luật {#sec:c3-kho}
 
-Kho dữ liệu pháp luật là một tệp JSON duy nhất, `ai-engine/corpus/rag_corpus.json`, theo lược đồ `rag_corpus_v3`, dung lượng khoảng 5,3 MB, được đóng vào image của dịch vụ AI. Khi trả lời câu hỏi, dịch vụ AI không đọc tệp này mà đọc Milvus và Neo4j ([mục 3.12.3](#sec:c3-du-lieu-milvus)); tệp kho là đầu vào của bước nạp dữ liệu. Nhóm lưu kho dưới dạng tệp JSON thay vì bảng MySQL (D-26) vì lúc chạy dịch vụ AI chỉ đọc Milvus và Neo4j; thêm MySQL chỉ thêm một bản sao và một phụ thuộc cho dịch vụ này, còn tệp JSON cho phép kiểm tra từng đoạn và đối chiếu bằng mã băm.
+Kho dữ liệu pháp luật là một tệp JSON duy nhất, `ai-engine/corpus/rag_corpus.json`, theo lược đồ `rag_corpus_v3`, dung lượng khoảng 5,3 MB, được đóng vào image của dịch vụ AI. Khi trả lời câu hỏi, dịch vụ AI không đọc tệp này mà đọc Milvus và Neo4j ([mục 3.11.3](#sec:c3-du-lieu-milvus)); tệp kho là đầu vào của bước nạp dữ liệu. Nhóm lưu kho dưới dạng tệp JSON thay vì bảng MySQL (D-26) vì lúc chạy dịch vụ AI chỉ đọc Milvus và Neo4j; thêm MySQL chỉ thêm một bản sao và một phụ thuộc cho dịch vụ này, còn tệp JSON cho phép kiểm tra từng đoạn và đối chiếu bằng mã băm.
 
-### 3.12.1. Biểu đồ ca sử dụng {#sec:c3-uc-kho}
+### 3.11.1. Biểu đồ ca sử dụng {#sec:c3-uc-kho}
 
 Việc dựng và nạp kho là việc của nhóm phát triển, không phải của người dùng cuối (R1.1 đến R1.3). @fig:c3-uc-kho trình bày các ca.
 
@@ -539,13 +510,13 @@ Kho có 29 văn bản, 1.065 Điều và 4.787 đoạn (422 đoạn của Luật
 
 Khi dựng kho, bộ dựng cũng sửa các lỗi đã biết của bản hợp nhất trong `processed`: tách một Điều của luật khác bị dính vào Khoản trước, cập nhật 8 tiêu đề Điều đã bị đổi tên theo văn bản sửa đổi, và khôi phục 28 chỗ số hiệu luật được dẫn bị mất số khóa Quốc hội ở cuối, ví dụ "11/2012/QH" thay vì "11/2012/QH13". Khi đối chiếu, 14 bản ghi mẫu của `processed` không có trong bản thô đã tách. Báo cáo ghi rằng các trường hợp đã kiểm tra đều do bản ghi mẫu sai, và kho dùng câu chữ của bản thô. [MISSING: kết quả nhóm kiểm tra lại 14 trường hợp này, ghi sau khi chạy kiểm tra ở mục 5.4]
 
-### 3.12.2. Biểu đồ tuần tự {#sec:c3-tt-nap-kho}
+### 3.11.2. Biểu đồ tuần tự {#sec:c3-tt-nap-kho}
 
 @fig:c3-tt-nap-kho trình bày việc nạp kho trên máy chủ bằng dịch vụ `rag-ingest` với lệnh `docker compose --profile ingest run --rm rag-ingest ingest`. Bước `validate` kiểm tra mã băm của tệp kho; bước `milvus` chia mỗi đoạn thành các cửa sổ vừa giới hạn đầu vào của mô hình embedding ([mục 2.2](#sec:c2-vector)), nhúng, nạp vào collection và ghi bản kê; bước `neo4j` nạp đồ thị ([mục 2.3](#sec:c2-neo4j)). Collection Milvus hoặc đồ thị Neo4j đã có dữ liệu thì bước tương ứng dừng với lỗi, trừ khi chạy kèm tùy chọn `--recreate`. Sau khi nạp lại, dịch vụ AI phải được khởi động lại để dựng lại kho đoạn trong bộ nhớ. Số đoạn trong Milvus trên máy chủ khớp với 4.787 đoạn của kho. [MISSING: số cửa sổ đã nạp vào Milvus, đọc từ bản kê của collection]
 
 ![Biểu đồ tuần tự nạp kho vào Milvus và Neo4j](hinh/out/c3_tt_nap_kho.svg){#fig:c3-tt-nap-kho width=16cm}
 
-### 3.12.3. Sơ đồ thực thể liên kết {#sec:c3-du-lieu-milvus}
+### 3.11.3. Sơ đồ thực thể liên kết {#sec:c3-du-lieu-milvus}
 
 **Collection Milvus.** Mỗi dòng của collection là một cửa sổ của một đoạn văn bản, như @fig:c3-erd-milvus. Các trường gồm khóa tự sinh `id`; thông tin văn bản (`document_id`, `document_type`, `document_number`, `document_title`, `issuing_authority`, `effective_date`, `legal_status`, ...); vị trí trong văn bản (`chapter`, `article_no`, `article_title`, `clause_id`, `citation`, `position`, ...); nội dung đoạn (`chunk_id`, `text`); thông tin cửa sổ (`window_index`, `window_count`, `window_text`) và `vector` có số chiều bằng số chiều của mô hình embedding.
 
@@ -559,24 +530,24 @@ Phần mô tả của collection chứa một bản kê (manifest) dạng JSON, 
 
 ![Sơ đồ thực thể liên kết của đồ thị Neo4j](hinh/out/c3_erd_neo4j.svg){#fig:c3-erd-neo4j width=16cm}
 
-### 3.12.4. Biểu đồ hoạt động {#sec:c3-hd-nap-du-lieu}
+### 3.11.4. Biểu đồ hoạt động {#sec:c3-hd-nap-du-lieu}
 
 @fig:c3-nap-du-lieu trình bày luồng từ dữ liệu nguồn tới khi dịch vụ AI dùng được kho. Script `ai-engine/scripts/rag_pipeline.py` chia luồng thành các bước; bước nào lỗi thì dừng và thoát với mã khác 0, không bỏ qua bước nào.
 
 ![Biểu đồ hoạt động dựng và nạp kho dữ liệu pháp luật](hinh/out/c3_nap_du_lieu.svg){#fig:c3-nap-du-lieu width=16cm}
 
-Luồng có hai phần. **Dựng kho** chạy trên máy phát triển, chỉ khi dữ liệu nguồn thay đổi: bước `build` tạo lại tệp kho rồi kiểm tra lược đồ, trường bắt buộc, mã đoạn trùng, đoạn trỏ tới văn bản không tồn tại và giới hạn độ dài trường của Milvus; kho không hợp lệ thì tệp không được ghi. **Nạp kho** chạy trên máy chủ như ở [mục 3.12.2](#sec:c3-tt-nap-kho).
+Luồng có hai phần. **Dựng kho** chạy trên máy phát triển, chỉ khi dữ liệu nguồn thay đổi: bước `build` tạo lại tệp kho rồi kiểm tra lược đồ, trường bắt buộc, mã đoạn trùng, đoạn trỏ tới văn bản không tồn tại và giới hạn độ dài trường của Milvus; kho không hợp lệ thì tệp không được ghi. **Nạp kho** chạy trên máy chủ như ở [mục 3.11.2](#sec:c3-tt-nap-kho).
 
-## 3.13. Tiểu kết chương 3 {#sec:c3-tieu-ket}
+## 3.12. Tiểu kết chương 3 {#sec:c3-tieu-ket}
 
-Chương này lập yêu cầu của hệ thống, gồm 20 yêu cầu chức năng (@tbl:c3-yeu-cau) và 10 yêu cầu phi chức năng (@tbl:c3-phi-chuc-nang), rồi trình bày thiết kế đáp ứng các yêu cầu này theo chín nhóm ca sử dụng, mỗi nhóm có biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động:
+Chương này lập yêu cầu của hệ thống, gồm 19 yêu cầu chức năng (@tbl:c3-yeu-cau) và 10 yêu cầu phi chức năng (@tbl:c3-phi-chuc-nang), rồi trình bày thiết kế đáp ứng các yêu cầu này theo tám nhóm ca sử dụng, mỗi nhóm có biểu đồ ca sử dụng kèm đặc tả, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động:
 
 - **Kiến trúc.** Ba dịch vụ ứng dụng là ứng dụng web sau Nginx, máy chủ backend NestJS và dịch vụ AI FastAPI. Chúng chạy cùng bốn kho dữ liệu trên một máy chủ bằng Docker Compose. Chỉ cổng công khai của Nginx mở ra ngoài; trang quản trị đi qua một cổng riêng chỉ nghe trên 127.0.0.1 ([mục 3.3](#sec:c3-kien-truc)).
 - **Hỏi đáp.** Câu hỏi đi qua đồ thị tác tử bảy nút. Bước truy hồi lai hợp nhất kết quả của tìm kiếm vector và BM25 bằng RRF. Câu trả lời chỉ được sinh từ ngữ cảnh truy hồi. Gói `free` gọi mô hình ngôn ngữ nhiều nhất một lần, gói trả phí nhiều nhất năm lần. Khi một bước lỗi, người dùng nhận mã lỗi, không nhận câu trả lời thay thế và không bị trừ token ([mục 3.4](#sec:c3-truy-hoi)).
 - **Tài khoản và xác thực.** Tài khoản công khai chỉ tạo qua mã xác minh email. JWT mang mã phiên `jti` và nằm trong cookie HttpOnly. Khi đăng xuất, `jti` được ghi vào danh sách thu hồi, và mọi guard đều đọc danh sách này ([mục 3.5](#sec:c3-dang-ky) và [mục 3.6](#sec:c3-xac-thuc)).
-- **Nội dung và quản trị.** Nội dung do người dùng gói `pro`, `max` đề xuất chỉ hiện sau khi quản trị viên duyệt. Trang và API quản trị cần đồng thời vai trò quản trị và đúng mã tài khoản quản trị ([mục 3.8](#sec:c3-de-xuat) và [mục 3.11](#sec:c3-quan-tri)).
-- **Gói, thanh toán và khóa API.** Mỗi gói có hạn mức token mỗi ngày, đặt lại lúc 00:00 UTC. Token được trừ trong cùng transaction lưu câu trả lời, có khóa dòng số dư. Gói trả phí được kích hoạt khi SePay gửi thông báo thanh toán có khóa bí mật đúng và số tiền khớp với đơn. Khóa API chỉ lưu bản băm và chỉ dùng cho chatbot ([mục 3.9](#sec:c3-goi) và [mục 3.10](#sec:c3-khoa-api)).
-- **Dữ liệu.** MySQL giữ dữ liệu nghiệp vụ, Milvus giữ các đoạn văn bản pháp luật kèm vector, và Neo4j giữ ghi chú sửa đổi. Kho dữ liệu pháp luật là một tệp JSON trong git, được nạp vào Milvus và Neo4j bằng một dịch vụ nạp riêng ([mục 3.12](#sec:c3-kho)).
+- **Nội dung và quản trị.** Nội dung do người dùng gói `pro`, `max` đề xuất chỉ hiện sau khi quản trị viên duyệt. Trang và API quản trị cần đồng thời vai trò quản trị và đúng mã tài khoản quản trị ([mục 3.8](#sec:c3-de-xuat) và [mục 3.10](#sec:c3-quan-tri)).
+- **Gói và thanh toán.** Mỗi gói có hạn mức token mỗi ngày, đặt lại lúc 00:00 UTC. Token được trừ trong cùng transaction lưu câu trả lời, có khóa dòng số dư. Gói trả phí được kích hoạt khi SePay gửi thông báo thanh toán có khóa bí mật đúng và số tiền khớp với đơn. ([mục 3.9](#sec:c3-goi)).
+- **Dữ liệu.** MySQL giữ dữ liệu nghiệp vụ, Milvus giữ các đoạn văn bản pháp luật kèm vector, và Neo4j giữ ghi chú sửa đổi. Kho dữ liệu pháp luật là một tệp JSON trong git, được nạp vào Milvus và Neo4j bằng một dịch vụ nạp riêng ([mục 3.11](#sec:c3-kho)).
 
 Khi đối chiếu thiết kế với mã c65bc37, chương này ghi nhận ba chỗ mã chưa khớp với yêu cầu đã nêu:
 

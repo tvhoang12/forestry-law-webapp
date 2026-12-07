@@ -1,6 +1,7 @@
 @startuml c3_ca_su_dung_quan_tri
 !include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
-' Bieu do ca su dung cua quan tri vien. Nguon: route co AdminAuthGuard tai main@c65bc37.
+' Bieu do ca su dung cua quan tri vien. Nguon: route co AdminAuthGuard tai v1.1.
+' Khoa API (nha phat trien) chua phat hanh o v1.1, da tat trong ma, khong ve.
 left to right direction
 skinparam packageStyle rectangle
 skinparam nodesep 8
@@ -11,7 +12,6 @@ rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
   usecase "Quản lý tài khoản" as UC10
   usecase "Quản lý tin tức, văn bản" as UC11
   usecase "Duyệt đề xuất" as UC12
-  usecase "Cấp khóa API,\nquản lý mọi khóa" as UC13
   usecase "Xem đơn hàng" as UC14
   usecase "Xác thực quản trị" as UC15
 }
@@ -19,11 +19,9 @@ rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
 QTV --> UC10
 QTV --> UC11
 QTV --> UC12
-QTV --> UC13
 QTV --> UC14
 UC10 ..> UC15 : <<include>>
 UC11 ..> UC15 : <<include>>
 UC12 ..> UC15 : <<include>>
-UC13 ..> UC15 : <<include>>
 UC14 ..> UC15 : <<include>>
 @enduml

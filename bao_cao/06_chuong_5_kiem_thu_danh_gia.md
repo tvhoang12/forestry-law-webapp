@@ -42,7 +42,7 @@ Mức thứ năm chưa có bộ kiểm thử có sẵn: kho mã chưa có bộ h
 | R3.2 | Câu hỏi ngoài phạm vi nhận "không tìm thấy" | 6 câu ngoài phạm vi; `EvidenceThresholdTest`, `RagServiceTest`; chưa có ca đầu cuối |
 | R3.4 | Không có đường trả lời dự phòng | `chatbot` (502, 503, 504); `RagServiceTest` |
 | R4.1, R4.2 | Viết lại câu hỏi; kiểm duyệt và sinh lại bản nháp | Chưa có |
-| R5.1, R5.2, R5.4 đến R5.8 | Tài khoản, tra cứu, phiên hội thoại, quản trị, khóa API, hồ sơ, đề xuất nội dung | Mục `auth`, `user`, `news`, `documents`, `chatbot`, `admin`, `api-key`, `user-info` của bộ kiểm thử API; OAuth chỉ kiểm tra bước chuyển hướng |
+| R5.1, R5.2, R5.4, R5.5, R5.7, R5.8 | Tài khoản, tra cứu, phiên hội thoại, quản trị, hồ sơ, đề xuất nội dung | Mục `auth`, `user`, `news`, `documents`, `chatbot`, `admin`, `user-info` của bộ kiểm thử API; OAuth chỉ kiểm tra bước chuyển hướng |
 | R6.1 đến R6.3 | Hạn mức token; kích hoạt gói khi SePay xác nhận; không trừ sai | Ca 1.1 đến 1.4; `chatbot`, `subscription`, `payment`; đặt lại lúc 00:00 UTC: chưa có |
 | R7.1, R7.2 | Chống truy cập dữ liệu người khác; chống SQL injection | Ca 2.1 đến 2.3, 3.1, 3.2; `chatbot`, `payment`, `security` |
 | R7.3 | Không có bí mật trong mã nguồn | Chưa có |
@@ -59,7 +59,7 @@ Chín yêu cầu chưa có ca kiểm thử nào: R1.3, R3.1, R3.3, R4.1, R4.2, R
 
 | Hạng mục | Giá trị |
 |---|---|
-| Phiên bản mã | Thẻ `v1.1.0` |
+| Phiên bản mã | Thẻ `v1.1` |
 | Máy chạy kiểm thử đơn vị và kiểm thử tích hợp | [MISSING: hệ điều hành, phiên bản Python và Node.js của lần chạy] |
 | Cơ sở dữ liệu của kiểm thử tích hợp | MySQL 8.0 |
 | Máy chủ triển khai | Một máy chủ AWS, Ubuntu 22.04, ổ đĩa 100 GB, sau Cloudflare |
@@ -114,7 +114,7 @@ Kết quả: [MISSING: kết quả từng ca, thời gian chạy, nhật ký]
 
 ### 5.4.3. Kiểm thử API đầu cuối {#sec:c5-api}
 
-Bộ kiểm thử API gửi yêu cầu HTTP tới máy chủ backend, trực tiếp hoặc qua Nginx, rồi in `PASS`, `FAIL` hoặc `SKIP` cho từng ca. Hai trình giả lập đi kèm thay cho dịch vụ AI và máy chủ thư, nên các ca của mục `chatbot` kiểm tra cách máy chủ backend xử lý câu trả lời, lỗi và token, không kiểm tra chất lượng câu trả lời. Bộ kiểm thử có 15 mục: `health`, `auth`, `user`, `news`, `documents`, `user-info`, `subscription`, `payment`, `api-key`, `chatbot`, `admin`, `security`, `ai-engine`, `nginx` và `ratelimit`. Một số ca chỉ chạy khi được bật riêng (trình giả lập dịch vụ AI, trình giả lập máy chủ thư, giả lập thông báo thanh toán, vòng đời khóa API, `ratelimit`, hai địa chỉ cổng cho mục `nginx`), nếu không thì bị bỏ qua (`SKIP`). Hướng dẫn chạy nằm trong `tools/api-test/README.md`; lệnh chạy qua Nginx của bản triển khai thử:
+Bộ kiểm thử API gửi yêu cầu HTTP tới máy chủ backend, trực tiếp hoặc qua Nginx, rồi in `PASS`, `FAIL` hoặc `SKIP` cho từng ca. Hai trình giả lập đi kèm thay cho dịch vụ AI và máy chủ thư, nên các ca của mục `chatbot` kiểm tra cách máy chủ backend xử lý câu trả lời, lỗi và token, không kiểm tra chất lượng câu trả lời. Bộ kiểm thử có 15 mục: `health`, `auth`, `user`, `news`, `documents`, `user-info`, `subscription`, `payment`, `api-key`, `chatbot`, `admin`, `security`, `ai-engine`, `nginx` và `ratelimit`; mục `api-key` kiểm tra tính năng khóa API chưa phát hành nên không được chạy ở phiên bản `v1.1`. Một số ca chỉ chạy khi được bật riêng (trình giả lập dịch vụ AI, trình giả lập máy chủ thư, giả lập thông báo thanh toán, `ratelimit`, hai địa chỉ cổng cho mục `nginx`), nếu không thì bị bỏ qua (`SKIP`). Hướng dẫn chạy nằm trong `tools/api-test/README.md`; lệnh chạy qua Nginx của bản triển khai thử:
 
 ```bash
 BASE_URL=http://localhost:8080 ADMIN_BASE_URL=http://127.0.0.1:8081 \

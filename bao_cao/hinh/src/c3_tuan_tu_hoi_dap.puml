@@ -3,7 +3,7 @@
 ' Mot luot hoi dap. Nguon: Chatbot.jsx, chatbotApi.js#sendMessage, chatbot.controller.ts#sendMessage, chatbot.service.ts#sendMessage,
 ' #saveUserTurn, #callAiServiceChat, #saveAssistantTurn, subscription.service.ts#checkTokenAllowance, #recordTokenUsage,
 ' ai-engine/src/routers/api_v1.py#chat_multi_agent_session tai main@c65bc37. Quy chuan tuan tu: docs/figures.md.
-' Khong ve: api.js#request, ChatbotAuthGuard (xem c3_tt_dung_lai_jwt_cu, c3_tt_khoa_api), getPlanByCode trong getUserSubscription,
+' Khong ve: api.js#request, ChatbotAuthGuard (xem c3_tt_dung_lai_jwt_cu), getPlanByCode trong getUserSubscription,
 ' nhanh het token (429 AiQuotaException). Xu ly ben trong dich vu AI (multi_agent_graph.py, rag_service.py, llm_service.py,
 ' Milvus, Neo4j, may chu Qwen) ve o hinh do thi tac tu (khung ref).
 ' saveUserTurn: SELECT ChatSessions, INSERT ChatSessions khi phien chua co, SELECT 10 tin nhan gan nhat, INSERT cau hoi.

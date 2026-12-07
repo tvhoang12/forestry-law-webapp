@@ -2,9 +2,9 @@
 !include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD cac bang lien quan Users khi xoa tai khoan. Nguon: database/migrations/*.sql, chatbot.service.ts,
 ' subscription.service.ts tai main@c65bc37. Net lien: FOREIGN KEY, ON DELETE CASCADE. Net dut: khong co rang buoc, dong con lai.
+' Khoa API chua phat hanh o v1.1: khong ve Developers (co khoa ngoai, xoa theo) va ApiKeys; hai bang van con trong CSDL.
 hide circle
 hide empty methods
-left to right direction
 skinparam linetype ortho
 skinparam nodesep 20
 skinparam ranksep 60
@@ -85,13 +85,6 @@ package "Bị xóa theo (khóa ngoại, ON DELETE CASCADE)" {
   userQuestion
   createdAt
 }
-  entity "Developers" as T7 {
-  * id <<PK>>
-  userId <<FK>>
-  name
-  status
-  createdAt
-}
 }
 package "Còn nằm lại (không có khóa ngoại)" {
   entity "ChatSessions" as N1 {
@@ -128,18 +121,6 @@ package "Còn nằm lại (không có khóa ngoại)" {
   expiresAt
   revokedAt
 }
-  entity "ApiKeys" as N4 {
-  * id <<PK>>
-  developerId
-  name
-  keyPrefix
-  keyHash <<UQ>>
-  status
-  expiresAt
-  lastUsedAt
-  createdAt
-  revokedAt
-}
 }
 
 Users ||--o{ T1
@@ -148,9 +129,7 @@ Users ||--o{ T3
 Users ||--o{ T4
 Users ||--o{ T5
 Users ||--o{ T6
-Users ||--o{ T7
 Users ||..o{ N1
 Users ||..o| N2
 Users ||..o{ N3
-T7 ||..o{ N4
 @enduml

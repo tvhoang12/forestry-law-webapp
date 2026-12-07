@@ -15,14 +15,14 @@ skinparam node<<bên ngoài>> {
 skinparam actor<<bên ngoài>> {
   BackgroundColor #DDDDDD
 }
-' Bieu do ca su dung phia khach, nguoi dung, nha phat trien. Nguon: controller cua backend va route cua
-' frontend tai main@c65bc37. Dat lich tu van (R5.3) da tat, khong ve.
+' Bieu do ca su dung phia khach, nguoi dung. Nguon: controller cua backend va route cua
+' frontend tai v1.1. Dat lich tu van (R5.3) da tat, khong ve.
+' Khoa API (nha phat trien) chua phat hanh o v1.1, da tat trong ma, khong ve.
 left to right direction
 skinparam packageStyle rectangle
 
 actor "Khách" as Khach
 actor "Người dùng" as ND
-actor "Nhà phát triển" as NPT
 
 rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
   usecase "Xem tin tức, văn bản,\nbảng giá gói" as UC1
@@ -34,7 +34,6 @@ rectangle "Hệ thống tra cứu pháp luật lâm nghiệp" {
   usecase "Mua gói trả phí" as UC7
   usecase "Đề xuất tin tức,\nvăn bản" as UC8
   usecase "Đăng xuất" as UC9
-  usecase "Quản lý khóa API\ncủa mình" as UC10
 }
 
 actor "SePay" as SePay <<bên ngoài>>
@@ -51,8 +50,6 @@ ND --> UC6
 ND --> UC7
 ND --> UC8
 ND --> UC9
-ND --> UC10
-NPT --> UC4
 UC3 --> OAuth
 UC7 --> SePay
 @enduml

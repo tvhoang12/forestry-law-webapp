@@ -2,7 +2,7 @@
 
 ## Phụ lục A. Danh sách endpoint của máy chủ backend {#sec:pl-api .unnumbered}
 
-Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại mã c65bc37. Module đặt lịch tư vấn không được nạp nên không có trong danh sách.
+Danh sách được lập từ các controller của các module được nạp vào máy chủ backend tại thẻ `v1.1`. Module đặt lịch tư vấn không được nạp, và module khóa API không có endpoint ở phiên bản này, nên cả hai không có trong danh sách.
 
 | Module | Số endpoint | Endpoint |
 |---|---|---|
@@ -13,7 +13,6 @@ Danh sách được lập từ các controller của các module được nạp 
 | Tin tức (`news`) | 11 | GET `/api/news`; POST `/api/news/propose`; GET `/api/news/my-proposals`; GET `/api/news/admin/proposals`; PATCH `/api/news/admin/proposals/:id/review`; GET `/api/news/:id`; POST `/api/news/upload-image`; POST `/api/news`; POST `/api/news/bulk`; PUT `/api/news/:id`; DELETE `/api/news/:id` |
 | Văn bản (`documents`) | 10 | GET `/api/documents`; POST `/api/documents/propose`; GET `/api/documents/my-proposals`; GET `/api/documents/admin/proposals`; PATCH `/api/documents/admin/proposals/:id/review`; GET `/api/documents/:id`; GET `/api/documents/:id/download`; POST `/api/documents`; PUT `/api/documents/:id`; DELETE `/api/documents/:id` |
 | Chatbot (`chatbot`) | 7 | GET `/api/chatbot/health`; GET `/api/chatbot/sessions`; POST `/api/chatbot/sessions`; GET `/api/chatbot/sessions/:id`; DELETE `/api/chatbot/sessions/:id`; PATCH `/api/chatbot/sessions/:id`; POST `/api/chatbot/message` |
-| Khóa API (`api-key`) | 5 | POST `/api/api-keys/generate`; GET `/api/api-keys/developer/:developerId`; POST `/api/api-keys/:id/revoke`; DELETE `/api/api-keys/:id`; GET `/api/api-keys/logs` |
 | Gói dịch vụ (`subscription`) | 5 | GET `/api/subscription/plans`; GET `/api/subscription/my-plan`; POST `/api/subscription/upgrade`; GET `/api/subscription/orders`; GET `/api/subscription/admin/orders` |
 | Thanh toán (`payment`) | 3 | POST `/api/payment/checkout`; GET `/api/payment/order/:orderCode`; POST `/hooks/sepay-payment` |
 

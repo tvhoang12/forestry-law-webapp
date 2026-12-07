@@ -2,7 +2,7 @@
 
 ## Kết quả đạt được {.unnumbered}
 
-Đồ án đã xây dựng hệ thống hỏi đáp pháp luật lâm nghiệp bằng tiếng Việt, gồm ứng dụng web cho khách, người dùng và quản trị viên, máy chủ backend NestJS và dịch vụ AI FastAPI. Kho dữ liệu gồm 29 văn bản, chia thành 4.787 đoạn theo Điều và Khoản. Truy hồi lai kết hợp tìm kiếm vector trên Milvus với BM25, hợp nhất bằng RRF và bổ sung ghi chú sửa đổi từ Neo4j. Câu trả lời do mô hình Qwen sinh trong đồ thị đa tác tử LangGraph, chỉ từ ngữ cảnh truy hồi và không có đường trả lời dự phòng. Hệ thống có gói dịch vụ với hạn mức token mỗi ngày, thanh toán qua SePay, khóa API cho nhà phát triển, và được đóng gói thành chín dịch vụ chạy bằng Docker Compose. Mức độ đạt của từng mục tiêu O1 đến O8 được đánh giá ở [mục 5.9](#sec:c5-danh-gia).
+Đồ án đã xây dựng hệ thống hỏi đáp pháp luật lâm nghiệp bằng tiếng Việt, gồm ứng dụng web cho khách, người dùng và quản trị viên, máy chủ backend NestJS và dịch vụ AI FastAPI. Kho dữ liệu gồm 29 văn bản, chia thành 4.787 đoạn theo Điều và Khoản. Truy hồi lai kết hợp tìm kiếm vector trên Milvus với BM25, hợp nhất bằng RRF và bổ sung ghi chú sửa đổi từ Neo4j. Câu trả lời do mô hình Qwen sinh trong đồ thị đa tác tử LangGraph, chỉ từ ngữ cảnh truy hồi và không có đường trả lời dự phòng. Hệ thống có gói dịch vụ với hạn mức token mỗi ngày, thanh toán qua SePay, và được đóng gói thành chín dịch vụ chạy bằng Docker Compose. Mức độ đạt của từng mục tiêu O1 đến O8 được đánh giá ở [mục 5.9](#sec:c5-danh-gia).
 
 ## Hạn chế {.unnumbered}
 

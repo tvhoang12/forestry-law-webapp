@@ -1,5 +1,20 @@
 @startuml mau_quy_uoc
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+skinparam component<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam rectangle<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam participant<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam node<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam actor<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
 ' Hinh mau de nhom duyet quy uoc trong docs/figures.md (phong, co chu, mau, ky hieu).
 ' Noi dung lay tu docker-compose.yml va ai-engine/src tai ef20a44; chua phai hinh chinh thuc cua chuong 3.
 top to bottom direction

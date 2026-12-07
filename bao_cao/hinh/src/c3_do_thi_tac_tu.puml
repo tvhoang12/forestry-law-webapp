@@ -1,5 +1,5 @@
 @startuml c3_do_thi_tac_tu
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Do thi LangGraph cua dich vu AI. Nguon: ai-engine/src/services/multi_agent_graph.py tai main@c65bc37.
 ' Nut ghi <<LLM>> la nut goi mo hinh ngon ngu.
 

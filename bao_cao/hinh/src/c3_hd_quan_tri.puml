@@ -1,5 +1,5 @@
 @startuml c3_hd_quan_tri
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Kiem tra quyen quan tri. Nguon: admin-auth.guard.ts, session-token.util.ts#verifyActiveSessionToken tai main@c65bc37.
 start
 :Nhận yêu cầu tới endpoint quản trị;

@@ -1,5 +1,5 @@
 @startuml c3_erd_dang_ky
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD cua ca dang ky: bang Users. Ma xac minh khong nam trong co so du lieu. Nguon: database/init.sql,
 ' database/migrations/2026_add_oauth_columns.sql, user-info.service.ts#onModuleInit tai main@c65bc37.
 hide circle
@@ -7,16 +7,23 @@ hide empty methods
 
 entity "Users" as Users {
   * id <<PK>>
-  --
   username <<UQ>>
+  password
   email
-  password NULL
-  role
-  firstName, lastName
-  phoneNumber
-  avatarUrl
   authProvider
   providerId
-  createdAt, updatedAt
+  role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 @enduml

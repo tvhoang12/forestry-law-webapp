@@ -1,5 +1,5 @@
 @startuml c3_hd_webhook
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Xu ly thong bao cua SePay. Nguon: payment.service.ts#processWebhook, subscription.service.ts#completePaidOrder tai main@c65bc37.
 start
 if (X-Secret-Key khớp\nkhóa cấu hình?) then (không)

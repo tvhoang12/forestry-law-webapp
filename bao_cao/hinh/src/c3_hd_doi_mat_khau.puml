@@ -1,5 +1,5 @@
 @startuml c3_hd_doi_mat_khau
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Doi mat khau. Nguon: user-info.service.ts#changePassword tai main@c65bc37.
 skinparam ranksep 15
 start

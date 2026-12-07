@@ -1,5 +1,5 @@
 @startuml c3_ca_su_dung_quan_tri
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Bieu do ca su dung cua quan tri vien. Nguon: route co AdminAuthGuard tai main@c65bc37.
 left to right direction
 skinparam packageStyle rectangle

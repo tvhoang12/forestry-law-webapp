@@ -1,5 +1,5 @@
 @startuml c3_hd_dang_nhap
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Dang nhap bang mat khau. Nguon: user.service.ts#login, login-rate-limiter.ts, auth.controller.ts tai main@c65bc37.
 start
 :Nhận tài khoản và mật khẩu;

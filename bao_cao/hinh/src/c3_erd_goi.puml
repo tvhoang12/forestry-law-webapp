@@ -1,5 +1,5 @@
 @startuml c3_erd_goi
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD nhom phien, khoa API, goi dich vu va thanh toan. Nguon: database/init.sql, database/migrations/*.sql,
 ' backend/src/modules/subscription/subscription.service.ts (cot bo sung) tai main@c65bc37.
 ' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
@@ -10,13 +10,28 @@ skinparam linetype ortho
 
 entity "Users" as Users {
   * id <<PK>>
-  --
+  username <<UQ>>
+  password
+  email
+  authProvider
+  providerId
   role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 
 entity "RevokedSessions" as Revoked {
   * jti <<PK>>
-  --
   userId
   expiresAt
   revokedAt
@@ -24,70 +39,93 @@ entity "RevokedSessions" as Revoked {
 
 entity "Developers" as Devs {
   * id <<PK>>
-  --
   userId <<FK>>
-  name, status
+  name
+  status
+  createdAt
 }
 
 entity "ApiKeys" as Keys {
   * id <<PK>>
-  --
   developerId
+  name
   keyPrefix
   keyHash <<UQ>>
   status
   expiresAt
+  lastUsedAt
+  createdAt
   revokedAt
 }
 
 entity "ApiKeyLogs" as KeyLogs {
   * id <<PK>>
-  --
   keyId
   endpoint
+  ipAddress
+  userAgent
   statusCode
   timestamp
 }
 
 entity "UserSubscriptions" as Subs {
   * id <<PK>>
-  --
   userId <<UQ>>
-  plan, status
+  plan
+  planType
+  monthlyPrice
   tokenBalance
   dailyTokensUsed
   lastResetDate
-  startDate, expiresAt
+  totalTokensUsed
+  minTokenAsk
+  canProposeContent
+  dailyQueryLimit
+  status
+  startDate
+  expiresAt
   upgradedFromPlan
   oldPlanExpiresAt
+  createdAt
+  updatedAt
 }
 
 entity "SubscriptionPlans" as Plans {
   * id <<PK>>
-  --
   code <<UQ>>
-  price, currency
+  name
+  price
+  currency
+  billingCycle
   tokenQuota
   minTokenAsk
   canProposeContent
+  description
+  features
   isActive
+  displayOrder
+  createdAt
+  updatedAt
 }
 
 entity "SubscriptionOrders" as Orders {
   * id <<PK>>
-  --
   orderCode <<UQ>>
   userId <<FK>>
   planCode
+  planName
   amount
   tokensGranted
   paymentStatus
+  paymentMethod
   sepayTransactionId <<UQ>>
+  userEmail
+  notes
+  createdAt
 }
 
 entity "TokenUsageLogs" as Usage {
   * id <<PK>>
-  --
   userId <<FK>>
   sessionId
   promptTokens
@@ -95,6 +133,9 @@ entity "TokenUsageLogs" as Usage {
   totalTokens
   tokensBefore
   tokensAfter
+  model
+  userQuestion
+  createdAt
 }
 
 Users ||..o{ Revoked

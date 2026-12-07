@@ -1,5 +1,5 @@
 @startuml c3_erd_tai_khoan
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD nhom tai khoan, noi dung, hoi thoai (RevokedSessions o hinh c3_erd_goi). Nguon: database/init.sql, database/migrations/*.sql,
 ' backend/src/modules/chatbot/chatbot.service.ts (ChatSessions, ChatMessages) tai main@c65bc37.
 ' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
@@ -10,44 +10,71 @@ skinparam linetype ortho
 
 entity "Users" as Users {
   * id <<PK>>
-  --
   username <<UQ>>
+  password
   email
-  password NULL
   authProvider
   providerId
   role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 
 entity "News" as News {
   * id <<PK>>
-  --
-  title, content
+  title
+  content
+  mediaUrl
+  mediaType
+  categoryName
+  media
+  createdAt
+  updatedAt
   status
   submittedBy
+  submittedByName
+  reviewNote
+  reviewedAt
   reviewedBy
 }
 
 entity "LegalDocuments" as Docs {
   * id <<PK>>
-  --
   title
+  description
   documentNumber
-  fileUrl, status
+  issueDate
+  fileUrl
+  fileType
+  status
   submittedBy
+  submittedByName
+  reviewNote
+  reviewedAt
   reviewedBy
+  createdAt
+  updatedAt
 }
 
 entity "UserSavedNews" as SavedNews {
   * id <<PK>>
-  --
   userId <<FK>>
   newsId <<FK>>
+  createdAt
 }
 
 entity "UserNewsHistory" as NewsHist {
   * id <<PK>>
-  --
   userId <<FK>>
   newsId <<FK>>
   viewedAt
@@ -55,14 +82,13 @@ entity "UserNewsHistory" as NewsHist {
 
 entity "UserSavedDocuments" as SavedDocs {
   * id <<PK>>
-  --
   userId <<FK>>
   documentId <<FK>>
+  createdAt
 }
 
 entity "UserDocumentHistory" as DocHist {
   * id <<PK>>
-  --
   userId <<FK>>
   documentId <<FK>>
   viewedAt
@@ -70,19 +96,21 @@ entity "UserDocumentHistory" as DocHist {
 
 entity "ChatSessions" as Sessions {
   * id <<PK>>
-  --
   userId
   title
+  createdAt
+  updatedAt
 }
 
 entity "ChatMessages" as Messages {
   * id <<PK>>
-  --
   sessionId
-  role, content
+  role
+  content
   contextReferences
   retrievalMethod
   rewrittenQuery
+  createdAt
 }
 
 Users ||--o{ SavedNews

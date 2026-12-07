@@ -1,5 +1,5 @@
 @startuml c2_rag
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Luong RAG tong quat, phong theo Lewis va cong su (2020), Hinh 1. Chua phai luong cu the cua he thong (xem chuong 3).
 top to bottom direction
 

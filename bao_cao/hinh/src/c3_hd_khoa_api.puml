@@ -1,5 +1,5 @@
 @startuml c3_hd_khoa_api
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Xac thuc khoa API. Nguon: user-auth.guard.ts (UserAuthGuard, ChatbotAuthGuard), api-key.service.ts#verifyApiKey,
 ' api-key-auth.middleware.ts tai main@c65bc37.
 start

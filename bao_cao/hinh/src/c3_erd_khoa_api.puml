@@ -1,5 +1,5 @@
 @startuml c3_erd_khoa_api
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD ca khoa API. Nguon: database/migrations/2026_add_api_key_developers.sql, api-key.service.ts,
 ' database/init.sql tai main@c65bc37. Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot.
 hide circle
@@ -8,19 +8,36 @@ left to right direction
 
 entity "Users" as Users {
   * id <<PK>>
+  username <<UQ>>
+  password
+  email
+  authProvider
+  providerId
+  role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 
 entity "Developers" as Devs {
   * id <<PK>>
-  --
   userId <<FK>>
   name
   status
+  createdAt
 }
 
 entity "ApiKeys" as Keys {
   * id <<PK>>
-  --
   developerId
   name
   keyPrefix
@@ -28,15 +45,16 @@ entity "ApiKeys" as Keys {
   status
   expiresAt
   lastUsedAt
+  createdAt
   revokedAt
 }
 
 entity "ApiKeyLogs" as KeyLogs {
   * id <<PK>>
-  --
   keyId
   endpoint
   ipAddress
+  userAgent
   statusCode
   timestamp
 }

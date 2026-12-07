@@ -1,5 +1,5 @@
 @startuml c3_erd_goi_tt
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD ca goi dich vu va thanh toan. Nguon: database/migrations/2026_add_subscription_tokens_and_proposals.sql,
 ' 2026_add_sepay_transaction_id.sql, subscription.service.ts tai main@c65bc37.
 ' Net lien: co rang buoc FOREIGN KEY. Net dut: lien ket theo cot, khong co rang buoc.
@@ -10,51 +10,94 @@ skinparam linetype ortho
 
 entity "Users" as Users {
   * id <<PK>>
+  username <<UQ>>
+  password
+  email
+  authProvider
+  providerId
+  role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 
 entity "SubscriptionPlans" as Plans {
   * id <<PK>>
-  --
   code <<UQ>>
-  price, currency
+  name
+  price
+  currency
+  billingCycle
   tokenQuota
   minTokenAsk
   canProposeContent
+  description
+  features
   isActive
+  displayOrder
+  createdAt
+  updatedAt
 }
 
 entity "UserSubscriptions" as Subs {
   * id <<PK>>
-  --
   userId <<UQ>>
-  plan, status
+  plan
+  planType
+  monthlyPrice
   tokenBalance
   dailyTokensUsed
   lastResetDate
-  startDate, expiresAt
+  totalTokensUsed
+  minTokenAsk
+  canProposeContent
+  dailyQueryLimit
+  status
+  startDate
+  expiresAt
   upgradedFromPlan
   oldPlanExpiresAt
+  createdAt
+  updatedAt
 }
 
 entity "SubscriptionOrders" as Orders {
   * id <<PK>>
-  --
   orderCode <<UQ>>
   userId <<FK>>
   planCode
+  planName
   amount
   tokensGranted
   paymentStatus
+  paymentMethod
   sepayTransactionId <<UQ>>
+  userEmail
+  notes
+  createdAt
 }
 
 entity "TokenUsageLogs" as Usage {
   * id <<PK>>
-  --
   userId <<FK>>
+  sessionId
+  promptTokens
+  completionTokens
   totalTokens
   tokensBefore
   tokensAfter
+  model
+  userQuestion
+  createdAt
 }
 
 Users ||..o| Subs

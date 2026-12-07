@@ -1,5 +1,5 @@
 @startuml c3_uc_kho
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Ca su dung dung va nap kho du lieu phap luat. Nguon: ai-engine/scripts/rag_pipeline.py, docker-compose.yml
 ' (rag-ingest) tai main@c65bc37.
 left to right direction

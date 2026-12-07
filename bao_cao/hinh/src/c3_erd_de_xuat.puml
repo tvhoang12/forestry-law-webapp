@@ -1,5 +1,5 @@
 @startuml c3_erd_de_xuat
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' ERD ca de xuat va duyet noi dung. Nguon: database/migrations/2026_add_subscription_tokens_and_proposals.sql,
 ' news.service.ts, documents.service.ts tai main@c65bc37. Cot submittedBy, reviewedBy khong co rang buoc FOREIGN KEY.
 hide circle
@@ -8,38 +8,78 @@ left to right direction
 
 entity "Users" as Users {
   * id <<PK>>
+  username <<UQ>>
+  password
+  email
+  authProvider
+  providerId
+  role
+  firstName
+  lastName
+  phoneNumber
+  avatarUrl
+  createdAt
+  updatedAt
+  gender
+  dateOfBirth
+  address
+  organization
+  citizenId
+  bio
 }
 
 entity "SubscriptionPlans" as Plans {
   * id <<PK>>
-  --
   code <<UQ>>
+  name
+  price
+  currency
+  billingCycle
+  tokenQuota
+  minTokenAsk
   canProposeContent
+  description
+  features
+  isActive
+  displayOrder
+  createdAt
+  updatedAt
 }
 
 entity "News" as News {
   * id <<PK>>
-  --
-  title, content
+  title
+  content
+  mediaUrl
+  mediaType
+  categoryName
+  media
+  createdAt
+  updatedAt
   status
   submittedBy
   submittedByName
   reviewNote
-  reviewedBy
   reviewedAt
+  reviewedBy
 }
 
 entity "LegalDocuments" as Docs {
   * id <<PK>>
-  --
-  title, description
-  fileUrl, fileType
+  title
+  description
+  documentNumber
+  issueDate
+  fileUrl
+  fileType
   status
   submittedBy
   submittedByName
   reviewNote
-  reviewedBy
   reviewedAt
+  reviewedBy
+  createdAt
+  updatedAt
 }
 
 Users |o..o{ News : đề xuất

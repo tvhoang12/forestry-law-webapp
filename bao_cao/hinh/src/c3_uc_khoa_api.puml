@@ -1,5 +1,5 @@
 @startuml c3_uc_khoa_api
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Ca su dung khoa API. Nguon: api-key.controller.ts (JwtAuthGuard, AdminAuthGuard), user-auth.guard.ts
 ' (ChatbotAuthGuard) tai main@c65bc37. Chu khoa la nguoi dung so huu ban ghi Developers cua khoa.
 left to right direction

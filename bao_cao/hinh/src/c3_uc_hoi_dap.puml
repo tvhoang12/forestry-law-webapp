@@ -1,5 +1,20 @@
 @startuml c3_uc_hoi_dap
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+skinparam component<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam rectangle<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam participant<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam node<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam actor<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
 ' Ca su dung hoi dap va quan ly phien hoi thoai. Nguon: chatbot.controller.ts (ChatbotAuthGuard),
 ' chatbot.service.ts, subscription.service.ts#checkTokenAllowance tai main@c65bc37.
 left to right direction

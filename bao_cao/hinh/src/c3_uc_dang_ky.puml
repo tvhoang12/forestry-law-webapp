@@ -1,5 +1,20 @@
 @startuml c3_uc_dang_ky
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+skinparam component<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam rectangle<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam participant<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam node<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
+skinparam actor<<bên ngoài>> {
+  BackgroundColor #DDDDDD
+}
 ' Ca su dung dang ky va quen mat khau. Nguon: user.controller.ts tai main@c65bc37.
 left to right direction
 skinparam packageStyle rectangle

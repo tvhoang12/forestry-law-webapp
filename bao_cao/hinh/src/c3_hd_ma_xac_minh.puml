@@ -1,5 +1,5 @@
 @startuml c3_hd_ma_xac_minh
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Vong doi ma xac minh. Nguon: verification-code.store.ts, user.service.ts tai main@c65bc37.
 start
 if (Đã nhận 5 mã trong 24 giờ,\nhoặc mã trước phát\nchưa đủ 60 giây?) then (có)

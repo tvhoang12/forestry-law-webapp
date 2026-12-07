@@ -1,20 +1,29 @@
 @startuml c3_erd_milvus
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Collection Milvus rag_corpus_v3. Nguon: ai-engine/scripts/json_to_milvus.py#build_schema tai main@c65bc37.
 hide circle
 hide empty methods
 
 entity "Collection Milvus (một dòng mỗi cửa sổ)" as C {
   * id <<PK>> INT64, tự sinh
-  --
-  Trường của đoạn (VARCHAR), chép vào mọi cửa sổ
-  chunk_id, document_id, document_type
-  document_number, document_label, document_title
-  issuing_authority, effective_date, legal_status
-  chapter, article_no, article_key, article_title
-  article_source_doc, clause_id, clause_key
-  citation, text
-  --
+  chunk_id VARCHAR
+  document_id VARCHAR
+  document_type VARCHAR
+  document_number VARCHAR
+  document_label VARCHAR
+  document_title VARCHAR
+  issuing_authority VARCHAR
+  effective_date VARCHAR
+  legal_status VARCHAR
+  chapter VARCHAR
+  article_no VARCHAR
+  article_key VARCHAR
+  article_title VARCHAR
+  article_source_doc VARCHAR
+  clause_id VARCHAR
+  clause_key VARCHAR
+  citation VARCHAR
+  text VARCHAR
   position INT64
   window_index INT64
   window_count INT64

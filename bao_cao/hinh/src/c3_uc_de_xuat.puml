@@ -1,5 +1,5 @@
 @startuml c3_uc_de_xuat
-!include style.puml
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
 ' Ca su dung de xuat va duyet noi dung. Nguon: news.controller.ts, documents.controller.ts,
 ' subscription.service.ts#canUserProposeContent tai main@c65bc37.
 left to right direction

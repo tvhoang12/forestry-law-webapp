@@ -50,7 +50,7 @@ Người dùng kế thừa mọi ca sử dụng của khách. Quản trị viên
 
 : Yêu cầu chức năng {#tbl:c3-yeu-cau}
 
-Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. Khóa API cho nhà phát triển (R5.6) cũng nằm ngoài phạm vi: tính năng chưa phát hành nên được tắt ở phiên bản `v1.1` (D-28). Mã của tính năng còn trong kho nhưng không có endpoint nào, và giao diện không có đường dẫn tới nó.
+Đặt lịch tư vấn (R5.3) nằm ngoài phạm vi: nhóm quyết định tắt tính năng này (D-23). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, và giao diện không có đường dẫn tới nó. Khóa API cho nhà phát triển (R5.6) cũng nằm ngoài phạm vi: tính năng chưa phát hành nên được tắt ở phiên bản `v1.1` (D-28). Mã của tính năng còn trong kho nhưng không được nạp vào máy chủ backend, các guard chỉ nhận JWT, và giao diện không có đường dẫn tới nó.
 
 @tbl:c3-uc-muc cho biết mỗi nhóm yêu cầu được thiết kế ở mục nào.
 

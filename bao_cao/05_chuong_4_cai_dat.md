@@ -47,7 +47,7 @@ Mã của máy chủ backend nằm trong `backend/src/`, chia ba lớp:
 
 - `core/`: kết nối MySQL, kết nối Redis và gửi thư;
 - `common/`: các guard, tiện ích bảo mật, bộ lọc lỗi và tiện ích dùng chung;
-- `modules/`: chín module nghiệp vụ, mỗi module gồm controller, service và các lớp DTO; module đặt lịch tư vấn còn trong mã nhưng không được nạp ([mục 3.1](#sec:c3-tac-nhan)).
+- `modules/`: tám module nghiệp vụ được nạp, mỗi module gồm controller, service và các lớp DTO; module đặt lịch tư vấn và module khóa API còn trong mã nhưng không được nạp ([mục 3.1](#sec:c3-tac-nhan)).
 
 **Khởi động.** `main.ts` kiểm tra biến `JWT_EXPIRES_IN` (sai định dạng thì dừng ngay), đặt `trust proxy` bằng 1 để lấy địa chỉ IP từ giá trị cuối của `X-Forwarded-For`, phục vụ thư mục `uploads/` kèm `X-Content-Type-Options: nosniff` và chính sách nội dung chặn script, giới hạn thân yêu cầu 15 MB, gắn tiền tố `/api`, và bật `ValidationPipe`, CORS và Swagger.
 
@@ -122,7 +122,7 @@ Khi chạy thêm `rag-ingest`, tổng giới hạn là 6,5 CPU và 13.984 MB. M�
 | 4 | `UserAuthGuard`, `ChatbotAuthGuard` và `OptionalUserAuthGuard` lấy người dùng từ JWT, không đọc bảng `Users`. Dòng `UserSubscriptions` của tài khoản đã xóa vẫn còn ([mục 3.3.1](#sec:c3-du-lieu-mysql)) | Sau khi quản trị viên xóa một tài khoản, JWT của tài khoản đó vẫn qua được các guard này cho tới khi hết hạn, mặc định sau 1 ngày. Ví dụ, với chatbot, câu hỏi vẫn được lưu và dịch vụ AI vẫn được gọi, rồi lượt hỏi lỗi ở bước trừ token, vì bảng `TokenUsageLogs` có khóa ngoại tới `Users` | R5.5 |
 | 5 | Script `seed:rag` của máy chủ backend xóa collection Milvus có tên bằng biến `MILVUS_COLLECTION` rồi tạo lại theo lược đồ cũ, và xóa toàn bộ đồ thị Neo4j | Chạy script này với cấu hình hiện tại làm mất kho đang dùng. Dịch vụ AI báo chưa sẵn sàng cho tới khi nạp lại bằng `rag-ingest` | R1.1, R1.2 |
 | 6 | Dịch vụ thư không kiểm tra chứng chỉ TLS của máy chủ thư; ở cổng khác 465 thì không mã hóa ([mục 4.3](#sec:c4-backend)) | Trên đường truyền tới máy chủ thư, mã xác minh và mật khẩu SMTP có thể bị đọc | R5.1 |
-| 7 | Mã không dùng còn trong kho: module đặt lịch tư vấn, `ApiKeyGuard`, lớp lỗi và bộ lọc lỗi dành cho Gemini, bộ lọc `HttpExceptionFilter`, 13 bảng MySQL ([mục 3.3.1](#sec:c3-du-lieu-mysql)) và 14 script dữ liệu ([mục 4.2](#sec:c4-ai)) | Không đổi hành vi của hệ thống; người đọc mã khó phân biệt phần đang dùng | — |
+| 7 | Mã không dùng còn trong kho: module đặt lịch tư vấn, module khóa API cùng `ApiKeyGuard` và middleware của nó, lớp lỗi và bộ lọc lỗi dành cho Gemini, bộ lọc `HttpExceptionFilter`, 13 bảng MySQL ([mục 3.3.1](#sec:c3-du-lieu-mysql)) và 14 script dữ liệu ([mục 4.2](#sec:c4-ai)) | Không đổi hành vi của hệ thống; người đọc mã khó phân biệt phần đang dùng | — |
 
 : Các điểm mã nguồn khác với thiết kế và yêu cầu {#tbl:c4-khac-biet}
 

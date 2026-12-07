@@ -156,7 +156,7 @@ export class ChatbotController {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     return this.chatbotService.sendMessage(
       dto,
-      req.apiKey, // Có khóa API thì request không mang quyền quản trị
+      undefined, // [v1.1] Khóa API chưa phát hành: không có khóa API (trước đây: req.apiKey)
       Number(req.user.id),
       req.user?.role,
     );

@@ -5,7 +5,8 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
-import AdminApiKeys from "./pages/AdminApiKeys";
+// [v1.1] Khóa API chưa phát hành: trang quản lý khóa API không được định tuyến.
+// import AdminApiKeys from "./pages/AdminApiKeys";
 import AdminDocuments from "./pages/AdminDocuments";
 import AdminReviews from "./pages/AdminReviews";
 import PricingPlans from "./features/subscription/pages/PricingPlans";
@@ -149,7 +150,8 @@ function AppShell() {
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
-          <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} />
+          {/* [v1.1] Khóa API chưa phát hành:
+          <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} /> */}
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

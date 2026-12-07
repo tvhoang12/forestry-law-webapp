@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ApiKeyService } from './api-key.service';
-import { ApiKeyController } from './api-key.controller';
+// [v1.1] Khóa API chưa phát hành: tắt các endpoint /api/api-keys. Bật lại: bỏ comment hai dòng ApiKeyController.
+// import { ApiKeyController } from './api-key.controller';
 
 @Module({
-  controllers: [ApiKeyController],
+  // controllers: [ApiKeyController],
   providers: [ApiKeyService],
   exports: [ApiKeyService],
 })

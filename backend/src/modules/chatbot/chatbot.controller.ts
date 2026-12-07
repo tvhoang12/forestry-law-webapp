@@ -11,14 +11,15 @@ import { isAdminUser } from '../../common/utils/admin.util';
 type ChatRequest = RequestWithApiKey & { user?: { id: number; role?: string; isApiKey?: boolean } };
 
 @ApiTags('Chatbot')
-@ApiHeader({
-  name: 'X-API-Key',
-  description: 'Khóa API của developer, tiền tố "flapikey-". Khóa do quản trị viên tạo cho developerId có trong bảng Developers.',
-  required: false,
-})
+// [v1.1] Khóa API chưa phát hành: bỏ mô tả header X-API-Key và Bearer flapikey- khỏi Swagger.
+// @ApiHeader({
+//   name: 'X-API-Key',
+//   description: 'Khóa API của developer, tiền tố "flapikey-". Khóa do quản trị viên tạo cho developerId có trong bảng Developers.',
+//   required: false,
+// })
 @ApiHeader({
   name: 'Authorization',
-  description: 'Bearer authentication: "Bearer <JWT>" hoặc "Bearer flapikey-..."',
+  description: 'Bearer authentication: "Bearer <JWT>"',
   required: false,
 })
 @Controller('chatbot')

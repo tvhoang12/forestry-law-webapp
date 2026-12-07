@@ -60,8 +60,11 @@ export class OptionalUserAuthGuard implements CanActivate {
   }
 }
 
-/** Không bắt buộc đăng nhập; nhận cả khóa API. Chỉ dùng cho endpoint của chatbot. */
+/**
+ * Không bắt buộc đăng nhập; endpoint của chatbot.
+ * [v1.1] Khóa API chưa phát hành: khóa API bị từ chối như mọi endpoint khác. Bật lại: allowApiKey = true.
+ */
 @Injectable()
 export class OptionalChatbotAuthGuard extends OptionalUserAuthGuard {
-  protected readonly allowApiKey: boolean = true;
+  protected readonly allowApiKey: boolean = false; // true khi phát hành khóa API
 }

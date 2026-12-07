@@ -58,11 +58,12 @@ function buildApiError(response, data) {
 
 async function request(path, options = {}) {
   const { timeout, signal, headers: rawHeaders, ...fetchOptions } = options;
-  const apiKey = import.meta.env.VITE_CHATBOT_API_KEY;
+  // [v1.1] Khóa API chưa phát hành: không gửi X-API-Key từ biến VITE_CHATBOT_API_KEY.
+  // const apiKey = import.meta.env.VITE_CHATBOT_API_KEY;
   const headers = new Headers(rawHeaders || {});
   if (fetchOptions.body && !(fetchOptions.body instanceof FormData))
     headers.set("Content-Type", "application/json");
-  if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
+  // if (apiKey && path.startsWith("/chatbot/")) headers.set("X-API-Key", apiKey);
 
   const timeoutMs = timeout || DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();

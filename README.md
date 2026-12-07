@@ -25,7 +25,7 @@ forrestry_law_webapp/
 │   │   ├── app.module.ts       # danh sách module được nạp
 │   │   ├── core/               # database (MySQL), redis, mail (SMTP)
 │   │   ├── common/             # guards, security (cookie phiên, giới hạn đăng nhập sai, mã OTP, băm mật khẩu), filters, utils
-│   │   └── modules/            # user, auth, user-info, news, documents, chatbot, api-key, subscription, payment
+│   │   └── modules/            # user, auth, user-info, news, documents, chatbot, subscription, payment (api-key: chưa phát hành, không nạp)
 │   │                           # (appointments có mã nhưng không được nạp)
 │   ├── test/                   # kiểm thử tích hợp trên MySQL thật (npm test)
 │   ├── Dockerfile
@@ -332,8 +332,7 @@ Mọi route có tiền tố `/api`, trừ `GET /`, `GET /health` và `/hooks/*`.
 (`/api-docs`, xem mục Truy cập).
 
 Cột Xác thực: **JWT** = JWT của người dùng (cookie `fl_jwt` hoặc `Authorization: Bearer <jwt>`,
-`JwtAuthGuard`); **JWT/khóa API** = JWT hoặc khóa API `flapikey-` (`ChatbotAuthGuard`, chỉ ở chatbot); **JWT (UserAuthGuard)** = JWT,
-gửi khóa API thì 403 `API_KEY_NOT_ALLOWED`; **quản trị** =
+`JwtAuthGuard`); **JWT/khóa API** = JWT (`ChatbotAuthGuard`; ở `v1.1` khóa API chưa phát hành nên guard chỉ nhận JWT); **JWT (UserAuthGuard)** = JWT; **quản trị** =
 `AdminAuthGuard`.
 
 | Tiền tố | Nội dung | Xác thực |
@@ -348,7 +347,7 @@ gửi khóa API thì 403 `API_KEY_NOT_ALLOWED`; **quản trị** =
 | `/api/subscription` | `plans`, `my-plan`, `upgrade`, `orders`; `admin/orders` | `plans`: công khai. `admin/orders`: quản trị. Còn lại: JWT (UserAuthGuard) |
 | `/api/payment` | `checkout` (tạo đơn và form chuyển sang cổng SePay), `order/:orderCode` | JWT (UserAuthGuard) |
 | `/hooks/sepay-payment` | IPN của SePay | Header `X-Secret-Key` = `SEPAY_WEBHOOK_SECRET` |
-| `/api/api-keys` | Tạo, liệt kê, thu hồi, xóa khóa API, xem nhật ký dùng khóa | JWT; tạo khóa: quản trị (xem [docs/API_KEY_MODULE.md](docs/API_KEY_MODULE.md)) |
+| ~~`/api/api-keys`~~ | Chưa phát hành: ở `v1.1` module `api-key` không được nạp, không có endpoint nào | — |
 
 Module đặt lịch tư vấn (`backend/src/modules/appointments`) không được nạp trong `app.module.ts`, nên không
 có route `/api/appointments`; hai endpoint lịch hẹn trong `user-info` cũng đang tắt.
@@ -371,7 +370,7 @@ có route `/api/appointments`; hai endpoint lịch hẹn trong `user-info` cũng
 - Mật khẩu băm bằng PBKDF2-HMAC-SHA512, 210.000 vòng.
 - Quản trị viên là đúng một tài khoản: `id` bằng `ADMIN_USER_ID` (trong `backend/.env`) và `role = 'admin'`,
   kiểm tra cả trong JWT lẫn bảng `Users`. Tạo hoặc đặt lại bằng `./create-admin.sh [username] [password]
-  [email] [phone]` (cần container MySQL đang chạy). Khóa API không bao giờ mang quyền quản trị.
+  [email] [phone]` (cần container MySQL đang chạy).
 
 ### Gói cước và thanh toán
 
@@ -412,7 +411,7 @@ Kiểm thử toàn hệ thống qua HTTP API (kèm trình giả lập dịch v�
 ## Tài liệu bổ sung
 
 - [ai-engine/README.md](ai-engine/README.md): chu trình dữ liệu RAG, biến môi trường của dịch vụ AI, hành vi khi lỗi
-- [docs/API_KEY_MODULE.md](docs/API_KEY_MODULE.md): khóa API cho nhà phát triển
+- [docs/API_KEY_MODULE.md](docs/API_KEY_MODULE.md): khóa API cho nhà phát triển (chưa phát hành, tắt ở `v1.1`)
 - [docs/user.md](docs/user.md): đăng ký, đăng nhập, phiên và các biện pháp bảo mật
 - [docs/git_setup.md](docs/git_setup.md): quy trình Git của nhóm
 - [docs/explain_step.md](docs/explain_step.md): nhật ký các bước dựng khung ban đầu (lịch sử, phần lớn đã lỗi thời)
@@ -426,8 +425,8 @@ Kiểm thử toàn hệ thống qua HTTP API (kèm trình giả lập dịch v�
 - Chỉ cổng 8080 (trang công khai) mở ra ngoài. Trang quản trị, Swagger và các cổng hạ tầng chỉ nghe trên
   `127.0.0.1`, vào bằng SSH tunnel. Backend tin `X-Forwarded-For` do nginx ghi (trust proxy = 1), nên không
   được mở cổng backend ra ngoài.
-- Khóa API của nhà phát triển bắt đầu bằng `flapikey-` và chỉ được lưu dưới dạng SHA-256. Request dùng
-  khóa chạy dưới quyền tài khoản sở hữu developer, không bao giờ mang quyền quản trị.
+- Khóa API cho nhà phát triển chưa phát hành: ở `v1.1` module `api-key` không được nạp, guard chỉ nhận JWT và
+  giao diện không có trang khóa API. Mã và các bảng `Developers`, `ApiKeys`, `ApiKeyLogs` vẫn giữ để bật lại sau.
 - IPN SePay xác thực bằng header `X-Secret-Key`; mật khẩu Redis, MySQL, Neo4j đặt qua biến môi trường.
 
 ---

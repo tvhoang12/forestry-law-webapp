@@ -726,10 +726,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       userTier,
       references,
       rewrittenQuery: rewrittenQuery !== message ? rewrittenQuery : undefined,
-      apiKeyUsed: true,
+      // [v1.1] Khóa API chưa phát hành: bỏ apiKeyUsed, authenticatedDeveloperId, authenticatedKeyPrefix khỏi phản hồi.
+      // apiKeyUsed: true,
       retrievalMethod,
-      authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
-      authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
+      // authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
+      // authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
       outOfTokens,
       tokenUsage: {
         promptTokens: aiResult.promptTokens,

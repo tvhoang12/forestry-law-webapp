@@ -1,23 +1,108 @@
 @startuml c3_tt_khoa_api
-!include style.puml
-' Cap khoa va dung khoa API. Nguon: api-key.controller.ts, api-key.service.ts#generateApiKey, #verifyApiKey,
-' api-key-auth.middleware.ts, user-auth.guard.ts tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Cap va dung khoa API. Nguon: AdminApiKeys.jsx, apiKeysApi.js#generateApiKey, api-key.controller.ts#generateApiKey,
+' api-key.service.ts#generateApiKey, #verifyApiKey, #resolveKeyOwner, #logApiKeyUsage, api-key-auth.middleware.ts#use,
+' user-auth.guard.ts (ChatbotAuthGuard ke thua UserAuthGuard#canActivate), chatbot.controller.ts#sendMessage tai main@c65bc37.
+' Quy chuan tuan tu: docs/figures.md. Khong ve: api.js#request, JwtAuthGuard va AdminAuthGuard truoc /generate
+' (xem c3_tt_dung_lai_jwt_cu), ApiKeyService#findDeveloperOwner (ham rieng, SELECT Developers JOIN Users).
+' Can ra: middleware goi next() de Nest chuyen tiep toi guard, ve la loi goi canActivate(). ChatbotService xu ly tiep
+' nhu hinh hoi dap (khung ref). logApiKeyUsage() chay khi response dong, sau buoc tra loi cho ung dung.
+' Cap khoa: SELECT Developers (chu khoa dang active), INSERT ApiKeys (bam SHA-256), SELECT ApiKeys vua tao.
+' Dung khoa: SELECT ApiKeys theo bam o middleware va o guard; resolveKeyOwner SELECT Developers roi UPDATE ApiKeys.lastUsedAt.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Quản trị viên" as A
-participant "Ứng dụng của\nnhà phát triển" as D
-participant "Máy chủ\nbackend" as BE
+actor "Quản trị viên" as Q
+actor "Ứng dụng nhà phát triển" as D
+boundary "apiKeysApi.js" as A
+control "ApiKeyController" as C
+control "ApiKeyAuthMiddleware" as MW
+control "ChatbotAuthGuard" as G
+control "ChatbotController" as CC
+control "ApiKeyService" as S
+entity "Developers" as ED
+entity "ApiKeys" as EK
+entity "ApiKeyLogs" as EL
 database "MySQL" as DB
 
+activate Q
+activate D
 == Cấp khóa ==
-A -> BE : POST /api/api-keys/generate\n(developerId, tên, hạn)
-BE -> DB : developer đang active và\nchủ tài khoản còn tồn tại?
-BE -> DB : lưu tiền tố và băm SHA-256,\nhạn tối đa 90 ngày
-BE --> A : khóa gốc, chỉ trả một lần
+Q -> A ++ : nhấn Tạo khóa
+A -> A ++ : generateApiKey()
+A -> C ++ : POST /api/api-keys/generate
+C -> C ++ : generateApiKey()
+C -> S ++ : generateApiKey()
+S -> S ++ : generateApiKey()
+S -> ED ++ : SELECT
+ED -> DB ++ : SELECT
+DB --> ED -- : return
+ED --> S -- : return
+S -> EK ++ : INSERT
+EK -> DB ++ : INSERT
+DB --> EK -- : return
+EK --> S -- : return
+S -> EK ++ : SELECT
+EK -> DB ++ : SELECT
+DB --> EK -- : return
+EK --> S -- : return
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> Q -- : display
+deactivate A
 == Dùng khóa ==
-D -> BE : POST /api/chatbot/message\n(X-API-Key)
-BE -> DB : tra băm của khóa; xác định\nchủ khóa qua Developers
-BE --> D : câu trả lời, trừ token\ncủa tài khoản chủ khóa
-BE -> DB : ghi ApiKeyLogs (endpoint,\nIP, mã HTTP) khi response đóng
+D -> MW ++ : POST /api/chatbot/message
+MW -> MW ++ : use()
+MW -> S ++ : verifyApiKey()
+S -> S ++ : verifyApiKey()
+S -> EK ++ : SELECT
+EK -> DB ++ : SELECT
+DB --> EK -- : return
+EK --> S -- : return
+S --> MW -- : return
+deactivate S
+MW -> G ++ : canActivate()
+G -> G ++ : canActivate()
+G -> S ++ : verifyApiKey()
+S -> S ++ : verifyApiKey()
+S -> EK ++ : SELECT
+EK -> DB ++ : SELECT
+DB --> EK -- : return
+EK --> S -- : return
+S --> G -- : return
+deactivate S
+G -> S ++ : resolveKeyOwner()
+S -> S ++ : resolveKeyOwner()
+S -> ED ++ : SELECT
+ED -> DB ++ : SELECT
+DB --> ED -- : return
+ED --> S -- : return
+S -> EK ++ : UPDATE
+EK -> DB ++ : UPDATE
+DB --> EK -- : return
+EK --> S -- : return
+S --> G -- : return
+deactivate S
+G -> CC ++ : sendMessage()
+CC -> CC ++ : sendMessage()
+ref over CC : xử lý như biểu đồ tuần tự hỏi đáp
+CC --> G -- : return
+deactivate CC
+G --> MW -- : return
+deactivate G
+MW --> D : return
+MW -> S ++ : logApiKeyUsage()
+S -> S ++ : logApiKeyUsage()
+S -> EL ++ : INSERT
+EL -> DB ++ : INSERT
+DB --> EL -- : return
+EL --> S -- : return
+S --> MW -- : return
+deactivate S
+deactivate MW
+deactivate MW
+deactivate D
+deactivate Q
 @enduml

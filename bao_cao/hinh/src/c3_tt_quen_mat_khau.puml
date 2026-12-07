@@ -1,22 +1,95 @@
 @startuml c3_tt_quen_mat_khau
-!include style.puml
-' Quen va dat lai mat khau. Nguon: user.service.ts#forgotPassword, #verifyForgotCode, #resetPassword,
-' verification-code.store.ts tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Quen va dat lai mat khau. Nguon: ForgotPassword.jsx, VerifyCode.jsx, SetPassword.jsx, authApi.js#forgotPassword,
+' #verifyForgotCode, #resetPassword, user.controller.ts, user.service.ts#forgotPassword, #verifyForgotCode, #resetPassword,
+' verification-code.store.ts, mail.service.ts tai main@c65bc37.
+' Quy chuan tuan tu: docs/figures.md. Khong ve: api.js#request, password-hash.util#hashPassword, UserService#sendCodeOrDiscard,
+' may chu thu (SMTP). Email khong co tai khoan: van issue() mot ma khong gui di (cung mot cau tra loi), nen chi buoc gui thu nam trong opt.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt" as B
-participant "Máy chủ\nbackend" as BE
+actor "Người dùng" as U
+boundary "authApi.js" as A
+control "UserController" as C
+control "UserService" as S
+control "VerificationCodeStore" as K
+control "MailService" as M
+entity "Users" as E
 database "MySQL" as DB
-participant "Máy chủ thư" as MAIL <<bên ngoài>>
 
-B -> BE : POST .../forgot-password (email)
-BE -> DB : tìm tài khoản theo email
-BE -> MAIL : phát mã, gửi thư\n(email không có tài khoản: không gửi)
-BE --> B : cùng một câu trả lời
-B -> BE : POST .../forgot-password/verify\n(email, mã)
-BE --> B : mã đúng, mở 15 phút
-B -> BE : POST .../reset-password\n(email, mã, mật khẩu mới)
-BE -> DB : cập nhật mật khẩu băm
-BE --> B : đặt lại thành công
+activate U
+== Yêu cầu mã ==
+U -> A ++ : nhấn Gửi mã
+A -> A ++ : forgotPassword()
+A -> C ++ : POST /api/user/forgot-password
+C -> C ++ : forgotPassword()
+C -> S ++ : forgotPassword()
+S -> S ++ : forgotPassword()
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> K ++ : issue()
+K -> K ++ : issue()
+K --> S -- : return
+deactivate K
+opt email có tài khoản
+  S -> M ++ : sendVerificationCode()
+  M -> M ++ : sendVerificationCode()
+  M --> S -- : return
+  deactivate M
+end
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+== Xác minh mã ==
+U -> A ++ : nhấn Xác nhận
+A -> A ++ : verifyForgotCode()
+A -> C ++ : POST /api/user/forgot-password/verify
+C -> C ++ : verifyForgotCode()
+C -> S ++ : verifyForgotCode()
+S -> S ++ : verifyForgotCode()
+S -> K ++ : verify()
+K -> K ++ : verify()
+K --> S -- : return
+deactivate K
+S -> K ++ : markVerified()
+K -> K ++ : markVerified()
+K --> S -- : return
+deactivate K
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+== Đặt mật khẩu mới ==
+U -> A ++ : nhấn Đặt mật khẩu
+A -> A ++ : resetPassword()
+A -> C ++ : POST /api/user/reset-password
+C -> C ++ : resetPassword()
+C -> S ++ : resetPassword()
+S -> S ++ : resetPassword()
+S -> K ++ : verify()
+K -> K ++ : verify()
+K --> S -- : return
+deactivate K
+S -> K ++ : consume()
+K -> K ++ : consume()
+K --> S -- : return
+deactivate K
+S -> E ++ : UPDATE
+E -> DB ++ : UPDATE
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+deactivate U
 @enduml

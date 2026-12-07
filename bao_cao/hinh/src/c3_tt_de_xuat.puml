@@ -1,21 +1,93 @@
 @startuml c3_tt_de_xuat
-!include style.puml
-' De xuat va duyet tin tuc (van ban theo cung luong). Nguon: news.service.ts#propose, #reviewProposal,
-' subscription.service.ts#canUserProposeContent tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' De xuat va duyet tin tuc. Nguon: newsApi.js#proposeNews, #getAdminNewsProposals, #reviewNewsProposal, AdminReviews.jsx,
+' news.controller.ts#proposeNews, #findProposals, #reviewProposal, news.service.ts#propose, #findProposals, #reviewProposal,
+' #getById, subscription.service.ts#canUserProposeContent, #getUserSubscription tai main@c65bc37. Quy chuan tuan tu: docs/figures.md.
+' Can ra: proposeNews() chua co trang nao goi (vi du qua khoa API hoac client khac), buoc 1 ghi thao tac gia dinh.
+' Khong ve: api.js#request, UserAuthGuard va AdminAuthGuard (xem c3_tt_dung_lai_jwt_cu), NewsService#processBase64Media,
+' getPlanByCode trong getUserSubscription (SELECT SubscriptionPlans), nhanh tu choi 403 khi goi khong duoc de xuat.
+' Duyet danh sach: SELECT danh sach theo status, roi SELECT dem theo status. Duyet bai: getById (SELECT) roi UPDATE.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Người dùng" as U
-participant "Máy chủ\nbackend" as BE
+actor "Người dùng" as U
+actor "Quản trị viên" as Q
+boundary "newsApi.js" as N
+control "NewsController" as C
+control "NewsService" as S
+control "SubscriptionService" as SS
+entity "UserSubscriptions" as ES
+entity "News" as E
 database "MySQL" as DB
-participant "Quản trị viên" as A
 
-U -> BE : POST /api/news/propose
-BE -> DB : đọc gói; thêm bài\nvới status = pending
-BE --> U : đã chuyển chờ duyệt\n(403 nếu gói không được đề xuất)
-A -> BE : GET /api/news/admin/proposals
-BE --> A : danh sách đề xuất
-A -> BE : PATCH .../proposals/{id}/review\n(approve hoặc reject, ghi chú)
-BE -> DB : đặt status, reviewNote,\nreviewedBy, reviewedAt
-BE --> A : kết quả duyệt
+activate U
+activate Q
+== Gửi đề xuất ==
+U -> N ++ : nhấn Gửi đề xuất
+N -> N ++ : proposeNews()
+N -> C ++ : POST /api/news/propose
+C -> C ++ : proposeNews()
+C -> S ++ : propose()
+S -> S ++ : propose()
+S -> SS ++ : canUserProposeContent()
+SS -> SS ++ : canUserProposeContent()
+SS -> ES ++ : SELECT
+ES -> DB ++ : SELECT
+DB --> ES -- : return
+ES --> SS -- : return
+SS --> S -- : return
+deactivate SS
+S -> E ++ : INSERT
+E -> DB ++ : INSERT
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> N -- : return
+deactivate C
+N --> U -- : display
+deactivate N
+== Duyệt đề xuất ==
+Q -> N ++ : mở trang Duyệt bài
+N -> N ++ : getAdminNewsProposals()
+N -> C ++ : GET /api/news/admin/proposals
+C -> C ++ : findAdminProposals()
+C -> S ++ : findProposals()
+S -> S ++ : findProposals()
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> N -- : return
+deactivate C
+N --> Q -- : display
+deactivate N
+Q -> N ++ : nhấn Duyệt hoặc Từ chối
+N -> N ++ : reviewNewsProposal()
+N -> C ++ : PATCH /api/news/admin/proposals/{id}/review
+C -> C ++ : reviewProposal()
+C -> S ++ : reviewProposal()
+S -> S ++ : reviewProposal()
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> E ++ : UPDATE
+E -> DB ++ : UPDATE
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> N -- : return
+deactivate C
+N --> Q -- : display
+deactivate N
+deactivate Q
+deactivate U
 @enduml

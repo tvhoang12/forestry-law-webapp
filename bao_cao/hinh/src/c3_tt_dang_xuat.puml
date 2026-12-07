@@ -1,18 +1,45 @@
 @startuml c3_tt_dang_xuat
-!include style.puml
-' Dang xuat va thu hoi phien. Nguon: auth.controller.ts#signout, session-token.util.ts#revokeRequestSessions,
-' session-revocation.util.ts, user-auth.guard.ts tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Dang xuat va thu hoi phien. Nguon: session.js#logout, user.controller.ts#logout, session-token.util.ts#revokeRequestSessions,
+' session-revocation.util.ts#revokeSession, migration 2026_add_revoked_sessions.sql tai main@c65bc37.
+' Quy uoc Visual Paradigm: actor, boundary (View), control (Controller, util), entity (bang CSDL), database (MySQL);
+' moi thanh phan control/boundary nhan loi goi tu thanh phan khac deu goi lai chinh no (thong diep de quy).
+' Moi bieu tuong la mot tep hoac mot thanh phan trong ma nguon; ten tren mot dong. Quy chuan day du: docs/figures.md.
+' Khong ve: cookie.util#clearAuthCookie (xoa cookie fl_jwt) va UserService#logout (chi tra thong bao), deu chay sau buoc 18.
 hide footbox
-autonumber
 
-participant "Trình duyệt" as B
-participant "Máy chủ\nbackend" as BE
+actor "Người dùng" as U
+boundary "session.js" as V
+control "UserController" as C
+control "session-token.util" as T
+control "session-revocation.util" as R
+entity "RevokedSessions" as E
 database "MySQL" as DB
 
-B -> BE : POST /api/auth/signout\n(cookie fl_jwt)
-BE -> DB : ghi jti, userId, hạn token\nvào RevokedSessions
-BE --> B : xóa cookie fl_jwt
-B -> BE : yêu cầu mang JWT cũ
-BE -> DB : jti có trong\nRevokedSessions?
-BE --> B : 401, phiên đã đăng xuất
+activate U
+U -> V ++ : 1: nhấn Đăng xuất
+V -> V ++ : 2: logout()
+V -> C ++ : 3: POST /api/user/logout
+C -> C ++ : 4: logout()
+C -> T ++ : 5: revokeRequestSessions()
+T -> T ++ : 6: revokeRequestSessions()
+T -> R ++ : 7: revokeSession()
+R -> R ++ : 8: revokeSession()
+R -> E ++ : 9: INSERT
+E -> DB ++ : 10: INSERT
+DB --> E -- : 11: return
+E --> R -- : 12: return
+R -> E ++ : 13: DELETE
+E -> DB ++ : 14: DELETE
+DB --> E -- : 15: return
+E --> R -- : 16: return
+R --> T -- : 17: return
+deactivate R
+T --> C -- : 18: return
+deactivate T
+C --> V -- : 19: return
+deactivate C
+V --> U -- : 20: display
+deactivate V
+deactivate U
 @enduml

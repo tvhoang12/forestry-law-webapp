@@ -1,35 +1,99 @@
 @startuml c3_tuan_tu_hoi_dap
-!include style.puml
-' Mot luot hoi dap. Nguon: backend/src/modules/chatbot/chatbot.service.ts#sendMessage,
-' subscription.service.ts, ai-engine/src/routers/api_v1.py, multi_agent_graph.py, rag_service.py tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Mot luot hoi dap. Nguon: Chatbot.jsx, chatbotApi.js#sendMessage, chatbot.controller.ts#sendMessage, chatbot.service.ts#sendMessage,
+' #saveUserTurn, #callAiServiceChat, #saveAssistantTurn, subscription.service.ts#checkTokenAllowance, #recordTokenUsage,
+' ai-engine/src/routers/api_v1.py#chat_multi_agent_session tai main@c65bc37. Quy chuan tuan tu: docs/figures.md.
+' Khong ve: api.js#request, ChatbotAuthGuard (xem c3_tt_dung_lai_jwt_cu, c3_tt_khoa_api), getPlanByCode trong getUserSubscription,
+' nhanh het token (429 AiQuotaException). Xu ly ben trong dich vu AI (multi_agent_graph.py, rag_service.py, llm_service.py,
+' Milvus, Neo4j, may chu Qwen) ve o hinh do thi tac tu (khung ref).
+' saveUserTurn: SELECT ChatSessions, INSERT ChatSessions khi phien chua co, SELECT 10 tin nhan gan nhat, INSERT cau hoi.
+' recordTokenUsage chay mot giao dich: SELECT ... FOR UPDATE so du, UPDATE so du, INSERT TokenUsageLogs, roi
+' goi lai ham withinTransaction do ChatbotService truyen vao, ham nay goi saveAssistantTurn trong cung giao dich:
+' INSERT cau tra loi, UPDATE ChatSessions.updatedAt.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt" as B
-participant "Máy chủ\nbackend" as BE
+actor "Người dùng" as U
+boundary "chatbotApi.js" as A
+control "ChatbotController" as C
+control "ChatbotService" as S
+control "SubscriptionService" as SS
+control "api_v1.py" as AI
+entity "UserSubscriptions" as EU
+entity "TokenUsageLogs" as ET
+entity "ChatSessions" as ES
+entity "ChatMessages" as EM
 database "MySQL" as DB
-participant "Dịch vụ AI" as AI
-database "Milvus,\nNeo4j" as KV
-participant "Máy chủ\nQwen" as LLM <<bên ngoài>>
 
-B -> BE : POST\n/api/chatbot/message
-BE -> DB : kiểm tra\nsố dư token
-break số dư dưới mức tối thiểu
-  BE --> B : 429
-end
-BE -> DB : lưu câu hỏi, đọc\n10 tin nhắn gần nhất
-BE -> AI : POST /api/v1/rag/chat
-opt gói trả phí
-  AI -> LLM : định tuyến, viết lại câu hỏi
-end
-AI -> KV : tìm cửa sổ\ngần nhất
-AI -> AI : BM25, RRF,\nlọc theo ngưỡng
-AI -> KV : ghi chú\nsửa đổi
-AI -> LLM : tổng hợp câu trả lời
-opt gói trả phí
-  AI -> LLM : kiểm duyệt, tổng hợp lại
-end
-AI --> BE : câu trả lời,\ntrích dẫn, số token
-BE -> DB : lưu câu trả lời,\ntrừ token
-BE --> B : 200
+activate U
+U -> A ++ : nhấn Gửi
+A -> A ++ : sendMessage()
+A -> C ++ : POST /api/chatbot/message
+C -> C ++ : sendMessage()
+C -> S ++ : sendMessage()
+S -> S ++ : sendMessage()
+S -> SS ++ : checkTokenAllowance()
+SS -> SS ++ : checkTokenAllowance()
+SS -> EU ++ : SELECT
+EU -> DB ++ : SELECT
+DB --> EU -- : return
+EU --> SS -- : return
+SS --> S -- : return
+deactivate SS
+S -> ES ++ : SELECT
+ES -> DB ++ : SELECT
+DB --> ES -- : return
+ES --> S -- : return
+S -> ES ++ : INSERT
+ES -> DB ++ : INSERT
+DB --> ES -- : return
+ES --> S -- : return
+S -> EM ++ : SELECT
+EM -> DB ++ : SELECT
+DB --> EM -- : return
+EM --> S -- : return
+S -> EM ++ : INSERT
+EM -> DB ++ : INSERT
+DB --> EM -- : return
+EM --> S -- : return
+S -> AI ++ : POST /api/v1/rag/chat
+AI -> AI ++ : chat_multi_agent_session()
+ref over AI : đồ thị tác tử, mục 3.4.4
+AI --> S -- : return
+deactivate AI
+S -> SS ++ : recordTokenUsage()
+SS -> SS ++ : recordTokenUsage()
+SS -> EU ++ : SELECT
+EU -> DB ++ : SELECT
+DB --> EU -- : return
+EU --> SS -- : return
+SS -> EU ++ : UPDATE
+EU -> DB ++ : UPDATE
+DB --> EU -- : return
+EU --> SS -- : return
+SS -> ET ++ : INSERT
+ET -> DB ++ : INSERT
+DB --> ET -- : return
+ET --> SS -- : return
+SS -> S ++ : withinTransaction()
+S -> S ++ : saveAssistantTurn()
+S -> EM ++ : INSERT
+EM -> DB ++ : INSERT
+DB --> EM -- : return
+EM --> S -- : return
+S -> ES ++ : UPDATE
+ES -> DB ++ : UPDATE
+DB --> ES -- : return
+ES --> S -- : return
+S --> SS -- : return
+deactivate S
+SS --> S -- : return
+deactivate SS
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+deactivate U
 @enduml

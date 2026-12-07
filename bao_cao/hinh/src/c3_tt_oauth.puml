@@ -1,23 +1,98 @@
 @startuml c3_tt_oauth
-!include style.puml
-' Dang nhap OAuth 2.0. Nguon: auth.controller.ts#startOAuth, #finishOAuth, oauth.service.ts,
-' user.service.ts#findOrCreateOAuthUser tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Dang nhap Google (GitHub giong het, doi googleAuth/googleCallback/handleGoogleCallback thanh ban github).
+' Nguon: SocialLoginButtons.jsx, AuthCallback.jsx, authApi.js#getGoogleAuthUrl, session.js#restoreSession,
+' auth.controller.ts#googleAuth, #googleCallback, #session, oauth.service.ts, auth.service.ts#getSession,
+' user.service.ts#findOrCreateOAuthUser, #generateUserToken, #getSessionUser tai main@c65bc37.
+' Quy chuan tuan tu: docs/figures.md. Khong ve: AuthController#startOAuth, #finishOAuth (ham rieng), cookie state,
+' session-token.util#verifyActiveSessionToken trong getSession (xem c3_tt_dung_lai_jwt_cu).
+' Can ra: GET /api/auth/google va callback do trinh duyet gui khi chuyen huong, ve tu authApi.js va tu Google;
+' redirect ve /auth/callback ve la return toi session.js (trang AuthCallback.jsx goi restoreSession()).
+' findOrCreateOAuthUser ve nhanh tai khoan moi (SELECT theo providerId, INSERT); nhanh lien ket email dung SELECT va UPDATE.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt" as B
-participant "Máy chủ\nbackend" as BE
-participant "Google hoặc\nGitHub" as P <<bên ngoài>>
+actor "Người dùng" as U
+boundary "authApi.js" as A
+boundary "session.js" as SJ
+control "AuthController" as C
+control "OAuthService" as O
+control "AuthService" as AS
+control "UserService" as US
+entity "Users" as E
 database "MySQL" as DB
+actor "Google" as G #DDDDDD
 
-B -> BE : GET /api/auth/google (hoặc github)
-BE --> B : cookie state, chuyển\nsang nhà cung cấp
-B -> P : đăng nhập, cấp quyền
-P --> B : chuyển về .../callback?code&state
-B -> BE : GET .../callback (kèm cookie state)
-BE -> P : so state với cookie; đổi code\nlấy token, đọc hồ sơ và email
-BE -> DB : tìm hoặc liên kết theo email,\nhoặc tạo tài khoản
-BE --> B : cookie fl_jwt, chuyển về /auth/callback
-B -> BE : POST /api/auth/session
-BE --> B : thông tin người dùng
+activate U
+U -> A ++ : nhấn Đăng nhập bằng Google
+A -> A ++ : getGoogleAuthUrl()
+A -> C ++ : GET /api/auth/google
+C -> C ++ : googleAuth()
+C -> O ++ : createState()
+O -> O ++ : createState()
+O --> C -- : return
+deactivate O
+C -> O ++ : getGoogleAuthUrl()
+O -> O ++ : getGoogleAuthUrl()
+O --> C -- : return
+deactivate O
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+U -> G ++ : nhấn Cho phép
+G -> C ++ : GET /api/auth/google/callback
+C -> C ++ : googleCallback()
+C -> O ++ : verifyState()
+O -> O ++ : verifyState()
+O --> C -- : return
+deactivate O
+C -> O ++ : handleGoogleCallback()
+O -> O ++ : handleGoogleCallback()
+O -> G : POST /token
+G --> O : return
+O -> G : GET /userinfo
+G --> O : return
+O -> US ++ : findOrCreateOAuthUser()
+US -> US ++ : findOrCreateOAuthUser()
+US -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> US -- : return
+US -> E ++ : INSERT
+E -> DB ++ : INSERT
+DB --> E -- : return
+E --> US -- : return
+US --> O -- : return
+deactivate US
+O -> US ++ : generateUserToken()
+US -> US ++ : generateUserToken()
+US --> O -- : return
+deactivate US
+O --> C -- : return
+deactivate O
+C --> SJ -- : return
+deactivate C
+deactivate G
+activate SJ
+SJ -> SJ ++ : restoreSession()
+SJ -> C ++ : POST /api/auth/session
+C -> C ++ : session()
+C -> AS ++ : getSession()
+AS -> AS ++ : getSession()
+AS -> US ++ : getSessionUser()
+US -> US ++ : getSessionUser()
+US -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> US -- : return
+US --> AS -- : return
+deactivate US
+AS --> C -- : return
+deactivate AS
+C --> SJ -- : return
+deactivate C
+SJ --> U -- : display
+deactivate SJ
+deactivate U
 @enduml

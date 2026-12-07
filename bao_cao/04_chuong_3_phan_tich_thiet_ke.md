@@ -257,11 +257,11 @@ Tài khoản công khai chỉ được tạo qua mã xác minh gửi tới email
 
 @fig:c3-tt-dang-ky trình bày hai bước của đăng ký. Dữ liệu đăng ký chờ xác minh, gồm mật khẩu đã băm, được giữ trong bộ nhớ của máy chủ backend cho tới khi nhập đúng mã. Dữ liệu sai hoặc trùng nhận 400; không gửi được thư thì mã vừa phát bị hủy và người dùng nhận lỗi gửi thư.
 
-![Biểu đồ tuần tự đăng ký tài khoản](hinh/out/c3_tt_dang_ky.svg){#fig:c3-tt-dang-ky width=16cm}
+![Biểu đồ tuần tự đăng ký tài khoản](hinh/out/c3_tt_dang_ky.svg){#fig:c3-tt-dang-ky width=15.5cm}
 
 @fig:c3-tt-quen-mat-khau trình bày ba bước của quên mật khẩu. Với email không có tài khoản, máy chủ vẫn phát một mã giả và không gửi thư, nên thời gian chờ 60 giây giữa hai lần phát mã và giới hạn 5 mã mỗi ngày cũng giống như với email có tài khoản.
 
-![Biểu đồ tuần tự quên và đặt lại mật khẩu](hinh/out/c3_tt_quen_mat_khau.svg){#fig:c3-tt-quen-mat-khau width=16cm}
+![Biểu đồ tuần tự quên và đặt lại mật khẩu](hinh/out/c3_tt_quen_mat_khau.svg){#fig:c3-tt-quen-mat-khau width=14.1cm}
 
 ### 3.5.3. Sơ đồ thực thể liên kết {#sec:c3-erd-dang-ky}
 
@@ -315,7 +315,13 @@ Từ @tbl:c3-guard có ba điểm thiết kế. Thứ nhất, khóa API chỉ d�
 - Mọi guard nhận JWT đều tra `RevokedSessions` sau khi kiểm tra chữ ký và hạn dùng. Không tra được thì yêu cầu bị từ chối thay vì cho qua.
 - Token không mang `jti` hợp lệ, gồm các token cấp trước khi có cơ chế thu hồi, bị từ chối.
 
-![Biểu đồ tuần tự đăng xuất và thu hồi phiên](hinh/out/c3_tt_dang_xuat.svg){#fig:c3-tt-dang-xuat width=12.5cm}
+::: ngang
+![Biểu đồ tuần tự đăng xuất và thu hồi phiên](hinh/out/c3_tt_dang_xuat.svg){#fig:c3-tt-dang-xuat width=18.4cm}
+
+@fig:c3-tt-dung-lai-jwt-cu trình bày trường hợp dùng lại JWT đã thu hồi: guard tìm thấy `jti` trong `RevokedSessions` và trả 401 `AUTH_SESSION_INVALID`.
+
+![Biểu đồ tuần tự dùng lại JWT đã thu hồi](hinh/out/c3_tt_dung_lai_jwt_cu.svg){#fig:c3-tt-dung-lai-jwt-cu width=22.8cm}
+:::
 
 [MISSING: nhóm rà lại cách thu hồi phiên và quyết định có đổi từ bảng MySQL sang cách khác hay không (D-25); sửa mục này theo kết quả]
 
@@ -433,7 +439,7 @@ Các thao tác xem gói (`GET /api/subscription/plans`, công khai; `GET /api/su
 
 @fig:c3-tuan-tu-thanh-toan trình bày luồng mua một gói trả phí.
 
-![Biểu đồ tuần tự mua gói trả phí qua SePay](hinh/out/c3_tuan_tu_thanh_toan.svg){#fig:c3-tuan-tu-thanh-toan width=16cm}
+![Biểu đồ tuần tự mua gói trả phí qua SePay](hinh/out/c3_tuan_tu_thanh_toan.svg){#fig:c3-tuan-tu-thanh-toan width=15.1cm}
 
 **Tạo đơn.** Máy chủ backend tạo đơn ở trạng thái `pending` với mã đơn mới, rồi dùng thư viện của SePay tạo các trường biểu mẫu thanh toán đã ký ([mục 2.8](#sec:c2-sepay)). Phương thức thanh toán cố định là chuyển khoản qua mã VietQR. Địa chỉ quay về sau thanh toán chỉ lấy từ `FRONTEND_URL` hoặc `CORS_ORIGINS`. Thiếu cấu hình SePay thì máy chủ báo lỗi nêu tên biến thiếu trước khi tạo đơn. Gói giá 0 đồng được kích hoạt ngay mà không qua SePay.
 
@@ -495,7 +501,9 @@ Quản lý tài khoản gồm xem danh sách, xem một tài khoản, tạo, s�
 
 @fig:c3-tt-quan-tri trình bày việc xóa một tài khoản, một thao tác đại diện cho mọi thao tác quản trị: yêu cầu đi qua cổng quản trị của Nginx, rồi guard xác thực quản trị viên trước khi thao tác chạy.
 
-![Biểu đồ tuần tự xóa tài khoản qua cổng quản trị](hinh/out/c3_tt_quan_tri.svg){#fig:c3-tt-quan-tri width=16cm}
+::: ngang
+![Biểu đồ tuần tự xóa tài khoản qua cổng quản trị](hinh/out/c3_tt_quan_tri.svg){#fig:c3-tt-quan-tri width=16.9cm}
+:::
 
 ### 3.11.3. Sơ đồ thực thể liên kết {#sec:c3-erd-quan-tri}
 

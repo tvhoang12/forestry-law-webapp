@@ -1,19 +1,86 @@
 @startuml c3_tt_doi_email
-!include style.puml
-' Doi email. Nguon: user-info.controller.ts, user-info.service.ts#requestChangeEmail, #verifyChangeEmail tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Doi email co xac minh. Nguon: ProfileView.jsx, VerifyCode.jsx, userInfoApi.js#requestChangeEmail, authApi.js#verifyChangeEmailCode,
+' user-info.controller.ts#requestChangeEmail, #verifyChangeEmail, user-info.service.ts#requestChangeEmail, #verifyChangeEmail,
+' #getProfile, verification-code.store.ts, mail.service.ts tai main@c65bc37. Quy chuan tuan tu: docs/figures.md.
+' Khong ve: api.js#request, JwtAuthGuard truoc moi endpoint (xem c3_tt_dung_lai_jwt_cu), may chu thu (SMTP).
+' Gui ma: SELECT nguoi dung theo id, roi SELECT email moi da co nguoi khac dung chua; ma gui toi email hien tai (cu).
+' Xac minh: SELECT kiem tra trung lan nua, UPDATE email chi khi email hien tai khong doi, SELECT cuoi la getProfile.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt" as B
-participant "Máy chủ\nbackend" as BE
+actor "Người dùng" as U
+boundary "userInfoApi.js" as P
+boundary "authApi.js" as A
+control "UserInfoController" as C
+control "UserInfoService" as S
+control "VerificationCodeStore" as K
+control "MailService" as M
+entity "Users" as E
 database "MySQL" as DB
-participant "Máy chủ thư" as MAIL <<bên ngoài>>
 
-B -> BE : POST .../change-email/request\n(email mới)
-BE -> DB : email mới có người dùng chưa?
-BE -> MAIL : gửi mã tới email hiện tại (cũ)
-BE --> B : đã gửi mã
-B -> BE : POST .../change-email/verify\n(mã, email mới)
-BE -> DB : đổi email, chỉ khi email hiện tại\nvẫn là email đã nhận mã
-BE --> B : hồ sơ đã cập nhật
+activate U
+== Gửi mã ==
+U -> P ++ : nhấn Đổi email
+P -> P ++ : requestChangeEmail()
+P -> C ++ : POST /api/user-info/change-email/request
+C -> C ++ : requestChangeEmail()
+C -> S ++ : requestChangeEmail()
+S -> S ++ : requestChangeEmail()
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> K ++ : issue()
+K -> K ++ : issue()
+K --> S -- : return
+deactivate K
+S -> M ++ : sendVerificationCode()
+M -> M ++ : sendVerificationCode()
+M --> S -- : return
+deactivate M
+S --> C -- : return
+deactivate S
+C --> P -- : return
+deactivate C
+P --> U -- : display
+deactivate P
+== Xác minh mã ==
+U -> A ++ : nhấn Xác nhận
+A -> A ++ : verifyChangeEmailCode()
+A -> C ++ : POST /api/user-info/change-email/verify
+C -> C ++ : verifyChangeEmail()
+C -> S ++ : verifyChangeEmail()
+S -> S ++ : verifyChangeEmail()
+S -> K ++ : verify()
+K -> K ++ : verify()
+K --> S -- : return
+deactivate K
+S -> K ++ : consume()
+K -> K ++ : consume()
+K --> S -- : return
+deactivate K
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S -> E ++ : UPDATE
+E -> DB ++ : UPDATE
+DB --> E -- : return
+E --> S -- : return
+S -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+deactivate U
 @enduml

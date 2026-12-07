@@ -1,27 +1,117 @@
 @startuml c3_tuan_tu_thanh_toan
-!include style.puml
-' Mua goi tra phi qua SePay. Nguon: backend/src/modules/payment/payment.controller.ts, payment.service.ts,
-' subscription.service.ts#createPendingOrder, #completePaidOrder tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Mua goi tra phi qua SePay. Nguon: PricingPlans.jsx, PaymentResult.jsx, subscriptionApi.js#createSepayCheckout, #getOrderDetails,
+' payment.controller.ts (PaymentController#checkout, #getOrder; SepayWebhookController#handleSepayWebhook), payment.service.ts,
+' subscription.service.ts#getPlanByCode, #createPendingOrder, #completePaidOrder, #getOrderByCode tai main@c65bc37.
+' Quy chuan tuan tu: docs/figures.md. Khong ve: api.js#request, UserAuthGuard (xem c3_tt_dung_lai_jwt_cu),
+' SELECT Users trong createPendingOrder (doc ten nguoi mua), nhanh goi gia 0 (upgradeSubscription), nhanh sai X-Secret-Key (401),
+' thu xac nhan gui sau khi giao dich da commit (SELECT Users, MailService).
+' Can ra: SePay ve la actor ben ngoai, goi thang SepayWebhookController (khong co boundary), buoc cuoi tra return cho SePay.
+' completePaidOrder chay trong mot giao dich: SELECT ... FOR UPDATE don, SELECT goi, UPDATE don, INSERT ... UserSubscriptions.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt" as B
-participant "Máy chủ backend" as BE
+actor "Người dùng" as U
+boundary "subscriptionApi.js" as A
+control "PaymentController" as C
+control "SepayWebhookController" as W
+control "PaymentService" as P
+control "SubscriptionService" as SS
+entity "SubscriptionPlans" as EP
+entity "SubscriptionOrders" as EO
+entity "UserSubscriptions" as EU
 database "MySQL" as DB
-participant "SePay" as SP <<bên ngoài>>
+actor "SePay" as SP #DDDDDD
 
-B -> BE : POST /api/payment/checkout (mã gói)
-BE -> DB : tạo đơn pending
-BE --> B : các trường biểu mẫu đã ký
-B -> SP : gửi biểu mẫu thanh toán
-note over B, SP : người dùng quét mã VietQR và chuyển khoản
-SP -> BE : POST /hooks/sepay-payment\nORDER_PAID, tiêu đề X-Secret-Key
-break khóa bí mật sai hoặc thiếu
-  BE --> SP : 401
-end
-BE -> DB : trong một transaction: khóa dòng đơn,\nđối chiếu số tiền và loại tiền,\nđánh dấu completed, ghi mã giao dịch,\ncập nhật gói và token
-BE --> SP : 200
-SP --> B : chuyển về trang kết quả
-B -> BE : GET /api/payment/order/{mã đơn}
-BE --> B : trạng thái đơn
+activate U
+== Tạo đơn ==
+U -> A ++ : nhấn Thanh toán
+A -> A ++ : createSepayCheckout()
+A -> C ++ : POST /api/payment/checkout
+C -> C ++ : checkout()
+C -> P ++ : createCheckout()
+P -> P ++ : createCheckout()
+P -> SS ++ : getPlanByCode()
+SS -> SS ++ : getPlanByCode()
+SS -> EP ++ : SELECT
+EP -> DB ++ : SELECT
+DB --> EP -- : return
+EP --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P -> SS ++ : createPendingOrder()
+SS -> SS ++ : createPendingOrder()
+SS -> EO ++ : INSERT
+EO -> DB ++ : INSERT
+DB --> EO -- : return
+EO --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P --> C -- : return
+deactivate P
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+== Nhận thông báo thanh toán ==
+U -> SP ++ : chuyển khoản
+SP -> W ++ : POST /hooks/sepay-payment
+W -> W ++ : handleSepayWebhook()
+W -> P ++ : processWebhook()
+P -> P ++ : processWebhook()
+P -> SS ++ : completePaidOrder()
+SS -> SS ++ : completePaidOrder()
+SS -> EO ++ : SELECT
+EO -> DB ++ : SELECT
+DB --> EO -- : return
+EO --> SS -- : return
+SS -> EP ++ : SELECT
+EP -> DB ++ : SELECT
+DB --> EP -- : return
+EP --> SS -- : return
+SS -> EO ++ : UPDATE
+EO -> DB ++ : UPDATE
+DB --> EO -- : return
+EO --> SS -- : return
+SS -> EU ++ : INSERT
+EU -> DB ++ : INSERT
+DB --> EU -- : return
+EU --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P --> W -- : return
+deactivate P
+W --> SP -- : return
+deactivate W
+deactivate SP
+== Xem kết quả ==
+U -> A ++ : mở trang Kết quả thanh toán
+A -> A ++ : getOrderDetails()
+A -> C ++ : GET /api/payment/order/{orderCode}
+C -> C ++ : getOrder()
+C -> P ++ : getOrderDetails()
+P -> P ++ : getOrderDetails()
+P -> SS ++ : getOrderByCode()
+SS -> SS ++ : getOrderByCode()
+SS -> EO ++ : SELECT
+EO -> DB ++ : SELECT
+DB --> EO -- : return
+EO --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P -> SS ++ : getPlanByCode()
+SS -> SS ++ : getPlanByCode()
+SS -> EP ++ : SELECT
+EP -> DB ++ : SELECT
+DB --> EP -- : return
+EP --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P --> C -- : return
+deactivate P
+C --> A -- : return
+deactivate C
+A --> U -- : display
+deactivate A
+deactivate U
 @enduml

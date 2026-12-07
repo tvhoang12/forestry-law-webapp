@@ -1,18 +1,51 @@
 @startuml c3_tt_quan_tri
-!include style.puml
-' Xoa tai khoan qua cong quan tri. Nguon: frontend/nginx.conf, admin-auth.guard.ts, user.controller.ts,
-' user.service.ts#remove tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Xoa tai khoan qua cong quan tri. Nguon: AdminDashboard.jsx, userApi.js#deleteUser, admin-auth.guard.ts#canActivate,
+' session-token.util.ts#verifyActiveSessionToken, user.controller.ts#remove, user.service.ts#remove tai main@c65bc37.
+' Quy chuan tuan tu: docs/figures.md. Khong ve: api.js#request, Nginx cong quan tri 127.0.0.1:8081 qua duong ham SSH
+' (ha tang, chi chuyen tiep yeu cau), tra RevokedSessions ben trong verifyActiveSessionToken (khung ref, xem c3_tt_dung_lai_jwt_cu).
+' Guard: SELECT Users de xac nhan dung ma va vai tro quan tri. UserService#remove tu choi xoa tai khoan quan tri, roi DELETE ... LIMIT 1.
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Trình duyệt\n(quản trị viên)" as B
-participant "Nginx\ncổng quản trị" as N
-participant "Máy chủ\nbackend" as BE
+actor "Quản trị viên" as Q
+boundary "userApi.js" as A
+control "AdminAuthGuard" as G
+control "session-token.util" as T
+control "UserController" as C
+control "UserService" as S
+entity "Users" as E
 database "MySQL" as DB
 
-B -> N : DELETE /api/user/{id}\n(qua đường hầm SSH, cổng 8081)
-N -> BE : chuyển tiếp
-BE -> DB : AdminAuthGuard: phiên chưa thu hồi,\nđúng mã và vai trò quản trị
-BE -> DB : xóa đúng một dòng Users\n(trừ tài khoản quản trị)
-BE --> B : đã xóa (404 nếu không có)
+activate Q
+Q -> A ++ : nhấn Xóa tài khoản
+A -> A ++ : deleteUser()
+A -> G ++ : DELETE /api/user/{id}
+G -> G ++ : canActivate()
+G -> T ++ : verifyActiveSessionToken()
+T -> T ++ : verifyActiveSessionToken()
+ref over T : kiểm tra RevokedSessions như hình dùng lại JWT cũ
+T --> G -- : return
+deactivate T
+G -> E ++ : SELECT
+E -> DB ++ : SELECT
+DB --> E -- : return
+E --> G -- : return
+G -> C ++ : remove()
+C -> C ++ : remove()
+C -> S ++ : remove()
+S -> S ++ : remove()
+S -> E ++ : DELETE
+E -> DB ++ : DELETE
+DB --> E -- : return
+E --> S -- : return
+S --> C -- : return
+deactivate S
+C --> G -- : return
+deactivate C
+G --> A -- : return
+deactivate G
+A --> Q -- : display
+deactivate A
+deactivate Q
 @enduml

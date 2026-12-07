@@ -1,21 +1,60 @@
 @startuml c3_tt_nap_kho
-!include style.puml
-' Nap kho vao Milvus va Neo4j. Nguon: docker-compose.yml (rag-ingest), rag_pipeline.py, json_to_milvus.py,
-' corpus_to_neo4j.py tai main@c65bc37.
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Nap kho vao Milvus va Neo4j. Nguon: docker-compose.yml (dich vu rag-ingest, entrypoint scripts/rag_pipeline.py, lenh ingest),
+' ai-engine/scripts/rag_pipeline.py#main, #stage_validate, #stage_milvus, #stage_neo4j, json_to_milvus.py#main, #ingest,
+' corpus_to_neo4j.py#main, #write_graph tai main@c65bc37. Quy chuan tuan tu: docs/figures.md.
+' Khong ve: buoc validate (kiem tra ma bam, luoc do trong tep corpus/rag_corpus.json, khong goi thanh phan khac), nap mo hinh
+' embedding, tao collection va index, xoa du lieu cu khi co --recreate, CREATE CONSTRAINT va cac canh SUA_DOI_*, TRICH_TU
+' (tao cung luc voi nut). Dich vu AI doc lai collection khi khoi dong (rag_service.py#ensure_collection_loaded).
+' Can ra: Milvus va Neo4j khong dung SQL. Milvus collection.insert() ve la INSERT; cau Cypher MERGE giu nguyen chu MERGE.
+' Collection lay ten tu bien MILVUS_COLLECTION (.env.example: luat_lam_nghiep_v3).
 hide footbox
-autonumber
+autonumber "0:"
 
-participant "Nhóm\nphát triển" as T
-participant "Dịch vụ\nrag-ingest" as R
+actor "Nhóm phát triển" as T
+boundary "rag_pipeline.py" as R
+control "json_to_milvus.py" as JM
+control "corpus_to_neo4j.py" as JN
+entity "luat_lam_nghiep_v3" as EC
 database "Milvus" as M
+entity "VanBan" as EV
+entity "Chuong" as ECh
+entity "Dieu" as ED
+entity "Khoan" as EK
 database "Neo4j" as N
-participant "Dịch vụ AI" as AI
 
-T -> R : docker compose run\nrag-ingest ingest
-R -> R : validate: mã băm, lược đồ,\ngiới hạn trường
-R -> M : chia cửa sổ, nhúng,\nnạp collection kèm bản kê
-R -> N : nạp nút và quan hệ\ncủa đồ thị
-R --> T : thoát mã 0\n(bước lỗi: mã khác 0)
-T -> AI : khởi động lại
-AI -> M : đọc đoạn,\ndựng kho BM25
+activate T
+T -> R ++ : chạy lệnh ingest
+R -> R ++ : main()
+R -> JM ++ : main()
+JM -> JM ++ : main()
+JM -> EC ++ : INSERT
+EC -> M ++ : INSERT
+M --> EC -- : return
+EC --> JM -- : return
+JM --> R -- : return
+deactivate JM
+R -> JN ++ : main()
+JN -> JN ++ : main()
+JN -> EV ++ : MERGE
+EV -> N ++ : MERGE
+N --> EV -- : return
+EV --> JN -- : return
+JN -> ECh ++ : MERGE
+ECh -> N ++ : MERGE
+N --> ECh -- : return
+ECh --> JN -- : return
+JN -> ED ++ : MERGE
+ED -> N ++ : MERGE
+N --> ED -- : return
+ED --> JN -- : return
+JN -> EK ++ : MERGE
+EK -> N ++ : MERGE
+N --> EK -- : return
+EK --> JN -- : return
+JN --> R -- : return
+deactivate JN
+R --> T -- : display
+deactivate R
+deactivate T
 @enduml

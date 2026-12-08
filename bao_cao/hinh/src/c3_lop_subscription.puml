@@ -1,0 +1,137 @@
+@startuml c3_lop_subscription
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Module subscription: goi dich vu, han muc token, don hang.
+' Nguon: backend/src/modules/<module>, backend/src/common, backend/src/core/mail, backend/src/core/redis, backend/src/app.*, ai-engine/src/services, frontend/src/features/*/api, frontend/src/services/session.js, ai-engine/scripts tai main@v1.1.1.
+' Quy uoc: ..> HTTP la loi goi tu tep API frontend; --> la phu thuoc tiem vao hoac import; ..> SQL la truy van bang;
+' ..> <<guard>> la guard gan bang @UseGuards; giua hai bang: net lien co FOREIGN KEY, net dut chi lien ket theo gia tri cot.
+' Ten lop trung voi bieu do tuan tu (boundary = tep API, control = lop NestJS/tien ich, entity = bang).
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam linetype polyline
+skinparam nodesep 6
+skinparam ranksep 20
+' View: tep API frontend React, hoac script chay tay
+class "subscriptionApi.js" as subscriptionApiJs <<boundary>> {
+  + getPlans()
+  + getMyPlan()
+  + getMyOrders()
+  + createSepayCheckout()
+  + getOrderDetails()
+}
+' Controller: lop NestJS, tien ich, script Python
+class "SubscriptionController" as SubscriptionController <<control>> {
+  + getPlans()
+  + getMyPlan()
+  + getMyOrders()
+  + getAllOrders()
+}
+class "UserAuthGuard" as UserAuthGuard <<control>> <<auth>> {
+  + canActivate()
+}
+class "AdminAuthGuard" as AdminAuthGuard <<control>> <<auth>> {
+  + canActivate()
+}
+class "SubscriptionService" as SubscriptionService <<control>> {
+  + getPlans()
+  + getPlanByCode()
+  + getUserSubscription()
+  + validateSubscriptionRequest()
+  + createPendingOrder()
+  + completePaidOrder()
+  + recordVoidedTransaction()
+  + getOrderByCode()
+  + getUserOrders()
+  + checkTokenAllowance()
+  + recordTokenUsage()
+  + canUserProposeContent()
+}
+class "MailService" as MailService <<control>> <<user>> {
+  + sendSubscriptionEmail()
+}
+' Model: bang MySQL, collection Milvus, nhan nut Neo4j
+class "Users" as Users <<entity>> <<user>> {
+  id {PK}
+}
+class "SubscriptionPlans" as SubscriptionPlans <<entity>> {
+  id {PK}
+  code {UQ}
+  name
+  price
+  currency
+  billingCycle
+  tokenQuota
+  minTokenAsk
+  canProposeContent
+  description
+  features
+  isActive
+  displayOrder
+  createdAt
+  updatedAt
+}
+class "UserSubscriptions" as UserSubscriptions <<entity>> {
+  id {PK}
+  userId {UQ}
+  plan
+  planType
+  monthlyPrice
+  tokenBalance
+  dailyTokensUsed
+  lastResetDate
+  totalTokensUsed
+  minTokenAsk
+  canProposeContent
+  dailyQueryLimit
+  status
+  startDate
+  expiresAt
+  upgradedFromPlan
+  oldPlanExpiresAt
+  createdAt
+  updatedAt
+}
+class "SubscriptionOrders" as SubscriptionOrders <<entity>> {
+  id {PK}
+  orderCode {UQ}
+  userId {FK}
+  planCode
+  planName
+  amount
+  tokensGranted
+  paymentStatus
+  paymentMethod
+  sepayTransactionId {UQ}
+  userEmail
+  notes
+  createdAt
+}
+class "TokenUsageLogs" as TokenUsageLogs <<entity>> {
+  id {PK}
+  userId {FK}
+  sessionId
+  promptTokens
+  completionTokens
+  totalTokens
+  tokensBefore
+  tokensAfter
+  model
+  userQuestion
+  createdAt
+}
+subscriptionApiJs ..> SubscriptionController : HTTP
+SubscriptionController --> SubscriptionService
+SubscriptionService --> MailService
+SubscriptionController ..> UserAuthGuard : <<guard>>
+SubscriptionController ..> AdminAuthGuard : <<guard>>
+SubscriptionService ...> Users : SQL
+SubscriptionService ...> SubscriptionPlans : SQL
+SubscriptionService ...> UserSubscriptions : SQL
+SubscriptionService ...> SubscriptionOrders : SQL
+SubscriptionService ...> TokenUsageLogs : SQL
+Users "1" .[norank]. "0..1" UserSubscriptions
+SubscriptionPlans "1" .[norank]. "0..*" UserSubscriptions
+Users "1" -[norank]- "0..*" SubscriptionOrders
+SubscriptionPlans "1" .[norank]. "0..*" SubscriptionOrders
+Users "1" -[norank]- "0..*" TokenUsageLogs
+@enduml

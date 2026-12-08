@@ -20,17 +20,15 @@ Danh mục hiện có 56 mục, ước khoảng 5 trang, vượt mức 3 trang d
 
 # TÀI LIỆU THAM KHẢO {#sec:tai-lieu .unnumbered}
 
-[MISSING: ngày nhóm truy cập các nguồn trực tuyến, ghi "Truy cập: dd/mm/yyyy" cuối mỗi mục sau khi nhóm đọc; hiện chỉ có ngày công cụ AI tra là 03/12/2026]
-
 ## Tiếng Việt {.unnumbered .unlisted}
 
-[1] Quốc hội, *Luật Lâm nghiệp*, Luật số 16/2017/QH14, 2017. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/luat-lam-nghiep-2017-118853-d1.html
+[1] Quốc hội, *Luật Lâm nghiệp*, Luật số 16/2017/QH14, 2017. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/luat-lam-nghiep-2017-118853-d1.html. Truy cập: 05/12/2026.
 <!-- lvn-luat-lam-nghiep -->
 
-[2] Văn phòng Quốc hội, *Văn bản hợp nhất Luật Lâm nghiệp*, số 68/VBHN-VPQH, 2026. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/van-ban-hop-nhat-68-vbhn-vpqh-2026-hop-nhat-luat-lam-nghiep-430272-d5.html
+[2] Văn phòng Quốc hội, *Văn bản hợp nhất Luật Lâm nghiệp*, số 68/VBHN-VPQH, 2026. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/van-ban-hop-nhat-68-vbhn-vpqh-2026-hop-nhat-luat-lam-nghiep-430272-d5.html. Truy cập: 05/12/2026.
 <!-- vbhn68 -->
 
-[3] Bộ Nông nghiệp và Môi trường, *Quyết định công bố hiện trạng rừng toàn quốc năm 2025*, số 1106/QĐ-BNNMT, 2026. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/quyet-dinh-1106-qd-bnnmt-2026-cong-bo-hien-trang-rung-toan-quoc-nam-2025-431538-d1.html
+[3] Bộ Nông nghiệp và Môi trường, *Quyết định công bố hiện trạng rừng toàn quốc năm 2025*, số 1106/QĐ-BNNMT, 2026. [Trực tuyến]. Bản tra cứu tại LuatVietnam: https://luatvietnam.vn/nong-nghiep/quyet-dinh-1106-qd-bnnmt-2026-cong-bo-hien-trang-rung-toan-quoc-nam-2025-431538-d1.html. Truy cập: 05/12/2026.
 <!-- qd1106 -->
 
 ## Tiếng Anh {.unnumbered .unlisted}
@@ -94,104 +92,98 @@ Danh mục hiện có 56 mục, ước khoảng 5 trang, vượt mức 3 trang d
 
 ## Website {.unnumbered .unlisted}
 
-[23] ALQAC, "Automated Legal Question Answering Competition (ALQAC)." [Online]. Available: https://alqac.github.io/
+[23] ALQAC, "Automated Legal Question Answering Competition (ALQAC)." [Online]. Available: https://alqac.github.io/. Truy cập: 05/12/2026.
 <!-- alqacweb -->
 
-[24] Báo Nhân Dân, "Tuyên truyền về Nghị định số 146/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp." [Trực tuyến]. Địa chỉ: https://nhandan.vn/tuyen-truyen-ve-nghi-dinh-so-1462026nd-cp-quy-dinh-xu-phat-vi-pham-hanh-chinh-trong-linh-vuc-lam-nghiep-post967416.html
+[24] Báo Nhân Dân, "Tuyên truyền về Nghị định số 146/2026/NĐ-CP quy định xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp." [Trực tuyến]. Địa chỉ: https://nhandan.vn/tuyen-truyen-ve-nghi-dinh-so-1462026nd-cp-quy-dinh-xu-phat-vi-pham-hanh-chinh-trong-linh-vuc-lam-nghiep-post967416.html. Truy cập: 05/12/2026.
 <!-- nd146-2026 -->
 
-[25] Bộ Tư pháp, "Giới thiệu Cơ sở dữ liệu quốc gia về pháp luật." [Trực tuyến]. Địa chỉ: https://vbpl.vn/gioi-thieu
+[25] Bộ Tư pháp, "Giới thiệu Cơ sở dữ liệu quốc gia về pháp luật." [Trực tuyến]. Địa chỉ: https://vbpl.vn/gioi-thieu. Truy cập: 05/12/2026.
 <!-- vbpl-gioi-thieu -->
 
-[26] Cổng thông tin điện tử Chính phủ, "Hướng dẫn tra cứu, sử dụng Bộ pháp điển Việt Nam." [Trực tuyến]. Địa chỉ: https://xaydungchinhsach.chinhphu.vn/huong-dan-tra-cuu-su-dung-bo-phap-dien-viet-nam-119221007141527706.htm
+[26] Cổng thông tin điện tử Chính phủ, "Hướng dẫn tra cứu, sử dụng Bộ pháp điển Việt Nam." [Trực tuyến]. Địa chỉ: https://xaydungchinhsach.chinhphu.vn/huong-dan-tra-cuu-su-dung-bo-phap-dien-viet-nam-119221007141527706.htm. Truy cập: 05/12/2026.
 <!-- phapdien-huong-dan -->
 
-[27] LuatVietnam, "Trang chủ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn
+[27] LuatVietnam, "Trang chủ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn. Truy cập: 05/12/2026.
 <!-- lvn-trang-chu -->
 
-[28] OpenAI, "ChatGPT pricing." [Online]. Available: https://chatgpt.com/pricing
+[28] OpenAI, "ChatGPT pricing." [Online]. Available: https://chatgpt.com/pricing. Truy cập: 05/12/2026.
 <!-- chatgpt-gia -->
 
-[29] Bộ Tư pháp, "Khai trương Cơ sở dữ liệu quốc gia về pháp luật phiên bản mới." [Trực tuyến]. Địa chỉ: https://moj.gov.vn/portal/tin-tuc/chi-tiet/khai-truong-co-so-du-lieu-quoc-gia-ve-phap-luat-phien-ban-moi-tdxgbsd58c.html
+[29] Bộ Tư pháp, "Khai trương Cơ sở dữ liệu quốc gia về pháp luật phiên bản mới." [Trực tuyến]. Địa chỉ: https://moj.gov.vn/portal/tin-tuc/chi-tiet/khai-truong-co-so-du-lieu-quoc-gia-ve-phap-luat-phien-ban-moi-tdxgbsd58c.html. Truy cập: 05/12/2026.
 <!-- vbpl-khai-truong -->
 
-[30] LuatVietnam, "AI Luật trả lời." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/ai-luat-tra-loi-3483-tag.html
+[30] LuatVietnam, "AI Luật trả lời." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/ai-luat-tra-loi-3483-tag.html. Truy cập: 05/12/2026.
 <!-- lvn-ai-luat -->
 
-[31] LuatVietnam, "Dịch vụ bán lẻ." [Trực tuyến]. Địa chỉ: https://luatvietnam.vn/dich-vu-ban-le-c4826-article.html
-<!-- lvn-dich-vu -->
-
-[32] Sentence Transformers, "Pretrained models." [Online]. Available: https://www.sbert.net/docs/sentence_transformer/pretrained_models.html
+[31] Sentence Transformers, "Pretrained models." [Online]. Available: https://www.sbert.net/docs/sentence_transformer/pretrained_models.html. Truy cập: 05/12/2026.
 <!-- sbert_pretrained -->
 
-[33] Sentence Transformers, "paraphrase-multilingual-MiniLM-L12-v2 (model card)." [Online]. Available: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+[32] Sentence Transformers, "paraphrase-multilingual-MiniLM-L12-v2 (model card)." [Online]. Available: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2. Truy cập: 05/12/2026.
 <!-- hf_minilm -->
 
-[34] Milvus, "Metric types." [Online]. Available: https://milvus.io/docs/metric.md
+[33] Milvus, "Metric types." [Online]. Available: https://milvus.io/docs/metric.md. Truy cập: 05/12/2026.
 <!-- milvus_metric -->
 
-[35] Milvus, "HNSW." [Online]. Available: https://milvus.io/docs/hnsw.md
+[34] Milvus, "HNSW." [Online]. Available: https://milvus.io/docs/hnsw.md. Truy cập: 05/12/2026.
 <!-- milvus_hnsw -->
 
-[36] Neo4j, "Graph database concepts." [Online]. Available: https://neo4j.com/docs/getting-started/current/graphdb-concepts/
+[35] Neo4j, "Graph database concepts." [Online]. Available: https://neo4j.com/docs/getting-started/current/graphdb-concepts/. Truy cập: 05/12/2026.
 <!-- neo4j_concepts -->
 
-[37] Neo4j, "Cypher manual: Introduction." [Online]. Available: https://neo4j.com/docs/cypher-manual/current/introduction/
+[36] Neo4j, "Cypher manual: Introduction." [Online]. Available: https://neo4j.com/docs/cypher-manual/current/introduction/. Truy cập: 05/12/2026.
 <!-- neo4j_cypher -->
 
-[38] Qwen Team, "Qwen3.5-4B (model card)." [Online]. Available: https://huggingface.co/Qwen/Qwen3.5-4B
+[37] Qwen Team, "Qwen3.5-4B (model card)." [Online]. Available: https://huggingface.co/Qwen/Qwen3.5-4B. Truy cập: 05/12/2026.
 <!-- qwen35_card -->
 
-[39] OpenAI, "API reference: Chat completions." [Online]. Available: https://developers.openai.com/api/reference/resources/chat
+[38] OpenAI, "API reference: Chat completions." [Online]. Available: https://developers.openai.com/api/reference/resources/chat. Truy cập: 05/12/2026.
 <!-- openai_chat -->
 
-[40] LangChain, "LangGraph: Graph API overview." [Online]. Available: https://docs.langchain.com/oss/python/langgraph/graph-api
+[39] LangChain, "LangGraph: Graph API overview." [Online]. Available: https://docs.langchain.com/oss/python/langgraph/graph-api. Truy cập: 05/12/2026.
 <!-- langgraph_graph_api -->
 
-[41] NestJS, "Modules." [Online]. Available: https://docs.nestjs.com/modules
+[40] NestJS, "Modules." [Online]. Available: https://docs.nestjs.com/modules. Truy cập: 05/12/2026.
 <!-- nestjs_modules -->
 
-[42] NestJS, "Guards." [Online]. Available: https://docs.nestjs.com/guards
+[41] NestJS, "Guards." [Online]. Available: https://docs.nestjs.com/guards. Truy cập: 05/12/2026.
 <!-- nestjs_guards -->
 
-[43] NestJS, "Pipes." [Online]. Available: https://docs.nestjs.com/pipes
+[42] NestJS, "Pipes." [Online]. Available: https://docs.nestjs.com/pipes. Truy cập: 05/12/2026.
 <!-- nestjs_pipes -->
 
-[44] NestJS, "Validation." [Online]. Available: https://docs.nestjs.com/techniques/validation
+[43] NestJS, "Validation." [Online]. Available: https://docs.nestjs.com/techniques/validation. Truy cập: 05/12/2026.
 <!-- nestjs_validation -->
 
-[45] Meta Open Source, "React: Quick start." [Online]. Available: https://react.dev/learn
+[44] Meta Open Source, "React: Quick start." [Online]. Available: https://react.dev/learn. Truy cập: 05/12/2026.
 <!-- react_learn -->
 
-[46] Vite, "Why Vite." [Online]. Available: https://vite.dev/guide/why.html
+[45] Vite, "Why Vite." [Online]. Available: https://vite.dev/guide/why.html. Truy cập: 05/12/2026.
 <!-- vite_why -->
 
-[47] FastAPI, "FastAPI." [Online]. Available: https://fastapi.tiangolo.com/
+[46] FastAPI, "FastAPI." [Online]. Available: https://fastapi.tiangolo.com/. Truy cập: 05/12/2026.
 <!-- fastapi_home -->
 
-[48] Oracle, "MySQL 8.0 reference manual: What is MySQL?" [Online]. Available: https://dev.mysql.com/doc/refman/8.0/en/what-is-mysql.html
+[47] Oracle, "MySQL 8.0 reference manual: What is MySQL?" [Online]. Available: https://dev.mysql.com/doc/refman/8.0/en/what-is-mysql.html. Truy cập: 05/12/2026.
 <!-- mysql_intro -->
 
-[49] Redis, "Redis as an in-memory data structure store quick start guide." [Online]. Available: https://redis.io/docs/latest/develop/get-started/data-store/
+[48] Redis, "Redis as an in-memory data structure store quick start guide." [Online]. Available: https://redis.io/docs/latest/develop/get-started/data-store/. Truy cập: 05/12/2026.
 <!-- redis_store -->
 
-[50] Redis, "EXPIRE." [Online]. Available: https://redis.io/docs/latest/commands/expire/
+[49] Redis, "EXPIRE." [Online]. Available: https://redis.io/docs/latest/commands/expire/. Truy cập: 05/12/2026.
 <!-- redis_expire -->
 
-[51] OWASP, "Password storage cheat sheet." [Online]. Available: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
-<!-- owasp_password -->
-
-[52] SePay, "SePay developer." [Online]. Available: https://developer.sepay.vn/en
+[50] SePay, "SePay developer." [Online]. Available: https://developer.sepay.vn/en. Truy cập: 05/12/2026.
 <!-- sepay_home -->
 
-[53] SePay, "Payment gateway: Payment flows." [Online]. Available: https://developer.sepay.vn/en/cong-thanh-toan/luong-thanh-toan
+[51] SePay, "Payment gateway: Payment flows." [Online]. Available: https://developer.sepay.vn/en/cong-thanh-toan/luong-thanh-toan. Truy cập: 05/12/2026.
 <!-- sepay_flow -->
 
-[54] SePay, "How to authenticate SePay webhooks." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/xac-thuc
+[52] SePay, "How to authenticate SePay webhooks." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/xac-thuc. Truy cập: 05/12/2026.
 <!-- sepay_auth -->
 
-[55] SePay, "Secure your webhook endpoint." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/bao-mat
+[53] SePay, "Secure your webhook endpoint." [Online]. Available: https://developer.sepay.vn/en/sepay-webhooks/bao-mat. Truy cập: 05/12/2026.
 <!-- sepay_security -->
 
-[56] Docker, "How Compose works." [Online]. Available: https://docs.docker.com/compose/intro/compose-application-model/
+[54] Docker, "How Compose works." [Online]. Available: https://docs.docker.com/compose/intro/compose-application-model/. Truy cập: 05/12/2026.
 <!-- docker_compose -->

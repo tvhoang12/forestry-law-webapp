@@ -1,0 +1,64 @@
+@startuml c3_lop_payment
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Module payment: thanh toan SePay. SepayWebhookController nhan thong bao truc tiep tu SePay, khong qua tep API frontend.
+' Nguon: backend/src/modules/<module>, backend/src/common, backend/src/core/mail, backend/src/core/redis, backend/src/app.*, ai-engine/src/services, frontend/src/features/*/api, frontend/src/services/session.js, ai-engine/scripts tai main@v1.1.1.
+' Quy uoc: ..> HTTP la loi goi tu tep API frontend; --> la phu thuoc tiem vao hoac import; ..> SQL la truy van bang;
+' ..> <<guard>> la guard gan bang @UseGuards; giua hai bang: net lien co FOREIGN KEY, net dut chi lien ket theo gia tri cot.
+' Ten lop trung voi bieu do tuan tu (boundary = tep API, control = lop NestJS/tien ich, entity = bang).
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam linetype polyline
+skinparam nodesep 6
+skinparam ranksep 20
+' View: tep API frontend React, hoac script chay tay
+class "subscriptionApi.js" as subscriptionApiJs <<boundary>> <<subscription>> {
+  + createSepayCheckout()
+  + getOrderDetails()
+}
+' Controller: lop NestJS, tien ich, script Python
+class "PaymentController" as PaymentController <<control>> {
+  + checkout()
+  + getOrder()
+}
+class "SepayWebhookController" as SepayWebhookController <<control>> {
+  + handleSepayWebhook()
+}
+class "UserAuthGuard" as UserAuthGuard <<control>> <<auth>> {
+  + canActivate()
+}
+class "PaymentService" as PaymentService <<control>> {
+  + createCheckout()
+  + processWebhook()
+  + getOrderDetails()
+}
+class "SubscriptionService" as SubscriptionService <<control>> <<subscription>> {
+  + getPlanByCode()
+  + getUserSubscription()
+  + validateSubscriptionRequest()
+  + createPendingOrder()
+  + completePaidOrder()
+  + recordVoidedTransaction()
+  + getOrderByCode()
+}
+' Model: bang MySQL, collection Milvus, nhan nut Neo4j
+class "SubscriptionPlans" as SubscriptionPlans <<entity>> <<subscription>> {
+  id {PK}
+}
+class "UserSubscriptions" as UserSubscriptions <<entity>> <<subscription>> {
+  id {PK}
+}
+class "SubscriptionOrders" as SubscriptionOrders <<entity>> <<subscription>> {
+  id {PK}
+}
+subscriptionApiJs ..> PaymentController : HTTP
+PaymentController --> PaymentService
+SepayWebhookController --> PaymentService
+PaymentService --> SubscriptionService
+PaymentController ..> UserAuthGuard : <<guard>>
+SubscriptionService ...> SubscriptionPlans : SQL
+SubscriptionService ...> UserSubscriptions : SQL
+SubscriptionService ...> SubscriptionOrders : SQL
+SubscriptionPlans "1" .[norank]. "0..*" UserSubscriptions
+SubscriptionPlans "1" .[norank]. "0..*" SubscriptionOrders
+@enduml

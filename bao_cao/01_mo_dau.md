@@ -18,11 +18,11 @@ Nhóm chọn đề tài vì bốn lý do:
 - **O1.** Xây dựng kho văn bản pháp luật lâm nghiệp có cấu trúc theo Điều, Khoản, kèm thông tin hiệu lực và lịch sử sửa đổi.
 - **O2.** Tìm đúng điều luật liên quan cho câu hỏi tiếng Việt bằng truy hồi lai, kết hợp tìm kiếm vector trên Milvus với tìm kiếm từ khóa BM25, và làm giàu bằng ghi chú sửa đổi trong Neo4j.
 - **O3.** Sinh câu trả lời trích dẫn đúng Điều, Khoản trong ngữ cảnh truy hồi, không thêm thông tin ngoài ngữ cảnh, và báo "không tìm thấy" khi câu hỏi nằm ngoài kho.
-- **O4.** Hỗ trợ hội thoại nhiều lượt: viết lại câu hỏi phụ thuộc ngữ cảnh và kiểm duyệt bản nháp cho gói trả phí.
+- **O4.** Hỗ trợ hội thoại nhiều lượt: viết lại câu hỏi phụ thuộc ngữ cảnh và kiểm duyệt bản nháp.
 - **O5.** Xây dựng ứng dụng web cho người dùng và quản trị viên: tài khoản, tra cứu văn bản, tin tức, lịch sử hội thoại và quản trị nội dung.
 - **O6.** Xây dựng gói dịch vụ có hạn mức token và thanh toán qua SePay.
 - **O7.** Bảo đảm an toàn và đúng khi truy cập đồng thời: chống truy cập chéo dữ liệu người dùng, chống SQL injection, không mất cập nhật số dư token, thu hồi phiên khi đăng xuất.
-- **O8.** Triển khai toàn bộ hệ thống bằng Docker Compose.
+- **O8.** Triển khai toàn bộ hệ thống bằng Docker Compose trên một máy chủ AWS.
 
 ## Tình hình nghiên cứu {#sec:md-tinh-hinh .unnumbered}
 
@@ -55,9 +55,9 @@ Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện c
 - 422 đoạn thuộc Luật Lâm nghiệp số 16/2017/QH14, bản hợp nhất các lần sửa đổi, bổ sung;
 - 4.365 đoạn thuộc 28 văn bản khác, gồm 3 luật, 14 nghị định và 11 thông tư. Các văn bản này được đưa vào kho với toàn văn; mỗi văn bản có từ 14 đến 1.281 đoạn.
 
-Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). Số đoạn đã nạp vào Milvus trên máy chủ khớp với 4.787. Nhóm chọn phạm vi này để kho chứa đủ văn bản cho mô hình ngôn ngữ trả lời được câu hỏi của người dùng, không chỉ trong Luật Lâm nghiệp mà cả trong các văn bản sửa đổi và hướng dẫn thi hành.
+Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia văn bản thành đoạn được trình bày ở [Chương 3](#sec:c3-kho). Phạm vi này gồm cả Luật Lâm nghiệp và các văn bản sửa đổi, hướng dẫn thi hành.
 
-**Phạm vi hệ thống.** Đồ án mô tả phiên bản mã nguồn được đóng băng bằng thẻ `v1.1.1`. Tính năng khóa API cho nhà phát triển chưa phát hành nên đã tắt ở phiên bản này và không thuộc phạm vi đồ án. Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn. Nhóm không huấn luyện hay tinh chỉnh mô hình nào. Câu hỏi và câu trả lời đều bằng tiếng Việt. Cổng thanh toán duy nhất được tích hợp là SePay.
+**Phạm vi hệ thống.** Hệ thống dùng mô hình ngôn ngữ lớn và mô hình embedding có sẵn, không huấn luyện hay tinh chỉnh mô hình. Câu hỏi và câu trả lời bằng tiếng Việt. Cổng thanh toán được tích hợp là SePay.
 
 ## Phương pháp nghiên cứu {#sec:md-phuong-phap .unnumbered}
 
@@ -66,15 +66,15 @@ Văn bản được thu thập từ trang Thư viện Pháp luật. Cách chia v
 - **Nghiên cứu tài liệu.** Đọc văn bản pháp luật về lâm nghiệp, tài liệu kỹ thuật của các công nghệ được dùng và các công trình liên quan đến hỏi đáp pháp luật.
 - **Khảo sát và so sánh.** Đối chiếu các hệ thống tra cứu pháp luật hiện có theo những tiêu chí được nêu trước.
 - **Phân tích và thiết kế.** Xác định tác nhân và yêu cầu chức năng, phi chức năng, rồi thiết kế kiến trúc, dữ liệu và các luồng xử lý chính bằng biểu đồ UML.
-- **Thực nghiệm xây dựng.** Cài đặt máy chủ backend, dịch vụ AI và ứng dụng web, rồi đóng gói triển khai bằng Docker Compose.
-- **Kiểm thử và đánh giá.** Chạy ca kiểm thử chức năng gắn với từng yêu cầu, kiểm thử bảo mật và truy cập đồng thời, đo chất lượng truy hồi trên bộ câu hỏi có nhãn, và đo triển khai trên máy chủ thật.
+- **Thực nghiệm xây dựng.** Cài đặt backend, dịch vụ AI và ứng dụng web, rồi triển khai bằng Docker Compose trên máy chủ AWS.
+- **Kiểm thử và đánh giá.** Chạy script kiểm thử tự động trên máy chủ: kiểm thử chức năng, bảo mật, truy cập đồng thời, chất lượng truy hồi, thời gian phản hồi và tài nguyên.
 
 ## Kết cấu của đồ án {#sec:md-ket-cau .unnumbered}
 
 Ngoài Mở đầu, Kết luận, Tài liệu tham khảo và Phụ lục, đồ án gồm năm chương.
 
 - [Chương 1](#sec:c1), **Tổng quan bài toán và các hệ thống liên quan**. Trình bày hệ thống văn bản pháp luật về lâm nghiệp và các nhóm người dùng, rồi so sánh các hệ thống tra cứu pháp luật hiện có theo tiêu chí.
-- [Chương 2](#sec:c2), **Cơ sở lý thuyết và công nghệ**. Trình bày các khái niệm và công nghệ mà hệ thống sử dụng, gồm RAG, vector nhúng, cơ sở dữ liệu vector và đồ thị, mô hình ngôn ngữ lớn, điều phối đa tác tử, các nền tảng web, cơ chế xác thực, cổng thanh toán và cách triển khai.
-- [Chương 3](#sec:c3), **Phân tích và thiết kế hệ thống**. Trình bày tác nhân, yêu cầu và kiến trúc, rồi thiết kế theo từng nhóm ca sử dụng: mỗi nhóm có biểu đồ ca sử dụng, biểu đồ tuần tự, sơ đồ thực thể liên kết và biểu đồ hoạt động.
-- [Chương 4](#sec:c4), **Cài đặt hệ thống**. Trình bày môi trường, cách cài đặt từng thành phần và những điểm khác so với thiết kế.
-- [Chương 5](#sec:c5), **Kiểm thử và đánh giá**. Trình bày kế hoạch kiểm thử gắn với yêu cầu, kết quả kiểm thử và đánh giá so với mục tiêu.
+- [Chương 2](#sec:c2), **Cơ sở lý thuyết và công nghệ**. Trình bày các khái niệm và công nghệ mà hệ thống sử dụng.
+- [Chương 3](#sec:c3), **Phân tích và thiết kế hệ thống**. Trình bày tác nhân, yêu cầu, kiến trúc và thiết kế theo từng nhóm ca sử dụng.
+- [Chương 4](#sec:c4), **Cài đặt và triển khai hệ thống**. Trình bày cấu hình máy chủ, công nghệ, các thành phần đã triển khai và giao diện của hệ thống.
+- [Chương 5](#sec:c5), **Kiểm thử và đánh giá**. Trình bày kiểm thử tự động trên máy chủ, kết quả và đánh giá so với mục tiêu.

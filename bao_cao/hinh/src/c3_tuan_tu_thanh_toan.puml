@@ -4,7 +4,8 @@
 ' payment.controller.ts (PaymentController#checkout, #getOrder; SepayWebhookController#handleSepayWebhook), payment.service.ts,
 ' subscription.service.ts#getPlanByCode, #createPendingOrder, #completePaidOrder, #getOrderByCode tai main@c65bc37.
 ' Quy chuan tuan tu: docs/figures.md. Khong ve: api.js#request, UserAuthGuard (xem c3_tt_dung_lai_jwt_cu),
-' SELECT Users trong createPendingOrder (doc ten nguoi mua), nhanh goi gia 0 (upgradeSubscription), nhanh sai X-Secret-Key (401),
+' SELECT Users trong createPendingOrder (doc ten nguoi mua), nhanh tu choi checkout (400), phan getUserSubscription tao
+' hoac dat lai dong goi, nhanh sai X-Secret-Key (401),
 ' thu xac nhan gui sau khi giao dich da commit (SELECT Users, MailService).
 ' Can ra: SePay ve la actor ben ngoai, goi thang SepayWebhookController (khong co boundary), buoc cuoi tra return cho SePay.
 ' completePaidOrder chay trong mot giao dich: SELECT ... FOR UPDATE don, SELECT goi, UPDATE don, INSERT ... UserSubscriptions.
@@ -37,6 +38,18 @@ SS -> EP ++ : SELECT
 EP -> DB ++ : SELECT
 DB --> EP -- : return
 EP --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P -> SS ++ : getUserSubscription()
+SS -> SS ++ : getUserSubscription()
+SS -> EU ++ : SELECT
+EU -> DB ++ : SELECT
+DB --> EU -- : return
+EU --> SS -- : return
+SS --> P -- : return
+deactivate SS
+P -> SS ++ : validateSubscriptionRequest()
+SS -> SS ++ : validateSubscriptionRequest()
 SS --> P -- : return
 deactivate SS
 P -> SS ++ : createPendingOrder()

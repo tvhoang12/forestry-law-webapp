@@ -1,0 +1,102 @@
+@startuml c3_lop_chatbot
+!include https://static.visual-paradigm.com/web/resources/plantuml-stdlib/themes/vp.puml
+' Module chatbot: hoi dap va phien hoi thoai. api_v1.py thuoc dich vu AI (ai-engine/src/routers), xem c3_lop_dich_vu_ai.
+' Nguon: backend/src/modules/<module>, backend/src/common, backend/src/core/mail, backend/src/core/redis, backend/src/app.*, ai-engine/src/services, frontend/src/features/*/api, frontend/src/services/session.js, ai-engine/scripts tai main@v1.1.1.
+' Quy uoc: ..> HTTP la loi goi tu tep API frontend; --> la phu thuoc tiem vao hoac import; ..> SQL la truy van bang;
+' ..> <<guard>> la guard gan bang @UseGuards; giua hai bang: net lien co FOREIGN KEY, net dut chi lien ket theo gia tri cot.
+' Ten lop trung voi bieu do tuan tu (boundary = tep API, control = lop NestJS/tien ich, entity = bang).
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam linetype polyline
+skinparam nodesep 6
+skinparam ranksep 20
+left to right direction
+' View: tep API frontend React, hoac script chay tay
+class "chatbotApi.js" as chatbotApiJs <<boundary>> {
+  + sendMessage()
+  + getAiHealth()
+  + getChatSessions()
+  + createChatSession()
+  + getChatSession()
+  + deleteChatSession()
+  + updateChatSession()
+}
+' Controller: lop NestJS, tien ich, script Python
+class "ChatbotController" as ChatbotController <<control>> {
+  + getHealth()
+  + getUserSessions()
+  + createSession()
+  + getSessionDetails()
+  + deleteSession()
+  + updateSessionTitle()
+  + sendMessage()
+}
+class "ChatbotAuthGuard" as ChatbotAuthGuard <<control>> <<auth>> {
+  + canActivate()
+}
+class "OptionalChatbotAuthGuard" as OptionalChatbotAuthGuard <<control>> <<auth>> {
+  + canActivate()
+}
+class "ChatbotService" as ChatbotService <<control>> {
+  + getHealth()
+  + getUserSessions()
+  + createSession()
+  + getSessionDetails()
+  + deleteSession()
+  + updateSessionTitle()
+  + sendMessage()
+  - saveUserTurn()
+  - callAiServiceChat()
+  - saveAssistantTurn()
+}
+class "SubscriptionService" as SubscriptionService <<control>> <<subscription>> {
+  + checkTokenAllowance()
+  + recordTokenUsage()
+  + buildOutOfTokensMessage()
+  + buildAppendedOutOfTokensNotice()
+}
+class "RedisService" as RedisService <<control>> <<app>> {
+  + isAvailable()
+}
+class "api_v1.py" as apiV1Py <<control>> <<dich-vu-ai>> {
+  + chat_multi_agent_session()
+}
+' Model: bang MySQL, collection Milvus, nhan nut Neo4j
+class "ChatSessions" as ChatSessions <<entity>> {
+  id {PK}
+  userId
+  title
+  createdAt
+  updatedAt
+}
+class "ChatMessages" as ChatMessages <<entity>> {
+  id {PK}
+  sessionId
+  role
+  content
+  contextReferences
+  retrievalMethod
+  rewrittenQuery
+  createdAt
+}
+class "UserSubscriptions" as UserSubscriptions <<entity>> <<subscription>> {
+  id {PK}
+}
+class "TokenUsageLogs" as TokenUsageLogs <<entity>> <<subscription>> {
+  id {PK}
+}
+chatbotApiJs ..> ChatbotController : HTTP
+ChatbotController --> ChatbotService
+ChatbotService --> SubscriptionService
+ChatbotService --> apiV1Py
+ChatbotService --> RedisService
+ChatbotController ..> ChatbotAuthGuard : <<guard>>
+ChatbotController ..> OptionalChatbotAuthGuard : <<guard>>
+ChatbotService ...> ChatSessions : SQL
+ChatbotService ...> ChatMessages : SQL
+SubscriptionService ...> UserSubscriptions : SQL
+SubscriptionService ...> TokenUsageLogs : SQL
+ChatSessions "1" .. "0..*" ChatMessages
+ChatSessions "0..1" .. "0..*" TokenUsageLogs
+@enduml

@@ -6,14 +6,12 @@ import {
   ConflictException,
   Logger,
   HttpException,
-  HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { sql, poolPromise, IDbPool, IDbRequest, IDbTransaction } from '../../core/database/database.provider';
 import { readRequiredEnv } from '../../common/utils/env.util';
 import { codedHttpError } from './coded-http-error';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
-import { SubscriptionPlanEnum } from './dto/upgrade-subscription.dto';
 import { MailService } from '../../core/mail/mail.service';
 
 export interface UserSubscriptionRecord {
@@ -62,24 +60,6 @@ export const PLAN_TIERS: Record<string, number> = {
   pro: 2,
   max: 3,
 };
-
-/**
- * Tính ngày kết thúc chu kỳ (mặc định 30 ngày) kết thúc chuẩn xác vào 00:00:00 UTC của ngày cuối chu kỳ
- */
-export function calculateCycleEndUtc(cycleDays = 30): Date {
-  const now = new Date();
-  return new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate() + cycleDays,
-      0,
-      0,
-      0,
-      0,
-    ),
-  );
-}
 
 /**
  * Lấy chuỗi ngày UTC hiện tại (định dạng 'YYYY-MM-DD')
@@ -522,42 +502,19 @@ export class SubscriptionService {
   }
 
   /**
-   * Chặn 1 user đăng ký nhiều gói trong 1 tháng.
-   * - Không được mua trùng gói hiện tại khi gói vẫn còn chu kỳ hiệu lực.
-   * - Không được hạ cấp gói khi gói hiện tại vẫn còn chu kỳ hiệu lực.
-   * - Chỉ cho phép NÂNG CẤP lên gói cao hơn (free -> plus/pro/max, plus -> pro/max, pro -> max).
-   * - Gói Max là gói cao cấp nhất, không thể nâng cấp thêm trong chu kỳ.
+   * Quy tắc mua gói khi gói trả phí đang còn chu kỳ: chỉ được nâng lên gói cao hơn (plus -> pro/max,
+   * pro -> max). Mua trùng gói hoặc hạ cấp bị từ chối. Đang ở Free thì mua gói nào cũng được
+   * (getUserSubscription đã đưa gói hết chu kỳ về Free).
    */
-  validateSubscriptionRequest(
-    currentSub: UserSubscriptionRecord,
-    targetPlanCode: string,
-  ): { isUpgrade: boolean; message?: string } {
+  validateSubscriptionRequest(currentSub: UserSubscriptionRecord, targetPlanCode: string): void {
     const currentPlan = (currentSub.plan || 'free').toLowerCase();
     const targetPlan = (targetPlanCode || '').toLowerCase().trim();
 
-    if (currentSub.isAdmin) {
-      return { isUpgrade: false };
-    }
-
-    const now = new Date();
     const hasActiveCycle =
       currentPlan !== 'free' &&
       currentSub.expiresAt &&
-      now < new Date(currentSub.expiresAt);
-
-    if (!hasActiveCycle) {
-      // Đang dùng Free (getUserSubscription đã đưa gói hết hạn chu kỳ về Free). Kích hoạt lại đúng gói
-      // đang dùng bị từ chối: nếu không, mỗi lần gọi lại đặt tokenBalance về hạn mức ngày, tức là tự nạp
-      // token không giới hạn qua gói Free.
-      if (targetPlan === currentPlan) {
-        throw codedHttpError(
-          ConflictException,
-          'SUBSCRIPTION_ALREADY_ACTIVE',
-          `Bạn đang sử dụng gói ${currentPlan.toUpperCase()}. Kích hoạt lại không cấp thêm token; số dư được đặt lại lúc 00:00:00 UTC mỗi ngày.`,
-        );
-      }
-      return { isUpgrade: targetPlan !== 'free' };
-    }
+      new Date() < new Date(currentSub.expiresAt);
+    if (!hasActiveCycle) return;
 
     const currentTier = PLAN_TIERS[currentPlan] ?? 0;
     const targetTier = PLAN_TIERS[targetPlan] ?? 0;
@@ -566,24 +523,21 @@ export class SubscriptionService {
     if (currentTier === 3) {
       // Đang ở gói MAX (cấp cao nhất)
       throw new BadRequestException(
-        `Bạn đang sử dụng gói MAX - gói cước cao cấp nhất với đầy đủ quyền lợi tối đa trong chu kỳ hiện tại (kết thúc lúc 00:00:00 UTC ngày ${expiryStr}). Bạn không thể đăng ký thêm gói cước trong chu kỳ tháng này.`,
+        `Bạn đang sử dụng gói MAX - gói cước cao cấp nhất với đầy đủ quyền lợi tối đa trong chu kỳ hiện tại (hiệu lực đến ngày ${expiryStr}). Bạn không thể đăng ký thêm gói cước trong chu kỳ này.`,
       );
     }
 
     if (targetTier === currentTier) {
       throw new BadRequestException(
-        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} có hiệu lực đến 00:00:00 UTC ngày ${expiryStr}. Mỗi người dùng chỉ được đăng ký 1 gói trong chu kỳ 1 tháng. Bạn chỉ có thể nâng cấp lên gói cao hơn hoặc chờ hết chu kỳ để gia hạn.`,
+        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} có hiệu lực đến ngày ${expiryStr}. Mỗi người dùng chỉ được đăng ký 1 gói trong một chu kỳ. Bạn chỉ có thể nâng cấp lên gói cao hơn hoặc chờ hết chu kỳ để gia hạn.`,
       );
     }
 
     if (targetTier < currentTier) {
       throw new BadRequestException(
-        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} (cấp cao hơn) có hiệu lực đến 00:00:00 UTC ngày ${expiryStr}. Không thể hạ cấp gói cước khi chu kỳ hiện tại vẫn còn hiệu lực.`,
+        `Bạn đang sử dụng gói ${currentPlan.toUpperCase()} (cấp cao hơn) có hiệu lực đến ngày ${expiryStr}. Không thể hạ cấp gói cước khi chu kỳ hiện tại vẫn còn hiệu lực.`,
       );
     }
-
-    // targetTier > currentTier -> NÂNG CẤP HỢP LỆ
-    return { isUpgrade: true };
   }
 
   /**
@@ -810,187 +764,6 @@ export class SubscriptionService {
       if (err instanceof HttpException) throw err;
       this.logger.error(`Error fetching user subscription (userId ${userId}): ${err.message}`);
       throw new InternalServerErrorException('Không đọc được thông tin gói cước của tài khoản. Vui lòng thử lại sau.');
-    }
-  }
-
-  /**
-   * Đăng ký hoặc Nâng cấp gói cước:
-   * - Chặn đăng ký trùng hoặc hạ cấp gói trong chu kỳ tháng.
-   * - Cho phép nâng cấp lên gói cao hơn: ưu đãi gói cũ vẫn được bảo lưu đến hết chu kỳ, ưu đãi gói mới tính từ thời điểm đăng ký.
-   * - Hạn chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ bất kể thời gian đăng ký.
-   * - Nếu giá = 0: kích hoạt trực tiếp không cần thanh toán.
-   * - Nếu giá > 0: chỉ quản trị viên được kích hoạt trực tiếp (đơn ghi 'admin_activation', số tiền 0
-   *   để doanh thu khớp tiền thật). Mọi người dùng khác phải thanh toán qua POST /api/payment/checkout;
-   *   gói chỉ được kích hoạt khi webhook SePay xác nhận đơn đã trả tiền (completePaidOrder).
-   */
-  async upgradeSubscription(
-    userId: number,
-    planCode: string,
-    isAdmin = false,
-  ): Promise<{ message: string; subscription: UserSubscriptionRecord; order: any }> {
-    const plan = await this.getPlanByCode(planCode);
-    if (!plan) {
-      throw new BadRequestException(`Gói cước '${planCode}' không tồn tại. Vui lòng chọn một trong các gói: plus, pro, max.`);
-    }
-
-    const isPaidPlan = Number(plan.price) > 0;
-    if (isPaidPlan && !isAdmin) {
-      throw new HttpException(
-        {
-          statusCode: HttpStatus.PAYMENT_REQUIRED,
-          error: 'Payment Required',
-          code: 'PAYMENT_REQUIRED',
-          message: `Gói ${plan.name} là gói trả phí. Vui lòng thanh toán qua cổng SePay (POST /api/payment/checkout); gói được kích hoạt sau khi giao dịch được xác nhận.`,
-        },
-        HttpStatus.PAYMENT_REQUIRED,
-      );
-    }
-    const paymentMethod = isPaidPlan ? 'admin_activation' : 'free_activation';
-    const recordedAmount = isPaidPlan ? 0 : Number(plan.price);
-
-    const pool = await poolPromise;
-    if (!pool) {
-      throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để nâng cấp gói cước.');
-    }
-
-    // 1. Kiểm tra chính sách chặn nhiều gói / Nâng cấp gói
-    const currentSub = await this.getUserSubscription(userId);
-    const { isUpgrade } = this.validateSubscriptionRequest(currentSub, planCode);
-
-    // 2. Fetch User details for email notification
-    const userRes = await pool
-      .request()
-      .input('id', sql.Int, userId)
-      .query('SELECT id, username, email, firstName, lastName FROM `Users` WHERE `id` = @id LIMIT 1');
-
-    const user = userRes.recordset?.[0];
-    const userEmail = user?.email || null;
-    const userName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || 'Quý khách';
-
-    // 3. Tính toán chu kỳ kết thúc chính xác vào 00:00:00 UTC của ngày cuối chu kỳ
-    const newExpiresAt = plan.price > 0 ? calculateCycleEndUtc(30) : null;
-    const todayUtc = getUtcDateString();
-
-    // 4. Xử lý bảo lưu ưu đãi gói cũ nếu nâng cấp
-    let upgradedFromPlan: string | null = null;
-    let oldPlanExpiresAt: Date | null = null;
-    let newDailyBalance = plan.tokenQuota;
-
-    if (isUpgrade && currentSub.plan !== 'free' && currentSub.expiresAt) {
-      upgradedFromPlan = currentSub.plan;
-      oldPlanExpiresAt = currentSub.expiresAt;
-      // Ưu đãi gói mới được tính từ thời điểm đăng ký:
-      const usedToday = currentSub.dailyTokensUsed || 0;
-      newDailyBalance = Math.max(currentSub.tokenBalance, plan.tokenQuota - usedToday);
-    }
-
-    const orderCode = this.generateOrderCode();
-    const canPropose = Boolean(plan.canProposeContent || ['pro', 'max'].includes(plan.code));
-
-    try {
-      // 5. Upsert UserSubscriptions with new plan and tokens
-      await pool
-        .request()
-        .input('userId', sql.Int, userId)
-        .input('plan', sql.VarChar, plan.code)
-        .input('planType', sql.VarChar, plan.code === 'max' ? 'enterprise' : 'personal')
-        .input('monthlyPrice', sql.Decimal(12, 2), plan.price)
-        .input('tokenBalance', sql.Int, newDailyBalance)
-        .input('lastResetDate', sql.VarChar, todayUtc)
-        .input('dailyTokensUsed', sql.Int, currentSub.dailyTokensUsed || 0)
-        .input('minTokenAsk', sql.Int, plan.minTokenAsk)
-        .input('canProposeContent', sql.Bit, canPropose ? 1 : 0)
-        .input('expiresAt', newExpiresAt ? sql.DateTime : sql.DateTime, newExpiresAt)
-        .input('upgradedFromPlan', sql.VarChar, upgradedFromPlan)
-        .input('oldPlanExpiresAt', oldPlanExpiresAt ? sql.DateTime : sql.DateTime, oldPlanExpiresAt)
-        .query(`
-          INSERT INTO \`UserSubscriptions\` 
-            (\`userId\`, \`plan\`, \`planType\`, \`monthlyPrice\`, \`tokenBalance\`, \`dailyTokensUsed\`, \`lastResetDate\`, \`totalTokensUsed\`, \`minTokenAsk\`, \`canProposeContent\`, \`status\`, \`startDate\`, \`expiresAt\`, \`upgradedFromPlan\`, \`oldPlanExpiresAt\`, \`createdAt\`, \`updatedAt\`)
-          VALUES 
-            (@userId, @plan, @planType, @monthlyPrice, @tokenBalance, @dailyTokensUsed, @lastResetDate, 0, @minTokenAsk, @canProposeContent, 'active', NOW(), @expiresAt, @upgradedFromPlan, @oldPlanExpiresAt, NOW(), NOW())
-          ON DUPLICATE KEY UPDATE
-            \`plan\` = VALUES(\`plan\`),
-            \`planType\` = VALUES(\`planType\`),
-            \`monthlyPrice\` = VALUES(\`monthlyPrice\`),
-            \`tokenBalance\` = VALUES(\`tokenBalance\`),
-            \`lastResetDate\` = VALUES(\`lastResetDate\`),
-            \`minTokenAsk\` = VALUES(\`minTokenAsk\`),
-            \`canProposeContent\` = VALUES(\`canProposeContent\`),
-            \`status\` = 'active',
-            \`startDate\` = NOW(),
-            \`expiresAt\` = VALUES(\`expiresAt\`),
-            \`upgradedFromPlan\` = IF(VALUES(\`upgradedFromPlan\`) IS NOT NULL, VALUES(\`upgradedFromPlan\`), \`upgradedFromPlan\`),
-            \`oldPlanExpiresAt\` = IF(VALUES(\`oldPlanExpiresAt\`) IS NOT NULL, VALUES(\`oldPlanExpiresAt\`), \`oldPlanExpiresAt\`),
-            \`updatedAt\` = NOW()
-        `);
-
-      // 6. Record purchase order log in SubscriptionOrders table
-      const baseNotes = isUpgrade
-        ? `Nâng cấp từ gói ${currentSub.plan.toUpperCase()} lên gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`
-        : `Đăng ký gói ${plan.name} (Hạn mức: ${plan.tokenQuota.toLocaleString('vi-VN')} token/ngày, chu kỳ kết thúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)})`;
-      const orderNotes =
-        paymentMethod === 'admin_activation'
-          ? `${baseNotes} - Quản trị viên kích hoạt, không qua thanh toán (giá gói ${Number(plan.price).toLocaleString('vi-VN')} VND không tính vào doanh thu)`
-          : baseNotes;
-
-      await pool
-        .request()
-        .input('orderCode', sql.VarChar, orderCode)
-        .input('userId', sql.Int, userId)
-        .input('planCode', sql.VarChar, plan.code)
-        .input('planName', sql.NVarChar, plan.name)
-        .input('amount', sql.Decimal(12, 2), recordedAmount)
-        .input('tokensGranted', sql.Int, plan.tokenQuota)
-        .input('paymentStatus', sql.VarChar, 'completed')
-        .input('paymentMethod', sql.VarChar, paymentMethod)
-        .input('userEmail', sql.VarChar, userEmail)
-        .input('notes', sql.NVarChar, orderNotes)
-        .query(`
-          INSERT INTO \`SubscriptionOrders\` 
-            (\`orderCode\`, \`userId\`, \`planCode\`, \`planName\`, \`amount\`, \`tokensGranted\`, \`paymentStatus\`, \`paymentMethod\`, \`userEmail\`, \`notes\`, \`createdAt\`)
-          VALUES 
-            (@orderCode, @userId, @planCode, @planName, @amount, @tokensGranted, @paymentStatus, @paymentMethod, @userEmail, @notes, NOW())
-        `);
-
-      // 7. Fetch updated subscription
-      const updatedSub = await this.getUserSubscription(userId);
-
-      // 8. Send Email notification to user's registered email
-      if (userEmail) {
-        MailService.getInstance()
-          .sendSubscriptionEmail({
-            to: userEmail,
-            userName,
-            planName: plan.name,
-            planCode: plan.code,
-            price: recordedAmount,
-            tokensGranted: plan.tokenQuota,
-            minTokenAsk: plan.minTokenAsk,
-            canProposeContent: canPropose,
-            orderCode,
-          })
-          .catch((mailErr) => {
-            this.logger.warn(`Failed to send subscription confirmation email: ${mailErr.message}`);
-          });
-      }
-
-      return {
-        message: `${isUpgrade ? 'Nâng cấp' : 'Đăng ký'} thành công gói ${plan.name}! Bạn nhận được ${plan.tokenQuota.toLocaleString('vi-VN')} tokens mỗi ngày (reset lúc 00:00:00 UTC). Chu kỳ kết thúc lúc 00:00:00 UTC ngày ${formatUtcDate(newExpiresAt)}.`,
-        subscription: updatedSub,
-        order: {
-          orderCode,
-          plan: plan.name,
-          planCode: plan.code,
-          tokensGranted: plan.tokenQuota,
-          amount: recordedAmount,
-          status: 'completed',
-          date: new Date(),
-        },
-      };
-    } catch (err: any) {
-      if (err instanceof BadRequestException) throw err;
-      this.logger.error(`Error in upgradeSubscription: ${err.message}`);
-      throw new InternalServerErrorException(`Lỗi khi nâng cấp gói cước: ${err.message}`);
     }
   }
 

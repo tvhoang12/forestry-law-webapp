@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   getMyPlan,
   getPlans,
-  upgradePlan,
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
 import { getSessionUser, updateSessionUser } from "../../../services/session";
@@ -56,21 +55,6 @@ export default function Account() {
       setUser({ ...user, ...x });
       updateSessionUser(x);
       setMsg("Đã cập nhật tài khoản.");
-    } catch (e) {
-      setError(e.message);
-    }
-  };
-  // Gói trả phí chỉ được nâng sau khi thanh toán qua cổng SePay ở trang /pricing.
-  // Chỉ gói miễn phí được kích hoạt trực tiếp tại đây.
-  const upgrade = async (p) => {
-    if (Number(p.price) > 0) {
-      navigate("/pricing");
-      return;
-    }
-    try {
-      const r = await upgradePlan(p.code);
-      setPlan(await getMyPlan());
-      setMsg(r?.message || "Đã kích hoạt gói.");
     } catch (e) {
       setError(e.message);
     }
@@ -171,11 +155,11 @@ export default function Account() {
                 </strong>
                 <p>{p.description}</p>
                 <button
-                  disabled={p.code === current}
+                  disabled={p.code === current || Number(p.price) <= 0}
                   className="btn btn-primary full"
-                  onClick={() => upgrade(p)}
+                  onClick={() => navigate("/pricing")}
                 >
-                  {p.code === current ? "Gói hiện tại" : Number(p.price) > 0 ? "Thanh toán để nâng cấp" : "Chọn gói này"}
+                  {p.code === current ? "Gói hiện tại" : Number(p.price) > 0 ? "Thanh toán để nâng cấp" : "Gói mặc định"}
                 </button>
               </div>
             ))}

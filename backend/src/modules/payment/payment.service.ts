@@ -100,16 +100,18 @@ export class PaymentService implements OnModuleInit {
       throw new BadRequestException(`Gói cước '${planCode}' không tồn tại.`);
     }
 
-    // Nếu là gói cước miễn phí (0đ), kích hoạt trực tiếp
+    // Chỉ gói trả phí mới có phiên thanh toán; gói Free được cấp sẵn cho mọi tài khoản.
     if (plan.price <= 0) {
-      const upgradeRes = await this.subscriptionService.upgradeSubscription(userId, planCode);
-      return {
-        isFree: true,
-        message: 'Kích hoạt gói cước miễn phí thành công',
-        orderCode: upgradeRes.order?.orderCode,
-        subscription: upgradeRes.subscription,
-      };
+      throw codedHttpError(
+        BadRequestException,
+        'PLAN_NOT_PURCHASABLE',
+        `Gói ${plan.name} không phải gói trả phí nên không cần thanh toán.`,
+      );
     }
+
+    // Gói trả phí đang còn chu kỳ thì chỉ được mua gói cao hơn.
+    const currentSub = await this.subscriptionService.getUserSubscription(userId);
+    this.subscriptionService.validateSubscriptionRequest(currentSub, plan.code);
 
     // Đọc cấu hình trước khi tạo đơn, để thiếu cấu hình thì không sinh đơn pending mồ côi.
     const { env, merchantId, secretKey, frontendUrl } = this.getCheckoutConfig();
@@ -155,7 +157,6 @@ export class PaymentService implements OnModuleInit {
       this.logger.log(`Tạo checkout SePay thành công cho đơn ${orderCode} (UserId: ${userId}, Plan: ${plan.code})`);
 
       return {
-        isFree: false,
         orderCode,
         planName: plan.name,
         amount: plan.price,

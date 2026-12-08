@@ -46,8 +46,6 @@ Ghi chú trong cặp dấu <!- - ... - -> là ghi chú cho nhóm, không in ra.
 
 # PHÂN CÔNG NHIỆM VỤ VÀ TỰ ĐÁNH GIÁ CỦA NHÓM {.unnumbered .unlisted}
 
-: Phân công nhiệm vụ và tự đánh giá của các thành viên {#tbl:phan-cong}
-
 | TT | Công việc / Nhiệm vụ | SV thực hiện | Thời hạn hoàn thành |
 |:------:|--------------------------------------------|----------------------|:--------------:|
 | 1 | Thiết kế kiến trúc hệ thống và cơ sở dữ liệu, đóng gói bằng Docker | Trần Văn Hoàng | 20/10/2026 |
@@ -63,10 +61,6 @@ Ghi chú trong cặp dấu <!- - ... - -> là ghi chú cho nhóm, không in ra.
 | 11 | Kiểm thử hồi quy và viết tài liệu hướng dẫn | Nguyễn Hoàng Nguyên | 02/11/2026 |
 
 # NHÓM THỰC HIỆN TỰ ĐÁNH GIÁ {.unnumbered .unlisted}
-
-::: {custom-style="Table Caption"}
-Bảng 1.1: Bảng đánh giá thành viên
-:::
 
 | TT | SV thực hiện | Thái độ tham gia | Mức hoàn thành CV | Kỹ năng giao tiếp | Kỹ năng hợp tác | Kỹ năng lãnh đạo |
 |:------:|--------------------|:----------------:|:----------------:|:----------------:|:----------------:|:----------------:|
@@ -84,23 +78,23 @@ Ghi chú:
 
 # LỜI CAM ĐOAN {.unnumbered}
 
-Chúng em xin cam đoan rằng đây là đồ án do nhóm sinh viên thực hiện, có sự hỗ trợ từ tập thể giáo viên hướng dẫn. Các nội dung nghiên cứu và kết quả trong đề tài này là trung thực và do thành viên trong nhóm thực hiện. Những số liệu trong các bảng đều phục vụ cho việc phân tích nhận xét, đánh giá được các thành viên trong nhóm thu thập từ các nguồn khác nhau có ghi trong phần tài liệu tham khảo hoặc lấy từ thực nghiệm.
+Chúng em xin cam đoan rằng đây là đồ án do nhóm sinh viên thực hiện, dưới sự hướng dẫn của PGS.TS Nguyễn Trọng Khánh. Các nội dung nghiên cứu và kết quả trong đề tài này là trung thực và do thành viên trong nhóm thực hiện. Những số liệu trong các bảng đều phục vụ cho việc phân tích nhận xét, đánh giá được các thành viên trong nhóm thu thập từ các nguồn khác nhau có ghi trong phần tài liệu tham khảo hoặc lấy từ thực nghiệm.
 
 Nếu bị phát hiện có bất kỳ sự gian lận nào các thành viên trong nhóm xin chịu hoàn toàn trách nhiệm.
 
 # LỜI CẢM ƠN {.unnumbered}
 
-Lời đầu tiên, em xin gửi lời cảm ơn chân thành và sâu sắc đến quý thầy cô trong Khoa Công nghệ thông tin 1, Học viện Công nghệ bưu chính viễn thông. Trong suốt thời gian học tập tại trường, thầy cô đã tận tâm giảng dạy, truyền đạt cho em những kiến thức quý báu và kinh nghiệm thực tiễn, tạo nền tảng vững chắc để em có thể thực hiện đồ án tốt nghiệp này.
+Lời đầu tiên, nhóm em xin gửi lời cảm ơn chân thành và sâu sắc đến quý thầy cô trong Khoa Công nghệ thông tin 1, Học viện Công nghệ Bưu chính Viễn thông. Trong suốt thời gian học tập tại trường, thầy cô đã tận tâm giảng dạy, truyền đạt cho nhóm em những kiến thức quý báu và kinh nghiệm thực tiễn, tạo nền tảng để nhóm em thực hiện đồ án tốt nghiệp này.
 
-Đặc biệt, em xin bày tỏ lòng biết ơn đến thầy  , người đã trực tiếp hướng dẫn em trong quá trình thực hiện đồ án. Thầy/cô đã dành thời gian định hướng đề tài, góp ý chuyên môn, chỉ ra những thiếu sót và động viên em vượt qua khó khăn để hoàn thiện sản phẩm cũng như báo cáo.
+Đặc biệt, nhóm em xin bày tỏ lòng biết ơn đến thầy PGS.TS Nguyễn Trọng Khánh, người đã trực tiếp hướng dẫn nhóm trong quá trình thực hiện đồ án. Thầy đã dành thời gian định hướng đề tài, góp ý chuyên môn, chỉ ra những thiếu sót và động viên nhóm vượt qua khó khăn để hoàn thiện sản phẩm cũng như báo cáo.
 
-Em cũng xin cảm ơn quý thầy cô trong khoa đã luôn quan tâm, hỗ trợ và tạo điều kiện thuận lợi cho em trong quá trình nghiên cứu và thực hiện đồ án. Bên cạnh đó, em xin cảm ơn gia đình và bạn bè đã luôn đồng hành, khích lệ em trong suốt thời gian qua.
+Nhóm em cũng xin cảm ơn quý thầy cô trong khoa đã luôn quan tâm, hỗ trợ và tạo điều kiện thuận lợi cho nhóm trong quá trình thực hiện đồ án. Bên cạnh đó, nhóm em xin cảm ơn gia đình và bạn bè đã luôn đồng hành, khích lệ trong suốt thời gian qua.
 
-Mặc dù đã cố gắng hết sức, nhưng do kiến thức và kinh nghiệm còn hạn chế, đồ án khó tránh khỏi những thiếu sót. Em rất mong nhận được những ý kiến đóng góp của quý thầy cô để đề tài được hoàn thiện hơn, đồng thời giúp em rút ra bài học cho công việc sau này.
+Mặc dù đã cố gắng hết sức, nhưng do kiến thức và kinh nghiệm còn hạn chế, đồ án khó tránh khỏi những thiếu sót. Nhóm em rất mong nhận được những ý kiến đóng góp của quý thầy cô để đề tài được hoàn thiện hơn.
 
-Cuối cùng, em xin kính chúc quý thầy cô luôn dồi dào sức khỏe, hạnh phúc và thành công trong sự nghiệp giảng dạy.
+Cuối cùng, nhóm em xin kính chúc quý thầy cô luôn dồi dào sức khỏe, hạnh phúc và thành công trong sự nghiệp giảng dạy.
 
-Em xin chân thành cảm ơn!
+Nhóm em xin chân thành cảm ơn!
 
 ::: {custom-style="Ky Ten"}
 Hà Nội, ngày … tháng … năm 2026
@@ -120,19 +114,19 @@ Trần Văn Hoàng
 
 <!-- Mẫu 8. Xếp theo thứ tự chữ cái. Chỉ gồm chữ viết tắt thực sự xuất hiện trong văn bản; cập nhật sau mỗi chương. -->
 
-: Danh mục chữ viết tắt {#tbl:viet-tat}
-
 | Viết tắt | Tiếng Anh | Tiếng Việt |
 |---|---|---|
 | AI | Artificial Intelligence | Trí tuệ nhân tạo |
 | ALQAC | Automated Legal Question Answering Competition | Cuộc thi hỏi đáp pháp luật tự động |
 | ANN | Approximate Nearest Neighbor | Tìm kiếm lân cận gần đúng |
 | API | Application Programming Interface | Giao diện lập trình ứng dụng |
+| AWS | Amazon Web Services | Dịch vụ điện toán đám mây của Amazon |
 | BM25 | Best Matching 25 | Hàm xếp hạng theo từ khóa Okapi BM25 |
 | BNNMT | | Bộ Nông nghiệp và Môi trường |
 | BNNPTNT | | Bộ Nông nghiệp và Phát triển nông thôn |
 | CPU | Central Processing Unit | Bộ xử lý trung tâm |
 | DTO | Data Transfer Object | Đối tượng truyền dữ liệu |
+| EC2 | Elastic Compute Cloud | Dịch vụ máy chủ ảo của AWS |
 | FIPS | Federal Information Processing Standards | Tiêu chuẩn xử lý thông tin liên bang (Hoa Kỳ) |
 | GPU | Graphics Processing Unit | Bộ xử lý đồ họa |
 | HMAC | Keyed-Hash Message Authentication Code | Mã xác thực thông điệp dùng hàm băm có khóa |
@@ -162,6 +156,7 @@ Trần Văn Hoàng
 | SHA | Secure Hash Algorithm | Thuật toán băm an toàn |
 | SMTP | Simple Mail Transfer Protocol | Giao thức truyền thư đơn giản |
 | SQL | Structured Query Language | Ngôn ngữ truy vấn có cấu trúc |
+| SSH | Secure Shell | Giao thức đăng nhập từ xa có mã hóa |
 | UML | Unified Modeling Language | Ngôn ngữ mô hình hóa thống nhất |
 | URL | Uniform Resource Locator | Địa chỉ tài nguyên trên web |
 | UTC | Coordinated Universal Time | Giờ phối hợp quốc tế |

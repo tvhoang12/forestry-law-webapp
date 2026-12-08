@@ -15,20 +15,20 @@ Nhóm chọn đề tài vì bốn lý do:
 
 Đồ án xây dựng một hệ thống hỏi đáp pháp luật lâm nghiệp bằng tiếng Việt, trả lời từ kho văn bản đã nạp và dẫn căn cứ. Đồ án có tám mục tiêu, mỗi mục tiêu kiểm chứng được ở [Chương 5](#sec:c5):
 
-- **O1.** Xây dựng kho văn bản pháp luật lâm nghiệp có cấu trúc theo Điều, Khoản, kèm thông tin hiệu lực và lịch sử sửa đổi.
+- **O1.** Xây dựng kho văn bản pháp luật lâm nghiệp có cấu trúc theo Điều, Khoản, kèm ghi chú lịch sử sửa đổi.
 - **O2.** Tìm đúng điều luật liên quan cho câu hỏi tiếng Việt bằng truy hồi lai, kết hợp tìm kiếm vector trên Milvus với tìm kiếm từ khóa BM25, và làm giàu bằng ghi chú sửa đổi trong Neo4j.
 - **O3.** Sinh câu trả lời trích dẫn đúng Điều, Khoản trong ngữ cảnh truy hồi, không thêm thông tin ngoài ngữ cảnh, và báo "không tìm thấy" khi câu hỏi nằm ngoài kho.
 - **O4.** Hỗ trợ hội thoại nhiều lượt: viết lại câu hỏi phụ thuộc ngữ cảnh và kiểm duyệt bản nháp.
 - **O5.** Xây dựng ứng dụng web cho người dùng và quản trị viên: tài khoản, tra cứu văn bản, tin tức, lịch sử hội thoại và quản trị nội dung.
 - **O6.** Xây dựng gói dịch vụ có hạn mức token và thanh toán qua SePay.
 - **O7.** Bảo đảm an toàn và đúng khi truy cập đồng thời: chống truy cập chéo dữ liệu người dùng, chống SQL injection, không mất cập nhật số dư token, thu hồi phiên khi đăng xuất.
-- **O8.** Triển khai toàn bộ hệ thống bằng Docker Compose trên một máy chủ AWS.
+- **O8.** Triển khai toàn bộ hệ thống trên một máy chủ AWS: các dịch vụ bằng Docker Compose, mô hình ngôn ngữ bằng vLLM trong container riêng.
 
 ## Tình hình nghiên cứu {#sec:md-tinh-hinh .unnumbered}
 
 **Trên thế giới.** Năm 2020, Lewis và cộng sự đề xuất kỹ thuật sinh câu trả lời tăng cường truy hồi (Retrieval-Augmented Generation, RAG) [@lewis2020rag]. Kỹ thuật này cho mô hình ngôn ngữ sinh câu trả lời dựa trên các đoạn văn bản được truy hồi từ một kho tài liệu bên ngoài.
 
-Trong lĩnh vực pháp lý, RAG đã được dùng trong một số công cụ nghiên cứu pháp luật thương mại. Magesh và cộng sự đánh giá các công cụ của LexisNexis và Thomson Reuters theo một quy trình đăng ký trước. Kết quả cho thấy mỗi công cụ vẫn sinh thông tin sai hoặc dẫn nguồn không đúng trong khoảng 17% đến 33% số câu hỏi, dù thấp hơn so với các chatbot đa dụng [@magesh2024hallucination]. Đây là bản preprint.
+Trong lĩnh vực pháp lý, RAG đã được dùng trong một số công cụ nghiên cứu pháp luật thương mại. Magesh và cộng sự đánh giá các công cụ của LexisNexis và Thomson Reuters theo một quy trình đăng ký trước. Kết quả cho thấy mỗi công cụ vẫn sinh thông tin sai hoặc dẫn nguồn không đúng trong khoảng 17% đến 33% số câu hỏi, dù thấp hơn so với các chatbot đa dụng [@magesh2024hallucination]. Đây là bản tiền ấn phẩm (preprint).
 
 **Trong nước.** Cuộc thi Automated Legal Question Answering Competition (ALQAC) được tổ chức lần đầu năm 2021, với ba nhiệm vụ trên văn bản luật tiếng Việt: truy hồi văn bản, suy diễn văn bản và hỏi đáp [@alqac2021summary]. Trang chính thức của cuộc thi liệt kê các lần tổ chức hằng năm từ năm 2021 đến năm 2026 [@alqacweb].
 
@@ -38,7 +38,7 @@ Các công trình gần đây theo ba hướng:
 - **Truy hồi.** Pham Tien và cộng sự dùng mô hình ngôn ngữ lớn sinh câu hỏi tổng hợp cho các đoạn văn bản pháp luật, rồi dùng dữ liệu này để huấn luyện bộ truy hồi [@pham2024synthetic].
 - **Hệ thống.** Nguyen Ba và cộng sự mô tả một hệ thống hỏi đáp pháp luật tiếng Việt dùng RAG, kết hợp tìm kiếm từ khóa với tìm kiếm vector [@nguyenba2024legalir].
 
-Cả ba công trình đều là bản preprint.
+Cả ba công trình đều là bản tiền ấn phẩm.
 
 Về ứng dụng thực tế, các hệ thống tra cứu pháp luật hiện có được khảo sát và so sánh theo tiêu chí ở [Chương 1](#sec:c1-khao-sat).
 

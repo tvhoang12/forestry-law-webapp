@@ -4,6 +4,10 @@
 
 Danh sách được lập từ các controller của backend.
 
+::: {custom-style="Table Caption"}
+Bảng A.1. Endpoint của backend theo module
+:::
+
 | Module | Số endpoint | Endpoint |
 |---|---|---|
 | Kiểm tra trạng thái | 2 | GET `/`; GET `/health` |
@@ -16,4 +20,3 @@ Danh sách được lập từ các controller của backend.
 | Gói dịch vụ (`subscription`) | 4 | GET `/api/subscription/plans`; GET `/api/subscription/my-plan`; GET `/api/subscription/orders`; GET `/api/subscription/admin/orders` |
 | Thanh toán (`payment`) | 3 | POST `/api/payment/checkout`; GET `/api/payment/order/:orderCode`; POST `/hooks/sepay-payment` |
 
-: Endpoint của backend theo module {#tbl:pl-api}

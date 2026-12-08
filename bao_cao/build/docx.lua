@@ -3,7 +3,7 @@
 --    (mỗi mục "[n] ..." có ghi chú <!-- key --> ngay sau). Cách (a) trong ghi chú của file 08.
 -- 2. Ảnh hinh/out/*.svg -> *.png để Word hiển thị chắc chắn.
 -- 3. Chèn trường Word cho MỤC LỤC, DANH MỤC CÁC BẢNG, DANH MỤC CÁC HÌNH VẼ.
--- 4. Đặt dấu ngắt section trước MỞ ĐẦU (postprocess.py thay bằng sectPr thật).
+-- 4. Đặt dấu ngắt section sau trang bìa và trước MỞ ĐẦU (postprocess.py thay bằng sectPr thật).
 -- 5. Khối ::: ngang đặt trên trang xoay ngang (xem hàm Div).
 
 local REF_FILE = '08_tai_lieu_tham_khao.md'
@@ -77,7 +77,13 @@ local FIELDS = {
 
 function Pandoc(doc)
   local out = {}
+  local cover_done = false
   for _, b in ipairs(doc.blocks) do
+    if b.t == 'Header' and b.level == 1 and not cover_done then
+      table.insert(out, pandoc.RawBlock('openxml',
+        '<w:p><w:r><w:t>@@COVER_BREAK@@</w:t></w:r></w:p>'))
+      cover_done = true
+    end
     if b.t == 'Header' and b.level == 1 and b.identifier == 'sec:mo-dau' then
       table.insert(out, pandoc.RawBlock('openxml',
         '<w:p><w:r><w:t>@@SECTION_BREAK@@</w:t></w:r></w:p>'))

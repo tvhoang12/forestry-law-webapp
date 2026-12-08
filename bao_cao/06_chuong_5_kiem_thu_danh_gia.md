@@ -16,6 +16,8 @@ Một script kiểm thử tự động chạy trên máy chủ triển khai, g�
 
 ## 5.2. Truy vết yêu cầu và phần kiểm thử {#sec:c5-truy-vet}
 
+@tbl:c5-truy-vet nối mỗi nhóm yêu cầu ở Chương 3 với phần kiểm thử tương ứng.
+
 | Mã | Yêu cầu | Phần kiểm thử |
 |---|---|---|
 | R1.1 đến R1.3 | Kho theo Điều, Khoản; ghi chú sửa đổi | 1 |
@@ -32,7 +34,7 @@ Một script kiểm thử tự động chạy trên máy chủ triển khai, g�
 ## 5.3. Môi trường kiểm thử {#sec:c5-moi-truong}
 
 - Máy chủ: máy chủ AWS ở [mục 4.1](#sec:c4-moi-truong)
-- Phiên bản mã: thẻ v1.1.1 cùng các bản sửa sau đó (commit ca7a60e)
+- Phiên bản mã: thẻ v1.1.2 cùng hai commit thêm script đo và kiểm thử (commit ca7a60e)
 - Thời điểm chạy: 08/12/2026, 19:37 UTC
 - Mô hình ngôn ngữ: Qwen3.5-4B trên vLLM, cùng máy chủ
 
@@ -51,16 +53,18 @@ Bộ câu hỏi gồm 32 câu theo nội dung, 4 câu nêu số Điều và 6 c�
 - **Từ chối đúng:** tỉ lệ câu ngoài phạm vi nhận ngữ cảnh rỗng;
 - **Từ chối nhầm:** tỉ lệ câu trong phạm vi nhận ngữ cảnh rỗng.
 
+@tbl:c5-xep-hang so sánh hai cấu hình truy hồi.
+
 | Cấu hình | hit@1 | hit@3 | hit@5 | MRR | Từ chối đúng | Từ chối nhầm |
 |---|---|---|---|---|---|---|
 | Từ khóa (BM25) | 0,594 | 0,812 | 0,875 | 0,722 | 6/6 | 3/36 |
 | Lai (vector, BM25, RRF) | 0,656 | 0,750 | 0,812 | 0,726 | 1/6 | 0/36 |
 
-: Kết quả truy hồi trên 32 câu hỏi theo nội dung {#tbl:c5-xep-hang}
+: Kết quả truy hồi trên bộ 42 câu hỏi (hit@k và MRR tính trên 32 câu theo nội dung) {#tbl:c5-xep-hang}
 
 - Với 4 câu nêu số Điều, cả hai cấu hình đều xếp đúng Điều ở vị trí đầu (hit@1 = 1,000).
-- Truy hồi lai có hit@1 cao hơn và không từ chối nhầm câu nào trong phạm vi.
-- Với ngưỡng hiện hành, truy hồi lai từ chối 1 trong 6 câu ngoài phạm vi.
+- Truy hồi lai có hit@1 và MRR cao hơn (0,656 và 0,726 so với 0,594 và 0,722), nhưng hit@3 và hit@5 thấp hơn (0,750 và 0,812 so với 0,812 và 0,875).
+- Truy hồi lai không từ chối nhầm câu nào trong phạm vi (0/36, so với 3/36), nhưng chỉ từ chối 1 trong 6 câu ngoài phạm vi (so với 6/6).
 
 ### 5.4.3. Kiểm thử tích hợp backend {#sec:c5-tich-hop}
 
@@ -77,6 +81,8 @@ Kết quả: [MISSING: tổng PASS, FAIL, SKIP của 14 nhóm chức năng, ch�
 Kết quả: [MISSING: số câu thành công, thời gian phản hồi trung vị và lớn nhất theo gói, trích dẫn và câu hỏi viết lại, chờ chạy lại phần 5]
 
 ### 5.4.6. Tài nguyên và trạng thái dịch vụ {#sec:c5-trien-khai}
+
+@tbl:c5-bo-nho ghi bộ nhớ của từng thành phần khi rảnh.
 
 | Thành phần | RAM khi rảnh | Giới hạn |
 |---|---|---|
@@ -96,15 +102,17 @@ Kết quả: [MISSING: số câu thành công, thời gian phản hồi trung v�
 
 ## 5.5. Đánh giá so với mục tiêu {#sec:c5-danh-gia}
 
+@tbl:c5-muc-tieu đối chiếu kết quả với tám mục tiêu. Một mục tiêu được ghi Đạt khi kết quả ở cột giữa đã đo được trên máy chủ ở mục 5.4.
+
 | Mục tiêu | Kết quả | Mức đạt |
 |---|---|---|
-| O1. Kho dữ liệu theo Điều, Khoản | 94/94 ca kiểm thử đơn vị đạt; Neo4j có 29 văn bản, 1.065 Điều, 4.787 Khoản | Đạt |
+| O1. Kho dữ liệu theo Điều, Khoản | 94/94 ca kiểm thử đơn vị đạt; Neo4j có 29 văn bản, 1.065 Điều, 4.787 đoạn | Đạt |
 | O2. Truy hồi lai | hit@5 = 0,812 với câu theo nội dung, 1,000 với câu nêu số Điều | Đạt |
 | O3. Câu trả lời có trích dẫn | [MISSING: chờ phần 5] | [MISSING] |
 | O4. Hội thoại nhiều lượt | [MISSING: chờ phần 5] | [MISSING] |
 | O5. Ứng dụng web | [MISSING: chờ phần 4] | [MISSING] |
 | O6. Gói dịch vụ và thanh toán | [MISSING: chờ phần 3, 4] | [MISSING] |
-| O7. An toàn và truy cập đồng thời | Không có bí mật trong git; [MISSING: chờ phần 3, 4] | [MISSING] |
-| O8. Triển khai bằng Docker Compose | 9 dịch vụ khỏe, vLLM chạy cùng máy chủ | Đạt |
+| O7. An toàn và truy cập đồng thời | Không có tệp biến môi trường nào trong git; [MISSING: chờ phần 3, 4] | [MISSING] |
+| O8. Triển khai trên một máy chủ AWS | 9 dịch vụ trong tệp Compose khỏe; container vLLM chạy cùng máy chủ | Đạt |
 
 : Đánh giá theo mục tiêu {#tbl:c5-muc-tieu}

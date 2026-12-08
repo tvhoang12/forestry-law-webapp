@@ -2,6 +2,8 @@
 
 - Thay dấu @@SECTION_BREAK@@ (do docx.lua đặt trước MỞ ĐẦU) bằng ngắt section:
   phần đầu đánh số trang i, ii, iii; từ MỞ ĐẦU đánh 1, 2, 3.
+- Thay dấu @@COVER_BREAK@@ bằng ngắt section: trang bìa không header, footer, số trang.
+- Header phần thân có tên chương bên phải; footer có họ tên sinh viên, lớp bên trái.
 - Bật updateFields để Word hỏi cập nhật mục lục, danh mục khi mở file.
 
 Dùng: python postprocess.py do_an.docx
@@ -58,6 +60,31 @@ if rid:
         '<Override PartName="/word/%s" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>' % new_name)
     parts["[Content_Types].xml"] = ct.encode("utf-8")
     front_hdr_ref = (hdr_ref.group(0), hdr_ref.group(0).replace('r:id="%s"' % rid, 'r:id="rIdFrontHdr"'))
+    # Header phần thân: bên phải là số và tên chương (STYLEREF lấy tiêu đề Heading 1 gần nhất).
+    chuong = ('<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:i/><w:sz w:val="20"/></w:rPr>'
+              '<w:fldChar w:fldCharType="begin"/></w:r>'
+              '<w:r><w:instrText xml:space="preserve"> STYLEREF "Heading 1" </w:instrText></w:r>'
+              '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+              '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:i/><w:sz w:val="20"/></w:rPr><w:t></w:t></w:r>'
+              '<w:r><w:fldChar w:fldCharType="end"/></w:r>')
+    body_hdr = hdr_xml.replace("<w:tab/></w:r></w:p>", "<w:tab/></w:r>" + chuong + "</w:p>", 1)
+    if body_hdr == hdr_xml:
+        print("CẢNH BÁO: không thêm được tên chương vào header")
+    parts["word/" + target] = body_hdr.encode("utf-8")
+
+# Footer: bên trái họ tên sinh viên và lớp, bên phải số trang.
+FOOTER_TEXT = "Trần Văn Hoàng, Nguyễn Minh Khiêm, Nguyễn Hoàng Nguyên – Lớp E22HTTT"
+ftr_ref = re.search(r'<w:footerReference[^>]*w:type="default"[^>]*/>', body_sect)
+if ftr_ref:
+    frid = re.search(r'r:id="(\w+)"', ftr_ref.group(0)).group(1)
+    rels = parts["word/_rels/document.xml.rels"].decode("utf-8")
+    ftarget = re.search(r'<Relationship[^>]*Id="%s"[^>]*>' % frid, rels).group(0)
+    ftarget = re.search(r'Target="([^"]+)"', ftarget).group(1)
+    ftr_xml = parts["word/" + ftarget].decode("utf-8")
+    new_ftr = ftr_xml.replace('<w:sz w:val="22"/></w:rPr><w:tab/>', '<w:sz w:val="22"/></w:rPr><w:t>%s</w:t><w:tab/>' % FOOTER_TEXT, 1)
+    if new_ftr == ftr_xml:
+        print("CẢNH BÁO: không thêm được họ tên vào footer")
+    parts["word/" + ftarget] = new_ftr.encode("utf-8")
 
 if MARKER in doc:
     front = with_pgnum(body_sect, "lowerRoman")
@@ -70,6 +97,17 @@ if MARKER in doc:
     doc = doc[:i] + body_new + doc[i + len(body_sect):]
 else:
     print("CẢNH BÁO: không thấy dấu ngắt section trước MỞ ĐẦU")
+
+# Trang bìa là section riêng, không header, footer và số trang; phần đầu đánh số i từ trang sau bìa.
+COVER = "<w:p><w:r><w:t>@@COVER_BREAK@@</w:t></w:r></w:p>"
+if COVER in doc:
+    cover = re.sub(r"<w:(header|footer)Reference[^>]*/>", "", body_sect)
+    cover = re.sub(r"<w:pgNumType[^>]*/>", "", cover)
+    cover = re.sub(r"<w:type [^>]*/>", "", cover)
+    cover = re.sub(r"<w:titlePg[^>]*/>", "", cover)
+    doc = doc.replace(COVER, f"<w:p><w:pPr>{cover}</w:pPr></w:p>", 1)
+else:
+    print("CẢNH BÁO: không thấy dấu ngắt section sau trang bìa")
 
 # Khối ::: ngang (docx.lua đặt dấu đầu, cuối). Một sectPr trong đoạn văn kết thúc section chứa nó, nên:
 # dấu đầu -> sectPr dọc (kết thúc phần dọc phía trước), dấu cuối -> sectPr ngang (kết thúc trang ngang).

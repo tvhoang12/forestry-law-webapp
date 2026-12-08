@@ -12,7 +12,7 @@ Mô hình ngôn ngữ lớn (large language model, LLM) lưu tri thức trong th
 
 Trong hệ thống, văn bản pháp luật lâm nghiệp được chia thành các đoạn (chunk), thường là một Khoản hoặc một Điều. Bộ truy hồi kết hợp tìm kiếm vector với BM25, ưu tiên Điều được nêu đích danh và bổ sung ghi chú sửa đổi từ cơ sở dữ liệu đồ thị ([mục 2.2](#sec:c2-vector) và [mục 2.3](#sec:c2-neo4j)). Bộ sinh là mô hình Qwen ([mục 2.4](#sec:c2-llm)), được yêu cầu trích dẫn Điều, Khoản, tên văn bản và chỉ dùng ngữ cảnh đã truy hồi.
 
-Hai phương án khác là dùng LLM không truy hồi hoặc tinh chỉnh LLM trên văn bản pháp luật. Nhóm chọn RAG vì mô hình dựa vào điều khoản đang có trong kho và dẫn được căn cứ thay vì kiến thức trong tham số, nên câu trả lời bám văn bản và ít bịa hơn; kho cũng cập nhật bằng cách nạp lại dữ liệu, không cần huấn luyện lại.
+Hai phương án khác là dùng LLM không truy hồi hoặc tinh chỉnh LLM trên văn bản pháp luật. Nhóm chọn RAG vì mô hình dựa vào điều khoản đang có trong kho và dẫn được căn cứ thay vì kiến thức trong tham số, nhằm giữ câu trả lời bám văn bản và hạn chế nội dung bịa; kho cũng cập nhật bằng cách nạp lại dữ liệu, không cần huấn luyện lại.
 
 ## 2.2. Vector nhúng, tìm kiếm lân cận gần đúng và truy hồi lai {#sec:c2-vector}
 
@@ -20,9 +20,9 @@ Hai phương án khác là dùng LLM không truy hồi hoặc tinh chỉnh LLM t
 
 **Độ tương đồng cosine.** Độ tương đồng cosine giữa hai vector $\mathbf{a}$ và $\mathbf{b}$ là cosin của góc giữa chúng:
 
-$$\cos(\mathbf{a},\mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$$
+$$\cos(\mathbf{a},\mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}$$ {#eq:cosine}
 
-Giá trị từ $-1$ đến $1$, càng lớn càng giống nhau [@milvus_metric]; với vector đã chuẩn hóa, cosine trùng với tích vô hướng.
+Giá trị của @eq:cosine từ $-1$ đến $1$, càng lớn càng giống nhau [@milvus_metric]; với vector đã chuẩn hóa, cosine trùng với tích vô hướng.
 
 **Tìm kiếm lân cận gần đúng và HNSW.** Tìm chính xác k vector gần nhất đòi hỏi so sánh với mọi vector trong kho, nên thường dùng tìm kiếm lân cận gần đúng (ANN). Hierarchical Navigable Small World (HNSW) xây đồ thị nhiều tầng và truy vấn đi từ tầng trên xuống để thu hẹp dần vùng tìm kiếm, nên độ phức tạp tăng theo hàm logarit của kích thước kho [@malkov2020hnsw]. Chỉ mục HNSW của Milvus có ba tham số: M (số kết nối tối đa mỗi nút), efConstruction (số ứng viên khi dựng) và ef (số ứng viên khi tìm) [@milvus_hnsw].
 
@@ -30,15 +30,15 @@ Giá trị từ $-1$ đến $1$, càng lớn càng giống nhau [@milvus_metric]
 
 **BM25.** Tìm kiếm vector có thể bỏ sót đoạn chứa đúng thuật ngữ hoặc số hiệu mà câu hỏi nêu, nên hệ thống chấm thêm điểm từ khóa bằng BM25, hàm xếp hạng thuộc khung mô hình liên quan xác suất [@robertson2009bm25]:
 
-$$\mathrm{BM25}(q,d) = \sum_{t \in q} \mathrm{IDF}(t)\cdot\frac{f(t,d)\,(k_1+1)}{f(t,d) + k_1\left(1 - b + b\,\frac{\lvert d\rvert}{\overline{\lvert d\rvert}}\right)}, \qquad \mathrm{IDF}(t) = \ln\left(1 + \frac{N - n_t + 0{,}5}{n_t + 0{,}5}\right)$$
+$$\mathrm{BM25}(q,d) = \sum_{t \in q} \mathrm{IDF}(t)\cdot\frac{f(t,d)\,(k_1+1)}{f(t,d) + k_1\left(1 - b + b\,\frac{\lvert d\rvert}{\overline{\lvert d\rvert}}\right)}, \qquad \mathrm{IDF}(t) = \ln\left(1 + \frac{N - n_t + 0{,}5}{n_t + 0{,}5}\right)$$ {#eq:bm25}
 
-Trong đó $f(t,d)$ là số lần từ $t$ xuất hiện trong đoạn $d$, $\lvert d\rvert$ và $\overline{\lvert d\rvert}$ là độ dài đoạn và độ dài trung bình (tính bằng số từ), $N$ là số đoạn trong kho, $n_t$ là số đoạn chứa $t$; hệ thống dùng $k_1 = 1{,}5$ và $b = 0{,}75$. "Từ" gồm từng âm tiết viết thường và từng cặp âm tiết liền nhau. Chỉ mục BM25 được dựng trong bộ nhớ từ chính các đoạn đọc ra từ Milvus.
+Trong @eq:bm25, $f(t,d)$ là số lần từ $t$ xuất hiện trong đoạn $d$, $\lvert d\rvert$ và $\overline{\lvert d\rvert}$ là độ dài đoạn và độ dài trung bình (tính bằng số từ), $N$ là số đoạn trong kho, $n_t$ là số đoạn chứa $t$; hệ thống dùng $k_1 = 1{,}5$ và $b = 0{,}75$. "Từ" gồm từng âm tiết viết thường và từng cặp âm tiết liền nhau. Chỉ mục BM25 được dựng trong bộ nhớ từ chính các đoạn đọc ra từ Milvus.
 
 **Hợp nhất bằng RRF.** Điểm cosine và điểm BM25 có thang khác nhau nên không cộng trực tiếp được. Reciprocal Rank Fusion (RRF) chỉ dùng thứ hạng: mỗi đoạn nhận tổng nghịch đảo thứ hạng của nó trong từng danh sách kết quả [@cormack2009rrf]:
 
-$$\mathrm{RRF}(d) = \sum_{r \in R} \frac{1}{k + r(d)}$$
+$$\mathrm{RRF}(d) = \sum_{r \in R} \frac{1}{k + r(d)}$$ {#eq:rrf}
 
-Ở đây $R$ gồm hai danh sách (theo cosine và theo BM25), $r(d)$ là thứ hạng của $d$ trong danh sách $r$, và $k = 60$.
+Trong @eq:rrf, $R$ gồm hai danh sách (theo cosine và theo BM25), $r(d)$ là thứ hạng của $d$ trong danh sách $r$, và $k = 60$.
 
 **Ưu tiên Điều được nêu đích danh và ngưỡng bằng chứng.**
 
@@ -93,7 +93,7 @@ Mỗi câu hỏi chạy một truy vấn Cypher lấy ghi chú sửa đổi củ
 
 : Tham số gọi mô hình ngôn ngữ trong dịch vụ AI {#tbl:c2-llm-cfg}
 
-Giai đoạn đầu nhóm dùng API Gemini nhưng thấy mô hình dễ sinh nội dung không có trong dữ liệu nạp, nên chuyển sang Qwen 4 tỷ tham số: mô hình này bám dữ liệu nạp tốt hơn trong thử nghiệm của nhóm và phù hợp với tài nguyên máy chủ triển khai.
+Giai đoạn đầu nhóm dùng API Gemini nhưng thấy mô hình dễ sinh nội dung không có trong dữ liệu nạp, nên chuyển sang Qwen3.5-4B phục vụ bằng vLLM trên máy chủ của nhóm: mô hình 4 tỷ tham số vừa với GPU 24 GB của máy chủ và không phụ thuộc dịch vụ bên ngoài.
 
 ## 2.5. Điều phối đa tác tử với LangGraph {#sec:c2-langgraph}
 
@@ -121,7 +121,7 @@ Hệ thống gồm ba thành phần ứng dụng cùng MySQL và Redis:
 
 Mục này nêu các chuẩn mà hệ thống áp dụng cho xác thực người dùng (JWT theo RFC 7519 và RFC 7518, OAuth 2.0 theo RFC 6749), lưu mật khẩu (PBKDF2-HMAC-SHA512 theo RFC 8018), băm (SHA-256 theo FIPS 180-4) và ký dữ liệu gửi cổng thanh toán (HMAC-SHA256 theo RFC 2104).
 
-**JWT.** JSON Web Token (JWT) là cách biểu diễn gọn, an toàn trong URL, cho một tập khẳng định truyền giữa hai bên [@rfc7519]. Thuật toán HS256 ký token bằng HMAC với SHA-256 và một khóa bí mật dùng chung dài ít nhất 256 bit [@rfc7518]. Khi đăng nhập thành công, backend phát hành token HS256 chứa mã người dùng, vai trò và mã phiên ngẫu nhiên, hạn mặc định 1 ngày, đặt trong cookie HttpOnly. Khi đăng xuất, mã phiên được ghi vào danh sách thu hồi trong MySQL và mọi guard từ chối token đã thu hồi. Cookie HttpOnly giúp mã JavaScript trên trình duyệt không đọc được token.
+**JWT.** JSON Web Token (JWT) là cách biểu diễn gọn, an toàn trong URL, cho một tập khẳng định truyền giữa hai bên [@rfc7519]. Thuật toán HS256 ký token bằng HMAC với SHA-256 và một khóa bí mật dùng chung dài ít nhất 256 bit [@rfc7518]. Khi đăng nhập thành công, backend phát hành token HS256 chứa mã người dùng, vai trò và mã phiên đăng nhập ngẫu nhiên, hạn mặc định 1 ngày, đặt trong cookie HttpOnly. Khi đăng xuất, mã phiên đăng nhập được ghi vào danh sách thu hồi trong MySQL và mọi guard từ chối token đã thu hồi. Cookie HttpOnly giúp mã JavaScript trên trình duyệt không đọc được token.
 
 **OAuth 2.0.** OAuth 2.0 là khung ủy quyền cho phép ứng dụng bên thứ ba truy cập hạn chế vào một dịch vụ HTTP [@rfc6749]. Trong luồng mã ủy quyền, người dùng được chuyển tới máy chủ ủy quyền rồi quay về ứng dụng kèm một mã dùng một lần để đổi lấy access token [@rfc6749]. Hệ thống dùng luồng này để đăng nhập bằng Google và GitHub.
 
@@ -147,5 +147,5 @@ Nhóm chọn SePay vì có chế độ thử nghiệm (sandbox) và cho phép c�
 
 ## 2.9. Đóng gói và triển khai bằng Docker Compose {#sec:c2-docker}
 
-Docker Compose mô tả ứng dụng nhiều container trong một tệp YAML gồm các dịch vụ, mạng và ổ lưu trữ; lệnh `docker compose up` tạo và khởi động toàn bộ [@docker_compose]. Hệ thống dùng Docker Compose để chạy toàn bộ dịch vụ trên một máy chủ; các dịch vụ dùng chung một mạng nội bộ và gọi nhau theo tên. Mỗi thành phần được đóng gói thành image chạy độc lập, nên việc triển khai đồng bộ.
+Docker Compose mô tả ứng dụng nhiều container trong một tệp YAML gồm các dịch vụ, mạng và ổ lưu trữ; một lệnh tạo và khởi động toàn bộ [@docker_compose]. Hệ thống dùng Docker Compose để chạy chín dịch vụ trên một máy chủ; mô hình ngôn ngữ chạy trong container vLLM riêng trên cùng mạng nội bộ; các dịch vụ gọi nhau theo tên. Mỗi thành phần được đóng gói thành image chạy độc lập, nên việc triển khai đồng bộ.
 

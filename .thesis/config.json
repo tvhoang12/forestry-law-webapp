@@ -3,8 +3,8 @@
   "faculty": "[MISSING: khoa của nhóm]",
   "type": "build",
   "language": "vi",
-  "scope": "partial",
-  "pages": {"min": null, "max": 90},
+  "scope": "full",
+  "pages": {"min": null, "max": 95},
   "pages_count": "Toàn bộ quyển, gồm phần đầu, tài liệu tham khảo và phụ lục (theo nhóm, 2026-12-03)",
   "authors": "group",
   "sources": [

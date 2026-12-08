@@ -14,6 +14,8 @@ Chương này trình bày tác nhân, yêu cầu và kiến trúc của hệ th�
 | SePay (bên ngoài) | Cổng thanh toán, gửi kết quả thanh toán | Khóa bí mật dùng chung |
 | Google, GitHub (bên ngoài) | Nhà cung cấp đăng nhập | OAuth 2.0 |
 | Máy chủ thư (bên ngoài) | Gửi mã xác minh qua email | Tài khoản SMTP |
+| Mô hình ngôn ngữ (vLLM) | Sinh câu trả lời theo yêu cầu của dịch vụ AI | Mạng nội bộ của máy chủ |
+| Nhóm phát triển | Dựng và nạp kho dữ liệu pháp luật | Quyền truy cập máy chủ |
 
 : Tác nhân và hệ thống bên ngoài {#tbl:c3-tac-nhan}
 
@@ -41,11 +43,13 @@ Người dùng kế thừa các ca sử dụng của khách; quản trị viên 
 | R5.3 | Tạo, xem, đổi tên, xóa phiên hội thoại | Người dùng |
 | R5.4 | Quản trị tài khoản, tin tức, văn bản; duyệt đề xuất | Quản trị viên |
 | R5.5 | Hồ sơ cá nhân, đổi email, đổi mật khẩu; lưu tin tức, văn bản và lịch sử xem | Người dùng |
-| R5.6 | Người dùng gói `pro`, `max` đề xuất tin tức, văn bản; hiển thị sau khi duyệt | Người dùng, quản trị viên |
+| R5.6 | Người dùng gói Pro, Max đề xuất tin tức, văn bản; hiển thị sau khi duyệt | Người dùng, quản trị viên |
 | R6.1 | Hạn mức token mỗi ngày theo gói, đặt lại lúc 00:00 UTC | Người dùng |
 | R6.2 | Gói trả phí chỉ kích hoạt khi SePay xác nhận đúng số tiền; thông báo trùng không cấp token hai lần | Người dùng, SePay |
 
 : Yêu cầu chức năng {#tbl:c3-yeu-cau}
+
+@tbl:c3-uc-muc gom các ca sử dụng thành tám nhóm, trình bày ở các mục 3.4 đến 3.11.
 
 | Mục | Nhóm ca sử dụng | Yêu cầu |
 |---|---|---|
@@ -62,6 +66,8 @@ Người dùng kế thừa các ca sử dụng của khách; quản trị viên 
 
 ## 3.2. Yêu cầu phi chức năng {#sec:c3-phi-chuc-nang}
 
+@tbl:c3-phi-chuc-nang nêu các yêu cầu phi chức năng và cách thiết kế đáp ứng.
+
 | Mã | Yêu cầu | Cách thiết kế đáp ứng |
 |---|---|---|
 | R3.4 | Không có đường trả lời dự phòng | Lỗi mô hình, truy hồi hoặc quá thời gian đều trả mã lỗi ([mục 3.4.2](#sec:c3-luot-hoi-dap)) |
@@ -71,7 +77,7 @@ Người dùng kế thừa các ca sử dụng của khách; quản trị viên 
 | R7.3 | Không có bí mật trong mã nguồn | Khóa và mật khẩu đọc từ biến môi trường |
 | R7.4 | Đăng xuất làm JWT mất hiệu lực ngay | Danh sách thu hồi phiên trong MySQL ([mục 3.6](#sec:c3-xac-thuc)) |
 | R7.5 | Hạn chế dò mật khẩu và mã xác minh | Giới hạn số lần sai ([mục 3.5.3](#sec:c3-otp), [mục 3.6.3](#sec:c3-thu-hoi)) |
-| R8.1 | Toàn bộ hệ thống chạy bằng Docker Compose | Các dịch vụ khai báo trong một tệp Compose |
+| R8.1 | Toàn bộ hệ thống chạy trên một máy chủ bằng Docker | Chín dịch vụ khai báo trong một tệp Compose; vLLM chạy trong container riêng |
 | R8.2 | Thời gian phản hồi của chatbot được đo | Đo trên máy chủ ([mục 5.4](#sec:c5-ket-qua)) |
 | R8.3 | Bộ nhớ dùng được đo | Mỗi dịch vụ có giới hạn bộ nhớ riêng |
 
@@ -79,9 +85,9 @@ Người dùng kế thừa các ca sử dụng của khách; quản trị viên 
 
 ## 3.3. Kiến trúc tổng thể {#sec:c3-kien-truc}
 
-Toàn bộ hệ thống chạy trên một máy chủ AWS EC2 bằng Docker Compose, gồm ba dịch vụ ứng dụng, bốn kho dữ liệu và dịch vụ mô hình ngôn ngữ (@fig:c3-kien-truc).
+Toàn bộ hệ thống chạy trên một máy chủ AWS EC2: ba dịch vụ ứng dụng và bốn kho dữ liệu chạy bằng Docker Compose; mô hình ngôn ngữ chạy trong một container vLLM riêng trên cùng máy chủ, cùng mạng Docker (@fig:c3-kien-truc). @tbl:c3-thanh-phan nêu vai trò của từng thành phần.
 
-![Sơ đồ kiến trúc tổng thể của hệ thống](hinh/out/c3_kien_truc.svg){#fig:c3-kien-truc width=15.5cm}
+![Sơ đồ kiến trúc tổng thể của hệ thống](hinh/out/c3_kien_truc.svg){#fig:c3-kien-truc width=15.0cm}
 
 | Thành phần | Vai trò |
 |---|---|
@@ -97,7 +103,7 @@ Toàn bộ hệ thống chạy trên một máy chủ AWS EC2 bằng Docker Comp
 : Thành phần của hệ thống {#tbl:c3-thanh-phan}
 
 - **Truy cập dữ liệu.** Trình duyệt chỉ gọi Nginx. Backend là thành phần duy nhất dùng MySQL; dịch vụ AI là thành phần duy nhất đọc Milvus, Neo4j và gọi vLLM. Vì vậy backend kiểm tra hạn mức trước khi gọi dịch vụ AI và trừ token sau khi nhận câu trả lời.
-- **Cổng mạng.** Chỉ cổng công khai của Nginx mở ra Internet, qua Cloudflare tại https://forestrylaw.app/. Trang quản trị dùng một cổng riêng chỉ nghe trên 127.0.0.1; các dịch vụ còn lại chỉ gọi nhau trong mạng nội bộ của Docker.
+- **Cổng mạng.** Trong các dịch vụ của hệ thống, chỉ cổng công khai của Nginx mở ra Internet, qua Cloudflare tại https://forestrylaw.app/; cổng 22 dùng để quản trị máy chủ. Trang quản trị dùng một cổng riêng chỉ nghe trên 127.0.0.1; các dịch vụ còn lại chỉ gọi nhau trong mạng nội bộ của Docker.
 - **Thời gian chờ.** Nginx chờ backend 310 giây cho câu hỏi chatbot; backend chờ dịch vụ AI 300 giây; dịch vụ AI chờ mỗi lần gọi mô hình 120 giây.
 
 ### 3.3.1. Cơ sở dữ liệu MySQL {#sec:c3-du-lieu-mysql}
@@ -116,7 +122,7 @@ Lược đồ được tạo bằng tệp khởi tạo và các tệp migration 
 
 - Backend cung cấp 78 endpoint REST trả JSON: 23 công khai, 4 không bắt buộc đăng nhập, 33 cần đăng nhập và 18 chỉ dành cho quản trị viên. Danh sách ở [Phụ lục A](#sec:pl-api).
 - Dữ liệu vào được kiểm tra theo lớp DTO; trường không khai báo bị từ chối với mã 400.
-- Dịch vụ AI chỉ nghe trong mạng nội bộ; backend gọi hai endpoint của nó: kiểm tra trạng thái và hỏi đáp. Yêu cầu hỏi đáp gồm câu hỏi (tối đa 4.000 ký tự), mã phiên, hạng gói và tối đa 12 tin nhắn lịch sử.
+- Dịch vụ AI chỉ nghe trong mạng nội bộ; backend gọi hai endpoint của nó: kiểm tra trạng thái và hỏi đáp. Yêu cầu hỏi đáp gồm câu hỏi (tối đa 4.000 ký tự), mã phiên hội thoại, hạng gói và tối đa 12 tin nhắn lịch sử.
 
 ### 3.3.3. Biểu đồ lớp tổng quan {#sec:c3-lop}
 
@@ -134,6 +140,8 @@ Mũi tên nét đứt giữa các lớp xử lý là lời gọi HTTP; nét li�
 
 ### 3.4.1. Biểu đồ ca sử dụng {#sec:c3-uc-hoi-dap}
 
+@fig:c3-uc-hoi-dap là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-chatbot và @tbl:c3-uc-phien đặc tả hai ca sử dụng chính.
+
 ![Biểu đồ ca sử dụng hỏi đáp và quản lý phiên hội thoại](hinh/out/c3_uc_hoi_dap.svg){#fig:c3-uc-hoi-dap width=15.5cm}
 
 +--------------------+----------------------------------------------------------------+
@@ -144,7 +152,8 @@ Mũi tên nét đứt giữa các lớp xử lý là lời gọi HTTP; nét li�
 | Tiền điều kiện     | - Đã đăng nhập                                                 |
 |                    | - Số dư token từ 50 trở lên                                    |
 +--------------------+----------------------------------------------------------------+
-| Luồng chính        | 1. Người dùng gửi câu hỏi, kèm mã phiên nếu hỏi tiếp.          |
+| Luồng chính        | 1. Người dùng gửi câu hỏi, kèm mã phiên hội thoại nếu hỏi      |
+|                    |    tiếp.                                                       |
 |                    | 2. Backend kiểm tra số dư, lưu câu hỏi, đọc 10 tin nhắn gần    |
 |                    |    nhất.                                                       |
 |                    | 3. Backend gửi câu hỏi, lịch sử và hạng gói cho dịch vụ AI.    |
@@ -185,6 +194,8 @@ Mũi tên nét đứt giữa các lớp xử lý là lời gọi HTTP; nét li�
 
 ### 3.4.2. Biểu đồ tuần tự {#sec:c3-luot-hoi-dap}
 
+@fig:c3-tuan-tu-hoi-dap mô tả một lượt hỏi đáp từ giao diện qua backend tới dịch vụ AI.
+
 ![Biểu đồ tuần tự một lượt hỏi đáp với chatbot](hinh/out/c3_tuan_tu_hoi_dap.svg){#fig:c3-tuan-tu-hoi-dap width=12.4cm}
 
 - Backend chỉ nhận phản hồi có câu trả lời, tên mô hình và số token lớn hơn 0; token bị trừ đúng theo số mô hình báo về.
@@ -217,11 +228,13 @@ Trong dịch vụ AI, câu hỏi đi qua đồ thị LangGraph bảy nút (@fig:
 - **Tác tử kiểm duyệt:** đối chiếu bản nháp với ngữ cảnh; bản nháp không đạt quay lại tác tử tổng hợp một lần.
 - **Tác tử trò chuyện:** trả lời lời chào và giới thiệu chức năng.
 
-Các bước viết lại câu hỏi, kiểm duyệt và số đoạn ngữ cảnh phụ thuộc gói dịch vụ (@tbl:c3-goi).
+Cấu hình theo gói ở @tbl:c3-goi.
 
 ## 3.5. Đăng ký, quên và đặt lại mật khẩu {#sec:c3-dang-ky}
 
 ### 3.5.1. Biểu đồ ca sử dụng {#sec:c3-uc-dang-ky}
+
+@fig:c3-uc-dang-ky là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-dang-ky và @tbl:c3-uc-quen-mk đặc tả hai ca sử dụng.
 
 ![Biểu đồ ca sử dụng đăng ký và quên mật khẩu](hinh/out/c3_uc_dang_ky.svg){#fig:c3-uc-dang-ky width=15.5cm}
 
@@ -262,6 +275,8 @@ Các bước viết lại câu hỏi, kiểm duyệt và số đoạn ngữ cả
 
 ### 3.5.2. Biểu đồ tuần tự {#sec:c3-tt-dang-ky}
 
+Đăng ký (@fig:c3-tt-dang-ky) gồm hai giai đoạn: gửi mã xác minh qua email, rồi xác minh mã để tạo tài khoản. Quên mật khẩu (@fig:c3-tt-quen-mat-khau) thêm giai đoạn đặt mật khẩu mới sau khi mã đúng.
+
 ![Biểu đồ tuần tự đăng ký tài khoản](hinh/out/c3_tt_dang_ky.svg){#fig:c3-tt-dang-ky width=11.2cm}
 
 ![Biểu đồ tuần tự quên và đặt lại mật khẩu](hinh/out/c3_tt_quen_mat_khau.svg){#fig:c3-tt-quen-mat-khau width=10.2cm}
@@ -280,6 +295,8 @@ Các bước viết lại câu hỏi, kiểm duyệt và số đoạn ngữ cả
 
 ### 3.6.1. Biểu đồ ca sử dụng {#sec:c3-uc-dang-nhap}
 
+@fig:c3-uc-dang-nhap là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-dang-nhap đặc tả ca sử dụng.
+
 ![Biểu đồ ca sử dụng đăng nhập và đăng xuất](hinh/out/c3_uc_dang_nhap.svg){#fig:c3-uc-dang-nhap width=15.5cm}
 
 +--------------------+----------------------------------------------------------------+
@@ -288,9 +305,10 @@ Các bước viết lại câu hỏi, kiểm duyệt và số đoạn ngữ cả
 | Tác nhân           | Khách, người dùng                                              |
 +--------------------+----------------------------------------------------------------+
 | Luồng chính        | 1. Khách đăng nhập bằng mật khẩu hoặc Google, GitHub.          |
-|                    | 2. Hệ thống phát JWT mang mã phiên, đặt trong cookie HttpOnly. |
-|                    | 3. Khi đăng xuất, mã phiên được ghi vào danh sách thu hồi rồi  |
-|                    |    xóa cookie.                                                 |
+|                    | 2. Hệ thống phát JWT mang mã phiên đăng nhập, đặt trong cookie |
+|                    |    HttpOnly.                                                   |
+|                    | 3. Khi đăng xuất, mã phiên đăng nhập được ghi vào danh sách    |
+|                    |    thu hồi rồi xóa cookie.                                     |
 +--------------------+----------------------------------------------------------------+
 | Ngoại lệ           | - Sai tài khoản hoặc mật khẩu: mã 400, một câu thông báo chung |
 |                    | - Sai quá số lần cho phép: mã 429 kèm thời gian chờ            |
@@ -313,11 +331,11 @@ Mỗi endpoint cần xác thực được gắn một guard (@tbl:c3-guard).
 
 ### 3.6.2. Biểu đồ tuần tự {#sec:c3-tt-dang-nhap}
 
-Đăng nhập OAuth (@fig:c3-tt-oauth) dùng giá trị `state` ngẫu nhiên lưu trong cookie ngắn hạn, chỉ dùng một lần, và chỉ nhận email đã được nhà cung cấp xác minh.
+Đăng nhập OAuth (@fig:c3-tt-oauth) dùng một chuỗi ngẫu nhiên chống giả mạo yêu cầu, lưu trong cookie ngắn hạn, chỉ dùng một lần, và chỉ nhận email đã được nhà cung cấp xác minh.
 
 ![Biểu đồ tuần tự đăng nhập bằng Google hoặc GitHub](hinh/out/c3_tt_oauth.svg){#fig:c3-tt-oauth width=13.3cm}
 
-Khi đăng xuất (@fig:c3-tt-dang-xuat), mã phiên được ghi vào danh sách thu hồi; mọi guard tra danh sách này sau khi kiểm tra chữ ký, nên JWT đã thu hồi bị từ chối (@fig:c3-tt-dung-lai-jwt-cu).
+Khi đăng xuất (@fig:c3-tt-dang-xuat), mã phiên đăng nhập được ghi vào danh sách thu hồi; mọi guard tra danh sách này sau khi kiểm tra chữ ký, nên JWT đã thu hồi bị từ chối (@fig:c3-tt-dung-lai-jwt-cu).
 
 ![Biểu đồ tuần tự đăng xuất và thu hồi phiên](hinh/out/c3_tt_dang_xuat.svg){#fig:c3-tt-dang-xuat width=15.5cm}
 
@@ -332,6 +350,8 @@ Khi đăng xuất (@fig:c3-tt-dang-xuat), mã phiên được ghi vào danh sác
 ## 3.7. Hồ sơ cá nhân, tin tức và văn bản đã lưu {#sec:c3-ho-so}
 
 ### 3.7.1. Biểu đồ ca sử dụng {#sec:c3-uc-ho-so}
+
+@fig:c3-uc-ho-so là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-ho-so đặc tả ca sử dụng.
 
 ![Biểu đồ ca sử dụng hồ sơ cá nhân, tin tức và văn bản đã lưu](hinh/out/c3_uc_ho_so.svg){#fig:c3-uc-ho-so width=15.5cm}
 
@@ -361,18 +381,22 @@ Khi đổi email (@fig:c3-tt-doi-email), mã xác minh được gửi tới emai
 
 ### 3.7.3. Biểu đồ hoạt động {#sec:c3-hd-doi-mat-khau}
 
+Đổi mật khẩu (@fig:c3-hd-doi-mat-khau) yêu cầu mật khẩu hiện tại đúng và mật khẩu mới đủ mạnh; tài khoản chỉ đăng nhập bằng Google hoặc GitHub không có mật khẩu để đổi.
+
 ![Biểu đồ hoạt động đổi mật khẩu](hinh/out/c3_hd_doi_mat_khau.svg){#fig:c3-hd-doi-mat-khau width=15.5cm}
 
 ## 3.8. Đề xuất và duyệt nội dung {#sec:c3-de-xuat}
 
 ### 3.8.1. Biểu đồ ca sử dụng {#sec:c3-uc-de-xuat}
 
+@fig:c3-uc-de-xuat là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-de-xuat-dt đặc tả ca sử dụng.
+
 ![Biểu đồ ca sử dụng đề xuất và duyệt nội dung](hinh/out/c3_uc_de_xuat.svg){#fig:c3-uc-de-xuat width=15.5cm}
 
 +--------------------+----------------------------------------------------------------+
 | Mục                | Nội dung                                                       |
 +====================+================================================================+
-| Tác nhân           | Người dùng gói `pro`, `max`; quản trị viên                     |
+| Tác nhân           | Người dùng gói Pro, Max; quản trị viên                         |
 +--------------------+----------------------------------------------------------------+
 | Luồng chính        | 1. Người dùng gửi tin tức hoặc văn bản đề xuất.                |
 |                    | 2. Đề xuất được lưu ở trạng thái chờ duyệt.                    |
@@ -388,9 +412,13 @@ Khi đổi email (@fig:c3-tt-doi-email), mã xác minh được gửi tới emai
 
 ### 3.8.2. Biểu đồ tuần tự {#sec:c3-tt-de-xuat}
 
+@fig:c3-tt-de-xuat gồm hai giai đoạn: người dùng gửi đề xuất sau khi backend kiểm tra gói, rồi quản trị viên duyệt đề xuất.
+
 ![Biểu đồ tuần tự đề xuất và duyệt tin tức](hinh/out/c3_tt_de_xuat.svg){#fig:c3-tt-de-xuat width=12.4cm}
 
 ### 3.8.3. Biểu đồ hoạt động {#sec:c3-hd-de-xuat}
+
+Một đề xuất ở trạng thái chờ duyệt cho tới khi quản trị viên duyệt hoặc từ chối; bài chưa duyệt chỉ hiện với quản trị viên và người đề xuất (@fig:c3-hd-de-xuat).
 
 ![Biểu đồ hoạt động vòng đời của một đề xuất](hinh/out/c3_hd_de_xuat.svg){#fig:c3-hd-de-xuat width=9.6cm}
 
@@ -398,18 +426,20 @@ Khi đổi email (@fig:c3-tt-doi-email), mã xác minh được gửi tới emai
 
 ### 3.9.1. Biểu đồ ca sử dụng {#sec:c3-han-muc}
 
+@fig:c3-uc-goi là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-mua-goi đặc tả ca sử dụng mua gói trả phí.
+
 ![Biểu đồ ca sử dụng gói dịch vụ và thanh toán](hinh/out/c3_uc_goi.svg){#fig:c3-uc-goi width=15.5cm}
 
 | Gói | Giá mỗi tháng (đồng) | Token mỗi ngày | Viết lại câu hỏi, kiểm duyệt | Đoạn ngữ cảnh tối đa | Đề xuất nội dung |
 |---|---|---|---|---|---|
-| `free` | 0 | 10.000 | Không | 5 | Không |
-| `plus` | 49.000 | 100.000 | Có | 8 | Không |
-| `pro` | 149.000 | 500.000 | Có | 8 | Có |
-| `max` | 299.000 | 2.000.000 | Có | 8 | Có |
+| Free | 0 | 10.000 | Không | 5 | Không |
+| Plus | 49.000 | 100.000 | Có | 8 | Không |
+| Pro | 149.000 | 500.000 | Có | 8 | Có |
+| Max | 299.000 | 2.000.000 | Có | 8 | Có |
 
 : Các gói dịch vụ {#tbl:c3-goi}
 
-So với các gói `pro` và `max`, gói `free` có hạn mức token thấp nhất, không viết lại câu hỏi theo ngữ cảnh hội thoại, không kiểm duyệt bản nháp, nhận ít đoạn ngữ cảnh hơn và không được đề xuất nội dung.
+So với các gói Pro và Max, gói Free có hạn mức token thấp nhất, không viết lại câu hỏi theo ngữ cảnh hội thoại, không kiểm duyệt bản nháp, nhận ít đoạn ngữ cảnh hơn và không được đề xuất nội dung.
 
 +--------------------+----------------------------------------------------------------+
 | Mục                | Nội dung                                                       |
@@ -436,6 +466,8 @@ So với các gói `pro` và `max`, gói `free` có hạn mức token thấp nh�
 
 ### 3.9.2. Biểu đồ tuần tự {#sec:c3-thanh-toan}
 
+@fig:c3-tuan-tu-thanh-toan gồm ba giai đoạn: tạo đơn, nhận thông báo thanh toán từ SePay và xem kết quả.
+
 ![Biểu đồ tuần tự mua gói trả phí qua SePay](hinh/out/c3_tuan_tu_thanh_toan.svg){#fig:c3-tuan-tu-thanh-toan width=10.3cm}
 
 ### 3.9.3. Biểu đồ hoạt động {#sec:c3-hd-webhook}
@@ -451,6 +483,8 @@ So với các gói `pro` và `max`, gói `free` có hạn mức token thấp nh�
 ## 3.10. Quản trị tài khoản, tin tức, văn bản {#sec:c3-quan-tri}
 
 ### 3.10.1. Biểu đồ ca sử dụng {#sec:c3-uc-quan-tri}
+
+@fig:c3-uc-quan-tri là biểu đồ ca sử dụng của quản trị viên; @tbl:c3-uc-quan-tri-dt đặc tả ca sử dụng.
 
 ![Biểu đồ ca sử dụng của quản trị viên](hinh/out/c3_ca_su_dung_quan_tri.svg){#fig:c3-uc-quan-tri width=15.5cm}
 
@@ -474,6 +508,8 @@ So với các gói `pro` và `max`, gói `free` có hạn mức token thấp nh�
 
 ### 3.10.2. Biểu đồ tuần tự {#sec:c3-tt-quan-tri}
 
+@fig:c3-tt-quan-tri lấy ví dụ xóa tài khoản: guard quản trị kiểm tra phiên đăng nhập trước khi yêu cầu tới controller.
+
 ![Biểu đồ tuần tự xóa tài khoản qua cổng quản trị](hinh/out/c3_tt_quan_tri.svg){#fig:c3-tt-quan-tri width=15.5cm}
 
 ### 3.10.3. Biểu đồ hoạt động {#sec:c3-guard-quan-tri}
@@ -485,6 +521,8 @@ Guard quản trị đọc lại tài khoản ở mỗi yêu cầu, nên tài kho
 ## 3.11. Dựng và nạp kho dữ liệu pháp luật {#sec:c3-kho}
 
 ### 3.11.1. Biểu đồ ca sử dụng {#sec:c3-uc-kho}
+
+@fig:c3-uc-kho là biểu đồ ca sử dụng của nhóm này; @tbl:c3-uc-kho-dt đặc tả ca sử dụng.
 
 ![Biểu đồ ca sử dụng dựng và nạp kho dữ liệu](hinh/out/c3_uc_kho.svg){#fig:c3-uc-kho width=15.5cm}
 
@@ -512,6 +550,8 @@ Mỗi đoạn là một Khoản của một Điều; phần trước Khoản 1 l
 
 ### 3.11.2. Biểu đồ tuần tự {#sec:c3-tt-nap-kho}
 
+Lệnh nạp kho (@fig:c3-tt-nap-kho) ghi các cửa sổ đoạn vào Milvus, rồi ghi nút văn bản, chương, Điều, Khoản vào Neo4j.
+
 ![Biểu đồ tuần tự nạp kho vào Milvus và Neo4j](hinh/out/c3_tt_nap_kho.svg){#fig:c3-tt-nap-kho width=15.5cm}
 
 ### 3.11.3. Sơ đồ thực thể liên kết {#sec:c3-du-lieu-milvus}
@@ -524,5 +564,7 @@ Mỗi đoạn là một Khoản của một Điều; phần trước Khoản 1 l
 ![Sơ đồ thực thể liên kết của đồ thị Neo4j](hinh/out/c3_erd_neo4j.svg){#fig:c3-erd-neo4j width=10.3cm}
 
 ### 3.11.4. Biểu đồ hoạt động {#sec:c3-hd-nap-du-lieu}
+
+@fig:c3-nap-du-lieu gồm ba giai đoạn: dựng tệp kho, nạp kho vào Milvus và Neo4j, rồi dịch vụ AI đọc lại collection để dựng kho đoạn cho BM25.
 
 ![Biểu đồ hoạt động dựng và nạp kho dữ liệu pháp luật](hinh/out/c3_nap_du_lieu.svg){#fig:c3-nap-du-lieu width=12.6cm}

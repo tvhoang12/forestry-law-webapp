@@ -4,8 +4,11 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c2" value="Máy chủ AWS EC2 (Docker Compose)" style="shape=stencil(1ZTbEoIgEIafhtuGg850X/YepJRMJA7Y6e0D1jGxhrKr4kJ3l2932H8VxFa25q1AFF8QWyNKWc7c0/k1+DnJFtkSQty2ouwgfuZG8q0SsGM7ow/iIquuT5NNLYzs/C4rEFvttBF7o09N1ftSqVIrbVwyvEMaomwTVrA3wELx1zQO65mGo7iuHkciY6rithaVA3ojEFGdlvtEbx312Qt0HUP41heNcpRsRiSJ0QQ5iD4fzfEwn9d8NuFJmsdv6FJpKwbPGQ+d/ExB/R8d3VQL8u1IorZ/uuXPv9a0OP/T8awhv/05Un07Y3qtuRDcp6y4Aw==);html=0;container=1;collapsible=0;whiteSpace=nowrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontSize=14;fontColor=#000000;fontFamily=Arial;verticalAlign=top;spacing=0;spacingTop=10.01;align=center;spacingRight=8;fontStyle=1;html=0;" parent="1" vertex="1">
-          <mxGeometry x="122.54" y="102.11" width="353" height="514.48" as="geometry" />
+        <mxCell id="c2" value="Máy chủ AWS EC2" style="shape=stencil(1ZTbEoIgEIafhtuGg850X/YepJRMJA7Y6e0D1jGxhrKr4kJ3l2932H8VxFa25q1AFF8QWyNKWc7c0/k1+DnJFtkSQty2ouwgfuZG8q0SsGM7ow/iIquuT5NNLYzs/C4rEFvttBF7o09N1ftSqVIrbVwyvEMaomwTVrA3wELx1zQO65mGo7iuHkciY6rithaVA3ojEFGdlvtEbx312Qt0HUP41heNcpRsRiSJ0QQ5iD4fzfEwn9d8NuFJmsdv6FJpKwbPGQ+d/ExB/R8d3VQL8u1IorZ/uuXPv9a0OP/T8awhv/05Un07Y3qtuRDcp6y4Aw==);html=0;container=1;collapsible=0;whiteSpace=nowrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1;fontSize=14;fontColor=#000000;fontFamily=Arial;verticalAlign=top;spacing=0;spacingTop=10.01;align=center;spacingRight=8;fontStyle=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="122.54" y="102.11" width="353" height="590" as="geometry" />
+        </mxCell>
+        <mxCell id="c2b" value="Docker Compose" style="rounded=0;whiteSpace=wrap;html=0;dashed=1;fillColor=none;strokeColor=#000000;strokeWidth=0.75;fontSize=12;fontColor=#000000;fontFamily=Arial;verticalAlign=top;align=left;spacingLeft=6;spacingTop=1;fontStyle=2;" parent="c2" vertex="1">
+          <mxGeometry x="8" y="30" width="337" height="478" as="geometry" />
         </mxCell>
         <mxCell id="c3" value="Nginx, ứng dụng web&#10;:80 công khai&#10;127.0.0.1:8081 quản trị" style="html=0;rounded=1;absoluteArcSize=1;arcSize=5;whiteSpace=nowrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=0.5;fontSize=14;fontColor=#000000;fontFamily=Arial;verticalAlign=top;spacing=0;spacingTop=17.01;align=left;spacingLeft=15;html=0;" parent="c2" vertex="1">
           <mxGeometry x="141.99" y="41" width="184.01" height="82.83" as="geometry" />
@@ -68,7 +71,7 @@
           <mxGeometry x="7" y="156.91" width="99.08" height="55.22" as="geometry" />
         </mxCell>
         <mxCell id="c23" value="vLLM&lt;br&gt;Qwen3.5-4B" style="html=0;rounded=1;absoluteArcSize=1;arcSize=5;whiteSpace=nowrap;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=0.5;fontSize=14;fontColor=#000000;fontFamily=Arial;verticalAlign=top;spacing=0;spacingTop=11.51;align=center;html=1;" parent="c2" vertex="1">
-          <mxGeometry x="240" y="438" width="100" height="55.22" as="geometry" />
+          <mxGeometry x="240" y="520" width="100" height="55.22" as="geometry" />
         </mxCell>
         <mxCell id="c24" value="" style="html=0;edgeStyle=none;rounded=0;strokeColor=#000000;strokeWidth=1;startArrow=none;startFill=0;startSize=8;endArrow=classic;endFill=1;endSize=8;fontFamily=Arial;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" edge="1" source="c19" target="c3">
           <mxGeometry relative="1" as="geometry">
@@ -161,7 +164,7 @@
         <mxCell id="c37" value="" style="html=0;edgeStyle=none;rounded=0;strokeColor=#000000;strokeWidth=1;startArrow=none;startFill=0;startSize=8;endArrow=classic;endFill=1;endSize=8;fontFamily=Arial;fontSize=13;exitX=1;exitY=0.91;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" edge="1" source="c11" target="c23">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="267.16" y="470.59" as="sourcePoint" />
-            <mxPoint x="412.54" y="540.11" as="targetPoint" />
+            <mxPoint x="412.54" y="622.11" as="targetPoint" />
             <Array as="points">
               <mxPoint x="412.54" y="470.59" />
             </Array>

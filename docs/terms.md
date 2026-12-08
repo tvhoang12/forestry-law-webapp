@@ -26,21 +26,20 @@ One name per concept, used the same way in the text, tables and figure labels. A
 | tác tử kiểm duyệt | auditor | Node `compliance_auditor` |
 | tác tử trò chuyện | chitchat | Node `chitchat_service` |
 | dịch vụ AI | ai-engine, lõi AI, AI service | Dịch vụ FastAPI (Python) chạy cổng 8001 |
-| máy chủ backend | server NestJS | Ứng dụng NestJS |
+| backend | máy chủ backend, server NestJS | Ứng dụng NestJS; hệ thống chỉ có một máy chủ AWS |
+| mã phiên hội thoại, mã phiên đăng nhập | mã phiên (khi chưa rõ loại) | Mã của phiên chatbot; mã ngẫu nhiên trong JWT dùng để thu hồi |
 | ứng dụng web | frontend (trong câu văn) | Ứng dụng React (Vite) |
 | ghi chú lịch sử sửa đổi | historical note | Ghi chú về Điều đã được sửa đổi, lưu trong Neo4j |
 | Điều, Khoản, Điểm | điều, khoản (viết thường khi chỉ đơn vị văn bản) | Viết hoa khi chỉ đơn vị cấu trúc của văn bản pháp luật |
-| gói dịch vụ `free`, `plus`, `pro`, `max` | premium, business | Các gói trong `subscription.service.ts` |
-| gói trả phí | gói VIP | Gồm `plus`, `pro`, `max` |
+| gói Free, Plus, Pro, Max | `free`, `plus`, `pro`, `max` (trong câu văn), premium, business | Các gói trong `subscription.service.ts` |
+| gói trả phí | gói VIP | Gồm Plus, Pro, Max |
 | hạn mức token | quota | Số token mỗi ngày theo gói |
-| khóa API | API key (trong câu văn) | Khóa có tiền tố `flapikey-` |
 | cổng thanh toán SePay | VNPay | Hệ thống chỉ tích hợp SePay. "IPN" chỉ dùng khi thuật lại tài liệu cổng thanh toán của SePay (mục 2.8), không dùng để gọi webhook của hệ thống |
 | webhook | IPN, callback | SePay gọi `POST /hooks/sepay-payment` để báo kết quả thanh toán |
 | quản trị viên | admin (trong câu văn) | |
 | người dùng | khách hàng, customer | Tài khoản đã đăng nhập |
 | khách | guest | Người truy cập chưa đăng nhập |
 | nhóm | chúng tôi, chúng em (trong thân bài) | Chủ thể của câu văn khi cần |
-| nhà phát triển | developer | Nhóm người dùng tích hợp hỏi đáp qua khóa API (Chương 1) |
 | giao diện lập trình ứng dụng (API) | — | Viết đầy đủ ở lần đầu (mục 1.3), sau đó dùng "API" |
 | văn bản hợp nhất | — | Ví dụ Văn bản hợp nhất số 68/VBHN-VPQH |
 | Bộ pháp điển | — | Bộ pháp điển Việt Nam |

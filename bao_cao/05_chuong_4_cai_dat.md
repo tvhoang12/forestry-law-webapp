@@ -17,7 +17,7 @@ Toàn bộ hệ thống chạy trên một máy chủ AWS EC2 (đo ngày 08/12/2
 
 []{#sec:c4-trien-khai}
 
-Các thành phần chạy bằng Docker 29 và Docker Compose 5:
+Chín dịch vụ chạy bằng Docker 29 và Docker Compose 5; mô hình ngôn ngữ chạy trong container vLLM riêng trên cùng máy chủ:
 
 - **Ứng dụng web:** React 18, đóng gói bằng Vite, phục vụ bằng Nginx 1.31.
 - **Backend:** Node.js 20, NestJS 11, mysql2, SDK thanh toán của SePay.
@@ -26,7 +26,7 @@ Các thành phần chạy bằng Docker 29 và Docker Compose 5:
 - **MySQL 8.0:** dữ liệu nghiệp vụ.
 - **Redis 7.4:** kiểm tra trạng thái kết nối.
 - **Milvus 2.4.1**, kèm etcd 3.5 và MinIO: vector của các đoạn văn bản.
-- **Neo4j 5.26:** 29 văn bản, 202 chương, 1.065 Điều, 4.787 Khoản và các quan hệ sửa đổi.
+- **Neo4j 5.26:** 29 văn bản, 202 chương, 1.065 Điều, 4.787 đoạn và các quan hệ sửa đổi.
 
 ## 4.3. Công cụ sử dụng {#sec:c4-cong-cu}
 

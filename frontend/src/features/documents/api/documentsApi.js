@@ -1,9 +1,6 @@
 import api, { API_BASE } from "../../../services/api";
 
 // Backend routes are mounted below the global /api prefix:
-// GET /api/documents, GET /api/documents/:id,
-// GET /api/documents/:id/download, POST /api/documents,
-// PUT /api/documents/:id and DELETE /api/documents/:id.
 export const getDocuments = (params = {}) => {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
@@ -13,9 +10,6 @@ export const getDocuments = (params = {}) => {
   return api.get(`/documents${suffix ? `?${suffix}` : ""}`);
 };
 
-// DocumentsService wraps responses as { message, data }.
-// Keep the raw API response available to other document screens, and use this
-// helper where a plain list is needed.
 export const unwrapDocuments = (response) => {
   const payload = response?.data ?? response;
   if (Array.isArray(payload)) return payload;

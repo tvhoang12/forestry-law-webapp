@@ -25,11 +25,11 @@ class EvalSetTest(unittest.TestCase):
     def test_rejects_bad_rows(self):
         good = {"id": "a", "kind": "semantic", "question": "Rừng là gì?", "expected": [{"document_id": "d", "article_no": "1"}]}
         with self.assertRaises(ev.EvaluationError):
-            ev.load_eval_set(self.write([good, dict(good)]))  # id trùng
+            ev.load_eval_set(self.write([good, dict(good)]))
         with self.assertRaises(ev.EvaluationError):
-            ev.load_eval_set(self.write([dict(good, kind="out_of_scope")]))  # ngoài phạm vi mà có nhãn
+            ev.load_eval_set(self.write([dict(good, kind="out_of_scope")]))
         with self.assertRaises(ev.EvaluationError):
-            ev.load_eval_set(self.write([dict(good, expected=[])]))  # trong phạm vi mà không có nhãn
+            ev.load_eval_set(self.write([dict(good, expected=[])]))
 
 
 class LexicalEvaluationTest(unittest.TestCase):

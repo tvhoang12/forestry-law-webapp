@@ -3,21 +3,7 @@ import { promisify } from 'util';
 
 const pbkdf2 = promisify(crypto.pbkdf2);
 
-/**
- * Băm mật khẩu bằng PBKDF2-HMAC-SHA512.
- *
- * Định dạng lưu trong cột Users.password:
- *   pbkdf2_sha512$<số vòng>$<salt hex>$<hash hex>
- * Số vòng nằm trong chuỗi băm, nên có thể tăng số vòng về sau mà mật khẩu cũ vẫn kiểm tra được.
- *
- * Định dạng cũ (trước khi sửa lỗi B8) là `<salt hex>:<hash hex>` với 1.000 vòng. Mật khẩu cũ vẫn
- * đăng nhập được; khi đúng, verifyPassword báo needsRehash để bên gọi băm lại theo số vòng mới.
- *
- * Salt được dùng nguyên chuỗi hex làm đầu vào PBKDF2 (giống định dạng cũ và create-admin.sh).
- * Tính băm chạy bất đồng bộ (crypto.pbkdf2) để không chặn event loop trong ~0,2 giây mỗi lần.
- */
-
-/** Số vòng hiện hành, theo khuyến nghị OWASP (Password Storage Cheat Sheet) cho PBKDF2-HMAC-SHA512. */
+/** Số vòng hiện hành, theo khuyến nghị OWASP (Password Storage Cheat Sheet) cho PBKDF2-HMAC-SHA512 */
 export const PASSWORD_HASH_ITERATIONS = 210_000;
 
 const PREFIX = 'pbkdf2_sha512';
@@ -25,7 +11,7 @@ const DIGEST = 'sha512';
 const KEY_LENGTH = 64;
 const SALT_BYTES = 16;
 const LEGACY_ITERATIONS = 1000;
-/** Chặn chuỗi băm bị sửa tay với số vòng quá lớn làm treo CPU. */
+/** Chặn chuỗi băm bị sửa tay với số vòng quá lớn làm treo CPU */
 const MAX_ITERATIONS = 10_000_000;
 
 const HEX = /^[0-9a-f]+$/i;
@@ -63,13 +49,13 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export interface PasswordCheck {
-  /** Mật khẩu khớp chuỗi băm đã lưu. */
+  /** Mật khẩu khớp chuỗi băm đã lưu */
   valid: boolean;
-  /** Mật khẩu khớp nhưng chuỗi băm dùng định dạng cũ hoặc ít vòng hơn hiện hành: nên băm lại. */
+  /** Mật khẩu khớp nhưng chuỗi băm dùng định dạng cũ hoặc ít vòng hơn hiện hành: nên băm lại */
   needsRehash: boolean;
 }
 
-/** So mật khẩu với chuỗi băm đã lưu bằng phép so sánh thời gian hằng (crypto.timingSafeEqual). */
+/** So mật khẩu với chuỗi băm đã lưu bằng phép so sánh thời gian hằng (crypto.timingSafeEqual) */
 export async function verifyPassword(password: string, stored: string | null | undefined): Promise<PasswordCheck> {
   const parsed = parseStoredHash(stored);
   if (!parsed) return { valid: false, needsRehash: false };

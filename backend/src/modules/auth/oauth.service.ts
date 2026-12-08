@@ -5,9 +5,9 @@ import { readRequiredEnv, stripTrailingSlash } from '../../common/utils/env.util
 
 export type OAuthProvider = 'google' | 'github';
 
-/** Cookie HttpOnly giữ `state` của lượt đăng nhập OAuth đang chờ callback. */
+/** Cookie HttpOnly giữ `state` của lượt đăng nhập OAuth đang chờ callback */
 export const OAUTH_STATE_COOKIE = 'fl_oauth_state';
-/** Lượt đăng nhập OAuth phải quay về callback trong thời gian này. */
+/** Lượt đăng nhập OAuth phải quay về callback trong thời gian này */
 export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 const GOOGLE_ENV = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_CALLBACK_URL'] as const;
@@ -19,16 +19,7 @@ function hasAllEnv(names: readonly string[]): boolean {
   return names.every((name) => Boolean(process.env[name]?.trim()));
 }
 
-/**
- * Đăng nhập OAuth 2.0 (Google, GitHub).
- *
- * - `state` ngẫu nhiên cho mỗi lượt đăng nhập, lưu trong cookie HttpOnly của trình duyệt đã bắt đầu
- *   đăng nhập, và callback phải trả về đúng giá trị đó (RFC 6749 mục 10.12, chống CSRF đăng nhập).
- * - JWT không bao giờ nằm trên URL hay trong body: callback đặt cookie HttpOnly `fl_jwt`
- *   (SameSite=Strict), frontend lấy thông tin người dùng qua POST /api/auth/session.
- * - Chỉ nhận email đã được nhà cung cấp xác minh, vì tài khoản được liên kết theo email.
- * - Cấu hình đọc từ biến môi trường lúc dùng; thiếu biến nào thì báo lỗi nêu tên biến đó.
- */
+/** Đăng nhập OAuth 2.0 (Google, GitHub) */
 @Injectable()
 export class OAuthService {
   private readonly logger = new Logger(OAuthService.name);
@@ -47,18 +38,13 @@ export class OAuthService {
     return hasAllEnv(GITHUB_ENV);
   }
 
-  // ------------------------------------------------------------------ state
-
-  /** Sinh `state` mới cho một lượt đăng nhập và giá trị cookie gắn với nhà cung cấp. */
+  /** Sinh `state` mới cho một lượt đăng nhập và giá trị cookie gắn với nhà cung cấp */
   createState(provider: OAuthProvider): { state: string; cookieValue: string } {
     const state = crypto.randomBytes(32).toString('base64url');
     return { state, cookieValue: `${provider}.${state}` };
   }
 
-  /**
-   * Kiểm tra `state` callback nhận về khớp với cookie của trình duyệt đã bắt đầu đăng nhập
-   * và đúng nhà cung cấp. Không khớp thì ném lỗi, callback dừng trước khi đổi `code` lấy token.
-   */
+  /** Kiểm tra `state` callback nhận về khớp với cookie của trình duyệt đã bắt đầu đăng nhập và đúng nhà cung cấp */
   verifyState(provider: OAuthProvider, returnedState: string | undefined, cookieValue: string | undefined): void {
     const invalid = new UnauthorizedException(
       `Phiên đăng nhập ${PROVIDER_LABEL[provider]} không hợp lệ hoặc đã hết hạn. Vui lòng bắt đầu đăng nhập lại từ trang của chúng tôi.`,
@@ -68,8 +54,6 @@ export class OAuthService {
     const actual = Buffer.from(cookieValue);
     if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) throw invalid;
   }
-
-  // ------------------------------------------------------------------ Google
 
   getGoogleAuthUrl(state: string): string {
     const config = readRequiredEnv(GOOGLE_ENV, 'Đăng nhập Google');
@@ -88,7 +72,6 @@ export class OAuthService {
   async handleGoogleCallback(code: string): Promise<{ user: any; token: string }> {
     const config = readRequiredEnv(GOOGLE_ENV, 'Đăng nhập Google');
 
-    // 1. Đổi code lấy access_token
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -110,7 +93,6 @@ export class OAuthService {
       throw new BadRequestException('Google không trả về access_token.');
     }
 
-    // 2. Lấy hồ sơ người dùng
     const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -129,7 +111,6 @@ export class OAuthService {
       throw new BadRequestException('Email của tài khoản Google chưa được xác minh.');
     }
 
-    // 3. Tìm hoặc tạo người dùng
     const user = await this.userService.findOrCreateOAuthUser({
       provider: 'google',
       providerId: String(sub),
@@ -142,8 +123,6 @@ export class OAuthService {
     const token = this.userService.generateUserToken(user);
     return { user, token };
   }
-
-  // ------------------------------------------------------------------ GitHub
 
   getGithubAuthUrl(state: string): string {
     const config = readRequiredEnv(GITHUB_ENV, 'Đăng nhập GitHub');
@@ -164,7 +143,6 @@ export class OAuthService {
       Accept: 'application/vnd.github+json',
     });
 
-    // 1. Đổi code lấy access_token
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -186,7 +164,6 @@ export class OAuthService {
     }
     const accessToken = tokenData.access_token;
 
-    // 2. Hồ sơ cơ bản
     const profileRes = await fetch('https://api.github.com/user', { headers: githubHeaders(accessToken) });
     if (!profileRes.ok) {
       this.logger.error(`GitHub user profile fetch failed: ${await profileRes.text()}`);
@@ -197,9 +174,6 @@ export class OAuthService {
       throw new BadRequestException('GitHub không trả về định danh tài khoản hợp lệ.');
     }
 
-    // 3. Email: chỉ dùng email chính (primary) đã xác minh trong /user/emails.
-    //    Không dùng email công khai trên hồ sơ hay email noreply thay thế, vì tài khoản
-    //    được liên kết theo email.
     const emailsRes = await fetch('https://api.github.com/user/emails', { headers: githubHeaders(accessToken) });
     if (!emailsRes.ok) {
       this.logger.error(`GitHub emails fetch failed: ${await emailsRes.text()}`);
@@ -216,7 +190,6 @@ export class OAuthService {
     const firstName = nameParts[0] || profile.login;
     const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'GitHub';
 
-    // 4. Tìm hoặc tạo người dùng
     const user = await this.userService.findOrCreateOAuthUser({
       provider: 'github',
       providerId: String(profile.id),
@@ -230,9 +203,7 @@ export class OAuthService {
     return { user, token };
   }
 
-  // ------------------------------------------------------------------ URL chuyển hướng về frontend
-
-  /** Trang frontend nhận kết quả đăng nhập. URL không chứa token hay thông tin người dùng. */
+  /** Trang frontend nhận kết quả đăng nhập */
   buildFrontendSuccessUrl(): string {
     return `${this.getFrontendBaseUrl()}/auth/callback`;
   }

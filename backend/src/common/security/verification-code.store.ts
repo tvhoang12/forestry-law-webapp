@@ -2,29 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { formatWaitVi, httpError } from '../utils/http-error.util';
 
-/**
- * Mã xác minh 6 chữ số gửi qua email cho ba luồng: đăng ký, quên mật khẩu, đổi email.
- *
- * Quy tắc:
- * - Mã sinh bằng crypto.randomInt (bộ sinh số ngẫu nhiên an toàn mật mã), sống 10 phút.
- * - Mỗi lượt xác minh được nhập sai tối đa 10 lần. Lần sai thứ 10 hủy luôn mã và trả HTTP 429 với
- *   code OTP_ATTEMPTS_EXCEEDED; frontend đưa người dùng về trang bắt đầu luồng (trang đăng nhập với
- *   đăng ký và quên mật khẩu), không cho nhập tiếp. Muốn tiếp tục phải bắt đầu lượt mới, và lượt
- *   mới nhận một mã mới.
- * - Gửi lại mã trong cùng lượt thì đổi mã nhưng giữ bộ đếm số lần sai, để gửi lại không mở thêm
- *   lượt đoán. Giữa hai lần phát mã cho cùng một đối tượng phải cách nhau ít nhất 60 giây.
- * - Mỗi địa chỉ email nhận tối đa 5 mã trong 24 giờ cho mỗi luồng (đăng ký, quên mật khẩu, đổi email),
- *   tính cả phát mã mới lẫn gửi lại. Quá thì trả HTTP 429 với code OTP_DAILY_LIMIT và retryAfterSeconds.
- *   Mã gửi mail thất bại không bị tính (bên gọi gọi discard hoặc refundLastDelivery).
- * - So sánh mã bằng crypto.timingSafeEqual.
- *
- * Mã và bộ đếm nằm chung một bản ghi trong bộ nhớ của tiến trình backend (chạy một instance theo
- * docker-compose.yml). Mỗi thao tác kiểm tra và tăng bộ đếm chạy đồng bộ, không xen await, nên
- * nhiều request song song không vượt được giới hạn 10 lần. Khởi động lại backend làm mất cả mã lẫn
- * bộ đếm, nên không thể tiếp tục đoán một mã cũ; người dùng yêu cầu mã mới. Nếu sau này chạy nhiều
- * instance thì phải chuyển kho này sang Redis với thao tác nguyên tử. Mã hết hạn và nhật ký gửi mã quá
- * 24 giờ được dọn định kỳ (tối đa mỗi phút một lần, khi có mã mới được phát).
- */
+/** Mã xác minh 6 chữ số gửi qua email cho ba luồng: đăng ký, quên mật khẩu, đổi email */
 
 export const VERIFICATION_CODE_MAX_ATTEMPTS = 10;
 export const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
@@ -51,7 +29,7 @@ interface Entry<T> {
   expiresAt: number;
   failedAttempts: number;
   verified: boolean;
-  /** Địa chỉ email nhận mã của lượt này (dùng cho giới hạn số mã mỗi ngày). */
+  /** Địa chỉ email nhận mã của lượt này (dùng cho giới hạn số mã mỗi ngày) */
   recipient: string;
   data: T;
 }
@@ -77,7 +55,7 @@ function codesMatch(expected: string, provided: unknown): boolean {
 
 export class VerificationCodeStore {
   private readonly entries = new Map<string, Entry<unknown>>();
-  /** `${purpose}:${email}` -> thời điểm các mã đã gửi trong 24 giờ qua, tăng dần. */
+  /** `${purpose}:${email}` -> thời điểm các mã đã gửi trong 24 giờ qua, tăng dần */
   private readonly deliveries = new Map<string, number[]>();
   private lastSweep = 0;
 
@@ -91,7 +69,7 @@ export class VerificationCodeStore {
     return `${purpose}:${recipient.trim().toLowerCase()}`;
   }
 
-  /** Các lần gửi mã còn trong cửa sổ 24 giờ (đã bỏ lần cũ hơn). */
+  /** Các lần gửi mã còn trong cửa sổ 24 giờ (đã bỏ lần cũ hơn) */
   private recentDeliveries(purpose: VerificationPurpose, recipient: string): number[] {
     const key = this.deliveryKey(purpose, recipient);
     const log = this.deliveries.get(key);
@@ -104,7 +82,7 @@ export class VerificationCodeStore {
     return log;
   }
 
-  /** Email đã nhận đủ 5 mã của luồng này trong 24 giờ qua thì ném 429 OTP_DAILY_LIMIT. */
+  /** Email đã nhận đủ 5 mã của luồng này trong 24 giờ qua thì ném 429 OTP_DAILY_LIMIT */
   private assertDailyLimit(purpose: VerificationPurpose, recipient: string): void {
     const log = this.recentDeliveries(purpose, recipient);
     if (log.length < VERIFICATION_CODE_DAILY_LIMIT) return;
@@ -125,7 +103,7 @@ export class VerificationCodeStore {
     else this.deliveries.set(key, [this.now()]);
   }
 
-  /** Bỏ lần gửi gần nhất khỏi giới hạn trong ngày (mail chứa mã đó không gửi được). */
+  /** Bỏ lần gửi gần nhất khỏi giới hạn trong ngày (mail chứa mã đó không gửi được) */
   private refund(purpose: VerificationPurpose, recipient: string): void {
     const key = this.deliveryKey(purpose, recipient);
     const log = this.deliveries.get(key);
@@ -134,7 +112,7 @@ export class VerificationCodeStore {
     if (log.length === 0) this.deliveries.delete(key);
   }
 
-  /** Dọn mã đã hết hạn và nhật ký gửi mã quá 24 giờ, tối đa mỗi phút một lần. */
+  /** Dọn mã đã hết hạn và nhật ký gửi mã quá 24 giờ, tối đa mỗi phút một lần */
   private sweepIfDue(): void {
     const now = this.now();
     if (now - this.lastSweep < SWEEP_INTERVAL_MS) return;
@@ -162,11 +140,7 @@ export class VerificationCodeStore {
     }
   }
 
-  /**
-   * Phát mã cho một lượt xác minh mới. Mã cũ của cùng đối tượng (nếu có) bị hủy và bộ đếm về 0.
-   * `recipient` là email nhận mã (mặc định chính là `subject`, đúng với đăng ký và quên mật khẩu);
-   * email này đã nhận đủ 5 mã của luồng trong 24 giờ thì ném 429 OTP_DAILY_LIMIT.
-   */
+  /** Phát mã cho một lượt xác minh mới */
   issue<T>(purpose: VerificationPurpose, subject: string, data: T, recipient: string = subject): string {
     this.sweepIfDue();
     const key = this.key(purpose, subject);
@@ -187,10 +161,7 @@ export class VerificationCodeStore {
     return code;
   }
 
-  /**
-   * Gửi lại mã trong cùng lượt: sinh mã mới, giữ dữ liệu của lượt và bộ đếm số lần sai.
-   * Không có lượt đang chờ (chưa bắt đầu, đã dùng xong, hoặc đã bị hủy do sai quá 10 lần) thì báo lỗi.
-   */
+  /** Gửi lại mã trong cùng lượt: sinh mã mới, giữ dữ liệu của lượt và bộ đếm số lần sai */
   reissue<T>(purpose: VerificationPurpose, subject: string): { code: string; data: T } {
     const entry = this.entries.get(this.key(purpose, subject)) as Entry<T> | undefined;
     if (!entry) {
@@ -211,10 +182,7 @@ export class VerificationCodeStore {
     return { code: entry.code, data: entry.data };
   }
 
-  /**
-   * Kiểm tra mã. Đúng thì trả dữ liệu của lượt (mã vẫn còn, bên gọi tự consume hoặc markVerified).
-   * Sai thì tăng bộ đếm; lần sai thứ 10 hủy mã và ném 429 OTP_ATTEMPTS_EXCEEDED.
-   */
+  /** Kiểm tra mã */
   verify<T>(purpose: VerificationPurpose, subject: string, code: string, options: { requireVerified?: boolean } = {}): T {
     const key = this.key(purpose, subject);
     const entry = this.entries.get(key) as Entry<T> | undefined;
@@ -261,7 +229,7 @@ export class VerificationCodeStore {
     return entry.data;
   }
 
-  /** Đánh dấu lượt đã xác minh đúng mã và đặt thời hạn cho bước kế tiếp (ví dụ đặt mật khẩu mới). */
+  /** Đánh dấu lượt đã xác minh đúng mã và đặt thời hạn cho bước kế tiếp (ví dụ đặt mật khẩu mới) */
   markVerified(purpose: VerificationPurpose, subject: string, validForMs: number): void {
     const entry = this.entries.get(this.key(purpose, subject));
     if (!entry) {
@@ -271,15 +239,12 @@ export class VerificationCodeStore {
     entry.expiresAt = this.now() + validForMs;
   }
 
-  /** Kết thúc lượt: xóa mã. */
+  /** Kết thúc lượt: xóa mã */
   consume(purpose: VerificationPurpose, subject: string): void {
     this.entries.delete(this.key(purpose, subject));
   }
 
-  /**
-   * Mail chứa mã vừa phát (issue) không gửi được: hủy lượt và không tính mã đó vào giới hạn trong ngày,
-   * vì người dùng chưa nhận được mã nào.
-   */
+  /** Mail chứa mã vừa phát (issue) không gửi được: hủy lượt và không tính mã đó vào giới hạn trong ngày, vì người dùng chưa nhận được mã nào */
   discard(purpose: VerificationPurpose, subject: string): void {
     const key = this.key(purpose, subject);
     const entry = this.entries.get(key);
@@ -288,19 +253,17 @@ export class VerificationCodeStore {
     this.refund(purpose, entry.recipient);
   }
 
-  /**
-   * Mail chứa mã gửi lại (reissue) không gửi được: giữ lượt, không tính mã đó vào giới hạn trong ngày.
-   */
+  /** Mail chứa mã gửi lại (reissue) không gửi được: giữ lượt, không tính mã đó vào giới hạn trong ngày */
   refundLastDelivery(purpose: VerificationPurpose, subject: string): void {
     const entry = this.entries.get(this.key(purpose, subject));
     if (entry) this.refund(purpose, entry.recipient);
   }
 }
 
-/** Kho dùng chung cho toàn backend (UserService và UserInfoService). */
+/** Kho dùng chung cho toàn backend (UserService và UserInfoService) */
 export const verificationCodes = new VerificationCodeStore();
 
-/** Chỉ trả mã trong response khi chạy môi trường phát triển được khai báo rõ ràng. */
+/** Chỉ trả mã trong response khi chạy môi trường phát triển được khai báo rõ ràng */
 export function devCodeForResponse(code: string): string | undefined {
   return process.env.NODE_ENV === 'development' ? code : undefined;
 }

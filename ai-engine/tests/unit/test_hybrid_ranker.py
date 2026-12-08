@@ -42,7 +42,6 @@ class FusionTest(unittest.TestCase):
         fire = cid(self.rows, "luat_16_2017_qh14", "39", "K1")
         forest_types = cid(self.rows, "luat_16_2017_qh14", "5", "K1")
         question = "Chủ rừng phải xây dựng phương án phòng cháy và chữa cháy rừng không?"
-        # Chỉ lấy 1 ứng viên BM25 để thấy rõ phần đóng góp RRF của từng nhánh.
         params = RankingParams(min_similarity=0.45, min_lexical_coverage=0.5, rrf_k=60, lexical_candidates=1)
         ranked = rank_chunks(question, [(forest_types, 0.80), (fire, 0.70)], self.index, params)
         self.assertEqual(ranked[0].chunk.chunk_id, fire)
@@ -163,7 +162,6 @@ class TopKAndContextTest(unittest.TestCase):
 
     def test_article_ids_include_document(self):
         hits = [(cid(self.rows, "luat_16_2017_qh14", "4", "K1"), 0.9), (cid(self.rows, "nd_156_2018_nd_cp", "4", "K1"), 0.9)]
-        # Câu hỏi không có từ nào trong kho: chỉ hai đoạn có bằng chứng (cosine).
         selected = select_top(rank_chunks("qqq", hits, self.index, PARAMS), 5)
         self.assertEqual(set(article_ids(selected)), {"luat_16_2017_qh14::D4", "nd_156_2018_nd_cp::D4"})
 

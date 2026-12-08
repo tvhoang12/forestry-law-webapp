@@ -1,41 +1,4 @@
-"""
-Kho dữ liệu RAG một file: ai-engine/corpus/rag_corpus.json (lược đồ rag_corpus_v3).
-
-File là nguồn dữ liệu duy nhất của chu trình nạp (scripts/rag_pipeline.py: validate -> milvus -> neo4j),
-đi kèm mã nguồn trong git và trong image ai-service. scripts/build_rag_corpus.py dựng lại file từ dữ liệu
-nguồn (data_RAG_new.zip hoặc thư mục data/ đã giải nén) khi nguồn thay đổi.
-
-Lưu gọn: mỗi văn bản ghi một lần trong `documents`; mỗi đoạn trong `chunks` chỉ giữ trường riêng của nó.
-Các trường suy ra được (thông tin văn bản trên từng đoạn, trích dẫn, embedding_text, context_text) không
-lưu mà tính lại khi đọc bằng expand_chunk(), nên file nhỏ hơn khoảng ba lần so với lưu đủ trường và không
-có hai bản của cùng một nội dung có thể lệch nhau.
-
-Lược đồ file
-{
-  "schema": "rag_corpus_v3",
-  "generated_at": "<ISO-8601 UTC>",
-  "corpus_sha256": "<sha256 của {documents, chunks} ở dạng JSON chuẩn>",
-  "sources": {...đường dẫn và sha256 của dữ liệu nguồn...},
-  "documents": [ {
-      "document_id", "document_type", "document_number", "document_label", "document_title",
-      "issuing_authority"?, "issued_date"?, "effective_date"?, "legal_status"?, "source_file"?,
-      "amends_document_number"?, "amends_document_id"?,
-      "source": "raw_markdown" | "processed_json",   # nguồn của nội dung các Điều
-      "raw_file"?                                     # bản thô đã tách (khi source = raw_markdown)
-  } ],
-  "chunks": [ {                                   # một đoạn = một Khoản, hoặc một phần của Khoản dài
-      "chunk_id": "{document_id}::D{article_key}::{clause_key}",
-      "document_id", "chapter"?, "article_no", "article_key", "article_title", "article_source_doc"?,
-      "clause_id": "Phần dẫn" | "Khoản 2" | "Khoản 2 Điểm a",
-      "clause_key": "PD" | "K2" | "K2.a", thêm ".p1", ".p2"... cho các phần của Khoản dài, "#2"... cho
-                    Khoản trùng số ở bản nguồn,
-      "position": 0..n-1 (thứ tự trong văn bản), "text",
-      "amendment"?, "vbhn_footnotes"?
-  } ],
-  "report": {...thống kê, kết quả tách từng văn bản, cảnh báo của lần dựng...}
-}
-Ghi file: mỗi văn bản và mỗi đoạn nằm trên một dòng, để diff trong git chỉ ra đúng đoạn đã đổi.
-"""
+"""Kho dữ liệu RAG một file: ai-engine/corpus/rag_corpus.json (lược đồ rag_corpus_v3)."""
 
 from __future__ import annotations
 
@@ -58,7 +21,6 @@ AI_ENGINE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_CORPUS_PATH = AI_ENGINE_DIR / "corpus" / "rag_corpus.json"
 
 DOCUMENT_REQUIRED = ("document_id", "document_type", "document_number", "document_label", "document_title")
-# Thông tin văn bản chép lên mỗi đoạn khi đọc (dòng Milvus mang đủ các trường này).
 DOCUMENT_FIELDS_ON_CHUNK = (
     "document_type", "document_number", "document_label", "document_title",
     "issuing_authority", "effective_date", "legal_status",
@@ -79,10 +41,6 @@ class CorpusFileError(RuntimeError):
     """File kho không đọc được, sai lược đồ hoặc đã bị sửa sau khi dựng."""
 
 
-# ------------------------------------------------------------
-# Gọn <-> đủ trường
-# ------------------------------------------------------------
-
 def compact_chunk(chunk: Dict[str, Any]) -> Dict[str, Any]:
     """Chỉ giữ trường lưu trong file; bỏ trường rỗng (trừ position)."""
     return {
@@ -93,10 +51,7 @@ def compact_chunk(chunk: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def expand_chunk(chunk: Dict[str, Any], document: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Đoạn đủ trường như dòng Milvus: thêm thông tin văn bản, trích dẫn, embedding_text (đầu vào embedding)
-    và context_text (ngữ cảnh đọc riêng cho LLM), cùng nguồn (origin) của văn bản.
-    """
+    """Đoạn đủ trường như dòng Milvus: thêm thông tin văn bản, trích dẫn, embedding_text (đầu vào embedding) và context_text (ngữ cảnh đọc riêng cho LLM), cùng nguồn (origin) của văn bản."""
     full: Dict[str, Any] = dict(chunk)
     for name in DOCUMENT_FIELDS_ON_CHUNK:
         full[name] = document.get(name, "")
@@ -132,16 +87,8 @@ def corpus_sha256(documents: List[Dict[str, Any]], chunks: List[Dict[str, Any]])
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-# ------------------------------------------------------------
-# Kiểm tra
-# ------------------------------------------------------------
-
 def validate_corpus(corpus: Dict[str, Any]) -> List[str]:
-    """
-    Kiểm tra kho đã mở rộng (documents + chunks đủ trường); trả về danh sách lỗi, rỗng là hợp lệ:
-    lược đồ, trường bắt buộc, chunk_id trùng hoặc không khớp khóa, văn bản không tồn tại, vị trí trùng trong
-    một văn bản, giới hạn VARCHAR của Milvus.
-    """
+    """Kiểm tra kho đã mở rộng (documents + chunks đủ trường); trả về danh sách lỗi, rỗng là hợp lệ: lược đồ, trường bắt buộc, chunk_id trùng hoặc không khớp khóa, văn bản không tồn tại, vị trí trùng trong một văn bản, giới hạn VARCHAR của Milvus."""
     errors: List[str] = []
     if corpus.get("schema") != CORPUS_SCHEMA:
         errors.append(f"schema phải là '{CORPUS_SCHEMA}', nhận '{corpus.get('schema')}'.")
@@ -193,16 +140,8 @@ def validate_corpus(corpus: Dict[str, Any]) -> List[str]:
     return errors
 
 
-# ------------------------------------------------------------
-# Đọc / ghi
-# ------------------------------------------------------------
-
 def load_corpus(path: Path = DEFAULT_CORPUS_PATH, verify_hash: bool = True) -> Dict[str, Any]:
-    """
-    Đọc file kho, trả về kho với `chunks` đã mở rộng đủ trường. Lỗi (CorpusFileError) khi không có file,
-    không phải JSON, sai lược đồ, hoặc sha256 không khớp nội dung (file bị sửa tay sau khi dựng: sửa dữ liệu
-    nguồn rồi chạy lại build_rag_corpus.py).
-    """
+    """Đọc file kho, trả về kho với `chunks` đã mở rộng đủ trường."""
     path = Path(path)
     if not path.is_file():
         raise CorpusFileError(f"Không tìm thấy file kho {path}.")
@@ -234,10 +173,7 @@ def _line(value: Any) -> str:
 
 
 def write_corpus(path: Path, corpus: Dict[str, Any]) -> None:
-    """
-    Ghi kho (chunks gọn hoặc đủ trường đều được, chỉ trường lưu trữ được ghi) theo thứ tự khóa cố định;
-    ghi ra file tạm rồi đổi tên để không bao giờ để lại file ghi dở.
-    """
+    """Ghi kho (chunks gọn hoặc đủ trường đều được, chỉ trường lưu trữ được ghi) theo thứ tự khóa cố định; ghi ra file tạm rồi đổi tên để không bao giờ để lại file ghi dở."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     head_keys = [k for k in ("schema", "generated_at", "corpus_sha256", "sources") if k in corpus]

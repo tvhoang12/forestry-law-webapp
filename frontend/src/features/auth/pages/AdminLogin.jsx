@@ -11,7 +11,6 @@ export default function AdminLogin() {
   const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  // Máy chủ trả 429 LOGIN_RATE_LIMITED kèm retryAfterSeconds: khóa nút đăng nhập tới hết thời gian chờ.
   const [cooldown, startCooldown] = useCooldown();
   const { status, user: currentUser } = useSession();
 
@@ -26,12 +25,10 @@ export default function AdminLogin() {
     setError(null);
     setLoading(true);
     try {
-      // Máy chủ đặt cookie HttpOnly fl_jwt; token trong body (nếu có) bị bỏ qua, không lưu ở trình duyệt.
       await signin({ username: form.username.trim(), password: form.password });
       const user = await confirmLoginSession();
       const role = getUserRole(user);
       if (!ADMIN_AREA_ROLES.includes(role)) {
-        // Tài khoản thường vừa nhận cookie phiên: đăng xuất ngay để không giữ phiên trên cổng quản trị.
         let message = "Tài khoản này không có quyền truy cập khu vực quản trị.";
         try {
           await logout();

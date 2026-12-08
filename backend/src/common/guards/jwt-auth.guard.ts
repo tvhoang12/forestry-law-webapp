@@ -3,14 +3,7 @@ import { poolPromise, sql } from '../../core/database/database.provider';
 import { httpError } from '../utils/http-error.util';
 import { AuthErrorCode, extractSessionToken, verifyActiveSessionToken } from '../security/session-token.util';
 
-/**
- * Yêu cầu người dùng đã đăng nhập bằng JWT, gửi qua header `Authorization: Bearer <jwt>` hoặc cookie
- * HttpOnly `fl_jwt`. Phiên chưa đăng xuất, tài khoản phải còn trong bảng Users; request.user lấy từ
- * cơ sở dữ liệu.
- *
- * Lỗi: 401 AUTH_REQUIRED (không có token), 401 AUTH_SESSION_INVALID (token sai/hết hạn/đã đăng xuất),
- * 401 AUTH_ACCOUNT_NOT_FOUND (tài khoản đã bị xóa), 500 DB_UNAVAILABLE (mất kết nối cơ sở dữ liệu).
- */
+/** Yêu cầu người dùng đã đăng nhập bằng JWT, gửi qua header `Authorization: Bearer <jwt>` hoặc cookie HttpOnly `fl_jwt` */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {

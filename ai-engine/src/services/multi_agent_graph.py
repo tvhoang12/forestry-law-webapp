@@ -12,8 +12,6 @@ from src.services.rag_service import NO_CONTEXT_ANSWER, rag_service
 
 logger = logging.getLogger("ai_service.multi_agent")
 
-# The web client prepends "[Chế độ yêu cầu: ...]" to every question (frontend chatbotApi.js).
-# It tells the synthesis agent how to present the answer but is noise for vector search.
 _MODE_TAG_LINE = re.compile(r"^\s*\[Chế độ yêu cầu:[^\]]*\]\s*$", re.MULTILINE)
 
 _GREETINGS = ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"]
@@ -21,7 +19,7 @@ _GREETINGS = ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì
 REWRITE_HISTORY_TURNS = 6
 SYNTHESIS_HISTORY_TURNS = 4
 HISTORY_CHARS_PER_TURN = 1200
-AUX_MAX_TOKENS = 512  # router, rewriter, auditor, chitchat
+AUX_MAX_TOKENS = 512
 
 SYNTHESIS_RULES = """Bạn là Chuyên gia Tư vấn Pháp lý Luật Lâm nghiệp Việt Nam.
 Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
@@ -40,10 +38,10 @@ QUY TẮC BẮT BUỘC:
 
 class MultiAgentState(TypedDict, total=False):
     session_id: str
-    user_tier: str  # 'free' | 'paid'
+    user_tier: str
     question: str
     history: List[Dict[str, str]]
-    intent: str  # 'legal_qa' | 'chitchat'
+    intent: str
     rewritten_query: str
     retrieved_context: str
     analyzed_context: str
@@ -57,10 +55,6 @@ class MultiAgentState(TypedDict, total=False):
     model: str
     usage: Dict[str, int]
 
-
-# ============================================================
-# Helpers
-# ============================================================
 
 def _add_usage(usage: Optional[Dict[str, int]], result: LLMResult) -> Dict[str, int]:
     total = dict(usage or {})
@@ -94,10 +88,6 @@ def _recent_history(history: List[Dict[str, str]], question: str, turns: int) ->
         clipped.append({"role": item["role"], "content": content})
     return clipped
 
-
-# ============================================================
-# Multi-Agent Orchestrator (LangGraph)
-# ============================================================
 
 class MultiAgentGraphService:
     _instance = None
@@ -146,7 +136,6 @@ class MultiAgentGraphService:
         def route_after_audit(state: MultiAgentState):
             passed = state.get("critique_passed", True)
             iteration = state.get("iteration_count", 1)
-            # Only the paid tier gets a second synthesis round, to keep free-tier latency low.
             if not passed and iteration < 2 and state.get("user_tier", "free") == "paid":
                 return "legal_synthesis"
             return END
@@ -162,14 +151,9 @@ class MultiAgentGraphService:
 
         workflow.add_edge("chitchat_service", END)
 
-        # No checkpointer: the backend sends the conversation history with every request,
-        # and a checkpointer would carry critique feedback from one turn into the next.
         self._graph = workflow.compile()
         logger.info("Multi-agent LangGraph compiled.")
 
-    # ------------------------------------------------------------
-    # Node 1: Supervisor / Intent Router Agent
-    # ------------------------------------------------------------
     def _node_supervisor_router(self, state: MultiAgentState) -> Dict[str, Any]:
         question = _retrieval_query(state.get("question", ""))
 
@@ -177,7 +161,6 @@ class MultiAgentGraphService:
         if any(greet in lower_q for greet in _GREETINGS):
             return {"intent": "chitchat"}
 
-        # The free tier skips the classification call to keep one generation per request.
         if state.get("user_tier", "free") == "free":
             return {"intent": "legal_qa"}
 
@@ -198,14 +181,10 @@ class MultiAgentGraphService:
         intent = "chitchat" if "chitchat" in classified and "legal_qa" not in classified else "legal_qa"
         return {"intent": intent, "usage": _add_usage(state.get("usage"), result)}
 
-    # ------------------------------------------------------------
-    # Node 2: Contextual Query Rewriter Agent
-    # ------------------------------------------------------------
     def _node_context_rewriter(self, state: MultiAgentState) -> Dict[str, Any]:
         question = state.get("question", "").strip()
         history = _recent_history(state.get("history", []), question, REWRITE_HISTORY_TURNS)
 
-        # The free tier does not spend a second generation on query rewriting.
         if state.get("user_tier", "free") == "free" or not history:
             return {"rewritten_query": question}
 
@@ -239,12 +218,8 @@ class MultiAgentGraphService:
         logger.info("Context Rewriter: '%s' -> '%s'", question, rewritten)
         return {"rewritten_query": rewritten, "usage": _add_usage(state.get("usage"), result)}
 
-    # ------------------------------------------------------------
-    # Node 3: Hybrid Retriever (Milvus + Neo4j)
-    # ------------------------------------------------------------
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
         query = _retrieval_query(state.get("rewritten_query") or state.get("question", ""))
-        # Gói trả phí nhận nhiều đoạn ngữ cảnh hơn; search_hybrid giữ đúng top_k này (B14).
         top_k = top_k_for_tier(state.get("user_tier"), settings.RAG_TOP_K_FREE, settings.RAG_TOP_K_PAID)
 
         search_res = rag_service.search_hybrid(query, top_k=top_k)
@@ -253,9 +228,6 @@ class MultiAgentGraphService:
             "references": search_res.get("references", []),
         }
 
-    # ------------------------------------------------------------
-    # Node 4: Legal Context Analysis
-    # ------------------------------------------------------------
     def _node_context_analyzer(self, state: MultiAgentState) -> Dict[str, Any]:
         """Passes the retrieved context on and turns thinking mode on for complex legal scenarios."""
         raw_context = state.get("retrieved_context", "")
@@ -266,9 +238,6 @@ class MultiAgentGraphService:
             "thinking_mode": detect_thinking_need(state.get("question", "")),
         }
 
-    # ------------------------------------------------------------
-    # Node 5: Legal Reasoning & Synthesis Agent
-    # ------------------------------------------------------------
     def _node_legal_synthesis(self, state: MultiAgentState) -> Dict[str, Any]:
         question = state.get("question", "")
         rewritten_query = state.get("rewritten_query", question)
@@ -315,15 +284,11 @@ class MultiAgentGraphService:
             "usage": _add_usage(state.get("usage"), result),
         }
 
-    # ------------------------------------------------------------
-    # Node 6: Compliance & Citation Auditor (Critic Agent)
-    # ------------------------------------------------------------
     def _node_compliance_auditor(self, state: MultiAgentState) -> Dict[str, Any]:
         draft_answer = state.get("draft_answer", "")
         context = state.get("analyzed_context") or state.get("retrieved_context", "")
         iteration_count = state.get("iteration_count", 1)
 
-        # The free tier is not audited, to keep latency low; the second paid round is final.
         if state.get("user_tier", "free") != "paid" or iteration_count >= 2 or not context:
             return {"critique_passed": True, "final_answer": draft_answer}
 
@@ -369,9 +334,6 @@ Hãy trả về định dạng JSON duy nhất:
         logger.info("Critic Agent rejected draft (iteration %d): %s", iteration_count, feedback)
         return {"critique_passed": False, "critique_feedback": feedback, "final_answer": draft_answer, "usage": usage}
 
-    # ------------------------------------------------------------
-    # Node 7: General ChitChat & Service Agent
-    # ------------------------------------------------------------
     def _node_chitchat_service(self, state: MultiAgentState) -> Dict[str, Any]:
         question = _retrieval_query(state.get("question", ""))
         system_instruction = (
@@ -396,9 +358,6 @@ Hãy trả về định dạng JSON duy nhất:
             "usage": _add_usage(state.get("usage"), result),
         }
 
-    # ------------------------------------------------------------
-    # Public Execution Entry Point
-    # ------------------------------------------------------------
     async def chat(
         self,
         question: str,
@@ -406,10 +365,7 @@ Hãy trả về định dạng JSON duy nhất:
         user_tier: str = "free",
         history: Optional[List[Dict[str, str]]] = None,
     ) -> Dict[str, Any]:
-        """
-        Runs one conversational turn through the LangGraph workflow.
-        Errors from retrieval or the LLM propagate to the caller; nothing else answers in their place.
-        """
+        """Runs one conversational turn through the LangGraph workflow."""
         if self._graph is None:
             raise RuntimeError("Multi-agent graph is not initialized.")
 

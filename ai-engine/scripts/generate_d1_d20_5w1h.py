@@ -1,9 +1,4 @@
-"""
-Script chuẩn hóa và làm sạch dữ liệu Luật Lâm nghiệp 2026 trong phạm vi 20 Điều đầu tiên (Điều 1 - Điều 20)
-theo mô hình 5W1H và tạo trường embedding_text riêng biệt cho Hybrid RAG.
-
-Tệp xuất: luatlamnghiep_2026_d1_d20_5w1h.json
-"""
+"""Script chuẩn hóa và làm sạch dữ liệu Luật Lâm nghiệp 2026 trong phạm vi 20 Điều đầu tiên (Điều 1 - Điều 20) theo mô hình 5W1H và tạo trường embedding_text riêng biệt cho Hybrid RAG."""
 
 import json
 import os
@@ -22,7 +17,6 @@ DOC_METADATA = {
 def get_d1_d20_data():
     items = []
     
-    # ------------------ ĐIỀU 1 ------------------
     items.append({
         "document_metadata": DOC_METADATA,
         "chapter": "CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG",
@@ -47,8 +41,6 @@ def get_d1_d20_data():
         "embedding_text": "Điều 1. Phạm vi điều chỉnh: Quy định về quản lý, bảo vệ, phát triển, sử dụng rừng; chế biến và thương mại lâm sản trên phạm vi toàn quốc."
     })
 
-    # ------------------ ĐIỀU 2 (31 KHOẢN + PHẦN DẪN) ------------------
-    # Chuẩn bị parent context sạch cho Điều 2 (loại bỏ văn bản căn cứ Luật 146 bị lọt vào Khoản 8)
     dieu2_clauses_raw = [
         ("Phần dẫn", "Trong Luật này, các từ ngữ dưới đây được hiểu như sau:"),
         ("1", "Lâm nghiệp là ngành kinh tế - kỹ thuật bao gồm quản lý, bảo vệ, phát triển, sử dụng rừng; chế biến và thương mại lâm sản."),
@@ -86,7 +78,6 @@ def get_d1_d20_data():
 
     dieu2_parent_context = "Điều 2. Giải thích từ ngữ\n" + "\n".join([f"{cid}. {txt}" if cid != "Phần dẫn" else txt for cid, txt in dieu2_clauses_raw])
 
-    # Định nghĩa 5W1H cho từng khoản của Điều 2
     dieu2_5w1h_map = {
         "Phần dẫn": {"what": "Quy định nguyên tắc giải thích từ ngữ trong Luật Lâm nghiệp.", "why": None, "when": None, "where": None, "who": None, "how": None, "kw": "giải thích từ ngữ định nghĩa thuật ngữ"},
         "1": {"what": "Định nghĩa ngành lâm nghiệp là ngành kinh tế - kỹ thuật bao gồm quản lý, bảo vệ, phát triển, sử dụng rừng; chế biến và thương mại lâm sản.", "why": None, "when": None, "where": None, "who": None, "how": None, "kw": "ngành lâm nghiệp kinh tế kỹ thuật"},
@@ -149,7 +140,6 @@ def get_d1_d20_data():
             "embedding_text": f"Điều 2 Khoản {cid}. Định nghĩa: {txt} Từ khóa tra cứu: {m.get('kw', '')}"
         })
 
-    # Helper function to append items
     def add_article_clauses(chapter, article, clauses_list, parent_ctx):
         for cid, txt, what, why, when, where, who, how, kw in clauses_list:
             search_prefix = f"[{article}] Khoản {cid}: {cid}. " if cid != "Phần dẫn" else f"[{article}] "
@@ -170,7 +160,6 @@ def get_d1_d20_data():
                 "embedding_text": f"{article} Khoản {cid}. {what or txt} {('Chủ thể: ' + who) if who else ''} {('Phạm vi: ' + where) if where else ''} {('Phương thức: ' + how) if how else ''}".strip()
             })
 
-    # ------------------ ĐIỀU 3 (5 KHOẢN) ------------------
     dieu3_parent = """Điều 3. Nguyên tắc hoạt động lâm nghiệp
 1. Rừng được quản lý bền vững về diện tích và chất lượng, bảo đảm hài hòa các mục tiêu phát triển kinh tế - xã hội, quốc phòng, an ninh, bảo tồn đa dạng sinh học, nâng cao tỷ lệ che phủ rừng, giá trị dịch vụ môi trường rừng và ứng phó với biến đổi khí hậu.
 2. Xã hội hóa hoạt động lâm nghiệp; bảo đảm hài hòa giữa lợi ích của Nhà nước với lợi ích của chủ rừng, tổ chức, cá nhân hoạt động lâm nghiệp.
@@ -202,7 +191,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 3. Nguyên tắc hoạt động lâm nghiệp", dieu3_clauses, dieu3_parent)
 
-    # ------------------ ĐIỀU 4 (6 KHOẢN) ------------------
     dieu4_parent = """Điều 4. Chính sách của Nhà nước về lâm nghiệp
 1. Nhà nước có chính sách đầu tư và huy động nguồn lực xã hội cho hoạt động lâm nghiệp gắn liền, đồng bộ với chính sách phát triển kinh tế - xã hội, quốc phòng, an ninh.
 2. Nhà nước bảo đảm nguồn lực cho hoạt động quản lý, bảo vệ và phát triển rừng đặc dụng, rừng phòng hộ.
@@ -227,7 +215,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 4. Chính sách của Nhà nước về lâm nghiệp", dieu4_clauses, dieu4_parent)
 
-    # ------------------ ĐIỀU 5 (6 KHOẢN) ------------------
     dieu5_parent = """Điều 5. Phân loại rừng
 1. Căn cứ vào mục đích sử dụng chủ yếu, rừng tự nhiên và rừng trồng được phân thành 03 loại như sau: a) Rừng đặc dụng; b) Rừng phòng hộ; c) Rừng sản xuất.
 2. Rừng đặc dụng được sử dụng chủ yếu để bảo tồn hệ sinh thái rừng tự nhiên, nguồn gen sinh vật rừng, nghiên cứu khoa học, bảo tồn di tích lịch sử - văn hóa, tín ngưỡng, danh lam thắng cảnh kết hợp du lịch sinh thái; nghỉ dưỡng, giải trí trừ phân khu bảo vệ nghiêm ngặt của rừng đặc dụng; cung ứng dịch vụ môi trường rừng bao gồm: a) Vườn quốc gia; b) Khu dự trữ thiên nhiên; c) Khu bảo tồn loài - sinh cảnh; d) Khu bảo vệ cảnh quan bao gồm rừng bảo tồn di tích lịch sử - văn hóa, danh lam thắng cảnh; rừng tín ngưỡng; rừng bảo vệ môi trường đô thị, khu công nghiệp, khu chế xuất, khu kinh tế, khu công nghệ cao; đ) Khu rừng nghiên cứu, thực nghiệm khoa học; vườn thực vật quốc gia; rừng giống quốc gia.
@@ -252,7 +239,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 5. Phân loại rừng", dieu5_clauses, dieu5_parent)
 
-    # ------------------ ĐIỀU 6 (2 KHOẢN) ------------------
     dieu6_parent = """Điều 6. Phân định ranh giới rừng
 1. Rừng được phân định ranh giới cụ thể trên thực địa, trên bản đồ và lập hồ sơ quản lý rừng. Hệ thống phân định ranh giới rừng thống nhất trên phạm vi cả nước theo tiểu khu, khoảnh, lô rừng.
 2. Bộ trưởng Bộ Nông nghiệp và Môi trường quy định chi tiết Điều này."""
@@ -265,7 +251,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 6. Phân định ranh giới rừng", dieu6_clauses, dieu6_parent)
 
-    # ------------------ ĐIỀU 7 (2 KHOẢN) ------------------
     dieu7_parent = """Điều 7. Sở hữu rừng
 1. Nhà nước là đại diện chủ sở hữu đối với rừng thuộc sở hữu toàn dân bao gồm: a) Rừng tự nhiên; b) Rừng trồng do Nhà nước đầu tư toàn bộ; c) Rừng trồng do Nhà nước thu hồi, được tặng cho hoặc trường hợp chuyển quyền sở hữu rừng trồng khác theo quy định của pháp luật.
 2. Tổ chức, hộ gia đình, cá nhân, cộng đồng dân cư sở hữu rừng sản xuất là rừng trồng bao gồm: a) Rừng do tổ chức, hộ gia đình, cá nhân, cộng đồng dân cư đầu tư; b) Rừng được nhận chuyển nhượng, tặng cho, thừa kế rừng từ chủ rừng khác theo quy định của pháp luật."""
@@ -278,7 +263,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 7. Sở hữu rừng", dieu7_clauses, dieu7_parent)
 
-    # ------------------ ĐIỀU 8 (7 KHOẢN) ------------------
     dieu8_parent = """Điều 8. Chủ rừng
 1. Ban quản lý rừng đặc dụng, ban quản lý rừng phòng hộ.
 2. Tổ chức kinh tế bao gồm doanh nghiệp, hợp tác xã, liên hiệp hợp tác xã và tổ chức kinh tế khác được thành lập và hoạt động theo quy định của pháp luật, trừ trường hợp quy định tại khoản 7 Điều này.
@@ -299,7 +283,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 8. Chủ rừng", dieu8_clauses, dieu8_parent)
 
-    # ------------------ ĐIỀU 9 (9 KHOẢN) ------------------
     dieu9_parent = """Điều 9. Các hành vi bị nghiêm cấm trong hoạt động lâm nghiệp
 1. Chặt, phá, khai thác, lấn, chiếm rừng trái quy định của pháp luật.
 2. Đưa chất thải, hóa chất độc, chất nổ, chất cháy, chất dễ cháy, công cụ, phương tiện vào rừng trái quy định của pháp luật; chăn, dắt, thả gia súc, vật nuôi vào phân khu bảo vệ nghiêm ngặt của rừng đặc dụng, rừng mới trồng.
@@ -324,7 +307,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG", "Điều 9. Các hành vi bị nghiêm cấm trong hoạt động lâm nghiệp", dieu9_clauses, dieu9_parent)
 
-    # ------------------ ĐIỀU 9a (1 BẢN GHI PHẦN DẪN) ------------------
     items.append({
         "document_metadata": DOC_METADATA,
         "chapter": "CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG",
@@ -347,7 +329,6 @@ def get_d1_d20_data():
         "embedding_text": "Điều 9a. Quy hoạch lâm nghiệp. Nội dung, thẩm quyền, trình tự lập, thẩm định, phê duyệt, công bố và điều chỉnh quy hoạch lâm nghiệp thực hiện theo quy định của pháp luật về quy hoạch."
     })
 
-    # ------------------ CHƯƠNG II (ĐIỀU 10, 11, 12, 13 - ĐÃ BÃI BỎ) ------------------
     items.append({
         "document_metadata": DOC_METADATA,
         "chapter": "CHƯƠNG II. QUY HOẠCH LÂM NGHIỆP (ĐÃ BÃI BỎ)",
@@ -370,7 +351,6 @@ def get_d1_d20_data():
         "embedding_text": "Chương II Điều 10 11 12 13 Quy hoạch lâm nghiệp đã bị bãi bỏ bởi Luật số 146/2025/QH15 từ ngày 01/01/2026, chuyển tiếp thực hiện theo Luật Quy hoạch và Điều 9a."
     })
 
-    # ------------------ ĐIỀU 14 (8 KHOẢN ĐỘC LẬP - ĐÃ LÀM SẠCH) ------------------
     dieu14_parent = """Điều 14. Nguyên tắc giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng
 1. Phù hợp với quy hoạch lâm nghiệp hoặc quy hoạch tỉnh hoặc quy hoạch sử dụng đất theo quy định của pháp luật về đất đai. Chỉ giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác đối với diện tích rừng đủ tiêu chí thành rừng.
 2. Không chuyển mục đích sử dụng rừng tự nhiên sang mục đích khác, trừ các dự án sau đây: dự án quan trọng quốc gia; dự án phục vụ quốc phòng, an ninh; dự án cấp thiết khác theo tiêu chí do Chính phủ quy định.
@@ -401,7 +381,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG III. QUẢN LÝ RỪNG", "Điều 14. Nguyên tắc giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác, thu hồi rừng", dieu14_clauses, dieu14_parent)
 
-    # ------------------ ĐIỀU 15 (4 KHOẢN ĐỘC LẬP - ĐÃ LÀM SẠCH) ------------------
     dieu15_parent = """Điều 15. Căn cứ giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác
 1. Kế hoạch giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác của Ủy ban nhân dân cấp xã được Ủy ban nhân dân cấp tỉnh phê duyệt hoặc kế hoạch sử dụng đất hằng năm cấp xã được cơ quan có thẩm quyền phê duyệt.
 2. Diện tích rừng, đất quy hoạch để trồng rừng.
@@ -420,7 +399,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG III. QUẢN LÝ RỪNG", "Điều 15. Căn cứ giao rừng, cho thuê rừng, chuyển mục đích sử dụng rừng sang mục đích khác", dieu15_clauses, dieu15_parent)
 
-    # ------------------ ĐIỀU 16 (3 KHOẢN - ĐÃ LÀM SẠCH) ------------------
     dieu16_parent = """Điều 16. Giao rừng
 1. Nhà nước giao rừng đặc dụng không thu tiền sử dụng rừng cho các đối tượng sau đây: a) Ban quản lý rừng đặc dụng đối với vườn quốc gia; khu dự trữ thiên nhiên; khu bảo tồn loài - sinh cảnh; khu bảo vệ cảnh quan bao gồm rừng bảo tồn di tích lịch sử - văn hóa, danh lam thắng cảnh, rừng bảo vệ môi trường đô thị, khu công nghiệp, khu chế xuất, khu kinh tế, khu công nghệ cao; rừng giống quốc gia; vườn thực vật quốc gia; b) Tổ chức khoa học và công nghệ, đào tạo, giáo dục nghề nghiệp về lâm nghiệp đối với rừng nghiên cứu, thực nghiệm khoa học, vườn thực vật quốc gia; c) Ban quản lý rừng phòng hộ, tổ chức kinh tế, đơn vị vũ trang đối với khu bảo vệ cảnh quan bao gồm rừng bảo tồn di tích lịch sử - văn hóa, danh lam thắng cảnh; rừng bảo vệ môi trường đô thị, khu công nghiệp, khu chế xuất, khu kinh tế, khu công nghệ cao xen kẽ trong diện tích rừng được giao; d) Cộng đồng dân cư đối với khu rừng tín ngưỡng mà họ đang quản lý và sử dụng theo truyền thống; đ) Tổ chức kinh tế, tổ chức khoa học và công nghệ, đào tạo, giáo dục nghề nghiệp về lâm nghiệp trong nước đối với rừng giống quốc gia xen kẽ trong diện tích rừng được giao.
 2. Nhà nước giao rừng phòng hộ không thu tiền sử dụng rừng cho các đối tượng sau đây: a) Ban quản lý rừng phòng hộ, đơn vị vũ trang đối với rừng phòng hộ đầu nguồn, rừng phòng hộ biên giới; rừng phòng hộ chắn gió, chắn cát bay; rừng phòng hộ chắn sóng, lấn biển; b) Tổ chức kinh tế đối với rừng phòng hộ xen kẽ trong diện tích rừng sản xuất của tổ chức đó; c) Cá nhân cư trú hợp pháp trên địa bàn cấp xã nơi có rừng phòng hộ đối với rừng phòng hộ đầu nguồn; rừng phòng hộ chắn gió, chắn cát bay; rừng phòng hộ chắn sóng, lấn biển; d) Cộng đồng dân cư cư trú hợp pháp trên địa bàn cấp xã nơi có rừng phòng hộ đối với rừng phòng hộ đầu nguồn; rừng phòng hộ chắn gió, chắn cát bay; rừng phòng hộ chắn sóng, lấn biển; rừng bảo vệ nguồn nước của cộng đồng dân cư đó; đ) Ban quản lý rừng đặc dụng đối với rừng phòng hộ xen kẽ trong diện tích rừng đặc dụng.
@@ -436,7 +414,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG III. QUẢN LÝ RỪNG", "Điều 16. Giao rừng", dieu16_clauses, dieu16_parent)
 
-    # ------------------ ĐIỀU 17 (1 BẢN GHI PHẦN DẪN - ĐÃ LÀM SẠCH) ------------------
     items.append({
         "document_metadata": DOC_METADATA,
         "chapter": "CHƯƠNG III. QUẢN LÝ RỪNG",
@@ -459,7 +436,6 @@ def get_d1_d20_data():
         "embedding_text": "Điều 17. Cho thuê rừng sản xuất. Nhà nước cho tổ chức kinh tế, cá nhân thuê rừng sản xuất tự nhiên hoặc rừng trồng trả tiền một lần hoặc hằng năm để sản xuất kinh doanh lâm nông ngư kết hợp, du lịch sinh thái nghỉ dưỡng giải trí."
     })
 
-    # ------------------ ĐIỀU 18 (3 KHOẢN ĐỘC LẬP - ĐÃ BÓC TÁCH) ------------------
     dieu18_parent = """Điều 18. Chuyển loại rừng
 1. Việc chuyển loại rừng này sang loại rừng khác phải đáp ứng các điều kiện sau đây: a) Phù hợp với quy hoạch lâm nghiệp; b) Đáp ứng các tiêu chí phân loại rừng; c) Có phương án chuyển loại rừng.
 2. Thẩm quyền quyết định chuyển loại rừng được quy định như sau: a) Bộ trưởng Bộ Nông nghiệp và Môi trường quyết định chuyển loại rừng đối với khu rừng do Bộ Nông nghiệp và Môi trường quản lý; b) Chủ tịch Ủy ban nhân dân cấp tỉnh quyết định chuyển loại rừng không thuộc trường hợp quy định tại điểm a khoản này.
@@ -475,7 +451,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG III. QUẢN LÝ RỪNG", "Điều 18. Chuyển loại rừng", dieu18_clauses, dieu18_parent)
 
-    # ------------------ ĐIỀU 19 (4 KHOẢN ĐỘC LẬP - ĐÃ LÀM SẠCH) ------------------
     dieu19_parent = """Điều 19. Chuyển mục đích sử dụng rừng sang mục đích khác, tạm sử dụng rừng
 1. Điều kiện chuyển mục đích sử dụng rừng sang mục đích khác: a) Phù hợp với quy hoạch lâm nghiệp hoặc quy hoạch tỉnh hoặc quy hoạch sử dụng đất theo quy định của pháp luật về đất đai; b) Được cơ quan nhà nước có thẩm quyền quyết định chủ trương chuyển mục đích sử dụng rừng sang mục đích khác theo quy định tại khoản 1 Điều 20 của Luật này; c) Hoàn thành nghĩa vụ nộp tiền trồng rừng thay thế.
 2. Đối với diện tích rừng đã được cấp có thẩm quyền quyết định chủ trương hoặc quyết định chuyển mục đích sử dụng rừng sang mục đích khác để thực hiện dự án nhưng dự án không có nhu cầu sử dụng hoặc sử dụng một phần diện tích rừng đã được quyết định chủ trương hoặc quyết định chuyển mục đích sử dụng rừng sang mục đích khác thì Chủ tịch Ủy ban nhân dân cấp tỉnh hoặc Chủ tịch Ủy ban nhân dân cấp xã phải đưa diện tích rừng này trở lại loại rừng tương ứng trước đó để quản lý theo quy định của pháp luật về lâm nghiệp.
@@ -494,7 +469,6 @@ def get_d1_d20_data():
     ]
     add_article_clauses("CHƯƠNG III. QUẢN LÝ RỪNG", "Điều 19. Chuyển mục đích sử dụng rừng sang mục đích khác, tạm sử dụng rừng", dieu19_clauses, dieu19_parent)
 
-    # ------------------ ĐIỀU 20 (2 KHOẢN - ĐÃ LÀM SẠCH) ------------------
     dieu20_parent = """Điều 20. Chủ trương chuyển mục đích sử dụng rừng sang mục đích khác
 1. Thẩm quyền quyết định chủ trương chuyển mục đích sử dụng rừng sang mục đích khác: a) Hội đồng nhân dân cấp tỉnh quyết định chủ trương, điều chỉnh chủ trương chuyển mục đích sử dụng rừng sang mục đích khác, trừ trường hợp quy định tại điểm b khoản này; b) Trường hợp dự án thuộc thẩm quyền của Quốc hội, Thủ tướng Chính phủ, Hội đồng nhân dân cấp tỉnh chấp thuận, quyết định chủ trương đầu tư theo quy định của Luật Đầu tư, Luật Đầu tư công, Luật Đầu tư theo phương thức đối tác công tư, Luật Dầu khí thì văn bản chấp thuận hoặc quyết định chủ trương đầu tư dự án đồng thời là chủ trương chuyển mục đích sử dụng rừng sang mục đích khác.
 2. Sau 24 tháng kể từ ngày dự án được quyết định chủ trương chuyển mục đích sử dụng rừng sang mục đích khác, nhưng chưa được cấp có thẩm quyền quyết định chuyển mục đích sử dụng rừng sang mục đích khác thì phải thực hiện lại trình tự, thủ tục quyết định chủ trương chuyển mục đích sử dụng rừng sang mục đích khác."""

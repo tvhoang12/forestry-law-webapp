@@ -16,10 +16,7 @@ import { RetryAfterInterceptor } from '../../common/interceptors/retry-after.int
 
 const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google', github: 'GitHub' };
 
-/**
- * Không có POST /api/auth/signup: tài khoản công khai chỉ tạo qua OTP
- * (POST /api/user/register/send-code rồi /api/user/register/verify).
- */
+/** Không có POST /api/auth/signup: tài khoản công khai chỉ tạo qua OTP (POST /api/user/register/send-code rồi /api/user/register/verify) */
 @ApiTags('Auth')
 @Controller('auth')
 @UseInterceptors(RetryAfterInterceptor)
@@ -135,10 +132,7 @@ export class AuthController {
     return this.finishOAuth('github', { code, state, error }, req, res);
   }
 
-  /**
-   * Bắt đầu đăng nhập OAuth: sinh `state` ngẫu nhiên, giữ trong cookie HttpOnly SameSite=Lax của trình
-   * duyệt này (sống OAUTH_STATE_TTL_MS), rồi chuyển hướng sang nhà cung cấp.
-   */
+  /** Bắt đầu đăng nhập OAuth: sinh `state` ngẫu nhiên, giữ trong cookie HttpOnly SameSite=Lax của trình duyệt này (sống OAUTH_STATE_TTL_MS), rồi chuyển hướng sang nhà cung cấp */
   private startOAuth(provider: OAuthProvider, res: Response) {
     try {
       const { state, cookieValue } = this.oauthService.createState(provider);
@@ -153,11 +147,7 @@ export class AuthController {
     }
   }
 
-  /**
-   * Callback OAuth: kiểm tra `state` khớp cookie trước mọi bước khác (cookie bị xóa ngay, mỗi
-   * `state` chỉ dùng một lần), đổi `code` lấy tài khoản, đặt cookie phiên HttpOnly fl_jwt rồi chuyển về
-   * /auth/callback của frontend mà KHÔNG kèm token trên URL. Trang đó gọi POST /api/auth/session.
-   */
+  /** Callback OAuth: kiểm tra `state` khớp cookie trước mọi bước khác (cookie bị xóa ngay, mỗi `state` chỉ dùng một lần), đổi `code` lấy tài khoản, đặt cookie phiên HttpOnly fl_jwt rồi chuyển về /auth/callback của frontend mà KHÔNG kèm token trên URL */
   private async finishOAuth(
     provider: OAuthProvider,
     query: { code?: string; state?: string; error?: string },

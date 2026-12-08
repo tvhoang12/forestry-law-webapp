@@ -1,8 +1,3 @@
-// Kiểm thử tích hợp bảo mật và đồng thời, chạy trên MySQL thật (DB_* trong backend/.env).
-//
-// `npm test` chạy `npm run build` trước (script pretest), nên file này luôn kiểm tra bản biên dịch
-// mới nhất của src/ trong dist/. Không có MySQL thì bộ test dừng ngay với lỗi rõ ràng, không bỏ qua.
-// Dữ liệu thử dùng hai người dùng id 888801, 888802; được xóa trước và sau khi chạy.
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { poolPromise, sql } = require('../dist/core/database/database.provider');
@@ -61,9 +56,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
     if (pool) await cleanUp(pool);
   });
 
-  // ============================================================
-  // TEST GROUP 1: RACE CONDITIONS & CONCURRENCY
-  // ============================================================
   describe('1. Race Conditions & Concurrency', () => {
     it('1.1 Should handle concurrent user subscription creation without duplicate key crashes (INSERT IGNORE)', async () => {
       const results = await Promise.all(
@@ -92,7 +84,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
       await pool.request().input('userId', sql.Int, testUserId1)
         .query('DELETE FROM `TokenUsageLogs` WHERE userId = @userId');
 
-      // 5 câu trả lời đã tạo xong, mỗi câu 100 token, số dư chỉ 150.
       const results = await Promise.all(
         Array.from({ length: 5 }, (_, i) =>
           subscriptionService.recordTokenUsage(testUserId1, {
@@ -105,7 +96,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
         ),
       );
 
-      // Không câu nào bị từ chối sau khi AI đã trả lời: trừ tới hết số dư rồi dừng ở 0.
       assert.strictEqual(results.length, 5);
       const totalCharged = results.reduce((sum, r) => sum + r.tokensCharged, 0);
       assert.strictEqual(totalCharged, 150, 'Tổng token thực trừ phải bằng đúng số dư ban đầu');
@@ -119,7 +109,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
       assert.strictEqual(finalSub.tokenBalance, 0, 'Final balance must be exactly 0, never negative');
       assert.strictEqual(finalSub.dailyTokensUsed, 150, 'dailyTokensUsed cộng đúng số token thực trừ');
 
-      // Mỗi lượt trừ bắt đầu từ số dư lượt trước để lại: không có lượt nào đọc số dư cũ.
       const logs = await pool.request().input('userId', sql.Int, testUserId1)
         .query('SELECT tokensBefore, tokensAfter, totalTokens FROM `TokenUsageLogs` WHERE userId = @userId ORDER BY id ASC');
       assert.strictEqual(logs.recordset.length, 5);
@@ -137,7 +126,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
       const initialBalance = (await subscriptionService.getUserSubscription(testUserId1)).tokenBalance;
       const paidAmount = Math.round(Number(plan.price)).toFixed(2);
 
-      // 5 lần SePay gửi lại cùng một IPN đồng thời.
       const results = await Promise.all(
         Array.from({ length: 5 }, () =>
           subscriptionService.completePaidOrder(orderCode, {
@@ -182,9 +170,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
     });
   });
 
-  // ============================================================
-  // TEST GROUP 2: IDOR & ACCESS CONTROL VULNERABILITIES
-  // ============================================================
   describe('2. IDOR (Insecure Direct Object Reference) & Authorization Tests', () => {
     it('2.1 Should prevent User 2 from viewing User 1 order details (Payment IDOR)', async () => {
       const { orderCode } = await subscriptionService.createPendingOrder(testUserId1, 'pro');
@@ -230,9 +215,6 @@ describe('Backend Security & Concurrency Integration Tests', () => {
     });
   });
 
-  // ============================================================
-  // TEST GROUP 3: SQL INJECTION RESILIENCE & STRING LITERAL ESCAPING
-  // ============================================================
   describe('3. SQL Parameter Binding & String Literal Escaping', () => {
     it('3.1 Should safely handle email addresses with @ in queries without parameter regex corruption', async () => {
       const pool = await requirePool();
@@ -258,13 +240,11 @@ describe('Backend Security & Concurrency Integration Tests', () => {
       assert.strictEqual(record.tokensUsed, 20);
 
       const pool = await requirePool();
-      // Chuỗi được lưu nguyên văn, như dữ liệu.
       const logRes = await pool.request()
         .input('userId', sql.Int, testUserId1)
         .query('SELECT userQuestion FROM `TokenUsageLogs` WHERE userId = @userId ORDER BY id DESC LIMIT 1');
       assert.strictEqual(logRes.recordset[0].userQuestion, sqlInjectionPayload);
 
-      // Bảng Users vẫn còn và vẫn có người dùng thử.
       const userRes = await pool.request()
         .input('userId', sql.Int, testUserId1)
         .query('SELECT COUNT(*) as total FROM `Users` WHERE id = @userId');

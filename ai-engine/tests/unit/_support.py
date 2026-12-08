@@ -1,9 +1,4 @@
-"""
-Tiện ích chung cho bộ kiểm thử ngoại tuyến (không Milvus, Neo4j, mô hình hay mạng).
-
-Chạy từ thư mục ai-engine:
-  python -X utf8 -m unittest discover -s tests/unit -v
-"""
+"""Tiện ích chung cho bộ kiểm thử ngoại tuyến (không Milvus, Neo4j, mô hình hay mạng)."""
 
 import functools
 import sys

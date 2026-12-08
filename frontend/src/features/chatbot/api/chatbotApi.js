@@ -1,6 +1,5 @@
 import api from "../../../services/api";
 
-// Lớn hơn thời gian chờ của backend (300 giây) để lỗi 504 thật của máy chủ về tới giao diện.
 const CHAT_MESSAGE_TIMEOUT_MS = 320000;
 
 export const sendMessage = (message, options = {}) => {
@@ -11,7 +10,6 @@ export const sendMessage = (message, options = {}) => {
     documentContext ? `[Văn bản liên quan: ${documentContext}]` : "",
     String(message || "").trim(),
   ].filter(Boolean).join("\n\n");
-  // Backend chờ dịch vụ AI tối đa AI_SERVICE_TIMEOUT = 300 giây; nginx giữ kết nối 310 giây cho route này.
   return api.post(
     "/chatbot/message",
     { message: prompt, ...(options.sessionId ? { sessionId: options.sessionId } : {}) },

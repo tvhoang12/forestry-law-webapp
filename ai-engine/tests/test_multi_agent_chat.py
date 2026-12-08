@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""
-Kiểm tra đầu-cuối luồng hội thoại đa tác tử của AI service đang chạy.
-
-    python tests/test_multi_agent_chat.py                 # mặc định http://localhost:8001
-    AI_SERVICE_URL=http://<server>:8001 python tests/test_multi_agent_chat.py
-
-Mỗi lượt phải có điều luật truy hồi (references) và câu trả lời phải nhắc tới "Điều".
-Lượt 2 là câu hỏi nối tiếp, gửi kèm lịch sử, ở gói "paid" để chạy tác tử viết lại câu hỏi và kiểm duyệt.
-"""
+"""Kiểm tra đầu-cuối luồng hội thoại đa tác tử của AI service đang chạy."""
 
 import json
 import os

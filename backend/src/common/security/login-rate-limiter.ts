@@ -1,25 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { formatWaitVi, httpError } from '../utils/http-error.util';
 
-/**
- * Giới hạn số lần đăng nhập sai cho POST /api/user/login và POST /api/auth/signin.
- *
- * Hai bộ đếm, cửa sổ trượt 15 phút:
- * - khóa (tài khoản, IP): tối đa 5 lần sai. Tài khoản là email đã chuẩn hóa của tài khoản tìm thấy, nên
- *   đăng nhập bằng tên đăng nhập, email hay số điện thoại của cùng một tài khoản đều vào chung bộ đếm.
- *   Không tìm thấy tài khoản thì dùng chuỗi người dùng nhập (đã chuẩn hóa).
- * - khóa IP: tối đa 20 lần sai, tính trên mọi tài khoản.
- * Vượt một trong hai thì trả 429 { code: 'LOGIN_RATE_LIMITED', retryAfterSeconds } trước khi kiểm tra
- * mật khẩu, nên mật khẩu đúng cũng bị chặn. Đăng nhập thành công xóa bộ đếm (tài khoản, IP).
- *
- * Mỗi lượt đăng nhập giữ chỗ trong bộ đếm ngay khi bắt đầu (pending) cho tới khi biết kết quả. Kiểm tra
- * mật khẩu là thao tác bất đồng bộ, nên nếu không giữ chỗ thì nhiều request song song cùng lọt qua bước
- * kiểm tra trước khi lần sai nào được ghi. Mọi thao tác trên bộ đếm chạy đồng bộ, không xen await.
- *
- * Bộ đếm nằm trong bộ nhớ của tiến trình backend (một instance, giống verification-code.store.ts).
- * Khóa hết hạn bị dọn định kỳ; số khóa giữ tối đa LOGIN_LIMITER_MAX_KEYS, quá thì bỏ khóa cũ nhất không
- * có lượt đang xử lý. Chạy nhiều instance thì phải chuyển sang Redis với thao tác nguyên tử.
- */
+/** Giới hạn số lần đăng nhập sai cho POST /api/user/login và POST /api/auth/signin */
 
 export const LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 export const LOGIN_MAX_FAILURES_PER_ACCOUNT_IP = 5;
@@ -29,19 +11,19 @@ export const LOGIN_RATE_LIMITED = 'LOGIN_RATE_LIMITED';
 const SWEEP_INTERVAL_MS = 60 * 1000;
 
 interface Bucket {
-  /** Thời điểm các lần sai còn trong cửa sổ, tăng dần. */
+  /** Thời điểm các lần sai còn trong cửa sổ, tăng dần */
   failures: number[];
-  /** Số lượt đang chờ kết quả kiểm tra mật khẩu. */
+  /** Số lượt đang chờ kết quả kiểm tra mật khẩu */
   pending: number;
 }
 
-/** Chuẩn hóa chuỗi đăng nhập: bỏ khoảng trắng, chữ thường; số điện thoại 0xxxxxxxxx viết như +84xxxxxxxxx. */
+/** Chuẩn hóa chuỗi đăng nhập: bỏ khoảng trắng, chữ thường; số điện thoại 0xxxxxxxxx viết như +84xxxxxxxxx */
 export function normalizeLoginAccount(value: string): string {
   const text = String(value ?? '').trim().toLowerCase();
   return /^0\d{9}$/.test(text) ? `+84${text.slice(1)}` : text;
 }
 
-/** Một lượt đăng nhập đang giữ chỗ trong bộ đếm. Kết thúc bằng đúng một trong fail/succeed/release. */
+/** Một lượt đăng nhập đang giữ chỗ trong bộ đếm */
 export class LoginAttempt {
   private readonly held: Array<{ key: string; account: boolean }> = [];
   private settled = false;
@@ -51,32 +33,31 @@ export class LoginAttempt {
     private readonly ip: string,
   ) {}
 
-  /** @internal */
   hold(key: string, account: boolean): void {
     this.held.push({ key, account });
   }
 
-  /** Gắn tài khoản cho lượt này; tài khoản đã sai quá 5 lần từ IP này thì ném 429. */
+  /** Gắn tài khoản cho lượt này; tài khoản đã sai quá 5 lần từ IP này thì ném 429 */
   bindAccount(account: string): void {
     if (this.settled) return;
     this.limiter.reserve(this, LoginRateLimiter.accountKey(account, this.ip), LOGIN_MAX_FAILURES_PER_ACCOUNT_IP, true);
   }
 
-  /** Đăng nhập sai: ghi một lần sai vào mọi bộ đếm của lượt này. */
+  /** Đăng nhập sai: ghi một lần sai vào mọi bộ đếm của lượt này */
   fail(): void {
     this.settle((bucket) => {
       bucket.failures.push(this.limiter.timestamp());
     });
   }
 
-  /** Đăng nhập đúng: xóa bộ đếm (tài khoản, IP); bộ đếm IP giữ nguyên. */
+  /** Đăng nhập đúng: xóa bộ đếm (tài khoản, IP); bộ đếm IP giữ nguyên */
   succeed(): void {
     this.settle((bucket, account) => {
       if (account) bucket.failures = [];
     });
   }
 
-  /** Lượt dừng vì lỗi khác (ví dụ cơ sở dữ liệu): trả chỗ, không tính là lần sai. Gọi lại nhiều lần vô hại. */
+  /** Lượt dừng vì lỗi khác (ví dụ cơ sở dữ liệu): trả chỗ, không tính là lần sai */
   release(): void {
     this.settle(() => undefined);
   }
@@ -110,7 +91,7 @@ export class LoginRateLimiter {
     return `account:${normalizeLoginAccount(account)}|ip:${ip}`;
   }
 
-  /** Bắt đầu một lượt đăng nhập từ IP; IP đã sai quá 20 lần trong 15 phút thì ném 429. */
+  /** Bắt đầu một lượt đăng nhập từ IP; IP đã sai quá 20 lần trong 15 phút thì ném 429 */
   begin(ip: string): LoginAttempt {
     this.sweepIfDue();
     const attempt = new LoginAttempt(this, ip);
@@ -118,22 +99,19 @@ export class LoginRateLimiter {
     return attempt;
   }
 
-  /** Số khóa đang giữ (cho kiểm thử và giám sát). */
+  /** Số khóa đang giữ (cho kiểm thử và giám sát) */
   size(): number {
     return this.buckets.size;
   }
 
-  /** @internal */
   timestamp(): number {
     return this.now();
   }
 
-  /** @internal */
   bucket(key: string): Bucket | undefined {
     return this.buckets.get(key);
   }
 
-  /** @internal Giữ chỗ cho lượt `attempt` trong bộ đếm `key`; đã chạm giới hạn thì ném 429. */
   reserve(attempt: LoginAttempt, key: string, limit: number, account: boolean): void {
     const now = this.now();
     let bucket = this.buckets.get(key);
@@ -147,8 +125,6 @@ export class LoginRateLimiter {
 
     const used = bucket.failures.length + bucket.pending;
     if (used >= limit) {
-      // Số lần sai phải hết hạn để có chỗ cho lượt mới. Nếu chỗ đang bị các lượt chưa xong chiếm
-      // (chưa có lần sai nào để chờ hết hạn) thì thử lại sau 1 giây.
       const mustExpire = used - limit + 1;
       const waitMs =
         mustExpire <= bucket.failures.length
@@ -182,7 +158,7 @@ export class LoginRateLimiter {
     this.sweep(now);
   }
 
-  /** Xóa khóa không còn lần sai nào trong cửa sổ và không có lượt đang xử lý. */
+  /** Xóa khóa không còn lần sai nào trong cửa sổ và không có lượt đang xử lý */
   private sweep(now: number): void {
     for (const [key, bucket] of this.buckets) {
       this.prune(bucket, now);
@@ -190,7 +166,7 @@ export class LoginRateLimiter {
     }
   }
 
-  /** Đầy: dọn khóa hết hạn, còn đầy thì bỏ khóa cũ nhất (thứ tự thêm vào Map) không có lượt đang xử lý. */
+  /** Đầy: dọn khóa hết hạn, còn đầy thì bỏ khóa cũ nhất (thứ tự thêm vào Map) không có lượt đang xử lý */
   private evict(now: number): void {
     this.sweep(now);
     for (const [key, bucket] of this.buckets) {
@@ -200,5 +176,5 @@ export class LoginRateLimiter {
   }
 }
 
-/** Bộ đếm dùng chung cho toàn backend (UserService.login). */
+/** Bộ đếm dùng chung cho toàn backend (UserService.login) */
 export const loginRateLimiter = new LoginRateLimiter();

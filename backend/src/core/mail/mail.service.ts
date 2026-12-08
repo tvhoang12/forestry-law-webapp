@@ -34,10 +34,7 @@ interface SmtpConfig {
   from: string;
 }
 
-/**
- * Đọc cấu hình SMTP. Thiếu biến nào thì báo lỗi nêu tên biến đó; không có chế độ "in ra console
- * thay cho gửi mail". SMTP_PORT mặc định 465 (SMTPS), SMTP_FROM mặc định là SMTP_USER.
- */
+/** Đọc cấu hình SMTP */
 function readSmtpConfig(feature: string): SmtpConfig {
   const env = readRequiredEnv(['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const, feature);
   const portText = process.env.SMTP_PORT?.trim() || '465';
@@ -54,20 +51,14 @@ function readSmtpConfig(feature: string): SmtpConfig {
   };
 }
 
-/**
- * Địa chỉ email đi vào lệnh SMTP và header (RCPT TO, To:) nên không được chứa ký tự xuống dòng hay
- * dấu < >: các ký tự đó cho phép chèn thêm lệnh SMTP hoặc header.
- */
+/** Địa chỉ email đi vào lệnh SMTP và header (RCPT TO, To:) nên không được chứa ký tự xuống dòng hay dấu < >: các ký tự đó cho phép chèn thêm lệnh SMTP hoặc header */
 function assertMailAddress(address: string, label: string): void {
   if (typeof address !== 'string' || !address.trim() || /[\r\n<>]/.test(address)) {
     throw httpError(HttpStatus.BAD_REQUEST, 'MAIL_ADDRESS_INVALID', `Địa chỉ email ${label} không hợp lệ.`);
   }
 }
 
-/**
- * Gửi email qua SMTP. Mọi giá trị chèn vào mẫu HTML (tên người dùng, email, tên gói, mã đơn...) đều
- * được thoát ký tự HTML bằng escapeHtml.
- */
+/** Gửi email qua SMTP */
 export class MailService {
   private static instance: MailService;
 
@@ -78,9 +69,7 @@ export class MailService {
     return MailService.instance;
   }
 
-  /**
-   * Builds a professional HTML email template
-   */
+  /** Builds a professional HTML email template */
   private buildHtmlTemplate(options: SendMailOptions): string {
     const isRegister = options.type === 'register';
     const isChangeEmail = options.type === 'change-email';
@@ -168,9 +157,7 @@ export class MailService {
     `;
   }
 
-  /**
-   * Pure Node.js SMTP sender without any external libraries
-   */
+  /** Pure Node.js SMTP sender without any external libraries */
   private async sendSmtp(
     host: string,
     port: number,
@@ -194,7 +181,7 @@ export class MailService {
 
         for (const line of lines) {
           const code = parseInt(line.substring(0, 3), 10);
-          if (isNaN(code) || line.charAt(3) === '-') continue; // multiline continue
+          if (isNaN(code) || line.charAt(3) === '-') continue;
 
           if (step === 0 && (code === 220 || code === 250)) {
             socket.write(`EHLO localhost\r\n`);
@@ -258,7 +245,6 @@ export class MailService {
       try {
         if (isSecure) {
           const socket = tls.connect(port, host, { rejectUnauthorized: false }, () => {
-            // connected
           });
           socket.on('data', (d) => onData(d, socket));
           socket.on('error', reject);
@@ -268,7 +254,6 @@ export class MailService {
           });
         } else {
           const socket = net.connect(port, host, () => {
-            // connected
           });
           socket.on('data', (d) => onData(d, socket));
           socket.on('error', reject);
@@ -283,10 +268,7 @@ export class MailService {
     });
   }
 
-  /**
-   * Gửi email chứa mã xác thực. Thiếu cấu hình SMTP hoặc gửi thất bại thì ném lỗi 503 để luồng
-   * gọi (đăng ký, quên mật khẩu, đổi email) báo lỗi cho người dùng. Mã xác thực không được ghi ra log.
-   */
+  /** Gửi email chứa mã xác thực */
   async sendVerificationCode(options: SendMailOptions): Promise<void> {
     assertMailAddress(options.to, 'người nhận');
     const smtp = readSmtpConfig('Gửi email xác thực');
@@ -301,9 +283,7 @@ export class MailService {
     console.log(`[MailService] Đã gửi email xác thực (${options.type}) tới ${options.to}.`);
   }
 
-  /**
-   * HTML template for subscription confirmation
-   */
+  /** HTML template for subscription confirmation */
   private buildSubscriptionHtmlTemplate(options: SubscriptionMailOptions): string {
     const formattedPrice = options.price === 0 ? 'Miễn phí' : `${Number(options.price).toLocaleString('vi-VN')} đ/tháng`;
     const formattedTokens = Number(options.tokensGranted).toLocaleString('vi-VN');
@@ -409,10 +389,7 @@ export class MailService {
     `;
   }
 
-  /**
-   * Gửi email xác nhận đăng ký gói cước. Thiếu cấu hình SMTP hoặc gửi thất bại thì ném lỗi; bên gọi
-   * (SubscriptionService) gửi không chờ và ghi cảnh báo khi lỗi, đơn hàng vẫn giữ trạng thái đã kích hoạt.
-   */
+  /** Gửi email xác nhận đăng ký gói cước */
   async sendSubscriptionEmail(options: SubscriptionMailOptions): Promise<void> {
     assertMailAddress(options.to, 'người nhận');
     const smtp = readSmtpConfig('Gửi email xác nhận gói cước');

@@ -4,7 +4,6 @@ import * as fs from 'fs';
 import { MilvusClient, DataType } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
-// Load .env
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(process.cwd(), '../.env') });
@@ -37,7 +36,6 @@ async function run() {
   console.log('🌱 BẮT ĐẦU SEEDING DỮ LIỆU HYBRID RAG (Milvus + Neo4j)');
   console.log('==================================================');
 
-  // 1. Load JSON file
   const pathsToTry = [
     path.join(process.cwd(), 'data/luatlamnghiep_2026.json'),
     path.join(process.cwd(), 'src/data/luatlamnghiep_2026.json'),
@@ -71,7 +69,6 @@ async function run() {
   const lawData = JSON.parse(rawData);
   console.log(`📖 Đã đọc ${lawData.length} đoạn luật từ: ${foundPath}`);
 
-  // 2. Connect to Milvus
   const address = MILVUS_URL.replace('http://', '').replace('https://', '');
   console.log(`⏳ Kết nối Milvus tại ${address}...`);
   const milvusClient = new MilvusClient({ address });
@@ -150,7 +147,6 @@ async function run() {
     console.error('❌ Lỗi nạp Milvus:', err.message);
   }
 
-  // 3. Connect to Neo4j and Seed Graph
   console.log(`\n⏳ Kết nối Neo4j tại ${NEO4J_URI}...`);
   const neoDriver = neo4j.driver(NEO4J_URI, neo4j.auth.basic(NEO4J_USER, NEO4J_PASSWORD));
   const session = neoDriver.session();
@@ -234,13 +230,7 @@ async function run() {
   process.exit(0);
 }
 
-/**
- * Script này đã bị thay thế, không chạy nữa: nó ghi lược đồ Milvus cũ (một vector cho mỗi đoạn, cắt ở 128 token)
- * vào MILVUS_COLLECTION và tạo nút Dieu với id chỉ gồm số Điều (trùng giữa các văn bản, lỗi B13), nên sẽ phá
- * collection MILVUS_COLLECTION và đồ thị mới. Nạp dữ liệu RAG bằng chu trình của ai-engine:
- *   docker compose --profile ingest run --rm rag-ingest ingest
- * (xem ai-engine/README.md). Hàm run() giữ lại để tham khảo.
- */
+/** Script này đã bị thay thế, không chạy nữa: nó ghi lược đồ Milvus cũ (một vector cho mỗi đoạn, cắt ở 128 token) vào MILVUS_COLLECTION và tạo nút Dieu với id chỉ gồm số Điều (trùng giữa các văn bản, lỗi B13), nên sẽ phá collection MILVUS_COLLECTION và đồ thị mới */
 console.error(
   '[seed:rag] Script cũ đã bị thay bằng ai-engine/scripts/rag_pipeline.py. ' +
     'Chạy: docker compose --profile ingest run --rm rag-ingest ingest (xem ai-engine/README.md).',

@@ -7,8 +7,6 @@ const menuItems = [
   { to: "/admin/news", label: "Quản lý bài báo" },
   { to: "/admin/accounts", label: "Quản lý tài khoản", adminOnly: true },
   { to: "/admin/documents", label: "Quản lý tài liệu", adminOnly: true },
-  // [v1.1] Khóa API chưa phát hành:
-  // { to: "/admin/api-keys", label: "Quản lý API Key", adminOnly: true },
 ];
 
 export default function AdminSidebar() {

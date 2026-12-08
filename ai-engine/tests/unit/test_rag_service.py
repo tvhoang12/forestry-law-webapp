@@ -1,7 +1,4 @@
-"""
-rag_service với Milvus, Neo4j, mô hình embedding, LLM và config đều là bản giả (không kết nối gì).
-Các module giả chỉ nằm trong sys.modules lúc import rag_service rồi được gỡ ra.
-"""
+"""rag_service với Milvus, Neo4j, mô hình embedding, LLM và config đều là bản giả (không kết nối gì)."""
 
 import importlib
 import json
@@ -41,7 +38,6 @@ class FakeMilvus:
         self.rows = []
         for row in rows:
             base = {name: row[name] for name in CHUNK_FIELDS}
-            # Đoạn có hai cửa sổ: chỉ dòng window_index = 0 được đọc để dựng kho.
             self.rows.append(dict(base, window_index=0, window_count=2))
             self.rows.append(dict(base, window_index=1, window_count=2))
         self.hits = list(hits)
@@ -139,7 +135,7 @@ LLM = FakeLLM()
 
 def setUpModule():
     global rag
-    logging.getLogger("ai_service.rag").setLevel(logging.ERROR)  # các ca lỗi cố ý ghi cảnh báo
+    logging.getLogger("ai_service.rag").setLevel(logging.ERROR)
     with mock.patch.dict(sys.modules, _stub_modules(LLM)):
         sys.modules.pop("src.services.rag_service", None)
         rag = importlib.import_module("src.services.rag_service")

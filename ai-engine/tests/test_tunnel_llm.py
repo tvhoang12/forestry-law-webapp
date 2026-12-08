@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-Kiểm tra kết nối tới máy chủ LLM đang cấu hình (LLM_PROVIDER), không qua RAG.
-Chạy từ thư mục ai-engine:  python tests/test_tunnel_llm.py
-"""
+"""Kiểm tra kết nối tới máy chủ LLM đang cấu hình (LLM_PROVIDER), không qua RAG."""
 
 import sys
 import time

@@ -1,32 +1,5 @@
 #!/usr/bin/env python3
-"""
-Đánh giá truy hồi trên bộ câu hỏi có nhãn (mặc định scripts/eval/retrieval_eval.jsonl).
-
-Mỗi dòng của bộ câu hỏi: {"id", "kind", "question", "expected": [{"document_id", "article_no"}, ...]}
-  kind = semantic      hỏi theo nội dung, không nêu số Điều;
-  kind = citation      nêu rõ Điều (kèm hoặc không kèm văn bản);
-  kind = out_of_scope  ngoài phạm vi pháp luật lâm nghiệp, "expected" rỗng: đúng là ngữ cảnh rỗng (từ chối).
-Câu trong phạm vi được tính trúng khi một đoạn thuộc Điều nằm trong "expected" xuất hiện.
-
-Hai chế độ:
-  service  (mặc định) chạy trong container ai-service, dùng đúng rag_service.rank: Milvus + mô hình embedding
-           + BM25 + RRF. Cần Milvus đã nạp collection MILVUS_COLLECTION và mô hình embedding.
-  lexical  chạy ngoại tuyến trên file kho corpus/rag_corpus.json, chỉ có BM25 và trích dẫn (không mô hình,
-           không Milvus), để hiệu chỉnh RAG_MIN_LEXICAL_COVERAGE.
-
-Kết quả in ra:
-  - xếp hạng (không xét ngưỡng): hit@1/3/5/top_k, MRR theo vị trí đoạn đúng đầu tiên;
-  - theo ngưỡng hiện hành: tỉ lệ câu trong phạm vi có đoạn đúng trong top_k đoạn đạt ngưỡng,
-    tỉ lệ câu trong phạm vi bị từ chối nhầm, tỉ lệ câu ngoài phạm vi bị từ chối đúng;
-  - phân bố cosine/độ phủ của đoạn đúng và của đoạn tốt nhất ở câu ngoài phạm vi;
-  - bảng quét ngưỡng RAG_MIN_SIMILARITY × RAG_MIN_LEXICAL_COVERAGE và vài cặp gợi ý.
-Bộ câu hỏi nhỏ, nên kết quả là căn cứ để chọn ngưỡng chứ không phải số đo chính xác.
-
-Chạy:
-  docker compose exec ai-service python -X utf8 scripts/evaluate_retrieval.py [--json /tmp/eval.json]
-  python -X utf8 scripts/evaluate_retrieval.py --mode lexical [--corpus corpus/rag_corpus.json]
-Lỗi (thiếu file, nhãn trỏ tới Điều không có trong kho, Milvus chưa sẵn sàng) thì thoát mã 1.
-"""
+"""Đánh giá truy hồi trên bộ câu hỏi có nhãn (mặc định scripts/eval/retrieval_eval.jsonl)."""
 
 import argparse
 import json
@@ -57,8 +30,8 @@ from src.services.hybrid_ranker import (  # noqa: E402
 DEFAULT_EVAL = SCRIPTS_DIR / "eval" / "retrieval_eval.jsonl"
 DEFAULT_CORPUS = corpus_store.DEFAULT_CORPUS_PATH
 KINDS = ("semantic", "citation", "out_of_scope")
-SIMILARITY_GRID = [round(0.30 + 0.05 * i, 2) for i in range(9)]  # 0.30 .. 0.70
-COVERAGE_GRID = [round(0.40 + 0.05 * i, 2) for i in range(13)]  # 0.40 .. 1.00
+SIMILARITY_GRID = [round(0.30 + 0.05 * i, 2) for i in range(9)]
+COVERAGE_GRID = [round(0.40 + 0.05 * i, 2) for i in range(13)]
 
 
 class EvaluationError(RuntimeError):
@@ -81,14 +54,10 @@ class EvalItem:
 class QuestionResult:
     item: EvalItem
     candidates: List[Candidate]
-    rank: Optional[int] = None  # vị trí (từ 1) của đoạn đúng đầu tiên trong danh sách xếp hạng
+    rank: Optional[int] = None
     relevant: Optional[Candidate] = None
     notes: List[str] = field(default_factory=list)
 
-
-# ------------------------------------------------------------
-# Bộ câu hỏi
-# ------------------------------------------------------------
 
 def load_eval_set(path: Path) -> List[EvalItem]:
     if not path.is_file():
@@ -143,10 +112,6 @@ def check_labels(items: Sequence[EvalItem], index: CorpusIndex) -> List[str]:
                 errors.append(f"{item.id}: không có Điều {article_no} của {doc_id} trong kho.")
     return errors
 
-
-# ------------------------------------------------------------
-# Tính toán
-# ------------------------------------------------------------
 
 def passes(cand: Candidate, min_similarity: Optional[float], min_coverage: float) -> bool:
     """Cùng quy tắc bằng chứng với hybrid_ranker.rank_chunks, nhưng với ngưỡng tùy chọn để quét."""
@@ -247,10 +212,6 @@ def _fmt(value: Optional[float]) -> str:
     return "-" if value is None else f"{value:.3f}"
 
 
-# ------------------------------------------------------------
-# Nguồn xếp hạng
-# ------------------------------------------------------------
-
 def lexical_ranker(corpus: Dict[str, object], min_coverage: float):
     """Kho dựng từ file kho rag_corpus_v3, đúng các trường mà dòng window_index = 0 của Milvus mang."""
     import json_to_milvus
@@ -272,10 +233,6 @@ def service_ranker():
         raise EvaluationError(f"Collection Milvus chưa sẵn sàng: {rag_service.health.get('corpus_error')}")
     return rag_service.corpus_index(), rag_service.rank
 
-
-# ------------------------------------------------------------
-# Báo cáo
-# ------------------------------------------------------------
 
 def print_report(
     results: Sequence[QuestionResult],

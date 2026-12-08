@@ -11,13 +11,10 @@ import { AppModule } from './app.module';
 import { getSessionTtlSeconds } from './common/security/session-ttl.util';
 
 async function bootstrap() {
-  // JWT_EXPIRES_IN sai định dạng thì dừng ngay lúc khởi động thay vì lỗi ở lần đăng nhập đầu tiên.
   getSessionTtlSeconds();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Backend đứng sau đúng một reverse proxy (nginx). req.ip lấy địa chỉ cuối trong X-Forwarded-For do
-  // nginx ghi, client không tự khai IP được; bộ đếm đăng nhập sai (login-rate-limiter.ts) dùng req.ip.
   app.set('trust proxy', 1);
 
   const uploadsDir = path.join(process.cwd(), 'uploads');
@@ -30,10 +27,6 @@ async function bootstrap() {
     fs.mkdirSync(avatarUploadsDir, { recursive: true });
   }
 
-  // Phục vụ static files cho ảnh upload
-  // Tệp do người dùng tải lên, phục vụ cùng origin: cấm trình duyệt đoán kiểu nội dung, và (trừ PDF, để
-  // trình xem PDF của trình duyệt vẫn chạy) chặn mọi script nếu một tệp độc hại đã lọt vào trước đây
-  // (ví dụ SVG/HTML tải lên khi chưa kiểm tra kiểu ảnh).
   const uploadHeaders = (res: any, filePath: string) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (!filePath.toLowerCase().endsWith('.pdf')) {
@@ -43,7 +36,6 @@ async function bootstrap() {
   app.useStaticAssets(uploadsDir, { prefix: '/uploads/', setHeaders: uploadHeaders });
   app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/', setHeaders: uploadHeaders });
 
-  // Giới hạn payload body parser 15MB. IPN SePay xác thực bằng header X-Secret-Key nên không cần lưu rawBody.
   const express = require('express');
   app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
@@ -77,13 +69,11 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger Documentation configuration
   const config = new DocumentBuilder()
     .setTitle('Forestry Law Web App API')
     .setDescription('API documentation for Forestry Law Web Application')
     .setVersion('1.0')
     .addBearerAuth()
-    // Cookie phiên HttpOnly fl_jwt (đặt bởi /api/user/login, /api/auth/signin và callback OAuth).
     .addCookieAuth('fl_jwt', { type: 'apiKey' }, 'fl_jwt')
     .build();
 

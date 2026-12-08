@@ -21,12 +21,10 @@ from src.services.legal_text import CORPUS_SCHEMA
 from src.services.llm_service import LLMServiceError, llm_service
 
 logger = logging.getLogger("ai_service.rag")
-# Suppress non-critical missing schema notification warnings from Neo4j
 logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 
 NO_CONTEXT_ANSWER = "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này."
 
-# Milvus giới hạn offset + limit của một lần query ở 16384 dòng.
 MILVUS_QUERY_LIMIT = 16384
 REQUIRED_COLLECTION_FIELDS = set(CHUNK_FIELDS) | {"window_index", "window_text", "vector"}
 
@@ -60,15 +58,7 @@ def _hit_distance(hit: Any) -> float:
 
 
 class RAGService:
-    """
-    Truy hồi lai trên kho rag_corpus_v3 (nạp từ corpus/rag_corpus.json):
-    - vector: Milvus (mỗi dòng là một cửa sổ token của một đoạn, gộp theo chunk_id lấy cosine cao nhất);
-    - từ vựng: BM25 trong bộ nhớ trên chính các đoạn đọc từ Milvus (dòng window_index = 0) lúc nạp collection.
-      Milvus là nguồn dữ liệu duy nhất, nên BM25 và vector luôn cùng một kho; kho không dựng được thì
-      /health báo chưa sẵn sàng và truy hồi báo lỗi, không chạy nửa vời bằng một nhánh;
-    - hợp nhất bằng Reciprocal Rank Fusion, ưu tiên Điều được nêu rõ kèm văn bản, lọc theo ngưỡng bằng chứng;
-    - Neo4j: ghi chú lịch sử sửa đổi theo id Điều {document_id}::D{n} của chính đoạn đã chọn.
-    """
+    """Truy hồi lai trên kho rag_corpus_v3 (nạp từ corpus/rag_corpus.json): - vector: Milvus (mỗi dòng là một cửa sổ token của một đoạn, gộp theo chunk_id lấy cosine cao nhất); - từ vựng: BM25 trong bộ nhớ trên chính các đoạn đọc từ Milvus (dòng window_index = 0) lúc nạp collection."""
 
     _instance = None
     _milvus_client: Optional[MilvusClient] = None
@@ -86,9 +76,6 @@ class RAGService:
             cls._instance = super(RAGService, cls).__new__(cls)
         return cls._instance
 
-    # ------------------------------------------------------------
-    # Kết nối
-    # ------------------------------------------------------------
     def ensure_milvus_connected(self) -> bool:
         """Ensures Milvus client is connected, reconnecting if necessary."""
         if self._milvus_ready and self._milvus_client is not None:
@@ -104,11 +91,7 @@ class RAGService:
             return False
 
     def ensure_collection_loaded(self) -> bool:
-        """
-        Nạp collection và dựng kho đoạn trong bộ nhớ (BM25, danh mục văn bản) từ các dòng window_index = 0.
-        Collection thiếu, sai lược đồ, khác mô hình embedding hoặc lệch manifest thì ghi lý do vào
-        _corpus_error và trả False.
-        """
+        """Nạp collection và dựng kho đoạn trong bộ nhớ (BM25, danh mục văn bản) từ các dòng window_index = 0."""
         if self._milvus_collection_loaded and self._corpus is not None:
             return True
         if not self._milvus_client and not self.ensure_milvus_connected():
@@ -226,9 +209,6 @@ class RAGService:
             "neo4j": self._neo4j_ready,
         }
 
-    # ------------------------------------------------------------
-    # Truy hồi
-    # ------------------------------------------------------------
     def _ranking_params(self) -> RankingParams:
         return RankingParams(
             min_similarity=settings.RAG_MIN_SIMILARITY,
@@ -299,12 +279,7 @@ class RAGService:
         return {rec.get("id"): rec.get("note") for rec in records if rec.get("id") and rec.get("note")}
 
     def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
-        """
-        Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản,
-        lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j.
-        Không đoạn nào đạt ngưỡng thì trả ngữ cảnh rỗng để luồng trả lời báo "không tìm thấy".
-        Raises RetrievalUnavailableError when Milvus or Neo4j cannot be queried.
-        """
+        """Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản, lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j."""
         if top_k < 1:
             raise ValueError("top_k phải >= 1.")
         candidates = self.rank(question)
@@ -320,10 +295,7 @@ class RAGService:
         }
 
     def ask(self, question: str, top_k: int = 4) -> Dict[str, Any]:
-        """
-        Single-turn RAG: Hybrid Search (Vector + BM25 + Graph), then one grounded generation.
-        Raises RetrievalUnavailableError or LLMServiceError instead of answering without context.
-        """
+        """Single-turn RAG: Hybrid Search (Vector + BM25 + Graph), then one grounded generation."""
         hybrid_data = self.search_hybrid(question, top_k=top_k)
         full_context = hybrid_data.get("context", "")
         references = hybrid_data.get("references", [])

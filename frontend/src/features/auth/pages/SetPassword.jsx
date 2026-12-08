@@ -14,7 +14,6 @@ export default function SetPassword() {
   const [email] = useState(() => {
     return queryEmail || sessionStorage.getItem("auth_flow_email") || "";
   });
-  // Mã đã xác minh ở trang nhập mã, chuyển sang qua state của router (không qua URL hay Web Storage).
   const [resetCode] = useState(() => location.state?.resetCode || "");
 
   const [form, setForm] = useState({
@@ -94,9 +93,7 @@ export default function SetPassword() {
   return (
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-archival-pass">
-        {/* Left Column: Set Password Form */}
         <div className="forestry-form-column">
-          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -111,7 +108,6 @@ export default function SetPassword() {
             <div className="forestry-doc-badge font-mono">MẪU: LL-PWD-SET/2026</div>
           </div>
 
-          {/* Back to Login link */}
           <Link to="/login" className="forestry-back-link font-mono">
             <span>TRỞ LẠI: QUAY LẠI ĐĂNG NHẬP</span>
           </Link>
@@ -132,7 +128,6 @@ export default function SetPassword() {
           )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Input 1: Create Password */}
             <div className="forestry-field-box">
               <div className="forestry-field-label-row">
                 <label htmlFor="create-password-input" className="forestry-field-tag font-mono">
@@ -161,7 +156,6 @@ export default function SetPassword() {
               </div>
             </div>
 
-            {/* Input 2: Re-enter Password */}
             <div className="forestry-field-box">
               <div className="forestry-field-label-row">
                 <label htmlFor="reenter-password-input" className="forestry-field-tag font-mono">
@@ -192,12 +186,10 @@ export default function SetPassword() {
               </div>
             </div>
 
-            {/* Password security requirements note */}
             <div className="forestry-password-hints font-mono">
               <span>TIÊU CHUẨN: TỐI THIỂU 8 KÝ TỰ (BAO GỒM CHỮ HOA, CHỮ THƯỜNG, CHỮ SỐ VÀ KÝ TỰ ĐẶC BIỆT).</span>
             </div>
 
-            {/* Submit Button */}
             <button
               type="submit"
               className="forestry-login-btn font-mono"
@@ -208,7 +200,6 @@ export default function SetPassword() {
           </form>
         </div>
 
-        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
           <div className="forestry-archival-card">
             <div className="forestry-archival-header font-mono">

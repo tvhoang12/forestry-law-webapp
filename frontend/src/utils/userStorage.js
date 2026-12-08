@@ -1,10 +1,4 @@
-/**
- * Quản lý lưu trữ dữ liệu người dùng trên trình duyệt (localStorage).
- * Đảm bảo mỗi tài khoản (theo User ID) có không gian lưu trữ riêng biệt,
- * giúp các dữ liệu cá nhân (tin tức đã lưu, lịch sử xem, lịch hẹn, chat AI...)
- * được đọc và cập nhật chính xác theo ID người dùng, không bị lẫn lộn giữa các tài khoản
- * và không bị mất lịch sử khi đổi tài khoản qua lại.
- */
+/** Quản lý lưu trữ dữ liệu người dùng trên trình duyệt (localStorage) */
 
 export const STORAGE_KEYS = {
   SAVED_NEWS: "lamluat_saved_news",
@@ -16,10 +10,7 @@ export const STORAGE_KEYS = {
   DOC_HISTORY: "lam-luat-document-history",
 };
 
-/**
- * Lấy User ID của tài khoản đang đăng nhập từ localStorage.
- * Trả về chuỗi ID (ví dụ "1", "2") hoặc "guest" nếu chưa đăng nhập.
- */
+/** Lấy User ID của tài khoản đang đăng nhập từ localStorage */
 export function getCurrentUserId() {
   try {
     const raw = localStorage.getItem("user");
@@ -34,11 +25,7 @@ export function getCurrentUserId() {
   }
 }
 
-/**
- * Tạo key lưu trữ gắn với User ID cụ thể.
- * @param {string} baseKey - Tên key gốc (từ STORAGE_KEYS)
- * @param {string|number} [userId] - ID người dùng tùy chọn (mặc định lấy getCurrentUserId())
- */
+/** Tạo key lưu trữ gắn với User ID cụ thể */
 export function getUserStorageKey(baseKey, userId) {
   const effectiveUserId =
     userId !== undefined && userId !== null && String(userId).trim() !== ""
@@ -47,11 +34,7 @@ export function getUserStorageKey(baseKey, userId) {
   return `${baseKey}_${effectiveUserId}`;
 }
 
-/**
- * Đọc dữ liệu từ localStorage theo User ID.
- * Hỗ trợ tự động chuyển tiếp (migrate) dữ liệu cũ không có suffix sang User ID hiện tại
- * để người dùng không bị mất dữ liệu đã lưu trước khi nâng cấp.
- */
+/** Đọc dữ liệu từ localStorage theo User ID */
 export function getUserItem(baseKey, userId, defaultValue = []) {
   try {
     const effectiveUserId =
@@ -71,8 +54,6 @@ export function getUserItem(baseKey, userId, defaultValue = []) {
       }
     }
 
-    // Migration fallback: nếu key có suffix chưa có dữ liệu nhưng key cũ có dữ liệu
-    // và người dùng đã đăng nhập (khác "guest"), di chuyển dữ liệu sang key của user này
     const legacyStored = localStorage.getItem(baseKey);
     if (legacyStored !== null && effectiveUserId !== "guest") {
       try {
@@ -93,9 +74,7 @@ export function getUserItem(baseKey, userId, defaultValue = []) {
   }
 }
 
-/**
- * Ghi dữ liệu vào localStorage theo User ID.
- */
+/** Ghi dữ liệu vào localStorage theo User ID */
 export function setUserItem(baseKey, value, userId) {
   try {
     const effectiveUserId =
@@ -111,9 +90,7 @@ export function setUserItem(baseKey, value, userId) {
   }
 }
 
-/**
- * Xóa dữ liệu của key theo User ID.
- */
+/** Xóa dữ liệu của key theo User ID */
 export function removeUserItem(baseKey, userId) {
   try {
     const effectiveUserId =

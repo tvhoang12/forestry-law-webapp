@@ -1,29 +1,12 @@
-"""
-Xử lý văn bản pháp luật dùng chung cho bộ dựng kho RAG (scripts/) và dịch vụ truy hồi (src/).
-
-Module chỉ dùng thư viện chuẩn, để script nạp dữ liệu và kiểm thử ngoại tuyến import được
-mà không cần pymilvus, neo4j hay sentence-transformers.
-
-Nội dung:
-- Chuẩn hóa văn bản (khoảng trắng, chữ dính, dấu nháy, chú thích văn bản hợp nhất) mà không
-  đổi câu chữ pháp lý.
-- Sinh định danh ổn định: chunk_id, id nút Điều trong Neo4j.
-- Nhãn văn bản, trích dẫn, tiêu đề ngữ cảnh cho embedding và cho LLM.
-- Tách số hiệu văn bản, gợi ý văn bản và số Điều trong câu hỏi.
-- Tách từ (âm tiết tiếng Việt viết thường, kèm cặp âm tiết liền nhau) cho BM25.
-"""
+"""Xử lý văn bản pháp luật dùng chung cho bộ dựng kho RAG (scripts/) và dịch vụ truy hồi (src/)."""
 
 import re
 import unicodedata
 from collections import Counter
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
-# Lược đồ kho RAG: file ai-engine/corpus/rag_corpus.json (src/services/corpus_store.py) và manifest của
-# collection Milvus nạp từ file đó. Dịch vụ truy hồi từ chối collection nạp theo lược đồ khác.
 CORPUS_SCHEMA = "rag_corpus_v3"
 
-# Giới hạn VARCHAR của Milvus tính theo byte UTF-8. Bộ dựng kho kiểm tra trước để
-# bước nạp không phải cắt bớt văn bản.
 MILVUS_VARCHAR_LIMITS: Dict[str, int] = {
     "chunk_id": 256,
     "document_id": 128,
@@ -46,15 +29,11 @@ MILVUS_VARCHAR_LIMITS: Dict[str, int] = {
     "window_text": 8192,
 }
 
-# ------------------------------------------------------------
-# Chuẩn hóa văn bản
-# ------------------------------------------------------------
 
 _SPACE_CHARS = {ord(c): " " for c in "      　\t"}
 _ZERO_WIDTH = {ord(c): None for c in "​‌‍⁠﻿­"}
 _QUOTE_CHARS = {ord("„"): "“", ord("‟"): "“", ord("«"): "“", ord("»"): "”", ord("`"): "'", ord("´"): "'"}
 
-# Từ mở đầu tham chiếu pháp lý hay bị dính vào chữ trước khi trích từ .doc, ví dụ "bổ sungĐiều 4".
 _LEGAL_HEADWORDS = (
     "Điều", "Khoản", "Điểm", "Chương", "Mục", "Phụ lục",
     "Luật", "Nghị định", "Thông tư", "Quyết định", "Nghị quyết",
@@ -64,9 +43,6 @@ _SPACE_BEFORE_PUNCT = re.compile(r"[ ]+([,.;:!?)])")
 _MULTI_SPACE = re.compile(r"[ ]{2,}")
 _MULTI_NEWLINE = re.compile(r"\n{2,}")
 
-# Chú thích cuối trang của văn bản hợp nhất (VBHN) bị chèn giữa câu khi trích từ .doc, ví dụ:
-# "...điều chỉnh 22 Điều này được sửa đổi, bổ sung theo quy định tại khoản 7 Điều 8 của Luật số
-# 146/2025/QH..., có hiệu lực kể từ ngày 01 tháng 01 năm 2026.\nranh giới..."
 _VBHN_FOOTNOTE = re.compile(
     r"(?P<pre>\s+)(?P<num>\d{1,3})\s+"
     r"(?P<body>(?:Tên\s+)?(?:Điều|Khoản|Điểm|Đoạn mở đầu|Cụm từ|Chương|Mục)[^\n]{0,80}?\snày\s+"
@@ -77,11 +53,7 @@ _VBHN_FOOTNOTE = re.compile(
 
 
 def normalize_legal_text(text: Optional[str], stats: Optional[Counter] = None) -> str:
-    """
-    Chuẩn hóa khoảng trắng, ký tự vô hình, dấu nháy và chữ dính; giữ nguyên câu chữ.
-    Chỉ tách chữ dính khi chữ phía sau là một từ mở đầu tham chiếu pháp lý (Điều, Khoản...)
-    và chữ phía trước viết thường, để không chạm vào ký hiệu như "pH" hay "NĐ-CP".
-    """
+    """Chuẩn hóa khoảng trắng, ký tự vô hình, dấu nháy và chữ dính; giữ nguyên câu chữ."""
     if text is None:
         return ""
     stats = stats if stats is not None else Counter()
@@ -122,15 +94,11 @@ def normalize_legal_text(text: Optional[str], stats: Optional[Counter] = None) -
 
 
 def extract_vbhn_footnotes(text: str) -> Tuple[str, List[str]]:
-    """
-    Tách chú thích văn bản hợp nhất bị chèn vào giữa nội dung Điều/Khoản.
-    Trả về (văn bản đã nối lại câu, danh sách chú thích không kèm số thứ tự chú thích).
-    """
+    """Tách chú thích văn bản hợp nhất bị chèn vào giữa nội dung Điều/Khoản."""
     notes: List[str] = []
 
     def _cut(match: "re.Match[str]") -> str:
         notes.append(match.group("body").strip())
-        # Chú thích nằm giữa câu thì nối hai nửa câu bằng một dấu cách; nằm đầu dòng thì giữ xuống dòng.
         return "\n" if "\n" in match.group("pre") else " "
 
     cleaned = _VBHN_FOOTNOTE.sub(_cut, text)
@@ -139,10 +107,6 @@ def extract_vbhn_footnotes(text: str) -> Tuple[str, List[str]]:
         cleaned = _MULTI_NEWLINE.sub("\n", cleaned).strip()
     return cleaned, notes
 
-
-# ------------------------------------------------------------
-# Định danh Điều, Khoản, đoạn
-# ------------------------------------------------------------
 
 _ARTICLE_NO = re.compile(r"^\s*Điều\s+(\d+[a-zđ]?)\b", re.IGNORECASE)
 _EMBEDDED_SOURCE = re.compile(r"^\s*Điều\s+\d+[a-zđ]?\s*\((?P<src>[^)]*)\)", re.IGNORECASE)
@@ -159,10 +123,7 @@ def article_no_from_title(article_title: str) -> str:
 
 
 def embedded_article_source(article_title: str) -> Optional[str]:
-    """
-    Điều của luật sửa đổi được chép vào văn bản hợp nhất có dạng
-    'Điều 75 (Luật Giá số 16/2023/QH15). Quy định chuyển tiếp'. Trả về phần trong ngoặc.
-    """
+    """Điều của luật sửa đổi được chép vào văn bản hợp nhất có dạng 'Điều 75 (Luật Giá số 16/2023/QH15)."""
     match = _EMBEDDED_SOURCE.match(article_title or "")
     return match.group("src").strip() if match else None
 
@@ -210,10 +171,6 @@ def dieu_node_id(document_id: str, art_key: str) -> str:
     return f"{document_id}::D{art_key}"
 
 
-# ------------------------------------------------------------
-# Số hiệu văn bản
-# ------------------------------------------------------------
-
 _DOC_NUMBER = re.compile(r"(?<![\d/])(\d{1,4})\s*/\s*(\d{4})(?:\s*/\s*([A-Za-zĐđ][A-Za-zĐđ0-9\-]*))?")
 
 
@@ -231,10 +188,7 @@ def find_doc_numbers(text: str) -> List[Tuple[int, int]]:
 
 
 def document_short_name(document_type: str, document_title: str) -> Optional[str]:
-    """
-    Tên gọi ngắn của một Luật, ví dụ 'Luật Lâm nghiệp' từ
-    'Luật Lâm nghiệp 2017 (sửa đổi, bổ sung bởi ...)'. Luật sửa đổi nhiều luật thì không có tên ngắn.
-    """
+    """Tên gọi ngắn của một Luật, ví dụ 'Luật Lâm nghiệp' từ 'Luật Lâm nghiệp 2017 (sửa đổi, bổ sung bởi ...)'."""
     if (document_type or "").strip().lower() != "luật":
         return None
     base = re.sub(r"\s*\(.*\)\s*$", "", (document_title or "").strip())
@@ -250,10 +204,6 @@ def document_label(document_type: str, document_number: str, document_title: str
     head = short or (document_type or "").strip()
     return f"{head} số {document_number.strip()}"
 
-
-# ------------------------------------------------------------
-# Trích dẫn, tiêu đề embedding, ngữ cảnh cho LLM
-# ------------------------------------------------------------
 
 def clause_citation_prefix(clause_id: str) -> str:
     """'Khoản 2 Điểm a' -> 'Điểm a Khoản 2 '; 'Phần dẫn' -> ''."""
@@ -299,10 +249,6 @@ def format_chunk_context(label: str, chapter: Optional[str], article_title: str,
     return f"{article_heading(label, chapter, article_title)}\n{clause_display(clause_id, text)}"
 
 
-# ------------------------------------------------------------
-# Câu hỏi: gợi ý văn bản và số Điều
-# ------------------------------------------------------------
-
 _ARTICLE_REF = re.compile(
     r"(?:điểm\s+([a-zđ])\s+)?(?:khoản\s+(\d+[a-zđ]?)\s+)?điều\s+(\d+[a-zđ]?)\b",
     re.IGNORECASE,
@@ -331,10 +277,6 @@ def parse_typed_numbers(question: str) -> List[Tuple[str, int]]:
     return [(_TYPE_WORDS[m.group(1).lower()], int(m.group(2))) for m in _TYPED_NUMBER.finditer(text)]
 
 
-# ------------------------------------------------------------
-# Tách từ cho BM25
-# ------------------------------------------------------------
-
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
 
 
@@ -351,8 +293,6 @@ def lexical_terms(text: str, bigrams: bool = True) -> List[str]:
     return tokens + [f"{a}_{b}" for a, b in zip(tokens, tokens[1:])]
 
 
-# Từ để hỏi và tiểu từ: không mang nội dung nên bỏ khỏi từ khóa của câu hỏi (cả cặp âm tiết chứa chúng).
-# Giữ chúng làm độ phủ bị kéo xuống đều cho mọi đoạn (cặp "loại_nào", "những_gì" không có trong văn bản luật).
 QUESTION_WORDS = frozenset({"gì", "nào", "nhiêu", "mấy", "ai", "đâu", "vậy", "nhé", "ạ", "hả", "những", "như", "là", "thì"})
 
 

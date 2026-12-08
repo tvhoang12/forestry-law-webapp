@@ -8,10 +8,7 @@ import {
   verifyActiveSessionToken,
 } from '../../common/security/session-token.util';
 
-/**
- * Đăng nhập, đăng xuất và đọc phiên. Không có đăng ký ở đây: tài khoản công khai chỉ tạo qua OTP
- * (POST /api/user/register/send-code rồi /api/user/register/verify).
- */
+/** Đăng nhập, đăng xuất và đọc phiên */
 @Injectable()
 export class AuthService {
   constructor(private readonly userService: UserService) {}
@@ -26,16 +23,13 @@ export class AuthService {
     );
   }
 
-  /** Đăng xuất: thu hồi JWT phiên trong request (xem revokeRequestSessions); controller xóa cookie sau đó. */
+  /** Đăng xuất: thu hồi JWT phiên trong request (xem revokeRequestSessions); controller xóa cookie sau đó */
   async signout(headers: Record<string, string | string[] | undefined>) {
     await revokeRequestSessions(headers);
     return this.userService.logout();
   }
 
-  /**
-   * Phiên hiện tại từ JWT (cookie fl_jwt hoặc Bearer): trả { user } lấy từ bảng Users, không trả token.
-   * Lỗi 401: AUTH_REQUIRED, AUTH_SESSION_INVALID (cả khi phiên đã đăng xuất), AUTH_ACCOUNT_NOT_FOUND.
-   */
+  /** Phiên hiện tại từ JWT (cookie fl_jwt hoặc Bearer): trả { user } lấy từ bảng Users, không trả token */
   async getSession(token: string) {
     const claims = await verifyActiveSessionToken(token, { required: 'Không có phiên đăng nhập.' });
     const user = await this.userService.getSessionUser(claims.id);

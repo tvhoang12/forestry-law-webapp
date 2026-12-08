@@ -1,15 +1,10 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
-// Load environment variables
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 
-/**
- * REDIS_CLIENT Provider
- * Kết nối Redis sử dụng ioredis, với graceful fallback khi không kết nối được.
- * Token: 'REDIS_CLIENT'
- */
+/** REDIS_CLIENT Provider Kết nối Redis sử dụng ioredis, với graceful fallback khi không kết nối được */
 export const REDIS_CLIENT = 'REDIS_CLIENT';
 
 export const redisProvider = {
@@ -31,14 +26,13 @@ export const redisProvider = {
         retryStrategy(times: number) {
           if (times > 5) {
             console.warn(`[Redis] Max retry attempts reached. Giving up.`);
-            return null; // Stop retrying
+            return null;
           }
           return Math.min(times * 200, 2000);
         },
         lazyConnect: true,
       });
 
-      // Attach error handler to prevent unhandled exceptions
       client.on('error', (err: Error) => {
         console.warn(`[Redis] Connection error: ${err.message}`);
       });
@@ -47,7 +41,6 @@ export const redisProvider = {
         console.log(`[Redis] Connected to ${host}:${port} successfully.`);
       });
 
-      // Attempt connection
       await client.connect();
 
       return client;

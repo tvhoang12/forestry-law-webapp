@@ -51,9 +51,7 @@ export interface PlanConfigRecord {
   displayOrder?: number;
 }
 
-/**
- * Thứ bậc các gói cước để kiểm soát nâng cấp / hạ cấp
- */
+/** Thứ bậc các gói cước để kiểm soát nâng cấp / hạ cấp */
 export const PLAN_TIERS: Record<string, number> = {
   free: 0,
   plus: 1,
@@ -61,16 +59,12 @@ export const PLAN_TIERS: Record<string, number> = {
   max: 3,
 };
 
-/**
- * Lấy chuỗi ngày UTC hiện tại (định dạng 'YYYY-MM-DD')
- */
+/** Lấy chuỗi ngày UTC hiện tại (định dạng 'YYYY-MM-DD') */
 export function getUtcDateString(d = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
-/**
- * Định dạng ngày UTC sang chuỗi DD/MM/YYYY
- */
+/** Định dạng ngày UTC sang chuỗi DD/MM/YYYY */
 export function formatUtcDate(d: Date | string | null): string {
   if (!d) return '';
   const dateObj = new Date(d);
@@ -80,24 +74,21 @@ export function formatUtcDate(d: Date | string | null): string {
   return `${day}/${month}/${year}`;
 }
 
-/**
- * Xác nhận thanh toán từ IPN của cổng thanh toán SePay (notification_type = ORDER_PAID).
- * Giao dịch trên cổng là căn cứ duy nhất để kích hoạt đơn đã trả tiền.
- */
+/** Xác nhận thanh toán từ IPN của cổng thanh toán SePay (notification_type = ORDER_PAID) */
 export interface SepayPaymentConfirmation {
-  /** transaction.transaction_id: mã giao dịch riêng của lần thanh toán trên cổng SePay. */
+  /** transaction.transaction_id: mã giao dịch riêng của lần thanh toán trên cổng SePay */
   transactionId: string;
-  /** order.order_amount do cổng báo, ví dụ "50000.00". */
+  /** order.order_amount do cổng báo, ví dụ "50000.00" */
   paidAmount: unknown;
-  /** order.order_currency do cổng báo, ví dụ "VND". */
+  /** order.order_currency do cổng báo, ví dụ "VND" */
   currency: unknown;
 }
 
-/** Kết quả trừ token cho một câu trả lời AI (xem SubscriptionService.recordTokenUsage). */
+/** Kết quả trừ token cho một câu trả lời AI (xem SubscriptionService.recordTokenUsage) */
 export interface TokenUsageCharge {
-  /** Số token mô hình báo đã dùng cho câu trả lời. */
+  /** Số token mô hình báo đã dùng cho câu trả lời */
   tokensUsed: number;
-  /** Số token thực trừ khỏi số dư (nhỏ hơn tokensUsed khi số dư không đủ). */
+  /** Số token thực trừ khỏi số dư (nhỏ hơn tokensUsed khi số dư không đủ) */
   tokensCharged: number;
   tokensBefore: number;
   tokensAfter: number;
@@ -106,17 +97,17 @@ export interface TokenUsageCharge {
   minTokenAsk: number;
 }
 
-/** Số dư hiển thị cho quản trị viên (không bị trừ token); cũng là giá trị ghi vào TokenUsageLogs. */
+/** Số dư hiển thị cho quản trị viên (không bị trừ token); cũng là giá trị ghi vào TokenUsageLogs */
 const ADMIN_TOKEN_BALANCE = 999999999;
 
-/** Độ dài tối đa của SubscriptionOrders.sepayTransactionId (VARCHAR(100)). */
+/** Độ dài tối đa của SubscriptionOrders.sepayTransactionId (VARCHAR(100)) */
 const SEPAY_TRANSACTION_ID_MAX_LENGTH = 100;
 
-/** Định nghĩa cột mã giao dịch SePay; trùng với database/migrations/2026_add_sepay_transaction_id.sql. */
+/** Định nghĩa cột mã giao dịch SePay; trùng với database/migrations/2026_add_sepay_transaction_id.sql */
 const SEPAY_TRANSACTION_ID_COLUMN = 'VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL';
 const SEPAY_TRANSACTION_ID_INDEX = 'UX_SubscriptionOrders_sepayTransactionId';
 
-/** Lỗi MySQL vi phạm khóa UNIQUE (ER_DUP_ENTRY). */
+/** Lỗi MySQL vi phạm khóa UNIQUE (ER_DUP_ENTRY) */
 function isDuplicateKeyError(err: any): boolean {
   return err?.code === 'ER_DUP_ENTRY' || err?.errno === 1062;
 }
@@ -126,24 +117,18 @@ export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
   private tablesInitialized = false;
 
-  /**
-   * Tạo mã đơn hàng chuẩn SePay: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date (YYYYMMDD).
-   * SEPAY_ORDER_PREFIX là bắt buộc (phải trùng tiền tố cấu hình trên SePay); thiếu thì báo lỗi.
-   */
+  /** Tạo mã đơn hàng chuẩn SePay: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date (YYYYMMDD) */
   public generateOrderCode(): string {
     const orderPrefix = readRequiredEnv(['SEPAY_ORDER_PREFIX'] as const, 'Mã đơn hàng SePay').SEPAY_ORDER_PREFIX;
     if (!/^[A-Za-z0-9]+$/.test(orderPrefix)) {
       throw new ServiceUnavailableException('SEPAY_ORDER_PREFIX chỉ được chứa chữ cái và chữ số.');
     }
-    const dateStr = getUtcDateString().replace(/-/g, ''); // 8 số date (YYYYMMDD)
-    const timeStr = Date.now().toString().slice(-6); // 6 số timestamp
+    const dateStr = getUtcDateString().replace(/-/g, '');
+    const timeStr = Date.now().toString().slice(-6);
     return `${orderPrefix}${timeStr}${dateStr}`;
   }
 
-  /**
-   * Dữ liệu seed cho bảng SubscriptionPlans khi bảng còn trống. Không dùng để thay thế
-   * dữ liệu trong database khi truy vấn lỗi hoặc không tìm thấy gói.
-   */
+  /** Dữ liệu seed cho bảng SubscriptionPlans khi bảng còn trống */
   public static readonly DEFAULT_PLANS: Record<string, PlanConfigRecord> = {
     free: {
       code: 'free',
@@ -217,43 +202,6 @@ export class SubscriptionService {
         'Chặn dưới câu hỏi: 50 token/lượt',
       ],
     },
-    /*
-    // =========================================================================
-    // CẤU HÌNH GÓI CŨ (PREMIUM & BUSINESS) - ĐÃ COMMENT OUT THEO YÊU CẦU
-    // =========================================================================
-    premium: {
-      code: 'premium',
-      name: 'Gói Cá Nhân Premium (Legacy)',
-      price: 8,
-      currency: 'USD',
-      billingCycle: 'monthly',
-      tokenQuota: 1000000,
-      minTokenAsk: 50,
-      canProposeContent: true,
-      description: 'Gói cá nhân Premium ($8/tháng): 1000 câu hỏi/ngày',
-      features: [
-        '1.000.000 Token AI / tháng',
-        '1000 câu hỏi/ngày',
-        'Phân tích văn bản nâng cao',
-      ],
-    },
-    business: {
-      code: 'business',
-      name: 'Gói Doanh Nghiệp Business (Legacy)',
-      price: 20,
-      currency: 'USD',
-      billingCycle: 'monthly',
-      tokenQuota: 5000000,
-      minTokenAsk: 50,
-      canProposeContent: true,
-      description: 'Gói doanh nghiệp ($20/tháng): Không giới hạn truy vấn',
-      features: [
-        '5.000.000 Token AI / tháng',
-        'Không giới hạn truy vấn',
-        'Hỗ trợ doanh nghiệp ưu tiên',
-      ],
-    },
-    */
   };
 
   constructor() {
@@ -275,7 +223,6 @@ export class SubscriptionService {
     const pool = await this.getPool();
     try {
 
-      // 1. SubscriptionPlans table
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`SubscriptionPlans\` (
           \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -297,7 +244,6 @@ export class SubscriptionService {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // 2. SubscriptionOrders table
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`SubscriptionOrders\` (
           \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -319,7 +265,6 @@ export class SubscriptionService {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // 3. TokenUsageLogs table
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`TokenUsageLogs\` (
           \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -337,7 +282,6 @@ export class SubscriptionService {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // 4. Ensure UserSubscriptions table & columns
       await pool.request().query(`
         CREATE TABLE IF NOT EXISTS \`UserSubscriptions\` (
           \`id\` INT AUTO_INCREMENT PRIMARY KEY,
@@ -363,13 +307,11 @@ export class SubscriptionService {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
 
-      // Bổ sung cột còn thiếu khi bảng được tạo từ schema cũ (kiểm tra từng cột, lỗi thì báo lỗi).
       const extraColumns: Array<[string, string, string]> = [
         ['UserSubscriptions', 'lastResetDate', 'VARCHAR(10) NULL'],
         ['UserSubscriptions', 'dailyTokensUsed', 'INT NOT NULL DEFAULT 0'],
         ['UserSubscriptions', 'upgradedFromPlan', 'VARCHAR(50) NULL'],
         ['UserSubscriptions', 'oldPlanExpiresAt', 'DATETIME NULL'],
-        // Giống migration 2026_add_sepay_transaction_id.sql.
         ['SubscriptionOrders', 'sepayTransactionId', SEPAY_TRANSACTION_ID_COLUMN],
       ];
       for (const [tableName, columnName, definition] of extraColumns) {
@@ -382,12 +324,10 @@ export class SubscriptionService {
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tableName AND COLUMN_NAME = @columnName
           `);
         if (Number(exists.recordset?.[0]?.total || 0) === 0) {
-          // Tên bảng, cột và definition lấy từ danh sách cố định ở trên, không từ dữ liệu người dùng.
           await pool.request().query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${columnName}\` ${definition}`);
         }
       }
 
-      // Mỗi giao dịch SePay chỉ gắn với một đơn: khóa UNIQUE trên sepayTransactionId (NULL không tính trùng).
       const sepayIndex = await pool
         .request()
         .input('indexName', sql.VarChar, SEPAY_TRANSACTION_ID_INDEX)
@@ -401,9 +341,6 @@ export class SubscriptionService {
           .query(`ALTER TABLE \`SubscriptionOrders\` ADD UNIQUE INDEX \`${SEPAY_TRANSACTION_ID_INDEX}\` (\`sepayTransactionId\`)`);
       }
 
-      // 5. Seed các gói mặc định khi bảng còn trống. Không bao giờ ghi đè gói đã có: giá, hạn mức
-      //    quản trị viên đã sửa được giữ nguyên (ON DUPLICATE KEY UPDATE không đổi cột nào, chỉ để hai
-      //    tiến trình khởi động cùng lúc không làm nhau lỗi khóa trùng).
       const plansCount = await pool.request().query('SELECT COUNT(*) as total FROM `SubscriptionPlans`');
       if (Number(plansCount.recordset?.[0]?.total || 0) === 0) {
         for (const plan of Object.values(SubscriptionService.DEFAULT_PLANS)) {
@@ -464,9 +401,7 @@ export class SubscriptionService {
     };
   }
 
-  /**
-   * Danh sách gói đang mở bán, đọc từ bảng SubscriptionPlans. Lỗi database thì báo lỗi.
-   */
+  /** Danh sách gói đang mở bán, đọc từ bảng SubscriptionPlans */
   async getPlans(): Promise<PlanConfigRecord[]> {
     await this.ensureTablesExist();
     const pool = await this.getPool();
@@ -478,12 +413,7 @@ export class SubscriptionService {
     return (result.recordset || []).map((row: any) => this.mapPlanRow(row));
   }
 
-  /**
-   * Cấu hình một gói theo mã, đọc từ bảng SubscriptionPlans.
-   * - Mặc định chỉ trả gói đang mở bán (dùng khi mua hoặc kích hoạt gói mới).
-   * - includeInactive: true để đọc cả gói đã ngừng bán (gói hiện tại của người dùng, đơn đã trả tiền).
-   * Không có gói thì trả null; không thay bằng cấu hình viết cứng trong mã.
-   */
+  /** Cấu hình một gói theo mã, đọc từ bảng SubscriptionPlans */
   async getPlanByCode(planCode: string, options: { includeInactive?: boolean } = {}): Promise<PlanConfigRecord | null> {
     const normalizedCode = (planCode || '').toLowerCase().trim();
     if (!normalizedCode) return null;
@@ -501,11 +431,7 @@ export class SubscriptionService {
     return row ? this.mapPlanRow(row) : null;
   }
 
-  /**
-   * Quy tắc mua gói khi gói trả phí đang còn chu kỳ: chỉ được nâng lên gói cao hơn (plus -> pro/max,
-   * pro -> max). Mua trùng gói hoặc hạ cấp bị từ chối. Đang ở Free thì mua gói nào cũng được
-   * (getUserSubscription đã đưa gói hết chu kỳ về Free).
-   */
+  /** Quy tắc mua gói khi gói trả phí đang còn chu kỳ: chỉ được nâng lên gói cao hơn (plus -> pro/max, pro -> max) */
   validateSubscriptionRequest(currentSub: UserSubscriptionRecord, targetPlanCode: string): void {
     const currentPlan = (currentSub.plan || 'free').toLowerCase();
     const targetPlan = (targetPlanCode || '').toLowerCase().trim();
@@ -521,7 +447,6 @@ export class SubscriptionService {
     const expiryStr = formatUtcDate(currentSub.expiresAt);
 
     if (currentTier === 3) {
-      // Đang ở gói MAX (cấp cao nhất)
       throw new BadRequestException(
         `Bạn đang sử dụng gói MAX - gói cước cao cấp nhất với đầy đủ quyền lợi tối đa trong chu kỳ hiện tại (hiệu lực đến ngày ${expiryStr}). Bạn không thể đăng ký thêm gói cước trong chu kỳ này.`,
       );
@@ -540,11 +465,7 @@ export class SubscriptionService {
     }
   }
 
-  /**
-   * Tạo thông báo hết token khi chặn câu hỏi trước khi gọi AI.
-   * Gói cấp thấp: đề xuất nâng cấp gói cao hơn hoặc chờ 00:00:00 UTC.
-   * Gói Max: chỉ thông báo hết token ngày và mời quay lại vào ngày mai (00:00:00 UTC), KHÔNG đề xuất nâng cấp.
-   */
+  /** Tạo thông báo hết token khi chặn câu hỏi trước khi gọi AI */
   buildOutOfTokensMessage(planCode: string, balance: number, minTokenAsk: number): string {
     const plan = (planCode || 'free').toLowerCase();
     if (plan === 'max') {
@@ -559,11 +480,7 @@ export class SubscriptionService {
     return `User đã hết token trong ngày. Vui lòng nâng cấp lên gói Plus, Pro hoặc Max để nhận thêm token mỗi ngày hoặc chờ hệ thống reset limit vào 00:00:00 UTC ngày mai. (Tài khoản hiện có ${balance.toLocaleString('vi-VN')} token, cần tối thiểu ${minTokenAsk} token để đặt câu hỏi).`;
   }
 
-  /**
-   * Tạo thông báo đính kèm vào câu trả lời AI khi câu hỏi tiêu tốn hết token còn lại.
-   * Gói cấp thấp: đề xuất nâng cấp gói cao hơn.
-   * Gói Max: chỉ thông báo hết token ngày và chờ 00:00:00 UTC ngày mai.
-   */
+  /** Tạo thông báo đính kèm vào câu trả lời AI khi câu hỏi tiêu tốn hết token còn lại */
   buildAppendedOutOfTokensNotice(planCode: string, tokensUsed: number, tokensAfter: number, minTokenAsk: number): string {
     const plan = (planCode || 'free').toLowerCase();
     if (plan === 'max') {
@@ -578,12 +495,8 @@ export class SubscriptionService {
     return `\n\n---\n> ⚠️ **Thông báo:** User đã hết token trong ngày (Câu hỏi này đã tiêu tốn **${tokensUsed.toLocaleString('vi-VN')}** token; số dư còn **${tokensAfter.toLocaleString('vi-VN')}** token). Vui lòng nâng cấp lên gói Plus, Pro hoặc Max để tiếp tục sử dụng hoặc chờ hệ thống reset limit vào 00:00:00 UTC.`;
   }
 
-  /**
-   * Fetch user subscription and token balance
-   * Tự động kiểm tra reset token ngày vào 00:00:00 UTC và kết thúc chu kỳ vào 00:00:00 UTC
-   */
+  /** Fetch user subscription and token balance Tự động kiểm tra reset token ngày vào 00:00:00 UTC và kết thúc chu kỳ vào 00:00:00 UTC */
   async getUserSubscription(userId: number, isAdmin = false): Promise<UserSubscriptionRecord> {
-    // Admin check: unlimited token allocation and privileges (isAdmin do bên gọi xác định bằng isAdminUser)
     if (isAdmin) {
       return {
         id: 999999,
@@ -609,7 +522,6 @@ export class SubscriptionService {
 
     const todayUtc = getUtcDateString();
 
-    // Lỗi database thì báo lỗi; không trả bản ghi gói free dựng sẵn thay cho dữ liệu thật.
     try {
       const res = await pool
         .request()
@@ -617,7 +529,6 @@ export class SubscriptionService {
         .query('SELECT * FROM `UserSubscriptions` WHERE `userId` = @userId LIMIT 1');
 
       if (!res.recordset || res.recordset.length === 0) {
-        // Auto-create initial Free subscription for new user (using INSERT IGNORE to prevent ER_DUP_ENTRY race conditions)
         await pool
           .request()
           .input('userId', sql.Int, userId)
@@ -681,7 +592,6 @@ export class SubscriptionService {
           upgradedFromPlan = null;
           oldPlanExpiresAt = null;
         } else {
-          // Hết hạn chu kỳ hoàn toàn -> trở về Free
           activePlanCode = 'free';
           expiresAt = null;
           upgradedFromPlan = null;
@@ -689,8 +599,6 @@ export class SubscriptionService {
         }
       }
 
-      // Lấy cấu hình của gói active
-      // Đọc cả gói đã ngừng bán: người đang dùng gói đó vẫn giữ quyền lợi tới hết chu kỳ.
       const planConfig = await this.getPlanByCode(activePlanCode, { includeInactive: true });
       if (!planConfig) {
         throw new Error(`Gói '${activePlanCode}' của userId ${userId} không có trong bảng SubscriptionPlans`);
@@ -700,7 +608,6 @@ export class SubscriptionService {
       const minTokenAsk = Number(planConfig.minTokenAsk || 50);
       const canPropose = Boolean(planConfig.canProposeContent || ['pro', 'max'].includes(activePlanCode));
 
-      // 2. Cơ chế Reset Token mỗi ngày vào 00:00:00 UTC (không cộng dồn vượt quota)
       let currentTokenBalance = Number(row.tokenBalance ?? dailyQuota);
       let dailyTokensUsed = Number(row.dailyTokensUsed || 0);
       const lastResetDate = row.lastResetDate;
@@ -767,9 +674,7 @@ export class SubscriptionService {
     }
   }
 
-  /**
-   * Tạo đơn hàng ở trạng thái 'pending' trước khi chuyển hướng sang SePay Payment Gateway
-   */
+  /** Tạo đơn hàng ở trạng thái 'pending' trước khi chuyển hướng sang SePay Payment Gateway */
   async createPendingOrder(
     userId: number,
     planCode: string,
@@ -785,7 +690,6 @@ export class SubscriptionService {
       throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu để tạo đơn hàng.');
     }
 
-    // 1. Fetch user email
     const userRes = await pool
       .request()
       .input('id', sql.Int, userId)
@@ -793,11 +697,9 @@ export class SubscriptionService {
     const user = userRes.recordset?.[0];
     const userEmail = user?.email || null;
 
-    // 2. Generate unique order code: SEPAY_ORDER_PREFIX + 6 số timestamp + 8 số date
     const orderCode = this.generateOrderCode();
     const tokensGranted = plan.tokenQuota;
 
-    // 3. Insert pending order into SubscriptionOrders
     await pool
       .request()
       .input('orderCode', sql.VarChar, orderCode)
@@ -834,12 +736,12 @@ export class SubscriptionService {
     };
   }
 
-  /** Ghi chú trên đơn cho giao dịch SePay đã kích hoạt đơn (giữ định dạng cũ để đọc được đơn trước migration). */
+  /** Ghi chú trên đơn cho giao dịch SePay đã kích hoạt đơn (giữ định dạng cũ để đọc được đơn trước migration) */
   private static sepayPaidNote(transactionId: string): string {
     return `Mã GD SePay: ${transactionId}`;
   }
 
-  /** Các phần của cột notes (nối bằng ' | '), để so khớp đúng từng ghi chú thay vì tìm chuỗi con. */
+  /** Các phần của cột notes (nối bằng ' | '), để so khớp đúng từng ghi chú thay vì tìm chuỗi con */
   private static noteParts(notes: unknown): string[] {
     return String(notes ?? '')
       .split(' | ')
@@ -847,7 +749,7 @@ export class SubscriptionService {
       .filter(Boolean);
   }
 
-  /** Mã giao dịch SePay từ IPN: bắt buộc, tối đa 100 ký tự như cột sepayTransactionId. */
+  /** Mã giao dịch SePay từ IPN: bắt buộc, tối đa 100 ký tự như cột sepayTransactionId */
   private normalizeSepayTransactionId(raw: unknown): string {
     const transactionId = String(raw ?? '').trim();
     if (!transactionId) {
@@ -863,7 +765,7 @@ export class SubscriptionService {
     return transactionId;
   }
 
-  /** Đọc và khóa dòng đơn trong giao dịch (SELECT ... FOR UPDATE). Không có đơn thì 404. */
+  /** Đọc và khóa dòng đơn trong giao dịch (SELECT */
   private async lockOrderForUpdate(tx: IDbTransaction, orderCode: string): Promise<any> {
     const orderRes = await tx
       .request()
@@ -876,10 +778,7 @@ export class SubscriptionService {
     return order;
   }
 
-  /**
-   * Giao dịch SePay đã gắn với đơn có phải `transactionId` không. Đơn tạo trước migration
-   * 2026_add_sepay_transaction_id.sql chưa có cột này thì đọc ghi chú 'Mã GD SePay: ...'.
-   */
+  /** Giao dịch SePay đã gắn với đơn có phải `transactionId` không */
   private isOrderTransaction(order: any, transactionId: string): boolean {
     if (order.sepayTransactionId !== null && order.sepayTransactionId !== undefined && order.sepayTransactionId !== '') {
       return String(order.sepayTransactionId) === transactionId;
@@ -887,10 +786,7 @@ export class SubscriptionService {
     return SubscriptionService.noteParts(order.notes).includes(SubscriptionService.sepayPaidNote(transactionId));
   }
 
-  /**
-   * Chạy câu UPDATE có ghi sepayTransactionId. Mã giao dịch đã gắn với đơn khác (vi phạm khóa UNIQUE)
-   * thì ghi log lỗi để đối soát và trả 409 SEPAY_TRANSACTION_DUPLICATE; giao dịch DB được rollback.
-   */
+  /** Chạy câu UPDATE có ghi sepayTransactionId */
   private async updateOrderWithTransactionId(
     orderCode: string,
     transactionId: string,
@@ -911,7 +807,7 @@ export class SubscriptionService {
     }
   }
 
-  /** Nối thêm các ghi chú vào đơn đang bị khóa trong giao dịch. */
+  /** Nối thêm các ghi chú vào đơn đang bị khóa trong giao dịch */
   private async appendOrderNotes(tx: IDbTransaction, order: any, notes: string[]): Promise<void> {
     const updatedNotes = [...SubscriptionService.noteParts(order.notes), ...notes].join(' | ');
     await tx
@@ -921,20 +817,7 @@ export class SubscriptionService {
       .query('UPDATE `SubscriptionOrders` SET `notes` = @notes WHERE `orderCode` = @orderCode');
   }
 
-  /**
-   * Kích hoạt đơn đã trả tiền khi cổng thanh toán SePay báo ORDER_PAID cho đơn đó.
-   *
-   * - Mỗi lần tạo checkout là một đơn pending (orderCode = order_invoice_number gửi lên cổng). Đơn
-   *   chỉ được kích hoạt khi cổng báo giao dịch của chính đơn đó kèm mã giao dịch SePay.
-   * - Số tiền và loại tiền cổng báo phải khớp đơn (VND, đúng số tiền đã gửi lên cổng); lệch thì
-   *   không kích hoạt, trả 409 PAYMENT_AMOUNT_MISMATCH và ghi log lỗi để đối soát.
-   * - Mã giao dịch được lưu vào cột sepayTransactionId (UNIQUE): một giao dịch SePay chỉ kích hoạt
-   *   một đơn. Mã đã gắn với đơn khác thì 409 SEPAY_TRANSACTION_DUPLICATE, ghi log lỗi.
-   * - Khóa dòng đơn (SELECT ... FOR UPDATE), đánh dấu completed và cộng gói/token trong cùng một
-   *   giao dịch: một bước lỗi thì cả hai cùng rollback, SePay gửi lại IPN vẫn kích hoạt được.
-   * - IPN gửi lại cho đơn đã completed thì không cộng token lần nữa. ORDER_PAID của giao dịch đã bị
-   *   hủy (TRANSACTION_VOID đến trước) được nhận nhưng không kích hoạt.
-   */
+  /** Kích hoạt đơn đã trả tiền khi cổng thanh toán SePay báo ORDER_PAID cho đơn đó */
   async completePaidOrder(
     orderCode: string,
     payment: SepayPaymentConfirmation,
@@ -950,7 +833,6 @@ export class SubscriptionService {
     }
     const currency = String(payment.currency ?? '').trim().toUpperCase();
 
-    // Tạo bảng (nếu cần) trước khi mở giao dịch, để DDL không chờ khóa của giao dịch.
     await this.ensureTablesExist();
     const pool = await this.getPool();
     const transactionNote = SubscriptionService.sepayPaidNote(transactionId);
@@ -961,7 +843,6 @@ export class SubscriptionService {
 
       if (order.paymentStatus === 'completed') {
         if (!sameTransaction) {
-          // Đơn đã kích hoạt bằng giao dịch khác: không kích hoạt lần hai, để lại dấu vết để đối soát.
           const extraPaidNote = `SePay báo thêm ORDER_PAID: Mã GD ${transactionId} (đơn đã kích hoạt bằng giao dịch khác; cần đối soát hoàn tiền)`;
           this.logger.error(
             `Đơn ${orderCode} đã kích hoạt nhưng SePay báo thêm giao dịch khác (${transactionId}); cần đối soát.`,
@@ -990,7 +871,6 @@ export class SubscriptionService {
         );
       }
 
-      // Cổng nhận số tiền đã làm tròn tới đồng (xem PaymentService.createCheckout).
       const expectedAmount = Math.round(Number(order.amount));
       if (currency !== 'VND' || paidAmount !== expectedAmount) {
         this.logger.error(
@@ -1004,7 +884,6 @@ export class SubscriptionService {
         );
       }
 
-      // Đơn đã trả tiền vẫn được kích hoạt nếu gói vừa ngừng bán sau khi tạo đơn.
       const plan = await this.getPlanByCode(order.planCode, { includeInactive: true });
       if (!plan) {
         throw codedHttpError(
@@ -1086,7 +965,6 @@ export class SubscriptionService {
     const { order, plan, tokensGranted } = outcome;
     this.logger.log(`Kích hoạt đơn ${orderCode} (gói ${plan.code}) theo giao dịch SePay ${transactionId}.`);
 
-    // Gửi email xác nhận sau khi giao dịch đã commit; lỗi gửi mail không làm hỏng đơn đã kích hoạt.
     if (order.userEmail) {
       const userRes = await pool
         .request()
@@ -1119,21 +997,7 @@ export class SubscriptionService {
     };
   }
 
-  /**
-   * Ghi nhận IPN TRANSACTION_VOID (SePay báo giao dịch bị hủy) cho một đơn.
-   *
-   * Không tự thu hồi gói đã kích hoạt: gói và số dư trước khi kích hoạt không còn lưu để khôi phục, và
-   * token có thể đã được dùng. Thay vào đó mọi trường hợp đều để lại dấu vết trên đơn và trong log:
-   * - Đơn pending (chưa kích hoạt): chuyển 'cancelled' và lưu mã giao dịch bị hủy; ORDER_PAID của
-   *   chính giao dịch đó đến sau sẽ không kích hoạt đơn.
-   * - Đơn completed bằng chính giao dịch bị hủy: chuyển 'voided' (không còn tính là đã thu tiền), ghi
-   *   chú và ghi log lỗi. Gói đã kích hoạt được giữ cho tới khi quản trị viên xử lý (thu hồi gói hoặc
-   *   liên hệ người dùng).
-   * - Giao dịch bị hủy không phải giao dịch của đơn, hoặc đơn ở trạng thái khác: giữ trạng thái, ghi
-   *   chú và ghi log lỗi để đối soát.
-   * - SePay gửi lại cùng thông báo: không ghi thêm.
-   * Đơn không tồn tại: 404 ORDER_NOT_FOUND. Mã giao dịch đã gắn với đơn khác: 409 SEPAY_TRANSACTION_DUPLICATE.
-   */
+  /** Ghi nhận IPN TRANSACTION_VOID (SePay báo giao dịch bị hủy) cho một đơn */
   async recordVoidedTransaction(
     orderCode: string,
     rawTransactionId: unknown,
@@ -1200,7 +1064,6 @@ export class SubscriptionService {
         };
       }
 
-      // Giao dịch bị hủy không phải giao dịch của đơn, hoặc đơn ở trạng thái khác: chỉ ghi nhận để đối soát.
       await this.appendOrderNotes(tx, order, [
         voidNote,
         `Giao dịch bị hủy không khớp giao dịch của đơn (trạng thái '${status}'); cần đối soát`,
@@ -1217,9 +1080,7 @@ export class SubscriptionService {
     });
   }
 
-  /**
-   * Lấy chi tiết đơn hàng (Bill) theo mã đơn hàng
-   */
+  /** Lấy chi tiết đơn hàng (Bill) theo mã đơn hàng */
   async getOrderByCode(orderCode: string): Promise<any> {
     const pool = await this.getPool();
 
@@ -1237,10 +1098,7 @@ export class SubscriptionService {
     return res.recordset?.[0] || null;
   }
 
-  /**
-   * Check if user is allowed to ask a question based on token balance & minTokenAsk.
-   * Admin accounts are unrestricted (unlimited).
-   */
+  /** Check if user is allowed to ask a question based on token balance & minTokenAsk */
   async checkTokenAllowance(
     userId: number,
     isAdmin = false,
@@ -1281,23 +1139,7 @@ export class SubscriptionService {
     };
   }
 
-  /**
-   * Trừ token cho một câu trả lời AI đã tạo xong và ghi TokenUsageLogs, trong cùng một giao dịch.
-   *
-   * Lượt hỏi đã qua checkTokenAllowance (số dư >= minTokenAsk), nhưng câu trả lời có thể tốn nhiều
-   * token hơn số dư còn lại. Khi đó trừ tới hết số dư (về 0) chứ không báo lỗi: câu trả lời vẫn
-   * được trả cho người dùng, kèm thông báo hết token (isOutOfTokens). Lượt hỏi kế tiếp bị
-   * checkTokenAllowance chặn cho tới khi token được reset lúc 00:00 UTC.
-   *
-   * Dòng UserSubscriptions được khóa bằng SELECT ... FOR UPDATE, nên các câu hỏi song song của cùng
-   * một người dùng trừ lần lượt và tokensBefore/tokensAfter trong log khớp số dư thật.
-   * dailyTokensUsed và totalTokensUsed cộng số token thực trừ (tokensCharged), để tokenBalance +
-   * dailyTokensUsed vẫn bằng hạn mức ngày; TokenUsageLogs.totalTokens giữ số token mô hình báo.
-   *
-   * `withinTransaction` (nếu có) chạy trong cùng giao dịch, sau khi đã trừ token, và nhận kết quả trừ:
-   * chatbot dùng để lưu câu trả lời. Bước đó lỗi thì toàn bộ giao dịch rollback: không trừ token cho
-   * câu trả lời chưa được lưu. Lỗi cơ sở dữ liệu được ném ra, không bỏ qua.
-   */
+  /** Trừ token cho một câu trả lời AI đã tạo xong và ghi TokenUsageLogs, trong cùng một giao dịch */
   async recordTokenUsage(
     userId: number,
     data: {
@@ -1325,7 +1167,6 @@ export class SubscriptionService {
     const pool = await this.getPool();
 
     if (data.isAdmin) {
-      // Quản trị viên không bị trừ token; vẫn ghi log để kiểm toán.
       const adminCharge: TokenUsageCharge = {
         tokensUsed: totalTokens,
         tokensCharged: 0,
@@ -1342,7 +1183,6 @@ export class SubscriptionService {
       return adminCharge;
     }
 
-    // Áp dụng reset token ngày (00:00 UTC) và kết thúc chu kỳ trước khi trừ.
     const sub = await this.getUserSubscription(userId);
     const minTokenAsk = sub.minTokenAsk || 50;
 
@@ -1420,9 +1260,7 @@ export class SubscriptionService {
       `);
   }
 
-  /**
-   * Get purchase order logs of user
-   */
+  /** Get purchase order logs of user */
   async getUserOrders(userId: number): Promise<any[]> {
     await this.ensureTablesExist();
     const pool = await this.getPool();
@@ -1433,18 +1271,14 @@ export class SubscriptionService {
     return res.recordset || [];
   }
 
-  /**
-   * Check if user is eligible to propose news or documents (Pro, Max, or Admin)
-   */
+  /** Check if user is eligible to propose news or documents (Pro, Max, or Admin) */
   async canUserProposeContent(userId: number, isAdmin = false): Promise<boolean> {
     if (isAdmin) return true;
     const sub = await this.getUserSubscription(userId);
     return Boolean(sub.canProposeContent || ['pro', 'max'].includes(sub.plan.toLowerCase()));
   }
 
-  /**
-   * Legacy query count limit check for backwards compatibility
-   */
+  /** Legacy query count limit check for backwards compatibility */
   async checkAndIncrementUsage(userId: number): Promise<{
     plan: string;
     dailyLimit: number | string;

@@ -57,12 +57,6 @@ export default function AdminSidebar() {
           <span>Quản lý tài khoản</span>
         </NavLink>
       )}
-      {/* [v1.1] Khóa API chưa phát hành:
-      {isAdmin && (
-        <NavLink to="/admin/api-keys" className={linkClass}>
-          <span>Quản lý API Key</span>
-        </NavLink>
-      )} */}
 
       <div className="admin-sidebar-spacer" />
       <button

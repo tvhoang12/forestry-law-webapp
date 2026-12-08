@@ -44,10 +44,7 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
-/**
- * Mọi endpoint cần đăng nhập (JwtAuthGuard): JWT qua header Authorization: Bearer hoặc cookie HttpOnly
- * fl_jwt. Lỗi 401 có code AUTH_REQUIRED, AUTH_SESSION_INVALID hoặc AUTH_ACCOUNT_NOT_FOUND.
- */
+/** Mọi endpoint cần đăng nhập (JwtAuthGuard): JWT qua header Authorization: Bearer hoặc cookie HttpOnly fl_jwt */
 @ApiTags('User Info')
 @ApiCookieAuth('fl_jwt')
 @ApiResponse({ status: 401, description: 'code AUTH_REQUIRED, AUTH_SESSION_INVALID hoặc AUTH_ACCOUNT_NOT_FOUND' })
@@ -141,7 +138,6 @@ export class UserInfoController {
           cb(null, dir);
         },
         filename: (req: any, file, cb) => {
-          // Đuôi tệp theo kiểu ảnh đã kiểm tra, không theo tên tệp client gửi.
           const ext = imageExtensionFor(file.mimetype);
           const userId = req.user?.id || 'user';
           const safeName = `avatar-${userId}-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
@@ -149,7 +145,7 @@ export class UserInfoController {
         },
       }),
       limits: {
-        fileSize: 10 * 1024 * 1024, // Giới hạn ảnh đại diện tối đa 10MB
+        fileSize: 10 * 1024 * 1024,
       },
       fileFilter: imageFileFilter,
     }),
@@ -190,10 +186,6 @@ export class UserInfoController {
   deleteAvatar(@Req() req: AuthenticatedRequest) {
     return this.userInfoService.deleteAvatar(req.user!.id);
   }
-
-  // ============================================================
-  // SAVED NEWS & NEWS HISTORY ENDPOINTS
-  // ============================================================
 
   @Get('saved-news')
   @UseGuards(JwtAuthGuard)
@@ -243,10 +235,6 @@ export class UserInfoController {
     return this.userInfoService.clearNewsHistory(req.user!.id);
   }
 
-  // ============================================================
-  // SAVED DOCUMENTS & DOCUMENT HISTORY ENDPOINTS
-  // ============================================================
-
   @Get('saved-documents')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -295,28 +283,5 @@ export class UserInfoController {
     return this.userInfoService.clearDocumentHistory(req.user!.id);
   }
 
-  // ============================================================
-  // USER APPOINTMENTS ENDPOINTS
-  // Đặt lịch tư vấn đang phát triển, chưa chính thức: tắt cả hai endpoint dưới đây
-  // để không trang nào gọi tới được. Mở lại cùng lúc với AppointmentsModule.
-  // ============================================================
-
-  /*
-  @Get('appointments')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Lấy danh sách lịch hẹn tư vấn của người dùng từ database' })
-  getUserAppointments(@Req() req: AuthenticatedRequest) {
-    return this.userInfoService.getUserAppointments(req.user!.id);
-  }
-
-  @Delete('appointments/:id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Hủy lịch hẹn tư vấn trong database' })
-  cancelUserAppointment(@Req() req: AuthenticatedRequest, @Param('id', ParseIntPipe) id: number) {
-    return this.userInfoService.cancelUserAppointment(req.user!.id, id);
-  }
-  */
 }
 

@@ -103,7 +103,6 @@ export class NewsController {
     @Body() dto: ReviewProposalDto,
     @Req() req: any,
   ) {
-    // AdminAuthGuard đã gắn req.user là quản trị viên.
     return this.newsService.reviewProposal(id, Number(req.user.id), dto.action, dto.reviewNote);
   }
 
@@ -153,14 +152,13 @@ export class NewsController {
           cb(null, dir);
         },
         filename: (req, file, cb) => {
-          // Đuôi tệp theo kiểu ảnh đã kiểm tra, không theo tên tệp client gửi.
           const ext = imageExtensionFor(file.mimetype);
           const safeName = `news-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
           cb(null, safeName);
         },
       }),
       limits: {
-        fileSize: 10 * 1024 * 1024, // Tối đa 10MB
+        fileSize: 10 * 1024 * 1024,
       },
       fileFilter: imageFileFilter,
     }),

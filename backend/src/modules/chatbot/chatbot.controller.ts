@@ -11,12 +11,6 @@ import { isAdminUser } from '../../common/utils/admin.util';
 type ChatRequest = RequestWithApiKey & { user?: { id: number; role?: string; isApiKey?: boolean } };
 
 @ApiTags('Chatbot')
-// [v1.1] Khóa API chưa phát hành: bỏ mô tả header X-API-Key và Bearer flapikey- khỏi Swagger.
-// @ApiHeader({
-//   name: 'X-API-Key',
-//   description: 'Khóa API của developer, tiền tố "flapikey-". Khóa do quản trị viên tạo cho developerId có trong bảng Developers.',
-//   required: false,
-// })
 @ApiHeader({
   name: 'Authorization',
   description: 'Bearer authentication: "Bearer <JWT>"',
@@ -156,7 +150,7 @@ export class ChatbotController {
     if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
     return this.chatbotService.sendMessage(
       dto,
-      undefined, // [v1.1] Khóa API chưa phát hành: không có khóa API (trước đây: req.apiKey)
+      undefined,
       Number(req.user.id),
       req.user?.role,
     );

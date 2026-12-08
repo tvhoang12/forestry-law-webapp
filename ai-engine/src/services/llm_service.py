@@ -1,13 +1,4 @@
-"""
-Single entry point for text generation.
-
-The provider is chosen by LLM_PROVIDER and nothing else is tried when it fails:
-- "tunnel": a remote OpenAI-compatible /v1/chat/completions server hosting Qwen.
-- "local":  a GGUF model loaded in-process with llama-cpp-python.
-
-Errors are raised as LLMServiceError so callers can report them instead of
-returning a placeholder text as if it were an answer.
-"""
+"""Single entry point for text generation."""
 
 import json
 import logging
@@ -53,20 +44,15 @@ def strip_reasoning(text: str) -> str:
     if not text:
         return ""
     cleaned = _THINK_BLOCK.sub("", text)
-    # Templates that pre-open <think> make the model emit only the closing tag.
     if "</think>" in cleaned:
         cleaned = cleaned.rsplit("</think>", 1)[1]
-    # An opening tag without its closing tag means the reasoning was cut off by max_tokens.
     if "<think>" in cleaned:
         cleaned = cleaned.split("<think>", 1)[0]
     return cleaned.strip()
 
 
 def detect_thinking_need(question: str) -> bool:
-    """
-    Decides whether the question needs Qwen's thinking mode:
-    penalty quantification, timber volume calculation, or multi-party disputes.
-    """
+    """Decides whether the question needs Qwen's thinking mode: penalty quantification, timber volume calculation, or multi-party disputes."""
     q_lower = (question or "").lower()
     patterns = [
         r"m3", r"m\^3", r"mét khối", r"met khoi",
@@ -105,9 +91,6 @@ class LLMService:
             cls._instance._last_error = None
         return cls._instance
 
-    # ------------------------------------------------------------
-    # Setup
-    # ------------------------------------------------------------
     def initialize(self) -> None:
         """Validates the configured provider. Raises LLMServiceError when it cannot be used."""
         provider = settings.LLM_PROVIDER
@@ -210,9 +193,6 @@ class LLMService:
             logger.warning("Could not download the local model from Hugging Face: %s", e)
         return None
 
-    # ------------------------------------------------------------
-    # Status
-    # ------------------------------------------------------------
     @property
     def is_configured(self) -> bool:
         if settings.LLM_PROVIDER == "tunnel":
@@ -231,9 +211,6 @@ class LLMService:
             "last_error": self._last_error,
         }
 
-    # ------------------------------------------------------------
-    # Generation
-    # ------------------------------------------------------------
     def generate(
         self,
         prompt: str,
@@ -245,12 +222,7 @@ class LLMService:
         max_tokens: Optional[int] = None,
         role: str = "synthesis",
     ) -> LLMResult:
-        """
-        Generates one completion with the configured provider.
-        Returns the answer with <think> reasoning removed; the text may be empty
-        when the model spent all max_tokens on reasoning (see finish_reason).
-        Raises LLMServiceError on any provider failure.
-        """
+        """Generates one completion with the configured provider."""
         messages = _build_messages(prompt, system_instruction, history)
         limit = max_tokens or settings.LLM_MAX_TOKENS
         started = time.time()
@@ -316,7 +288,6 @@ class LLMService:
             raise LLMServiceError(f"Phản hồi của máy chủ LLM không đúng định dạng OpenAI: {raw_body[:300]}") from e
 
         message = choice.get("message") or {}
-        # With a reasoning parser, vLLM puts the thinking in reasoning_content and the answer in content.
         content = str(message.get("content") or choice.get("text") or "")
         usage = data.get("usage") or {}
         return LLMResult(
@@ -340,7 +311,6 @@ class LLMService:
         prompt = "".join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n" for m in messages)
         prompt += "<|im_start|>assistant\n"
         if not enable_thinking:
-            # Qwen3 chat template: an empty think block switches thinking off.
             prompt += "<think>\n\n</think>\n\n"
 
         try:

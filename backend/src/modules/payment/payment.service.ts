@@ -16,7 +16,7 @@ import { codedHttpError } from '../subscription/coded-http-error';
 import { isAdminUser } from '../../common/utils/admin.util';
 import { readRequiredEnv, stripTrailingSlash } from '../../common/utils/env.util';
 
-/** Biến môi trường bắt buộc để tạo phiên thanh toán. Không có giá trị mặc định nào trong mã. */
+/** Biến môi trường bắt buộc để tạo phiên thanh toán */
 const SEPAY_CHECKOUT_ENV = [
   'SEPAY_ENV',
   'SEPAY_MERCHANT_ID',
@@ -24,7 +24,7 @@ const SEPAY_CHECKOUT_ENV = [
   'FRONTEND_URL',
 ] as const;
 
-/** Biến môi trường bắt buộc để xác thực webhook SePay. */
+/** Biến môi trường bắt buộc để xác thực webhook SePay */
 const SEPAY_WEBHOOK_ENV = ['SEPAY_WEBHOOK_SECRET'] as const;
 
 @Injectable()
@@ -33,10 +33,7 @@ export class PaymentService implements OnModuleInit {
 
   constructor(private readonly subscriptionService: SubscriptionService) { }
 
-  /**
-   * Báo ngay khi khởi động nếu thiếu cấu hình SePay. Máy chủ vẫn chạy các tính năng khác,
-   * còn mọi request thanh toán/webhook trả lỗi nêu tên biến thiếu cho tới khi bổ sung.
-   */
+  /** Báo ngay khi khởi động nếu thiếu cấu hình SePay */
   onModuleInit() {
     for (const check of [() => this.getCheckoutConfig(), () => this.getWebhookSecret()]) {
       try {
@@ -47,9 +44,7 @@ export class PaymentService implements OnModuleInit {
     }
   }
 
-  /**
-   * Cấu hình tạo phiên thanh toán SePay. Thiếu biến nào thì ném lỗi nêu tên biến đó.
-   */
+  /** Cấu hình tạo phiên thanh toán SePay */
   private getCheckoutConfig() {
     const values = readRequiredEnv(SEPAY_CHECKOUT_ENV, 'Cổng thanh toán SePay');
     const env = values.SEPAY_ENV;
@@ -64,19 +59,12 @@ export class PaymentService implements OnModuleInit {
     };
   }
 
-  /**
-   * Secret xác thực IPN SePay (giá trị X-Secret-Key đặt ở cấu hình IPN, kiểu SECRET_KEY).
-   * Thiếu thì ném lỗi, không dùng secret viết cứng.
-   */
+  /** Secret xác thực IPN SePay (giá trị X-Secret-Key đặt ở cấu hình IPN, kiểu SECRET_KEY) */
   private getWebhookSecret(): string {
     return readRequiredEnv(SEPAY_WEBHOOK_ENV, 'Webhook SePay').SEPAY_WEBHOOK_SECRET;
   }
 
-  /**
-   * Origin dùng cho success/error/cancel URL sau khi thanh toán.
-   * Mặc định là FRONTEND_URL. Client chỉ được chọn origin khác khi origin đó trùng FRONTEND_URL
-   * hoặc một mục trong CORS_ORIGINS; ngoài danh sách thì báo lỗi.
-   */
+  /** Origin dùng cho success/error/cancel URL sau khi thanh toán */
   private resolveRedirectOrigin(frontendUrl: string, clientOrigin?: string): string {
     if (!clientOrigin) return frontendUrl;
     const requested = stripTrailingSlash(clientOrigin.trim());
@@ -91,9 +79,7 @@ export class PaymentService implements OnModuleInit {
     return requested;
   }
 
-  /**
-   * Tạo phiên thanh toán cho gói cước (Duy nhất phương thức BANK_TRANSFER - Quét mã VietQR SePay)
-   */
+  /** Tạo phiên thanh toán cho gói cước (Duy nhất phương thức BANK_TRANSFER - Quét mã VietQR SePay) */
   async createCheckout(userId: number, planCode: string, clientOrigin?: string) {
     const plan = await this.subscriptionService.getPlanByCode(planCode);
     if (!plan) {
@@ -109,28 +95,23 @@ export class PaymentService implements OnModuleInit {
       );
     }
 
-    // Gói trả phí đang còn chu kỳ thì chỉ được mua gói cao hơn.
     const currentSub = await this.subscriptionService.getUserSubscription(userId);
     this.subscriptionService.validateSubscriptionRequest(currentSub, plan.code);
 
-    // Đọc cấu hình trước khi tạo đơn, để thiếu cấu hình thì không sinh đơn pending mồ côi.
     const { env, merchantId, secretKey, frontendUrl } = this.getCheckoutConfig();
     const baseUrl = this.resolveRedirectOrigin(frontendUrl, clientOrigin);
 
-    // 1. Tạo đơn hàng pending trong database
     const { orderCode } = await this.subscriptionService.createPendingOrder(
       userId,
       plan.code,
       'sepay_bank_transfer',
     );
 
-    // 2. URL chuyển hướng sau thanh toán
     const successUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=success`;
     const errorUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=error`;
     const cancelUrl = `${baseUrl}/payment/result?orderCode=${orderCode}&status=cancel`;
 
     try {
-      // 3. Khởi tạo SePay PG Client
       const client = new SePayPgClient({
         env,
         merchant_id: merchantId,
@@ -139,9 +120,6 @@ export class PaymentService implements OnModuleInit {
 
       const checkoutUrl = client.checkout.initCheckoutUrl();
 
-      // Cố định payment_method là 'BANK_TRANSFER': người dùng quét VietQR trên trang của cổng SePay.
-      // Frontend gửi các trường đã ký này tới checkoutUrl (form POST); không hiển thị QR chuyển khoản
-      // thẳng vào tài khoản, vì chỉ giao dịch trên cổng mới được dùng để kích hoạt đơn.
       const checkoutFormfields = client.checkout.initOneTimePaymentFields({
         operation: 'PURCHASE',
         payment_method: 'BANK_TRANSFER',
@@ -172,10 +150,7 @@ export class PaymentService implements OnModuleInit {
     }
   }
 
-  /**
-   * So sánh X-Secret-Key với SEPAY_WEBHOOK_SECRET trong thời gian hằng. Băm SHA-256 cả hai trước khi
-   * so để độ dài header gửi lên không làm lộ độ dài secret.
-   */
+  /** So sánh X-Secret-Key với SEPAY_WEBHOOK_SECRET trong thời gian hằng */
   private secretKeyMatches(received: string | undefined, expected: string): boolean {
     if (typeof received !== 'string' || received.length === 0) return false;
     const receivedHash = crypto.createHash('sha256').update(received, 'utf8').digest();
@@ -183,7 +158,7 @@ export class PaymentService implements OnModuleInit {
     return crypto.timingSafeEqual(receivedHash, expectedHash);
   }
 
-  /** Mã đơn và mã giao dịch bắt buộc của IPN ORDER_PAID / TRANSACTION_VOID; thiếu thì 400. */
+  /** Mã đơn và mã giao dịch bắt buộc của IPN ORDER_PAID / TRANSACTION_VOID; thiếu thì 400 */
   private readOrderAndTransaction(payload: any, notificationType: string): { orderCode: string; transactionId: string } {
     const orderCode = payload?.order?.order_invoice_number;
     const transactionId = payload?.transaction?.transaction_id;
@@ -199,15 +174,7 @@ export class PaymentService implements OnModuleInit {
     return { orderCode: orderCode.trim(), transactionId: String(transactionId).trim() };
   }
 
-  /**
-   * Xử lý IPN của cổng thanh toán SePay (kiểu xác thực SECRET_KEY: header X-Secret-Key).
-   *
-   * - Thiếu SEPAY_WEBHOOK_SECRET trên máy chủ: 503 CONFIG_MISSING. Thiếu/sai X-Secret-Key: 401
-   *   SEPAY_IPN_UNAUTHORIZED, không đọc payload.
-   * - ORDER_PAID: kích hoạt đơn (completePaidOrder). TRANSACTION_VOID: ghi nhận hủy giao dịch
-   *   (recordVoidedTransaction). Loại khác: nhận (200) nhưng không xử lý.
-   * - Thông báo hợp lệ đã xác thực luôn được trả 200, kể cả khi SePay gửi lại.
-   */
+  /** Xử lý IPN của cổng thanh toán SePay (kiểu xác thực SECRET_KEY: header X-Secret-Key) */
   async processWebhook(payload: unknown, secretKeyHeader?: string) {
     const webhookSecret = this.getWebhookSecret();
 
@@ -225,17 +192,12 @@ export class PaymentService implements OnModuleInit {
     }
     const body = payload as Record<string, any>;
 
-    // Chỉ IPN của cổng thanh toán SePay được xử lý. Mỗi lần tạo checkout là một đơn
-    // (order.order_invoice_number); mỗi lần thanh toán trên cổng có mã giao dịch riêng
-    // transaction.transaction_id. Webhook giao dịch ngân hàng (payload.code, payload.content do người
-    // chuyển tự gõ) không được dùng.
     const notificationType = body.notification_type;
 
     if (notificationType === 'ORDER_PAID') {
       const { orderCode, transactionId } = this.readOrderAndTransaction(body, notificationType);
       this.logger.log(`Nhận IPN SePay ORDER_PAID: đơn ${orderCode}, giao dịch ${transactionId}.`);
 
-      // Kích hoạt đơn: đối chiếu số tiền, loại tiền và cập nhật trong một giao dịch.
       const result = await this.subscriptionService.completePaidOrder(orderCode, {
         transactionId,
         paidAmount: body.order?.order_amount,
@@ -251,7 +213,6 @@ export class PaymentService implements OnModuleInit {
       return { success: true, message: result.message };
     }
 
-    // Trả 200 để SePay ghi nhận đã nhận; loại thông báo khác không đổi đơn.
     const orderCode = body.order?.order_invoice_number;
     this.logger.warn(
       `Bỏ qua thông báo SePay loại '${notificationType ?? '(không có)'}' (đơn ${orderCode ?? '(không rõ)'}): ` +
@@ -260,10 +221,7 @@ export class PaymentService implements OnModuleInit {
     return { success: true, message: `Ignored notification type ${notificationType ?? '(none)'}` };
   }
 
-  /**
-   * Lấy chi tiết đơn hàng (Bill thanh toán) để hiển thị cho người dùng
-   * Chặn IDOR: Chỉ chủ đơn hàng hoặc Admin mới có quyền xem
-   */
+  /** Lấy chi tiết đơn hàng (Bill thanh toán) để hiển thị cho người dùng Chặn IDOR: Chỉ chủ đơn hàng hoặc Admin mới có quyền xem */
   async getOrderDetails(orderCode: string, currentUser?: { id: number; role?: string; isApiKey?: boolean }) {
     const order = await this.subscriptionService.getOrderByCode(orderCode);
     if (!order) {

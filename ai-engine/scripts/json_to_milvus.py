@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""
-Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Milvus, chia cửa sổ theo token để không đoạn nào bị cắt
-khi nhúng (B16).
-
-Mô hình embedding (EMBEDDING_MODEL_NAME, mặc định paraphrase-multilingual-MiniLM-L12-v2) chỉ đọc
-max_seq_length token (128) và bỏ qua phần sau mà không báo. Script dùng chính tokenizer của mô hình:
-- đoạn vừa giới hạn: một cửa sổ = tiêu đề ngữ cảnh + toàn bộ nội dung;
-- đoạn dài: chia nội dung thành nhiều cửa sổ, cửa sổ nào cũng lặp lại tiêu đề (văn bản | Điều | Khoản),
-  hai cửa sổ liền nhau gối lên nhau --overlap token; mỗi cửa sổ kiểm lại bằng tokenizer cho chắc vừa giới hạn.
-Mỗi cửa sổ là một dòng Milvus mang chunk_id của đoạn cha và đủ các trường của đoạn (dịch vụ truy hồi
-đọc các dòng window_index = 0 để dựng kho trong bộ nhớ cho BM25 và ghép ngữ cảnh).
-
-Collection lấy tên từ MILVUS_COLLECTION (khuyến nghị tên mới, ví dụ luat_lam_nghiep_v3). Collection đã tồn tại
-thì dừng với lỗi, trừ khi có --recreate. Chỉ mục HNSW, độ đo COSINE (M=8, efConstruction=64).
-Mô tả collection chứa manifest JSON (schema, corpus_sha256, số đoạn, số cửa sổ, mô hình, max_seq_length)
-để dịch vụ kiểm tra collection khớp kho và mô hình đang chạy.
-
-Chạy:  python -X utf8 scripts/json_to_milvus.py [--corpus PATH] [--recreate] [--overlap 32]
-       python -X utf8 scripts/json_to_milvus.py --count-only [--legacy-json data/processed/all_documents_5w1h.json]
-Biến môi trường bắt buộc: MILVUS_URL, MILVUS_COLLECTION, EMBEDDING_MODEL_NAME (HF_HOME cho bộ đệm mô hình).
-"""
+"""Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Milvus, chia cửa sổ theo token để không đoạn nào bị cắt khi nhúng (B16)."""
 
 import argparse
 import json
@@ -48,7 +28,6 @@ INSERT_BATCH = 256
 ENCODE_BATCH = 32
 HNSW_PARAMS = {"M": 8, "efConstruction": 64}
 
-# Trường cấp đoạn lưu ở mọi cửa sổ (VARCHAR trừ position). Thứ tự này là thứ tự cột khi insert.
 CHUNK_VARCHAR_FIELDS = (
     "chunk_id", "document_id", "document_type", "document_number", "document_label", "document_title",
     "issuing_authority", "effective_date", "legal_status", "chapter",
@@ -60,10 +39,6 @@ CHUNK_VARCHAR_FIELDS = (
 class IngestError(RuntimeError):
     pass
 
-
-# ------------------------------------------------------------
-# Chia cửa sổ theo token (thuần Python, kiểm thử bằng tokenizer giả)
-# ------------------------------------------------------------
 
 class TokenizerAdapter:
     """Giao diện tokenizer tối thiểu: vị trí ký tự của từng token và số token kể cả token đặc biệt."""
@@ -99,11 +74,7 @@ def split_windows(
     overlap: int = DEFAULT_OVERLAP,
     max_header_tokens: int = MAX_HEADER_TOKENS,
 ) -> List[str]:
-    """
-    Chia `body` thành các cửa sổ `header\\nphần nội dung` sao cho mỗi cửa sổ <= max_tokens token
-    (đếm bằng tokenizer, gồm token đặc biệt). Hai cửa sổ liền nhau gối lên nhau `overlap` token.
-    Tiêu đề quá max_header_tokens token thì rút ngắn (đủ trường đầy đủ vẫn nằm trong dòng Milvus).
-    """
+    """Chia `body` thành các cửa sổ `header\\nphần nội dung` sao cho mỗi cửa sổ <= max_tokens token (đếm bằng tokenizer, gồm token đặc biệt)."""
     body = body.strip()
     if not body:
         raise IngestError("Nội dung đoạn rỗng, không nhúng được.")
@@ -132,7 +103,7 @@ def split_windows(
             text = f"{header}\n{body[spans[start][0]:spans[end - 1][1]]}"
             if tokenizer.count(text) <= max_tokens:
                 break
-            end -= 1  # tách từ ở chỗ nối có thể sinh thêm token; lùi đến khi vừa
+            end -= 1
             if end <= start:
                 raise IngestError("Không tạo được cửa sổ vừa giới hạn token.")
         windows.append(text)
@@ -193,10 +164,6 @@ def plan_windows(
     return plan, stats
 
 
-# ------------------------------------------------------------
-# Kho
-# ------------------------------------------------------------
-
 def load_corpus(path: Path) -> Dict[str, Any]:
     """Kho đã kiểm sha256 và mở rộng đủ trường (corpus_store.load_corpus)."""
     try:
@@ -249,10 +216,6 @@ def count_legacy(path: Path, tokenizer: TokenizerAdapter, max_tokens: int) -> Di
     over = sum(1 for r in records if tokenizer.count(str(r.get("embedding_text") or r.get("search_text") or "")[:2000]) > max_tokens)
     return {"legacy_file": str(path), "records": len(records), "embedding_text_over_limit": over}
 
-
-# ------------------------------------------------------------
-# Milvus
-# ------------------------------------------------------------
 
 def build_schema(dimension: int, manifest: Dict[str, Any]):
     from pymilvus import CollectionSchema, DataType, FieldSchema

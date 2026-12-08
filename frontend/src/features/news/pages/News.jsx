@@ -81,7 +81,6 @@ export default function News() {
   const [toastMessage, setToastMessage] = useState("");
   const searchInputRef = useRef(null);
 
-  // Saved news state synchronized with localStorage
   const [savedNews, setSavedNews] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
@@ -170,7 +169,6 @@ export default function News() {
     }
   };
 
-  // Categories list
   const categories = useMemo(() => {
     const combined = [...DEFAULT_CATEGORIES, ...customCategories, ...items.map(categoryOf)];
     return [...new Set(combined.filter((x) => x && x !== "Chưa phân loại"))].sort((a, b) =>
@@ -178,7 +176,6 @@ export default function News() {
     );
   }, [items, customCategories]);
 
-  // Filtered news items
   const filtered = useMemo(() => {
     const query = q.trim().toLocaleLowerCase("vi");
     return [...items]
@@ -190,14 +187,12 @@ export default function News() {
         // Filter by category
         if (category !== "all" && categoryOf(x) !== category) return false;
 
-        // Filter by search query
         const haystack = [titleOf(x), bodyOf(x), x?.keywords, x?.tags, categoryOf(x)]
           .flat()
           .join(" ")
           .toLocaleLowerCase("vi");
         if (query && !haystack.includes(query)) return false;
 
-        // Filter by date range
         const rawDate = dateValue(x);
         const date = rawDate ? new Date(rawDate) : null;
         if (fromDate && (!date || Number.isNaN(date.getTime()) || date < new Date(`${fromDate}T00:00:00`)))
@@ -214,7 +209,6 @@ export default function News() {
       });
   }, [items, q, category, fromDate, toDate, savedNews]);
 
-  // Statistical counters for Gazette Masthead
   const stats = useMemo(() => {
     let policy = 0;
     let protection = 0;
@@ -262,7 +256,6 @@ export default function News() {
   return (
     <div className="page news-redesign">
       <div className="container">
-        {/* Toast Notification */}
         {toastMessage && (
           <div className="news-toast-alert" role="status">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -272,7 +265,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Editorial Gazette Masthead */}
         <header className="news-masthead">
           <div className="masthead-kicker">
             <span className="masthead-kicker-title">Bản tin &amp; Chuyên san Pháp luật Lâm nghiệp</span>
@@ -287,7 +279,6 @@ export default function News() {
               </p>
             </div>
 
-            {/* Gazette Ledger Stats */}
             <div className="news-masthead-stats" aria-label="Thống kê dữ liệu tin tức">
               <div className="news-stat-box">
                 <span className="news-stat-value tabular-nums">{stats.total}</span>
@@ -309,9 +300,7 @@ export default function News() {
           </div>
         </header>
 
-        {/* News Command Toolbar Panel */}
         <section className="news-toolbar-panel" aria-label="Tìm kiếm và lọc tin tức">
-          {/* Main Search Row */}
           <div className="news-search-row">
             <div className="news-search-field-wrap">
               <span className="news-search-icon" aria-hidden="true">
@@ -348,7 +337,6 @@ export default function News() {
               )}
             </div>
 
-            {/* Advanced Filters Toggle Button */}
             <button
               type="button"
               className={`news-advanced-toggle-btn ${showAdvanced ? "is-active" : ""}`}
@@ -369,7 +357,6 @@ export default function News() {
             </button>
           </div>
 
-          {/* Category Quick Filter Pills Bar */}
           <div className="news-category-pills-bar" role="tablist" aria-label="Lọc theo chuyên mục tin tức">
             <button
               type="button"
@@ -399,7 +386,6 @@ export default function News() {
               );
             })}
 
-            {/* Saved Articles Tab */}
             <button
               type="button"
               role="tab"
@@ -415,7 +401,6 @@ export default function News() {
             </button>
           </div>
 
-          {/* Collapsible Advanced Filters Drawer */}
           {showAdvanced && (
             <div id="news-advanced-filter-panel" className="news-advanced-drawer">
               <div className="news-drawer-controls">
@@ -475,7 +460,6 @@ export default function News() {
             </div>
           )}
 
-          {/* Active Filter Summary Bar */}
           <div className="news-summary-bar">
             <div className="news-summary-left">
               <span>Kết quả: </span>
@@ -499,7 +483,6 @@ export default function News() {
           </div>
         </section>
 
-        {/* Error Notification State */}
         {error && (
           <div className="news-error-panel" role="alert">
             <div className="news-error-icon">
@@ -519,7 +502,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Loading Skeleton */}
         {loading && (
           <div className="news-loading-skeleton" aria-label="Đang tải danh sách bài viết">
             <div className="news-skeleton-spotlight" />
@@ -531,7 +513,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Spotlight Featured Article */}
         {!loading && showFeatured && (
           <section className="news-feature-spotlight" aria-label="Bài viết tiêu điểm">
             <div className="spotlight-image-col">
@@ -603,7 +584,6 @@ export default function News() {
           </section>
         )}
 
-        {/* Divider between Spotlight & Grid */}
         {!loading && showFeatured && gridItems.length > 0 && (
           <div className="news-section-divider">
             <span className="news-section-label">Các bài viết mới nhất</span>
@@ -611,7 +591,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Editorial News Grid */}
         {!loading && gridItems.length > 0 && (
           <div className="news-editorial-grid">
             {gridItems.map((n, i) => {
@@ -643,7 +622,6 @@ export default function News() {
                       </span>
                     </Link>
 
-                    {/* Bookmark overlay button on card */}
                     <button
                       type="button"
                       className={`news-card-bookmark-btn ${saved ? "is-saved" : ""}`}
@@ -696,7 +674,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Empty State */}
         {!loading && filtered.length === 0 && (
           <div className="news-empty-container">
             <div className="news-empty-icon" aria-hidden="true">
@@ -737,7 +714,6 @@ export default function News() {
           </div>
         )}
 
-        {/* Typographic Pagination Bar */}
         {!loading && filtered.length > 0 && pageCount > 1 && (
           <nav className="news-pagination-bar" aria-label="Phân trang danh sách bài viết">
             <div className="news-pagination-info">
@@ -749,7 +725,6 @@ export default function News() {
             </div>
 
             <div className="news-pagination-controls">
-              {/* Previous page button */}
               <button
                 type="button"
                 className="news-page-nav-btn"
@@ -763,7 +738,6 @@ export default function News() {
                 <span>Trước</span>
               </button>
 
-              {/* Numbered page buttons */}
               <div className="news-page-numbers-group">
                 {Array.from({ length: pageCount }, (_, idx) => idx + 1)
                   .filter((p) => p === 1 || p === pageCount || Math.abs(p - safePage) <= 1)
@@ -796,7 +770,6 @@ export default function News() {
                   })}
               </div>
 
-              {/* Next page button */}
               <button
                 type="button"
                 className="news-page-nav-btn"

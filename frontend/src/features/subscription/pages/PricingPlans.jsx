@@ -17,7 +17,6 @@ const PLAN_TIERS = {
 export default function PricingPlans() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // Người dùng của phiên do máy chủ xác nhận; đổi khi phiên được khôi phục hoặc kết thúc.
   const user = useSessionUser();
   const userId = user?.id ?? null;
   const [plans, setPlans] = useState([]);
@@ -44,7 +43,6 @@ export default function PricingPlans() {
         setPlans(Array.isArray(rawPlans) ? rawPlans : []);
       }
 
-      // Chưa đăng nhập (hoặc phiên vừa kết thúc) thì không còn gói/lịch sử của tài khoản để hiển thị.
       setMyPlan(myPlanRes.status === "fulfilled" ? myPlanRes.value || null : null);
       if (ordersRes.status === "fulfilled") {
         const rawOrders = ordersRes.value?.orders || ordersRes.value?.data || [];
@@ -53,7 +51,6 @@ export default function PricingPlans() {
         setOrders([]);
       }
 
-      // Hiện mã lỗi và thông báo thật của từng yêu cầu thất bại (vd. 500 DB_UNAVAILABLE, 503 CONFIG_MISSING).
       const failures = [
         ["danh sách gói", plansRes],
         ["gói hiện tại", myPlanRes],
@@ -103,7 +100,6 @@ export default function PricingPlans() {
     setError("");
 
     try {
-      // Khởi tạo phiên thanh toán SePay PG
       const checkoutRes = await createSepayCheckout(planCode);
       const data = checkoutRes?.data || checkoutRes;
 
@@ -130,14 +126,12 @@ export default function PricingPlans() {
   const minTokenAsk = myPlan?.minTokenAsk ?? myPlan?.subscription?.minTokenAsk ?? 50;
   const canPropose = Boolean(myPlan?.canProposeContent || myPlan?.subscription?.canProposeContent);
 
-  // Filter 3 core tiers: plus, pro, max (and free if needed)
   const corePlans = plans.filter((p) => ["plus", "pro", "max"].includes(p.code?.toLowerCase()));
   const displayPlans = corePlans.length > 0 ? corePlans : plans;
 
   return (
     <div className="page pricing-page">
       <div className="container">
-        {/* Hero Section */}
         <div className="pricing-hero">
           <h1>Gói cước Trợ lý AI Lâm nghiệp</h1>
           <p>
@@ -148,7 +142,6 @@ export default function PricingPlans() {
         {msg && <div className="alert success font-mono">{msg}</div>}
         {error && <div className="alert error font-mono">{error}</div>}
 
-        {/* User Balance Overview Bar */}
         {user && (
           <div className="pricing-balance-bar">
             <div className="pricing-balance-info">
@@ -183,7 +176,6 @@ export default function PricingPlans() {
           </div>
         )}
 
-        {/* 3 Core Subscription Tiers Grid */}
         <div className="pricing-grid-3">
           {displayPlans.map((plan) => {
             const planTier = PLAN_TIERS[plan.code?.toLowerCase()] ?? 0;
@@ -266,7 +258,6 @@ export default function PricingPlans() {
           })}
         </div>
 
-        {/* Payment & Security Notice */}
         <div style={{ background: "var(--color-surface)", border: "1px solid var(--color-rule)", borderRadius: "2px", padding: "18px 24px", marginBottom: "40px" }}>
           <p style={{ margin: 0, color: "var(--color-ink-2)", fontSize: "13.5px", lineHeight: "1.65" }}>
             <strong className="font-mono" style={{ color: "var(--color-ink)", marginRight: "8px" }}>BẢO MẬT THANH TOÁN:</strong>
@@ -274,7 +265,6 @@ export default function PricingPlans() {
           </p>
         </div>
 
-        {/* User Purchase Orders Table */}
         {user && orders.length > 0 && (
           <div className="pricing-orders-section">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -315,7 +305,6 @@ export default function PricingPlans() {
             </table>
           </div>
         )}
-        {/* Payment Modal Popup */}
         <PaymentModal
           orderData={activeOrder}
           isOpen={isModalOpen}

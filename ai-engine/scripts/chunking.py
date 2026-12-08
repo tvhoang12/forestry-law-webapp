@@ -5,7 +5,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
-# 1. Cấu hình kết nối tới Neo4j (Đảm bảo Docker Neo4j đang chạy)
 for env_path in [
     Path(__file__).resolve().parents[2] / ".env",
     Path(__file__).resolve().parents[2] / "backend" / ".env",
@@ -15,7 +14,6 @@ for env_path in [
 URI = os.environ["NEO4J_URI"]
 AUTH = (os.environ["NEO4J_USER"], os.environ["NEO4J_PASSWORD"])
 
-# Hàm phụ trợ để sinh ID tự động từ tên Chương/Điều
 def extract_id(prefix, text):
     if not text: return f"{prefix}_unknown"
     if prefix == "C":
@@ -30,7 +28,7 @@ def extract_id(prefix, text):
 def build_knowledge_graph(json_path):
     print(f"⏳ Bước 1: Đọc file dữ liệu phẳng từ: {json_path}")
     with open(json_path, 'r', encoding='utf-8') as f:
-        chunks = json.load(f)  # Đây là mảng phẳng (List) từ file chunking của bạn
+        chunks = json.load(f)
 
     print("⏳ Bước 2: Kết nối tới Neo4j...")
     driver = GraphDatabase.driver(URI, auth=AUTH)
@@ -56,23 +54,19 @@ def build_knowledge_graph(json_path):
         search_text = chunk.get("search_text", "")
         parent_context = chunk.get("parent_context", "")
 
-        # Tự động sinh ID để liên kết
         chuong_id = extract_id("C", chapter)
         dieu_id = extract_id("D", article)
         khoan_id = f"{dieu_id}_K_{clause_id}" if clause_id != "Phần dẫn" else f"{dieu_id}_K_PhanDan"
 
-        # TẠO/TÌM CHƯƠNG VÀ LINK TỚI LUẬT
-        # Lệnh MERGE giúp Neo4j tự hiểu: Nếu Chương này đã tạo rồi thì bỏ qua, chưa có thì tạo mới
         query_chuong = """
         MATCH (l:Luat {id: 'L_01'})
         MERGE (c:Chuong {id: $chuong_id})
         ON CREATE SET c.ten_chuong = $ten_chuong
         MERGE (c)-[:THUOC_LUAT]->(l)
         """
-        if chapter: # Chỉ tạo nếu có tên Chương
+        if chapter:
             execute_query(query_chuong, {"chuong_id": chuong_id, "ten_chuong": chapter})
 
-        # TẠO/TÌM ĐIỀU VÀ LINK TỚI CHƯƠNG
         hist_amend = chunk.get("historical_amendment", {})
         query_dieu = """
         MATCH (c:Chuong {id: $chuong_id})
@@ -100,7 +94,6 @@ def build_knowledge_graph(json_path):
             "historical_note": hist_amend.get("historical_note", "")
         })
 
-        # NẾU CÓ SỬA ĐỔI, TẠO NODE VĂN BẢN SỬA ĐỔI & QUAN HỆ SỬA ĐỔI
         if hist_amend.get("is_amended") and hist_amend.get("amended_by"):
             query_amend = """
             MATCH (d:Dieu {id: $dieu_id})
@@ -114,7 +107,6 @@ def build_knowledge_graph(json_path):
                 "amendment_type": hist_amend.get("amendment_type")
             })
 
-            # NẾU LÀ THAY THẾ/CHUYỂN GIAO THẨM QUYỀN CẤP HUYỆN SANG CẤP XÃ
             if "huyện" in hist_amend.get("change_summary", "").lower() or "xã" in hist_amend.get("change_summary", "").lower():
                 query_coquan = """
                 MATCH (d:Dieu {id: $dieu_id})
@@ -130,7 +122,6 @@ def build_knowledge_graph(json_path):
                     "effective_from": hist_amend.get("effective_from")
                 })
 
-        # TẠO KHOẢN VÀ LINK TỚI ĐIỀU
         query_khoan = """
         MATCH (d:Dieu {id: $dieu_id})
         MERGE (k:Khoan {id: $khoan_id})

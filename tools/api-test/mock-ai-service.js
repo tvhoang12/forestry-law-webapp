@@ -1,54 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/**
- * mock-ai-service.js: giả lập dịch vụ ai-engine (FastAPI) cho backend, chỉ dùng module có sẵn của Node.
- * Không chạy mô hình AI nào: câu trả lời được dựng cố định từ câu hỏi.
- *
- * Endpoint backend gọi (xem backend/src/modules/chatbot/chatbot.service.ts):
- *   GET  /health             -> { status: 'healthy', ... }          (checkAiMicroservice, getHealth)
- *   POST /api/v1/rag/chat    -> ChatResponse của ai-engine           (callAiServiceChat)
- *   POST /api/v1/embeddings  -> vector 384 chiều tất định            (callAiServiceEmbedding)
- * Kiểm tra request giống pydantic của ai-engine (ai-engine/src/routers/api_v1.py): sai thì trả 422
- * dạng FastAPI { detail: [...] }.
- *
- * Câu trả lời của /api/v1/rag/chat:
- *   { success, answer, session_id, user_tier, context, references[], rewritten_query, model,
- *     agent_orchestrator, usage: { prompt_tokens, completion_tokens, total_tokens } }
- *   answer luôn bắt đầu bằng "[MOCK-AI]" và chứa "ma kiem tra <8 ký tự hex>" (sha256 của câu hỏi).
- *
- * Núm điều khiển theo từng câu hỏi (chèn vào nội dung message, không phân biệt hoa thường):
- *   [mock:tokens=N]     usage.total_tokens = N (ví dụ 9999999 để thử hết token)
- *   [mock:error502]     trả HTTP 502 { detail: 'LLM error: ...' }   (backend -> 502)
- *   [mock:error500]     trả HTTP 500                                (backend -> 502)
- *   [mock:error503]     trả HTTP 503 { detail: 'Retrieval error: ...' } (backend -> 502)
- *   [mock:timeout=MS]   chờ MS mili giây rồi mới trả lời (backend -> 504 nếu AI_SERVICE_TIMEOUT < MS)
- *   [mock:delay=MS]     như timeout, tên khác cho trường hợp muốn trả lời chậm nhưng vẫn kịp
- *   [mock:hangup]       đóng kết nối không trả lời (backend -> 503)
- *   [mock:empty]        answer rỗng                                  (backend -> 502)
- *   [mock:nousage]      bỏ trường usage                              (backend -> 502)
- *   [mock:nomodel]      bỏ trường model                              (backend -> 502)
- *   [mock:badjson]      trả HTTP 200 nhưng thân không phải JSON      (backend -> 502)
- *   [mock:noref]        references rỗng
- *
- * Cấu hình chung (tham số dòng lệnh hoặc biến môi trường):
- *   --port / MOCK_AI_PORT              cổng, mặc định 8011
- *   --host / MOCK_AI_HOST              địa chỉ lắng nghe, mặc định 127.0.0.1 (0.0.0.0 khi backend chạy trong Docker)
- *   MOCK_AI_TOKENS                     total_tokens mặc định mỗi câu trả lời, mặc định 120
- *   MOCK_AI_MODE                       chế độ cho mọi câu hỏi: normal | error502 | error500 | error503 | hangup |
- *                                      empty | nousage | nomodel | badjson | timeout (mặc định normal)
- *   MOCK_AI_DELAY_MS                   chờ thêm trước mỗi câu trả lời, mặc định 0
- *   MOCK_AI_TIMEOUT_DELAY_MS           thời gian chờ của chế độ timeout không kèm số, mặc định 330000
- *   MOCK_AI_HEALTH                     healthy | starting (starting trả 503 như ai-engine đang nạp mô hình)
- *   MOCK_AI_MODEL                      tên mô hình báo về, mặc định "mock/qwen-emulator"
- *
- * API điều khiển (dùng cho công cụ kiểm thử):
- *   GET    /__mock/stats        số lần gọi health/chat/embeddings
- *   GET    /__mock/requests     các request chat gần nhất (tối đa 50), cũ trước mới sau; ?limit=N
- *   DELETE /__mock/requests     xóa danh sách request đã ghi
- *   GET    /__mock/config       cấu hình hiện tại
- *   POST   /__mock/config       đổi cấu hình lúc chạy, ví dụ {"mode":"error502"} hoặc {"health":"starting"}
- *   POST   /__mock/reset        đưa cấu hình và bộ đếm về ban đầu
- */
+/** mock-ai-service.js: giả lập dịch vụ ai-engine (FastAPI) cho backend, chỉ dùng module có sẵn của Node */
 
 const http = require('http');
 const crypto = require('crypto');
@@ -113,9 +65,7 @@ let recent = [];
 const MAX_RECENT = 50;
 const INSTANCE = crypto.randomBytes(4).toString('hex');
 
-// ------------------------------------------------------------------ tiện ích
-
-const pyLen = (s) => [...s].length; // pydantic đếm theo code point
+const pyLen = (s) => [...s].length;
 
 function sendJson(res, status, body) {
   if (res.writableEnded) return;
@@ -149,7 +99,7 @@ function err422(loc, type, msg, input) {
   return { type, loc: ['body', ...loc], msg, input };
 }
 
-/** Kiểm tra ChatRequest như pydantic trong ai-engine/src/routers/api_v1.py. */
+/** Kiểm tra ChatRequest như pydantic trong ai-engine/src/routers/api_v1.py */
 function validateChatRequest(body) {
   const errors = [];
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -189,7 +139,7 @@ function validateChatRequest(body) {
   return errors;
 }
 
-/** Đọc các núm [mock:...] trong câu hỏi. */
+/** Đọc các núm [mock:...] trong câu hỏi */
 function parseKnobs(message) {
   const knobs = {};
   const re = /\[mock:([a-z0-9]+)(?:=(\d+))?\]/gi;
@@ -212,8 +162,6 @@ function deterministicVector(text, dim = 384) {
 function log(...parts) {
   if (process.env.MOCK_AI_QUIET !== '1') console.log(`[mock-ai ${new Date().toISOString()}]`, ...parts);
 }
-
-// ------------------------------------------------------------------ xử lý chat
 
 async function handleChat(req, res) {
   let raw;
@@ -254,7 +202,7 @@ async function handleChat(req, res) {
   if (mode === 'timeout') delay += typeof knobs.timeout === 'number' ? knobs.timeout : config.timeoutDelayMs;
   if (delay > 0) {
     await sleep(delay);
-    if (req.socket.destroyed) return; // backend đã bỏ request (hết thời gian chờ)
+    if (req.socket.destroyed) return;
   }
 
   switch (mode) {
@@ -348,8 +296,6 @@ async function handleConfig(req, res) {
   log(`Đổi cấu hình: ${JSON.stringify(config)}`);
   return sendJson(res, 200, config);
 }
-
-// ------------------------------------------------------------------ máy chủ
 
 const server = http.createServer(async (req, res) => {
   let url;

@@ -41,7 +41,6 @@ export default function UserInfo() {
   const [params] = useSearchParams();
   const currentTab = params.get("tab") || "profile";
 
-  // Trang nằm sau Guard nên phiên đã được máy chủ xác nhận; hồ sơ đầy đủ lấy từ /user-info/profile.
   const [user, setUser] = useState(getSessionUser);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,16 +97,13 @@ export default function UserInfo() {
   return (
     <div className="page user-info-page">
       <div className="container">
-        {/* Banner Hero */}
         <div className="user-info-hero">
           <h1>{heroInfo.title}</h1>
           <p>{heroInfo.desc}</p>
         </div>
 
-        {/* Master Card */}
         <div className={`user-master-card ${currentTab !== "profile" ? "clean-card" : ""}`}>
 
-          {/* Dynamic Template Content */}
           <div className="template-content-container">
             {loadError && (
               <div className="forestry-alert-admin error font-mono">
@@ -116,7 +112,6 @@ export default function UserInfo() {
               </div>
             )}
             {currentTab === "profile" && loading && <div className="empty">Đang tải hồ sơ…</div>}
-            {/* Biểu mẫu chỉ hiện khi đã có hồ sơ đầy đủ từ máy chủ, tránh lưu đè các trường còn trống. */}
             {currentTab === "profile" && profileLoaded && <ProfileView user={user} setUser={setUser} />}
             {currentTab === "security" && <SecurityView user={user} />}
             {currentTab === "saved" && <SavedArticlesView />}

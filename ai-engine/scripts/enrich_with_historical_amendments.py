@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""
-enrich_with_historical_amendments.py
-Bổ sung tri thức lịch sử sửa đổi (Historical Amendments) và đối chiếu Luật Lâm nghiệp 2017 gốc 
-với Văn bản hợp nhất 2026 vào ai-engine/scripts/luatlamnghiep_2026.json
-"""
+"""enrich_with_historical_amendments.py Bổ sung tri thức lịch sử sửa đổi (Historical Amendments) và đối chiếu Luật Lâm nghiệp 2017 gốc với Văn bản hợp nhất 2026 vào ai-engine/scripts/luatlamnghiep_2026.json."""
 
 import json
 import re
@@ -67,7 +63,6 @@ def load_2017_clauses():
         }
     return dieu_data
 
-# Danh sách chi tiết các điểm sửa đổi theo Luật 146/2025/QH15, Luật Đất đai 31/2024, Luật Giá 16/2023
 AMENDMENT_KNOWLEDGE = {
     "Điều 23": {
         "amended_by": "Khoản 7 Điều 8 Luật số 146/2025/QH15",
@@ -209,12 +204,10 @@ def enrich():
         m = re.search(r"Điều\s+(\d+[a-z]?)", art_title, re.IGNORECASE)
         d_key = f"Điều {m.group(1)}" if m else ""
         
-        # Lấy thông tin 2017 gốc nếu có
         orig_data = dieu_2017.get(d_key, {})
         orig_clause_text = orig_data.get("clauses", {}).get(cid) if orig_data else None
         orig_full_text = orig_data.get("full_text") if orig_data else None
         
-        # Lấy thông tin tri thức sửa đổi
         amend_info = AMENDMENT_KNOWLEDGE.get(d_key)
         
         if amend_info:
@@ -244,12 +237,10 @@ def enrich():
                 "historical_note": hist_note
             }
             
-            # Cập nhật parent_context để nạp đầy đủ vào Neo4j và Prompt
             p_context = item.get("parent_context", "")
             if "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】" not in p_context:
                 item["parent_context"] = f"{p_context}\n\n{hist_note}"
                 
-            # ĐẶC BIỆT LÀM GIÀU SEARCH_TEXT VÀ EMBEDDING_TEXT CHO ĐIỀU 23 VÀ CÁC ĐIỀU SỬA ĐỔI
             if d_key == "Điều 23":
                 extra_terms = "Ủy ban nhân dân cấp huyện giao rừng cho thuê rừng đối với chủ thể nào hộ gia đình, cá nhân cộng đồng dân cư theo quy định của Luật Lâm nghiệp 2017 gốc sửa đổi bổ sung năm 2026 Chủ tịch Ủy ban nhân dân cấp xã cấp tỉnh"
                 item["embedding_text"] = f"{item['embedding_text']} {extra_terms} {c_diff}"

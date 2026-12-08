@@ -2,17 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import * as fs from 'fs';
 import { httpError } from './http-error.util';
 
-/**
- * Kiểm tra ảnh do người dùng tải lên (ảnh đại diện, ảnh bài viết).
- *
- * Tệp tải lên được phục vụ cùng origin với ứng dụng (/uploads, /api/uploads), nên một tệp HTML hay SVG có
- * script là lỗ hổng XSS lưu trữ. Vì vậy:
- * - chỉ nhận ảnh raster jpg, png, gif, webp (không nhận SVG);
- * - đuôi tệp lưu trên đĩa lấy theo kiểu ảnh đã kiểm tra, KHÔNG lấy từ tên tệp client gửi (client gửi
- *   mimetype image/png kèm tên x.html thì trước đây tệp được lưu thành .html);
- * - sau khi lưu, đối chiếu chữ ký nhị phân đầu tệp với kiểu ảnh khai báo; không khớp thì xóa tệp vừa lưu
- *   và trả 400.
- */
+/** Kiểm tra ảnh do người dùng tải lên (ảnh đại diện, ảnh bài viết) */
 const IMAGE_TYPES: Record<string, { ext: string; matches: (head: Buffer) => boolean }> = {
   'image/jpeg': {
     ext: '.jpg',
@@ -34,7 +24,7 @@ const IMAGE_TYPES: Record<string, { ext: string; matches: (head: Buffer) => bool
 
 export const ALLOWED_IMAGE_LABEL = 'jpg, png, gif, webp';
 
-/** Chuẩn hóa mimetype client gửi (image/jpg là cách viết sai phổ biến của image/jpeg). */
+/** Chuẩn hóa mimetype client gửi (image/jpg là cách viết sai phổ biến của image/jpeg) */
 function normalizeImageType(mimetype: string): string {
   const type = String(mimetype || '').trim().toLowerCase();
   return type === 'image/jpg' ? 'image/jpeg' : type;
@@ -48,7 +38,7 @@ function notAllowedError() {
   );
 }
 
-/** fileFilter cho multer: từ chối mọi kiểu ngoài danh sách ảnh raster. */
+/** fileFilter cho multer: từ chối mọi kiểu ngoài danh sách ảnh raster */
 export function imageFileFilter(_req: unknown, file: { mimetype: string }, cb: (error: Error | null, accept: boolean) => void): void {
   if (!IMAGE_TYPES[normalizeImageType(file.mimetype)]) {
     cb(notAllowedError(), false);
@@ -57,14 +47,14 @@ export function imageFileFilter(_req: unknown, file: { mimetype: string }, cb: (
   cb(null, true);
 }
 
-/** Đuôi tệp lưu trên đĩa, suy từ kiểu ảnh đã qua imageFileFilter. */
+/** Đuôi tệp lưu trên đĩa, suy từ kiểu ảnh đã qua imageFileFilter */
 export function imageExtensionFor(mimetype: string): string {
   const type = IMAGE_TYPES[normalizeImageType(mimetype)];
   if (!type) throw notAllowedError();
   return type.ext;
 }
 
-/** Video nhúng trong nội dung tin tức (data URI); trang chi tiết tin hiển thị thẻ <video>. */
+/** Video nhúng trong nội dung tin tức (data URI); trang chi tiết tin hiển thị thẻ <video> */
 const VIDEO_TYPES: Record<string, { ext: string; matches: (head: Buffer) => boolean }> = {
   'video/mp4': { ext: '.mp4', matches: (b) => b.length >= 8 && b.subarray(4, 8).toString('ascii') === 'ftyp' },
   'video/webm': { ext: '.webm', matches: (b) => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
@@ -80,12 +70,7 @@ export interface DecodedEmbeddedMedia {
   type: 'image' | 'video';
 }
 
-/**
- * Giải mã ảnh/video base64 nhúng trong nội dung (data:<kiểu>;base64,...). Chỉ nhận ảnh raster và video
- * mp4/webm/ogg; đuôi tệp lấy theo kiểu đã kiểm tra (trước đây lấy nguyên subtype client khai, nên
- * data:image/svg+xml hay data:image/html thành tệp .svg/.html phục vụ cùng origin). Dữ liệu phải có chữ ký
- * nhị phân khớp kiểu khai báo. Sai thì ném 400, không ghi gì.
- */
+/** Giải mã ảnh/video base64 nhúng trong nội dung (data:<kiểu>;base64,...) */
 export function decodeEmbeddedMedia(mimetype: string, base64Data: string): DecodedEmbeddedMedia {
   const mimeType = normalizeImageType(mimetype);
   const spec = IMAGE_TYPES[mimeType] || VIDEO_TYPES[mimeType];
@@ -108,10 +93,7 @@ export function decodeEmbeddedMedia(mimetype: string, base64Data: string): Decod
   return { buffer, ext: spec.ext, mimeType, type };
 }
 
-/**
- * Đối chiếu nội dung tệp đã lưu với kiểu ảnh khai báo. Không khớp thì xóa tệp vừa lưu và ném 400
- * UPLOAD_INVALID_IMAGE.
- */
+/** Đối chiếu nội dung tệp đã lưu với kiểu ảnh khai báo */
 export function assertUploadedImage(file: { path: string; mimetype: string }): void {
   const type = IMAGE_TYPES[normalizeImageType(file.mimetype)];
   let head = Buffer.alloc(0);

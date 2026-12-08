@@ -15,9 +15,7 @@ export interface AiErrorResponse {
   };
 }
 
-/**
- * Standardized AI Service Exception structure (following Google AI API error conventions)
- */
+/** Standardized AI Service Exception structure (following Google AI API error conventions) */
 export class AiQuotaException extends HttpException {
   constructor(
     message: string,
@@ -88,7 +86,7 @@ export class AiQuotaException extends HttpException {
     );
   }
 
-  /** Khóa API gửi tới endpoint ngoài chatbot: khóa API chỉ dùng cho chatbot. */
+  /** Khóa API gửi tới endpoint ngoài chatbot: khóa API chỉ dùng cho chatbot */
   static apiKeyNotAllowed(message: string): AiQuotaException {
     return new AiQuotaException(
       message,

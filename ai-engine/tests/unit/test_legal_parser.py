@@ -37,7 +37,6 @@ class ParseDocumentTest(unittest.TestCase):
         self.assertEqual(parsed.articles[0].chapter, "Chương I. QUY ĐỊNH CHUNG")
         first = parsed.articles[0]
         self.assertEqual([c.clause_id for c in first.clauses], ["Khoản 1", "Khoản 2"])
-        # Khoản 1, 2 được trích trong ngoặc kép thuộc nội dung Khoản 1 của Điều 1, không mở Khoản mới.
         self.assertIn("“Điều 5. Tiêu chí rừng trồng", first.clauses[0].text)
         self.assertIn("2. Diện tích liền vùng từ 0,3 ha trở lên.”.", first.clauses[0].text)
         self.assertTrue(first.clauses[1].text.startswith("2. Bổ sung Điều 7a"))
@@ -105,7 +104,6 @@ class SplitLongClauseTest(unittest.TestCase):
             self.assertEqual(lines[0], lead)
             self.assertIn(legal_parser.OMISSION, lines[:3])
             self.assertTrue(part.split(f"{legal_parser.OMISSION}\n", 1)[1].startswith("“Điều"), "cắt ở đầu Điều được trích")
-        # Không mất hay lặp câu chữ: bỏ phần ngữ cảnh lặp lại thì ghép lại đúng nội dung gốc.
         bodies = [parts[0]] + [p.split(f"{legal_parser.OMISSION}\n", 1)[1] for p in parts[1:]]
         self.assertEqual("\n".join(bodies), text)
 

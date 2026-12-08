@@ -41,8 +41,6 @@ def parse_md_2026():
     content = MD_2026_PATH.read_text(encoding="utf-8")
     lines = content.splitlines()
     
-    # 1. Trích xuất tất cả footnote
-    # Ví dụ: 22 Điều này được sửa đổi...
     footnote_map = {}
     fn_pattern = re.compile(r"^(\d{1,2})\s+([A-ZÀ-Ỹa-zà-ỹ].*?sửa đổi, bổ sung|.*?\bthay thế\b|.*?\bbãi bỏ\b|.*?\bbỏ theo quy định\b.*)")
     for line in lines:

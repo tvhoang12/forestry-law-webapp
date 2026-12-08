@@ -66,7 +66,6 @@ export default function AdminPortal() {
   const [period, setPeriod] = useState("7days");
   const [systemHealth, setSystemHealth] = useState(null);
   const [healthError, setHealthError] = useState("");
-  // Lỗi tải tin tức/tài khoản (vd. 403 ADMIN_REQUIRED khi phiên không phải quản trị viên): hiện nguyên văn, không đăng xuất.
   const [loadErrors, setLoadErrors] = useState([]);
   const me = useSessionUser();
 
@@ -96,8 +95,6 @@ export default function AdminPortal() {
   const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
   const areaPath = points.length ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} 228 L ${points[0].x.toFixed(1)} 228 Z` : "";
   const visibleLabels = chart.length <= 8 ? chart : chart.filter((_, i) => i % Math.ceil(chart.length / 7) === 0 || i === chart.length - 1);
-
-
 
   return (
     <div className="admin-portal admin-dashboard-page">

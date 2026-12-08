@@ -1,11 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from './redis.provider';
 
-/**
- * RedisService — Wrapper for Redis cache operations.
- * All methods are fallback-safe: if Redis client is null (connection failed),
- * operations return default values silently without crashing the application.
- */
+/** RedisService — Wrapper for Redis cache operations */
 @Injectable()
 export class RedisService {
   /** Default TTL in seconds (1 hour) */
@@ -15,17 +11,12 @@ export class RedisService {
     @Inject(REDIS_CLIENT) private readonly redisClient: any,
   ) {}
 
-  /**
-   * Check if Redis is available
-   */
+  /** Check if Redis is available */
   isAvailable(): boolean {
     return this.redisClient !== null && this.redisClient !== undefined;
   }
 
-  /**
-   * Get a value from cache by key
-   * @returns parsed JSON value, or null if key doesn't exist or Redis unavailable
-   */
+  /** Get a value from cache by key */
   async get<T = any>(key: string): Promise<T | null> {
     if (!this.isAvailable()) return null;
     try {
@@ -38,9 +29,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Get raw string value from cache (no JSON parsing)
-   */
+  /** Get raw string value from cache (no JSON parsing) */
   async getRaw(key: string): Promise<string | null> {
     if (!this.isAvailable()) return null;
     try {
@@ -51,12 +40,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Set a value in cache with optional TTL
-   * @param key Cache key
-   * @param value Value to store (will be JSON.stringify-ed)
-   * @param ttlSeconds TTL in seconds (default: 3600)
-   */
+  /** Set a value in cache with optional TTL */
   async set(key: string, value: any, ttlSeconds?: number): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
@@ -70,9 +54,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Set raw string value in cache
-   */
+  /** Set raw string value in cache */
   async setRaw(key: string, value: string, ttlSeconds?: number): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
@@ -85,9 +67,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Delete a key from cache
-   */
+  /** Delete a key from cache */
   async del(key: string): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
@@ -99,9 +79,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Delete multiple keys matching a pattern
-   */
+  /** Delete multiple keys matching a pattern */
   async delPattern(pattern: string): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
@@ -127,9 +105,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Check if a key exists in cache
-   */
+  /** Check if a key exists in cache */
   async exists(key: string): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
@@ -141,10 +117,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Increment a counter (useful for rate limiting)
-   * @returns the new value, or null if unavailable
-   */
+  /** Increment a counter (useful for rate limiting) */
   async incr(key: string, ttlSeconds?: number): Promise<number | null> {
     if (!this.isAvailable()) return null;
     try {
@@ -162,10 +135,7 @@ export class RedisService {
     }
   }
 
-  /**
-   * Get the TTL (time to live) of a key in seconds
-   * @returns TTL in seconds, -1 if no expiry, -2 if key doesn't exist, or null if unavailable
-   */
+  /** Get the TTL (time to live) of a key in seconds */
   async ttl(key: string): Promise<number | null> {
     if (!this.isAvailable()) return null;
     try {

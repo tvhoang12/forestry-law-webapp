@@ -17,13 +17,7 @@ import { ApiKeyEntity } from './entities/api-key.entity';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 
-/**
- * Quản lý khóa API. Mọi endpoint cần đăng nhập bằng JWT (khóa API không quản lý được khóa API).
- * - Tạo khóa: chỉ quản trị viên, và developerId phải có sẵn trong bảng Developers
- *   (developerId chỉ được tạo trực tiếp trong database).
- * - Xem, thu hồi, xóa, xem nhật ký: quản trị viên với mọi khóa; người dùng chỉ với
- *   khóa của developer thuộc chính tài khoản mình.
- */
+/** Quản lý khóa API */
 @ApiTags('API Key Management')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)

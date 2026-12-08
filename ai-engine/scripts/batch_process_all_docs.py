@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script xử lý hàng loạt toàn bộ 28 văn bản pháp luật lâm nghiệp:
-Chuyển đổi các tệp .doc thô trong ai-engine/data/raw_crawled/*.doc sang:
-1. Markdown sạch (.md) có Frontmatter trong:
-   - data/raw_crawled/luat/
-   - data/raw_crawled/nghi_dinh/
-   - data/raw_crawled/thong_tu/
-2. Cập nhật chỉ mục tổng thể: data/raw_crawled/documents_index.json
-"""
+"""Script xử lý hàng loạt toàn bộ 28 văn bản pháp luật lâm nghiệp: Chuyển đổi các tệp .doc thô trong ai-engine/data/raw_crawled/*.doc sang: 1."""
 
 import os
 import sys
@@ -26,7 +18,6 @@ NGHI_DINH_DIR = RAW_DIR / "nghi_dinh"
 THONG_TU_DIR = RAW_DIR / "thong_tu"
 
 DOC_MAPPING = [
-    # ------------------ 03 VĂN BẢN LUẬT ------------------
     {
         "id": "luat_146_2025_qh15",
         "doc_file": "146_2025_QH15_m_675259.doc",
@@ -64,7 +55,6 @@ DOC_MAPPING = [
         "forestry_focus": "Điều 73: Bãi bỏ quy định về khung giá rừng tại Điều 90 Luật Lâm nghiệp số 16/2017/QH14 để thực hiện thống nhất theo Luật Giá."
     },
 
-    # ------------------ 14 NGHỊ ĐỊNH ------------------
     {
         "id": "nd_42_2026_nd_cp",
         "doc_file": "42_2026_ND-CP_m_692509.doc",
@@ -234,7 +224,6 @@ DOC_MAPPING = [
         "forestry_focus": "Toàn văn: Nghị định xương sống hướng dẫn thi hành các chương của Luật Lâm nghiệp 2017."
     },
 
-    # ------------------ 11 THÔNG TƯ ------------------
     {
         "id": "tt_84_2025_tt_bnnmt",
         "doc_file": "84_2025_TT-BNNMT_m_687991.doc",
@@ -376,12 +365,7 @@ def setup_dirs():
 
 
 def extract_text_from_doc_file(file_path: Path) -> str:
-    """
-    Trích xuất text từ tệp .doc bằng các chiến lược đa tầng:
-    1. Kiểm tra nếu có libreoffice / antiword / catdoc
-    2. Fallback: Trích xuất stream nhị phân (UTF-16LE / CP1258 / UTF-8)
-    """
-    # Chiến lược 1: LibreOffice
+    """Trích xuất text từ tệp .doc bằng các chiến lược đa tầng: 1."""
     libreoffice_bin = shutil.which("libreoffice") or shutil.which("soffice")
     if libreoffice_bin:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -398,7 +382,6 @@ def extract_text_from_doc_file(file_path: Path) -> str:
             except Exception as e:
                 pass
 
-    # Chiến lược 2: Antiword
     antiword_bin = shutil.which("antiword")
     if antiword_bin:
         try:
@@ -410,7 +393,6 @@ def extract_text_from_doc_file(file_path: Path) -> str:
         except Exception:
             pass
 
-    # Chiến lược 3: Catdoc
     catdoc_bin = shutil.which("catdoc")
     if catdoc_bin:
         try:
@@ -422,16 +404,10 @@ def extract_text_from_doc_file(file_path: Path) -> str:
         except Exception:
             pass
 
-    # Chiến lược 4: Pure Python Stream Extraction
-    # Trong file Word binary (.doc), text được lưu theo từng đoạn UTF-16LE hoặc CP1258
     with open(file_path, "rb") as f:
         data = f.read()
 
-    # Thử trích xuất các chuỗi UTF-16LE có nghĩa
-    # Ký tự tiếng Việt trong UTF-16LE có dạng [byte_thap, byte_cao]
     utf16_chunks = []
-    # Tìm các đoạn liên tiếp >= 4 ký tự UTF-16 in được
-    # Regex tìm các chuỗi UTF-16LE
     pattern = re.compile(rb'(?:[\x20-\x7e\xa0-\xff\x00-\x05][\x00-\x04]|\x0d\x00|\x0a\x00){4,}')
     matches = pattern.findall(data)
     for m in matches:
@@ -448,7 +424,6 @@ def extract_text_from_doc_file(file_path: Path) -> str:
         if len(full_text) > 500:
             return clean_extracted_text(full_text)
 
-    # Thử decode CP1258
     cp1258_chunks = []
     pattern_8bit = re.compile(rb'[\x20-\x7e\xa0-\xff\x0d\x0a]{10,}')
     matches_8bit = pattern_8bit.findall(data)
@@ -465,18 +440,14 @@ def extract_text_from_doc_file(file_path: Path) -> str:
 
 def clean_extracted_text(raw_text: str) -> str:
     """Làm sạch các ký tự điều khiển binary và chuẩn hóa cấu trúc văn bản."""
-    # Loại bỏ control characters
     text = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', raw_text)
     
-    # Loại bỏ các chuỗi rác của Word
     text = re.sub(r'Root Entry.*?(?=CHÍNH PHỦ|BỘ NÔNG NGHIỆP|QUỐC HỘI|CỘNG HÒA)', '', text, flags=re.DOTALL)
     text = re.sub(r'Data\s+1Table\s+WordDocument.*', '', text)
     
-    # Chuẩn hóa ngắt dòng
     lines = []
     for l in text.splitlines():
         line = l.strip()
-        # Loại bỏ các dòng metadata rác của Word OLE
         if line and len(line) > 1:
             if not any(junk in line for junk in ["Normal.dotm", "Microsoft Word", "Title", "Subject", "Author"]):
                 line = re.sub(r'\s+', ' ', line)
@@ -503,7 +474,6 @@ def convert_document(doc_info: dict) -> dict:
     doc_file_path = RAW_DIR / doc_filename
     target_md_path = get_target_path(doc_info)
     
-    # Nếu file markdown đã được xử lý (như NĐ 42 hoặc TT 84), kiểm tra nếu đã có nội dung tốt
     if target_md_path.exists() and target_md_path.stat().st_size > 10000:
         line_count = len(target_md_path.read_text(encoding="utf-8").splitlines())
         size_kb = round(target_md_path.stat().st_size / 1024, 2)
@@ -524,7 +494,6 @@ def convert_document(doc_info: dict) -> dict:
         
     body_text = extract_text_from_doc_file(doc_file_path)
     
-    # Tạo Frontmatter chuẩn
     md_content = f"""---
 document_id: "{doc_info['id']}"
 document_type: "{doc_info['type'].upper()}"

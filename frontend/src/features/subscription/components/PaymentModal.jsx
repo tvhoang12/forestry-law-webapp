@@ -7,18 +7,17 @@ import "./PaymentModal.css";
 
 export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) {
   const navigate = useNavigate();
-  const [paymentStatus, setPaymentStatus] = useState("pending"); // pending | completed | cancelled | voided
-  // Lỗi lần hỏi trạng thái gần nhất (thông báo thật của máy chủ); polling vẫn tiếp tục.
+  const [paymentStatus, setPaymentStatus] = useState("pending");
   const [checkError, setCheckError] = useState("");
   const [checking, setChecking] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(900); // 15 phút đếm ngược
+  const [timeLeft, setTimeLeft] = useState(900);
   const [completedOrder, setCompletedOrder] = useState(null);
 
   const orderCode = orderData?.orderCode;
 
   const isFinal = isFinalOrderStatus(paymentStatus);
 
-  /** Áp trạng thái đơn do máy chủ trả về: thành công, hoặc đơn bị hủy (cancelled/voided) thì dừng chờ. */
+  /** Áp trạng thái đơn do máy chủ trả về: thành công, hoặc đơn bị hủy (cancelled/voided) thì dừng chờ */
   const applyOrder = (order) => {
     const status = normalizeOrderStatus(order?.paymentStatus);
     if (status === ORDER_STATUS.COMPLETED) {
@@ -78,15 +77,11 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
 
   if (!isOpen || !orderData) return null;
 
-  // Phiên thanh toán trên cổng SePay do backend tạo (các trường form đã ký bằng secret của merchant).
   const checkoutReady = Boolean(
     orderData.checkoutUrl && orderData.formFields && typeof orderData.formFields === "object",
   );
 
-  /**
-   * Chuyển sang trang thanh toán của cổng SePay bằng form POST. Đơn chỉ được kích hoạt khi SePay
-   * báo giao dịch trên cổng (IPN ORDER_PAID); không có cách chuyển khoản thẳng vào tài khoản.
-   */
+  /** Chuyển sang trang thanh toán của cổng SePay bằng form POST */
   const goToSepayCheckout = () => {
     if (!checkoutReady) return;
     const form = document.createElement("form");
@@ -127,13 +122,11 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
   return (
     <div className="payment-modal-backdrop" onClick={onClose}>
       <div className="payment-modal-card" onClick={(e) => e.stopPropagation()}>
-        {/* Nút đóng */}
         <button className="payment-modal-close font-mono" onClick={onClose} aria-label="Đóng">
           ĐÓNG
         </button>
 
         {paymentStatus === "completed" ? (
-          /* ================= GIAO DIỆN KHI THANH TOÁN THÀNH CÔNG ================= */
           <div className="payment-modal-success">
             <span className="payment-success-badge font-mono">XÁC THỰC: GIAO DỊCH HOÀN TẤT</span>
             <p className="payment-success-sub">
@@ -179,9 +172,7 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
             </div>
           </div>
         ) : (
-          /* ================= GIAO DIỆN CHỜ THANH TOÁN (POPUP CHÍNH) ================= */
           <div className="payment-modal-body">
-            {/* Header */}
             <div className="payment-modal-header">
               <div className="payment-header-top">
                 <span className="payment-status-pill">
@@ -199,7 +190,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
               </p>
             </div>
 
-            {/* Thông tin đơn và nút chuyển sang cổng thanh toán SePay */}
             <div className="payment-details-col">
               <div className="payment-field-group">
                 <label>Mã đơn hàng:</label>
@@ -242,7 +232,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
                 </div>
               </div>
             ) : (
-              /* Thanh trạng thái kiểm tra tự động */
               <div className="payment-listening-bar">
                 <div className="listening-spinner"></div>
                 <span>
@@ -256,7 +245,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
               </div>
             )}
 
-            {/* Các nút hành động */}
             <div className="payment-modal-footer">
               <button
                 className="btn-modal-recheck font-mono whitespace-nowrap"

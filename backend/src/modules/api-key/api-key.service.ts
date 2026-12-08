@@ -12,10 +12,10 @@ import { generateRawApiKey, hashApiKey, isValidApiKeyFormat } from '../../common
 import { AdminCheckSubject, isAdminUser } from '../../common/utils/admin.util';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
 
-/** Người dùng đang gọi API quản lý khóa (lấy từ JwtAuthGuard). */
+/** Người dùng đang gọi API quản lý khóa (lấy từ JwtAuthGuard) */
 export type ApiKeyActor = AdminCheckSubject & { id: number | string };
 
-/** Tài khoản sở hữu một khóa API, xác định qua bảng Developers. */
+/** Tài khoản sở hữu một khóa API, xác định qua bảng Developers */
 export interface ApiKeyOwner {
   id: number;
   username: string;
@@ -44,12 +44,7 @@ export class ApiKeyService {
     return pool;
   }
 
-  /**
-   * Auto-creates ApiKeys and ApiKeyLogs database tables if they do not exist yet.
-   * Bảng Developers KHÔNG được tạo ở đây: nó được tạo bằng migration
-   * database/migrations/2026_add_api_key_developers.sql, và mỗi developerId chỉ được
-   * thêm trực tiếp trong database, không có API nào tạo được.
-   */
+  /** Auto-creates ApiKeys and ApiKeyLogs database tables if they do not exist yet */
   private async ensureTablesExist() {
     if (this.tablesInitialized) return;
     try {
@@ -91,7 +86,7 @@ export class ApiKeyService {
     }
   }
 
-  /** Bảng Developers chưa được tạo bằng migration thì báo rõ, không đoán thay. */
+  /** Bảng Developers chưa được tạo bằng migration thì báo rõ, không đoán thay */
   private rethrowMissingDevelopersTable(error: any): never {
     if (error?.code === 'ER_NO_SUCH_TABLE' || /Developers' doesn't exist/i.test(error?.message || '')) {
       throw new ServiceUnavailableException(
@@ -101,10 +96,7 @@ export class ApiKeyService {
     throw error;
   }
 
-  /**
-   * Tài khoản sở hữu developerId. Trả null nếu developerId không có trong bảng
-   * Developers, developer bị vô hiệu hóa, hoặc tài khoản sở hữu không còn.
-   */
+  /** Tài khoản sở hữu developerId */
   private async findDeveloperOwner(pool: IDbPool, developerId: string): Promise<ApiKeyOwner | null> {
     try {
       const result = await pool
@@ -124,10 +116,7 @@ export class ApiKeyService {
     }
   }
 
-  /**
-   * Đọc một khóa kèm id tài khoản sở hữu, rồi kiểm tra người gọi có quyền với khóa đó:
-   * quản trị viên được mọi khóa, người dùng chỉ được khóa của developer thuộc chính mình.
-   */
+  /** Đọc một khóa kèm id tài khoản sở hữu, rồi kiểm tra người gọi có quyền với khóa đó: quản trị viên được mọi khóa, người dùng chỉ được khóa của developer thuộc chính mình */
   private async getAccessibleKey(pool: IDbPool, id: number, actor: ApiKeyActor) {
     let result;
     try {
@@ -155,11 +144,7 @@ export class ApiKeyService {
     return key;
   }
 
-  /**
-   * Generates a new API Key for a developer account. Chỉ quản trị viên gọi được (AdminAuthGuard).
-   * developerId phải có sẵn trong bảng Developers (tạo trực tiếp trong database).
-   * Returns the raw API key ONLY ONCE.
-   */
+  /** Generates a new API Key for a developer account */
   async generateApiKey(dto: CreateApiKeyDto): Promise<{ apiKey: string; record: Omit<ApiKeyRecord, 'keyHash'> }> {
     await this.ensureTablesExist();
     const pool = await this.getPool();
@@ -174,7 +159,6 @@ export class ApiKeyService {
 
     const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
 
-    // Enforce max 3 months (90 days) validity constraint
     const maxExpiry = new Date();
     maxExpiry.setDate(maxExpiry.getDate() + 90);
 
@@ -186,7 +170,7 @@ export class ApiKeyService {
       }
       expiresAtDate = requestedExpiry > maxExpiry ? maxExpiry : requestedExpiry;
     } else {
-      expiresAtDate = maxExpiry; // Default to max 3 months
+      expiresAtDate = maxExpiry;
     }
 
     try {
@@ -220,9 +204,7 @@ export class ApiKeyService {
     }
   }
 
-  /**
-   * Verifies an incoming raw API key against database/cache.
-   */
+  /** Verifies an incoming raw API key against database/cache */
   async verifyApiKey(rawKey: string): Promise<ApiKeyValidationResult> {
     if (!isValidApiKeyFormat(rawKey)) {
       return {
@@ -235,7 +217,6 @@ export class ApiKeyService {
 
     const keyHash = hashApiKey(rawKey);
 
-    // 1. Check in-memory cache first
     let record = this.inMemoryCache.get(keyHash);
 
     // 2. Query database if not in cache
@@ -280,7 +261,6 @@ export class ApiKeyService {
       };
     }
 
-    // Update lastUsedAt asynchronously
     this.updateLastUsedAt(record.id, keyHash).catch(() => {});
 
     return {
@@ -289,18 +269,13 @@ export class ApiKeyService {
     };
   }
 
-  /**
-   * Tài khoản mà request bằng khóa API được chạy dưới quyền: chủ của developerId
-   * trong bảng Developers. Trả null nếu developer không còn hợp lệ.
-   */
+  /** Tài khoản mà request bằng khóa API được chạy dưới quyền: chủ của developerId trong bảng Developers */
   async resolveKeyOwner(keyRecord: ApiKeyRecord): Promise<ApiKeyOwner | null> {
     const pool = await this.getPool();
     return this.findDeveloperOwner(pool, keyRecord.developerId);
   }
 
-  /**
-   * Updates lastUsedAt timestamp for the specified key
-   */
+  /** Updates lastUsedAt timestamp for the specified key */
   private async updateLastUsedAt(keyId: number, keyHash: string) {
     const now = new Date();
     const cached = this.inMemoryCache.get(keyHash);
@@ -317,14 +292,11 @@ export class ApiKeyService {
           .input('lastUsedAt', sql.DateTime, now)
           .query('UPDATE ApiKeys SET lastUsedAt = @lastUsedAt WHERE id = @id');
       } catch (err: any) {
-        // ignore update errors
       }
     }
   }
 
-  /**
-   * Revokes an active API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình).
-   */
+  /** Revokes an active API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình) */
   async revokeApiKey(id: number, actor: ApiKeyActor): Promise<Omit<ApiKeyRecord, 'keyHash'>> {
     const pool = await this.getPool();
     await this.getAccessibleKey(pool, id, actor);
@@ -353,10 +325,7 @@ export class ApiKeyService {
     }
   }
 
-  /**
-   * Lists all API keys associated with a developer ID
-   * (quản trị viên: mọi developer; người dùng: chỉ developer thuộc chính mình).
-   */
+  /** Lists all API keys associated with a developer ID (quản trị viên: mọi developer; người dùng: chỉ developer thuộc chính mình) */
   async listDeveloperApiKeys(developerId: string, actor: ApiKeyActor): Promise<Omit<ApiKeyRecord, 'keyHash'>[]> {
     const pool = await this.getPool();
     await this.ensureTablesExist();
@@ -381,9 +350,7 @@ export class ApiKeyService {
     }
   }
 
-  /**
-   * Deletes an API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình).
-   */
+  /** Deletes an API key by ID (quản trị viên: mọi khóa; người dùng: khóa của mình) */
   async deleteApiKey(id: number, actor: ApiKeyActor): Promise<{ success: boolean; message: string }> {
     const pool = await this.getPool();
     const key = await this.getAccessibleKey(pool, id, actor);
@@ -401,9 +368,7 @@ export class ApiKeyService {
     return { success: true, message: `API Key with ID ${id} deleted successfully.` };
   }
 
-  /**
-   * Logs usage of an API key
-   */
+  /** Logs usage of an API key */
   async logApiKeyUsage(
     keyId: number,
     endpoint: string,
@@ -427,13 +392,10 @@ export class ApiKeyService {
           VALUES (@keyId, @endpoint, @ipAddress, @userAgent, @statusCode, NOW())
         `);
     } catch (err: any) {
-      // ignore logging errors to prevent affecting user requests
     }
   }
 
-  /**
-   * Retrieves usage logs (quản trị viên: mọi khóa; người dùng: chỉ khóa của mình).
-   */
+  /** Retrieves usage logs (quản trị viên: mọi khóa; người dùng: chỉ khóa của mình) */
   async getUsageLogs(actor: ApiKeyActor, keyId?: number) {
     const pool = await this.getPool();
     const request = pool.request();

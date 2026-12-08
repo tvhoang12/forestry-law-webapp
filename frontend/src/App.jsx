@@ -5,8 +5,6 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
-// [v1.1] Khóa API chưa phát hành: trang quản lý khóa API không được định tuyến.
-// import AdminApiKeys from "./pages/AdminApiKeys";
 import AdminDocuments from "./pages/AdminDocuments";
 import AdminReviews from "./pages/AdminReviews";
 import PricingPlans from "./features/subscription/pages/PricingPlans";
@@ -23,19 +21,13 @@ import News from "./features/news/pages/News";
 import NewsDetail from "./features/news/pages/NewsDetail";
 import LegalDocuments from "./features/documents/pages/LegalDocuments";
 import DocumentDetail from "./features/documents/pages/DocumentDetail";
-// Đặt lịch tư vấn: tính năng đang phát triển, chưa chính thức. Route bị tắt để không trang nào gọi tới.
-// import Appointments from "./features/appointments/pages/Appointments";
 import Account from "./features/account/pages/Account";
 import UserInfo from "./features/account/pages/UserInfo";
 import { getUserRole, restoreSession, useSession } from "./services/session";
 import "./index.css";
 import "./theme-editorial.css";
 
-/**
- * Chặn trang cần đăng nhập cho tới khi máy chủ xác nhận phiên (POST /api/auth/session).
- * Phiên hết hạn hoặc chưa đăng nhập thì chuyển về trang đăng nhập; không kiểm tra được phiên
- * (mạng, lỗi máy chủ) thì hiện lỗi thật kèm nút thử lại.
- */
+/** Chặn trang cần đăng nhập cho tới khi máy chủ xác nhận phiên (POST /api/auth/session) */
 function SessionGate({ children, loginPath, roles }) {
   const { status, user, error } = useSession();
   if (status === "checking") {
@@ -78,7 +70,6 @@ function AdminGuard({ children, roles = ["admin", "lawyer"] }) {
 }
 
 export default function App() {
-  // Khôi phục phiên từ cookie HttpOnly khi tải ứng dụng; kết quả nằm trong services/session.js.
   React.useEffect(() => {
     restoreSession();
   }, []);
@@ -130,8 +121,6 @@ function AppShell() {
           <Route path="/documents" element={<LegalDocuments />} />
           <Route path="/documents/:id" element={<DocumentDetail />} />
           <Route path="/chatbot" element={<Chatbot />} />
-          {/* Đặt lịch tư vấn đang phát triển, chưa chính thức: tắt route.
-          <Route path="/appointments" element={<Appointments />} /> */}
           <Route path="/library" element={<Navigate to="/documents" replace />} />
           <Route path="/guide" element={<Navigate to="/" replace />} />
           <Route path="/quiz" element={<Navigate to="/" replace />} />
@@ -150,8 +139,6 @@ function AppShell() {
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
-          {/* [v1.1] Khóa API chưa phát hành:
-          <Route path="/admin/api-keys" element={<AdminGuard roles={["admin"]}><AdminApiKeys /></AdminGuard>} /> */}
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

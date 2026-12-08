@@ -1,7 +1,5 @@
 import sys
 
-# Script cũ: trả lời bằng Gemini và đọc collection theo lược đồ trước rag_corpus_v2. Hệ thống chỉ dùng
-# Qwen qua ai-service (LLM_PROVIDER), không có đường trả lời nào khác.
 sys.exit(
     "hybrid_gemini_cli.py đã ngừng dùng. Thử truy hồi bằng ai-service đang chạy: "
     "POST http://localhost:8001/api/v1/rag/search {\"query\": \"...\", \"top_k\": 5} "
@@ -26,7 +24,6 @@ for env_path in [
 ]:
     load_dotenv(env_path)
 
-# CẤU HÌNH CÁC KẾT NỐI (MILVUS, NEO4J, GEMINI)
 GOOGLE_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
 
 if not GOOGLE_API_KEY:
@@ -41,7 +38,6 @@ MILVUS_COLLECTION = os.getenv("MILVUS_COLLECTION", "luat_lam_nghiep_2026")
 URI = os.getenv("NEO4J_URI", "bolt://neo4j:7687")
 AUTH = (os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "password123"))
 
-# Kiểm tra AI Service để tạo embedding siêu tốc hoặc fallback sang model local
 use_ai_service = False
 try:
     import requests
@@ -58,7 +54,6 @@ if not use_ai_service:
     cache_dir = os.environ.get("HF_HOME", "/root/.cache/huggingface")
     model = SentenceTransformer(EMBEDDING_MODEL_NAME, cache_folder=cache_dir)
 
-# Kết nối Milvus và Neo4j
 milvus_client = MilvusClient(uri=MILVUS_URL)
 try:
     milvus_client.load_collection(collection_name=MILVUS_COLLECTION)
@@ -68,13 +63,7 @@ neo4j_driver = GraphDatabase.driver(URI, auth=AUTH)
 
 print("✅ Backend Hybrid GraphRAG (Gemini SDK Mới) đã sẵn sàng!\n" + "="*50)
 
-# ==========================================
-# HÀM TRUY VẤN GRAPH-RAG (HỖ TRỢ ĐA NGỮ CẢNH)
-# ==========================================
 def ask_forestry_law(user_question):
-    # -----------------------------------------------------
-    # PHA 1: VECTOR SEARCH (Lấy Top 10 kết quả đa chiều)
-    # -----------------------------------------------------
     if use_ai_service:
         emb_res = requests.post(
             f"{AI_SERVICE_URL}/api/v1/embeddings",
@@ -88,7 +77,7 @@ def ask_forestry_law(user_question):
     milvus_results = milvus_client.search(
         collection_name=MILVUS_COLLECTION,
         data=[query_vector], 
-        limit=10,  # Lấy 10 Khoản có liên quan nhất để bao quát đa thời kỳ
+        limit=10,
         output_fields=["search_text", "parent_context", "article", "chapter"],
         search_params={"metric_type": "COSINE", "params": {"ef": 64}}
     )
@@ -96,9 +85,6 @@ def ask_forestry_law(user_question):
     if not milvus_results or not milvus_results[0]:
         return "Không tìm thấy dữ liệu liên quan trong hệ thống."
         
-    # -----------------------------------------------------
-    # PHA 2: GRAPH TRAVERSAL (Duyệt Neo4j gom nhóm các Điều và nạp Lịch sử sửa đổi)
-    # -----------------------------------------------------
     dieu_set = set()
     article_ids = set()
     for match in milvus_results[0]:
@@ -119,7 +105,6 @@ def ask_forestry_law(user_question):
     full_context = ""
     seen_articles = set()
     
-    # Lên Neo4j lấy toàn bộ nội dung của các Điều và Lịch sử sửa đổi
     with neo4j_driver.session() as session:
         query_lower = user_question.lower()
         cypher = """
@@ -146,7 +131,6 @@ def ask_forestry_law(user_question):
                 ctx = f"{ctx}\n\n{hist}"
             full_context += f"📌 {record.get('chuong', '')} - {ten_dieu}:\n{ctx}\n{'-'*40}\n"
 
-    # Fallback nếu graph không tìm thấy, lấy parent_context từ Milvus
     if not full_context.strip():
         for match in milvus_results[0]:
             p_ctx = match["entity"].get("parent_context", "")
@@ -156,9 +140,6 @@ def ask_forestry_law(user_question):
     print("\n[LOG - CÁC NGỮ CẢNH HỆ THỐNG TRÍCH XUẤT ĐƯỢC]")
     print(full_context[:600] + "...\n(Đã cắt bớt log hiển thị)\n")
 
-    # -----------------------------------------------------
-    # PHA 3: LLM GENERATION (Nhờ Gemini tổng hợp và trả lời)
-    # -----------------------------------------------------
     system_instruction = f"""Bạn là Trợ lý Cố vấn Pháp lý chuyên sâu về Hệ thống Pháp luật Lâm nghiệp Việt Nam (bao gồm Luật Lâm nghiệp 2017, các Luật sửa đổi bổ sung năm 2023, 2024, 2025/2026, Nghị định của Chính phủ và Thông tư hướng dẫn).
 Nhiệm vụ: Giải đáp thắc mắc của người dùng một cách chính xác, mạch lạc, dễ hiểu và chuẩn mực pháp lý dựa trên các Điều luật được cung cấp, giúp người dùng hiểu tường tận bản chất pháp lý và các mốc sửa đổi qua các thời kỳ.
 
@@ -202,9 +183,6 @@ QUY TẮC BẮT BUỘC VỀ DỮ LIỆU & NGUYÊN TẮC NULL-SAFETY (GROUNDED 10
     except Exception as e:
         return f"Lỗi gọi Gemini API: {str(e)}"
 
-# ==========================================
-# VÒNG LẶP CHAT TRÊN TERMINAL / CLI ARG
-# ==========================================
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1:

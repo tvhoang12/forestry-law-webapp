@@ -33,7 +33,6 @@ export default function SavedArticlesView() {
   const [savedNews, setSavedNews] = useState(() => readList(SAVED_NEWS_KEY));
   const [savedDocs, setSavedDocs] = useState(() => readList(SAVED_DOCS_KEY));
   const [newsItems, setNewsItems] = useState([]);
-  // Không tải được tin tức thì danh sách đã lưu vẫn hiện từ máy, kèm thông báo lỗi thật của máy chủ.
   const [newsError, setNewsError] = useState("");
   const [subTab, setSubTab] = useState("news");
 

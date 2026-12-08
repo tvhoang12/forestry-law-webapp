@@ -27,7 +27,6 @@ export default function PaymentResult() {
       setOrder(data);
       setErrorMsg("");
     } catch (err) {
-      // Hiện thông báo thật của máy chủ (404 không có đơn, 503 CONFIG_MISSING, 500 DB_UNAVAILABLE...).
       setErrorMsg(apiErrorText(err, "Không lấy được thông tin đơn hàng."));
     } finally {
       setLoading(false);
@@ -38,8 +37,6 @@ export default function PaymentResult() {
     if (orderCode) {
       fetchOrder(orderCode);
 
-      // Polling nhẹ khi đơn còn pending (chờ IPN của SePay); dừng khi đơn đã kết thúc
-      // (completed, cancelled hoặc voided).
       const interval = setInterval(async () => {
         try {
           const res = await getOrderDetails(orderCode);
@@ -62,8 +59,6 @@ export default function PaymentResult() {
     }
   }, [orderCode]);
 
-  // Trạng thái hiển thị theo đơn do máy chủ trả về. Tham số trên URL (cổng SePay chuyển về) không đủ để
-  // báo thành công: chưa lấy được đơn thì hiện "đang xác nhận" kèm lỗi thật.
   const status = normalizeOrderStatus(order?.paymentStatus);
   const isCompleted = status === ORDER_STATUS.COMPLETED;
   const isVoided = status === ORDER_STATUS.VOIDED;
@@ -73,7 +68,6 @@ export default function PaymentResult() {
     <div className="payment-result-page">
       <div className="payment-result-container">
         <div className="payment-bill-card">
-          {/* Header */}
           <div className="bill-header">
             {isCompleted ? (
               <>
@@ -132,7 +126,6 @@ export default function PaymentResult() {
             </div>
           )}
 
-          {/* Bill Details */}
           <div className="bill-details">
             <div style={{ marginBottom: "14px", fontWeight: "700", color: "var(--color-ink)", fontSize: "15px" }}>
               Chi tiết hóa đơn thanh toán
@@ -195,7 +188,6 @@ export default function PaymentResult() {
             )}
           </div>
 
-          {/* Footer Actions */}
           <div className="bill-footer-actions font-mono">
             <button className="btn-bill-primary font-mono whitespace-nowrap" onClick={() => navigate("/pricing")}>
               <span>TRANG GÓI CƯỚC</span>

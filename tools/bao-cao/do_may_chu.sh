@@ -64,7 +64,7 @@ fi
 echo "TUNNEL_MODEL_NAME=$(docker exec forestry-ai-service printenv TUNNEL_MODEL_NAME 2>/dev/null)"
 
 sec "Kho du lieu"
-docker exec forestry-ai-service python - <<'PY' 2>&1 | grep -v Warning
+docker exec -i forestry-ai-service python - <<'PY' 2>&1 | grep -v Warning
 import os, json
 from pymilvus import connections, Collection
 connections.connect(uri=os.environ["MILVUS_URL"])

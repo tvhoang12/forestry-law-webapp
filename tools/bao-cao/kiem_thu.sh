@@ -10,68 +10,92 @@ ADMIN_PASSWORD=${ADMIN_PASSWORD:?Dat ADMIN_PASSWORD}
 FREE_EMAIL=${FREE_EMAIL:-}
 FREE_PASSWORD=${FREE_PASSWORD:-}
 BACKEND=${BACKEND:-http://127.0.0.1:3001}
+PARTS=${PARTS:-1 2 3 4 5 6 7}
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+trap 'docker run --rm -v "$WORK:/w" alpine rm -rf /w/backend >/dev/null 2>&1; rm -rf "$WORK"' EXIT
 
+want() { case " $PARTS " in *" $1 "*) return 0 ;; esac; return 1; }
 env_get() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"; }
 sec() { printf '\n## %s\n' "$1"; }
 AI_IMAGE=$(docker inspect forestry-ai-service --format '{{.Config.Image}}')
 NET=$(docker inspect forestry-mysql --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}')
 
+api_test() {
+  docker run --rm --network host -v "$ROOT:/w:ro" -w /w \
+    -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" \
+    -e PUBLIC_URL=http://127.0.0.1:80 -e ADMIN_URL=http://127.0.0.1:8081 \
+    -e CHAT_REAL_AI=1 -e AI_ENGINE_URL=http://127.0.0.1:8001 -e RUN_RATE_LIMIT_TESTS=1 -e NO_COLOR=1 \
+    node:20 bash tools/api-test/api-test.sh --base-url "$BACKEND" --only "$1" 2>&1 \
+    | sed -r 's/\x1b\[[0-9;]*m//g' | grep -E 'FAIL|SKIP|PASS +[0-9]+|Tổng|LỖI|Lỗi'
+}
+
+login() {
+  local body
+  body=$(python3 -c 'import sys,json; print(json.dumps({"username":sys.argv[1],"password":sys.argv[2]}))' "$1" "$2")
+  curl -s -o "$WORK/login.json" -w '%{http_code}' -X POST "$BACKEND/api/auth/signin" \
+    -H 'Content-Type: application/json' -d "$body" > "$WORK/login.code"
+  python3 - "$WORK/login.json" "$WORK/login.code" <<'PY'
+import sys, json
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    d = {}
+t = d.get("token", "")
+if t:
+    print(t)
+else:
+    print("loi dang nhap: HTTP", open(sys.argv[2]).read(), d.get("code"), d.get("message"), file=sys.stderr)
+PY
+}
+
 sec "Thong tin lan chay"
 date -u '+%Y-%m-%d %H:%M UTC'
 git log -1 --format='commit %h %s'
 git describe --tags --always
+echo "phan chay: $PARTS"
 
+if want 1; then
 sec "1. Kiem thu don vi dich vu AI"
 docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONUTF8=1 \
   -v "$ROOT/ai-engine:/work:ro" -w /work --entrypoint python "$AI_IMAGE" \
   -m unittest discover -s tests/unit 2>&1 | tail -n 6
+fi
 
+if want 2; then
 sec "2. Danh gia truy hoi"
 for MODE in lexical service; do
   echo "### che do $MODE"
   docker exec forestry-ai-service python -X utf8 scripts/evaluate_retrieval.py --mode "$MODE" 2>&1 | grep -v -iE 'warning|loading|batches'
 done
+fi
 
+if want 3; then
 sec "3. Kiem thu tich hop backend"
 DBP=$(env_get DB_PASSWORD)
+DBN=$(env_get DB_NAME)
 TESTDB=forestry_it_$$
 docker exec -e MYSQL_PWD="$DBP" forestry-mysql mysql -uroot -e "CREATE DATABASE $TESTDB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-for f in database/init.sql database/migrations/2026_add_oauth_columns.sql database/migrations/2026_add_user_data_tables.sql \
-         database/migrations/2026_add_subscription_tokens_and_proposals.sql database/migrations/2026_add_sepay_transaction_id.sql \
-         database/migrations/2026_add_revoked_sessions.sql; do
-  docker exec -i -e MYSQL_PWD="$DBP" forestry-mysql mysql -uroot "$TESTDB" < "$f" || echo "loi khi nap $f"
-done
+docker exec -e MYSQL_PWD="$DBP" forestry-mysql sh -c "mysqldump -uroot --no-data --skip-triggers $DBN | mysql -uroot $TESTDB"
+docker exec -e MYSQL_PWD="$DBP" forestry-mysql sh -c "mysqldump -uroot --no-create-info $DBN SubscriptionPlans | mysql -uroot $TESTDB"
 cp -r backend "$WORK/backend"
 rm -rf "$WORK/backend/node_modules" "$WORK/backend/dist" "$WORK/backend/.env"
-docker run --rm --network "$NET" -v "$WORK/backend:/app" -w /app \
-  -e DB_HOST=forestry-mysql -e DB_PORT=3306 -e DB_USER=root -e DB_PASSWORD="$DBP" -e DB_NAME="$TESTDB" \
-  -e JWT_SECRET=integration-test-secret-integration-test-secret -e NODE_ENV=test \
-  node:20-slim sh -c 'npm ci --no-audit --no-fund --loglevel=error >/dev/null && npm test 2>&1' \
-  | grep -E '^(# |not ok|ok )|✔|✖|duration_ms' | tail -n 30
+docker run --rm --network "$NET" -v "$WORK/backend:/app" -w /app --env-file backend/.env \
+  -e DB_HOST=forestry-mysql -e DB_PORT=3306 -e DB_USER=root -e DB_PASSWORD="$DBP" -e DB_NAME="$TESTDB" -e NODE_ENV=test \
+  node:20-slim sh -c 'npm ci --no-audit --no-fund --loglevel=error >/dev/null 2>&1 && npm test 2>&1' \
+  | grep -vE 'duration_ms|injected env|^\s*$|^\s*(\.\.\.|---)$|npm notice|^> ' | tail -n 60
 docker exec -e MYSQL_PWD="$DBP" forestry-mysql mysql -uroot -e "DROP DATABASE $TESTDB;"
+fi
 
-sec "4. Kiem thu API dau cuoi"
-ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" \
-PUBLIC_URL=http://127.0.0.1:80 ADMIN_URL=http://127.0.0.1:8081 \
-CHAT_REAL_AI=1 AI_ENGINE_URL=http://127.0.0.1:8001 RUN_RATE_LIMIT_TESTS=1 NO_COLOR=1 \
-bash tools/api-test/api-test.sh --base-url "$BACKEND" \
-  --only health,auth,user,news,documents,user-info,subscription,payment,chatbot,admin,security,ai-engine,nginx,ratelimit \
-  2>&1 | sed -r 's/\x1b\[[0-9;]*m//g' | grep -E 'FAIL|SKIP|PASS +[0-9]+ +FAIL|Tổng'
-
+if want 5; then
 sec "5. Hoi dap voi mo hinh that va thoi gian phan hoi"
-login() {
-  curl -s -X POST "$BACKEND/api/auth/signin" -H 'Content-Type: application/json' \
-    -d "{\"username\":\"$1\",\"password\":\"$2\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))'
-}
 python3 - "$ROOT/ai-engine/scripts/eval/retrieval_eval.jsonl" > "$WORK/questions.txt" <<'PY'
 import sys, json
 rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
-pick = [r for r in rows if r["kind"] == "semantic"][:6] + [r for r in rows if r["kind"] not in ("semantic", "out_of_scope") and r.get("expected")][:2] + [r for r in rows if not r.get("expected")][:2]
+pick = [r for r in rows if r["kind"] == "semantic"][:6] + [r for r in rows if r["kind"] == "citation"][:2] + [r for r in rows if r["kind"] == "out_of_scope"][:2]
 for r in pick:
     print(r["question"])
 PY
+touch "$WORK/times.txt" "$WORK/stats.txt" "$WORK/gpu.txt"
 ( while :; do docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' >> "$WORK/stats.txt"; nvidia-smi --query-gpu=memory.used --format=csv,noheader >> "$WORK/gpu.txt" 2>/dev/null; sleep 2; done ) &
 STATS_PID=$!
 
@@ -113,6 +137,7 @@ for tier in tra_phi free; do
   [ -z "$TOKEN" ] && { echo "bo qua goi $tier: khong dang nhap duoc"; continue; }
   echo "### goi $tier"
   while IFS= read -r q; do ask "$tier" "$TOKEN" "$q"; done < "$WORK/questions.txt"
+  rm -f "$WORK/resp.json.sid"
   ask "$tier" "$TOKEN" "Chủ rừng gồm những đối tượng nào?"
   ask "$tier" "$TOKEN" "Vậy họ có quyền gì?" "$(cat "$WORK/resp.json.sid" 2>/dev/null)"
 done
@@ -121,7 +146,7 @@ kill $STATS_PID 2>/dev/null
 echo "### thong ke thoi gian"
 python3 - "$WORK/times.txt" <<'PY'
 import sys, statistics
-rows = [l.split() for l in open(sys.argv[1])]
+rows = [l.split() for l in open(sys.argv[1]) if l.strip()]
 for tier in ("tra_phi", "free"):
     r = [x for x in rows if x[0] == tier]
     if not r:
@@ -148,19 +173,32 @@ for line in open(sys.argv[1]):
         peak[m.group(1)] = max(peak.get(m.group(1), 0), v)
 for k in sorted(peak):
     print(f"{k}: {peak[k]:.0f} MiB")
-try:
-    g = [int(re.sub(r"\D", "", l)) for l in open(sys.argv[2]) if l.strip()]
+g = [int(re.sub(r"\D", "", l)) for l in open(sys.argv[2]) if re.sub(r"\D", "", l)]
+if g:
     print(f"GPU: {max(g)} MiB")
-except Exception:
-    pass
 PY
+fi
 
+if want 4; then
+sec "4. Kiem thu API dau cuoi"
+api_test health,auth,user,news,documents,user-info,subscription,payment,chatbot,admin,security,ai-engine,nginx
+fi
+
+if want 6; then
 sec "6. Bi mat trong ma nguon"
 echo "tep .env trong git: $(git ls-files | grep -cE '(^|/)\.env$')"
 echo "tep .env.example trong git: $(git ls-files | grep -cE '(^|/)\.env\.example$')"
+fi
 
+if want 7; then
 sec "7. Trang thai dich vu"
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+fi
+
+if want 4; then
+sec "4b. Gioi han dang nhap sai"
+api_test ratelimit
+fi
 
 echo
 echo "Da ghi $OUT"

@@ -155,7 +155,11 @@ except Exception:
     pass
 PY
 
-sec "6. Trang thai dich vu"
+sec "6. Bi mat trong ma nguon"
+echo "tep .env trong git: $(git ls-files | grep -cE '(^|/)\.env$')"
+echo "tep .env.example trong git: $(git ls-files | grep -cE '(^|/)\.env\.example$')"
+
+sec "7. Trang thai dich vu"
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 
 echo

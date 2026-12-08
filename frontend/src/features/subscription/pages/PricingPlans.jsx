@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { getPlans, getMyPlan, upgradePlan, getMyOrders, createSepayCheckout } from "../api/subscriptionApi";
+import { getPlans, getMyPlan, getMyOrders, createSepayCheckout } from "../api/subscriptionApi";
 import PaymentModal from "../components/PaymentModal";
 import "./PricingPlans.css";
 import { useSessionUser } from "../../../services/session";
@@ -97,34 +97,15 @@ export default function PricingPlans() {
     }
 
     const planCode = typeof plan === "object" && plan !== null ? plan.code : plan;
-    const planObj = typeof plan === "object" && plan !== null ? plan : plans.find(p => p.code === planCode);
-    const isFree = planObj ? Number(planObj.price) <= 0 : planCode === "free";
 
     setSubmittingPlan(planCode);
     setMsg("");
     setError("");
 
     try {
-      if (planCode === "free") {
-        const res = await upgradePlan(planCode);
-        const successMsg =
-          res?.message ||
-          `Đăng ký thành công gói ${planCode.toUpperCase()}! Email xác nhận đã được gửi về hòm thư của bạn.`;
-        setMsg(successMsg);
-        await loadData();
-        window.scrollTo({ top: 120, behavior: "smooth" });
-        return;
-      }
-
       // Khởi tạo phiên thanh toán SePay PG
       const checkoutRes = await createSepayCheckout(planCode);
       const data = checkoutRes?.data || checkoutRes;
-
-      if (data?.isFree) {
-        setMsg(data?.message || "Đăng ký gói cước thành công!");
-        await loadData();
-        return;
-      }
 
       // Mở modal: người dùng sang trang thanh toán của cổng SePay, modal theo dõi trạng thái đơn.
       setActiveOrder({
@@ -185,7 +166,7 @@ export default function PricingPlans() {
                 <div style={{ marginTop: "6px", fontSize: "12.5px", color: "var(--color-muted)" }}>
                   <span>Chu kỳ kết thúc: </span>
                   <strong style={{ color: "var(--color-ink)" }}>
-                    00:00:00 UTC ngày {new Date(myPlan.subscription.expiresAt).toLocaleDateString("vi-VN", { timeZone: "UTC" })}
+                    {new Date(myPlan.subscription.expiresAt).toLocaleString("vi-VN")}
                   </strong>
                 </div>
               )}
@@ -221,6 +202,9 @@ export default function PricingPlans() {
 
             if (isCurrent) {
               btnLabel = "Gói đang sử dụng";
+              btnDisabled = true;
+            } else if (Number(plan.price) === 0) {
+              btnLabel = "Gói mặc định";
               btnDisabled = true;
             } else if (isLowerTier) {
               btnLabel = "Không thể hạ cấp";

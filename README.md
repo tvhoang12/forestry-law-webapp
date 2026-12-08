@@ -385,10 +385,11 @@ có route `/api/appointments`; hai endpoint lịch hẹn trong `user-info` cũng
   và migration `2026_add_subscription_tokens_and_proposals.sql`; bảng `SubscriptionPlans` trong database là
   nguồn được dùng khi chạy.
 - Hạn mức token đặt lại mỗi ngày lúc 00:00:00 UTC; mỗi câu hỏi cần còn ít nhất 50 token.
-- Gói `free` kích hoạt ngay qua `POST /api/subscription/upgrade`. Gói trả phí: người dùng nhận 402 ở endpoint
-  đó và phải thanh toán qua `POST /api/payment/checkout` (cổng thanh toán SePay, chuyển khoản VietQR); gói
-  chỉ được kích hoạt khi SePay gửi IPN `ORDER_PAID` tới `POST /hooks/sepay-payment` với header
-  `X-Secret-Key` đúng và số tiền, loại tiền khớp đơn. Quản trị viên kích hoạt trực tiếp được gói trả phí.
+- Gói `free` được cấp sẵn cho mọi tài khoản. Gói trả phí chỉ được kích hoạt qua thanh toán: người dùng tạo
+  đơn bằng `POST /api/payment/checkout` (cổng thanh toán SePay, chuyển khoản VietQR), và gói chỉ được kích
+  hoạt khi SePay gửi IPN `ORDER_PAID` tới `POST /hooks/sepay-payment` với header `X-Secret-Key` đúng và số
+  tiền, loại tiền khớp đơn. Không có đường kích hoạt trực tiếp, kể cả cho quản trị viên.
+- Khi gói trả phí còn chu kỳ, checkout chỉ nhận gói cao hơn.
 
 ---
 

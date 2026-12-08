@@ -1457,8 +1457,6 @@ sec_subscription() {
   fi
   api GET /subscription/my-plan
   expect "Xem gói của tôi khi chưa đăng nhập bị từ chối (401)" 401
-  api POST /subscription/upgrade --json '{"plan":"plus"}'
-  expect "Nâng gói khi chưa đăng nhập bị từ chối (401)" 401
   adm GET /subscription/admin/orders
   expect "Đơn hàng toàn hệ thống khi chưa đăng nhập bị từ chối (401)" 401
 
@@ -1470,20 +1468,14 @@ sec_subscription() {
   api GET /subscription/my-plan --bearer "$UA_TOKEN"
   expect "Xem gói và số dư token của tôi" 200 'typeof r.tokenBalance==="number" && r.subscription && typeof r.subscription.plan==="string" && typeof r.minTokenAsk==="number"'
   plan0=$(jg 'r.subscription && r.subscription.plan')
-  for pl in plus pro max; do
+  for pl in free plus max; do
     api POST /subscription/upgrade --bearer "$UA_TOKEN" --json "$(jo plan "$pl")"
-    expect "Nâng gói $pl khi chưa thanh toán bị chặn (402 PAYMENT_REQUIRED)" 402 'r.code==="PAYMENT_REQUIRED"'
+    expect "Không có đường kích hoạt trực tiếp gói $pl (404)" 404
   done
-  api POST /subscription/upgrade --bearer "$UA_TOKEN" --json '{"plan":"plus","paid":true}'
-  expect "Không có cửa sau: thêm trường lạ (paid) bị từ chối (400)" 400
-  api POST /subscription/upgrade --bearer "$UA_TOKEN" --json '{"plan":"plus","paymentMethod":"admin_activation"}'
-  expect "Không có cửa sau: tự khai paymentMethod bị từ chối (400)" 400
-  api POST /subscription/upgrade --bearer "$UA_TOKEN" -H "X-Test-Mode: 1" -H "X-Bypass-Payment: true" -H "X-Admin: true" --json '{"plan":"plus"}'
-  expect "Không có cửa sau: header thử nghiệm vẫn bị 402" 402
-  api POST /subscription/upgrade --bearer "$UA_TOKEN" --json '{"plan":"premium"}'
-  expect "Gói không tồn tại bị từ chối (400)" 400
+  api POST /payment/checkout --bearer "$UA_TOKEN" --json '{"planCode":"free"}'
+  expect "Checkout gói free bị từ chối (400 PLAN_NOT_PURCHASABLE)" 400 'r.code==="PLAN_NOT_PURCHASABLE"'
   api GET /subscription/my-plan --bearer "$UA_TOKEN"
-  expect "Gói của tôi không đổi sau các lần nâng bị chặn" 200 'r.subscription && r.subscription.plan===E.V' "$plan0"
+  expect "Gói của tôi không đổi sau các lần gọi bị từ chối" 200 'r.subscription && r.subscription.plan===E.V' "$plan0"
   api GET /subscription/orders --bearer "$UA_TOKEN"
   expect "Lịch sử đơn hàng của tôi" 200 'Array.isArray(r.orders) && r.orders.every(o=>String(o.userId)===E.V)' "$UA_ID"
   adm GET /subscription/admin/orders --bearer "$UA_TOKEN"
@@ -1544,7 +1536,7 @@ sec_payment() {
   if [ "$ST" = 503 ]; then
     skip "Tạo phiên thanh toán và các ca theo đơn" "backend chưa cấu hình SePay: $(jg 'r.message' | head -c 160)"
   elif expect "Checkout gói plus trả checkoutUrl của SePay và form đã ký" 2xx \
-      'r.isFree===false && typeof r.orderCode==="string" && /^https:\/\/pay(-sandbox)?\.sepay\.vn\//.test(r.checkoutUrl) && r.checkoutFormfields && r.checkoutFormfields.order_invoice_number===r.orderCode && String(r.checkoutFormfields.signature||"").length>10 && !!r.checkoutFormfields.merchant && r.checkoutFormfields.currency==="VND" && r.checkoutFormfields.payment_method==="BANK_TRANSFER" && Number(r.checkoutFormfields.order_amount)===Math.round(Number(r.amount))'; then
+      'typeof r.orderCode==="string" && /^https:\/\/pay(-sandbox)?\.sepay\.vn\//.test(r.checkoutUrl) && r.checkoutFormfields && r.checkoutFormfields.order_invoice_number===r.orderCode && String(r.checkoutFormfields.signature||"").length>10 && !!r.checkoutFormfields.merchant && r.checkoutFormfields.currency==="VND" && r.checkoutFormfields.payment_method==="BANK_TRANSFER" && Number(r.checkoutFormfields.order_amount)===Math.round(Number(r.amount))'; then
     order=$(jg 'r.orderCode'); amount=$(jg 'Math.round(Number(r.amount))')
     api GET "/payment/order/$order" --bearer "$UA_TOKEN"
     expect "Chủ đơn xem được đơn (pending, đúng số tiền)" 200 'r.orderCode===E.V && r.paymentStatus==="pending" && Math.round(Number(r.amount))===Number(E.W)' "$order" "$amount"
@@ -1854,18 +1846,6 @@ sec_chatbot() {
       expect "Lượt hỏi sau khi hết token bị chặn (429 RESOURCE_EXHAUSTED)" 429 'r.error && r.error.status==="RESOURCE_EXHAUSTED"'
       c1=$(mock_chat_count)
       if [ "$c1" = "$c0" ]; then pass "Lượt hỏi bị chặn không gọi tới AI"; else fail "Lượt hỏi bị chặn không gọi tới AI" "" nobody; fi
-      # Gói Free kích hoạt lại không được nạp lại token đã dùng hết trong ngày.
-      api GET /subscription/my-plan --bearer "$UA_TOKEN"
-      if jt 'r.subscription && r.subscription.plan==="free"'; then
-        api POST /subscription/upgrade --bearer "$UA_TOKEN" --json '{"plan":"free"}'
-        expect "Kích hoạt lại gói Free đang dùng bị từ chối (409 SUBSCRIPTION_ALREADY_ACTIVE)" 409 'r.code==="SUBSCRIPTION_ALREADY_ACTIVE"'
-        local after
-        after=$(my_balance)
-        if [ "$after" -lt 50 ]; then pass "Kích hoạt lại gói Free không nạp lại token đã dùng hết trong ngày"
-        else fail "Kích hoạt lại gói Free không nạp lại token đã dùng hết trong ngày" "POST /api/subscription/upgrade {plan:'free'} đưa số dư về $after token: người dùng free tự nạp lại token mỗi lần gọi." nobody; fi
-      else
-        skip "Kích hoạt lại gói Free không nạp lại token" "người dùng thử đang ở gói trả phí (sau giả lập IPN)"
-      fi
     fi
   fi
 

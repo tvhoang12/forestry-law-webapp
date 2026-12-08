@@ -40,7 +40,7 @@ export class PaymentController {
       'Tạo đơn hàng trạng thái pending và sinh các trường form (payment_method: BANK_TRANSFER) để chuyển hướng sang cổng thanh toán SePay hiển thị VietQR.',
   })
   @ApiResponse({ status: 201, description: 'Khởi tạo form thanh toán thành công' })
-  @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
+  @ApiResponse({ status: 400, description: 'Gói không tồn tại, gói miễn phí, mua trùng gói hoặc hạ cấp khi còn chu kỳ' })
   async checkout(@Body() dto: CreateCheckoutDto, @Req() req: any) {
     if (!req.user?.id) {
       throw new UnauthorizedException('Yêu cầu đăng nhập để khởi tạo thanh toán.');

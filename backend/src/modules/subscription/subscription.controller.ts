@@ -1,7 +1,6 @@
-import { Controller, Get, Post, Body, Req, UseGuards, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import { SubscriptionService } from './subscription.service';
-import { UpgradeSubscriptionDto } from './dto/upgrade-subscription.dto';
 import { UserAuthGuard } from '../../common/guards/user-auth.guard';
 import { AdminAuthGuard } from '../../common/guards/admin-auth.guard';
 import { sql, poolPromise } from '../../core/database/database.provider';
@@ -56,24 +55,6 @@ export class SubscriptionController {
         remaining: subscription.isUnlimited ? 'unlimited' : subscription.tokenBalance,
       },
     };
-  }
-
-  @Post('upgrade')
-  @UseGuards(UserAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary: 'Kích hoạt gói miễn phí (người dùng) hoặc kích hoạt trực tiếp gói trả phí (chỉ quản trị viên)',
-    description:
-      'Gói giá 0 được kích hoạt ngay. Gói trả phí chỉ quản trị viên được kích hoạt trực tiếp; người dùng khác nhận 402 và phải thanh toán qua POST /api/payment/checkout, gói được kích hoạt khi webhook SePay xác nhận giao dịch.',
-  })
-  @ApiResponse({ status: 200, description: 'Kích hoạt gói cước thành công' })
-  @ApiResponse({ status: 400, description: 'Gói cước không hợp lệ' })
-  @ApiResponse({ status: 402, description: 'Gói trả phí: cần thanh toán qua cổng SePay trước khi nâng gói' })
-  @ApiResponse({ status: 409, description: 'code SUBSCRIPTION_ALREADY_ACTIVE: đang dùng đúng gói này (kích hoạt lại không cấp thêm token)' })
-  async upgrade(@Body() dto: UpgradeSubscriptionDto, @Req() req: any) {
-    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
-    const userId = Number(req.user.id);
-    return this.subscriptionService.upgradeSubscription(userId, dto.plan, isAdminUser(req.user));
   }
 
   @Get('orders')

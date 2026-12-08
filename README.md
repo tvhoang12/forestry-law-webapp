@@ -10,7 +10,7 @@ Kho mã là **monorepo** gồm 3 phần:
 | Thư mục | Công nghệ | Cổng |
 |---|---|---|
 | `backend/` | NestJS 11 (Express), MySQL 8 qua `mysql2`, Redis | `3001` trong Docker; chạy trực tiếp thì theo `PORT` trong `backend/.env` (file mẫu: `3001`; không đặt biến thì `3000`) |
-| `frontend/` | React 18 + Vite 5; nginx khi chạy Docker | `5173` (Vite dev); Docker: nginx `80` → máy chủ `8080` (trang công khai), nginx `8081` → `127.0.0.1:8081` (trang quản trị) |
+| `frontend/` | React 18 + Vite 5; nginx khi chạy Docker | `5173` (Vite dev); Docker: nginx `80` → máy chủ `80` (trang công khai), nginx `8081` → `127.0.0.1:8081` (trang quản trị) |
 | `ai-engine/` | Python 3.11, FastAPI, sentence-transformers, pymilvus, neo4j, LangGraph | `8001` |
 
 ---
@@ -124,7 +124,7 @@ Biến môi trường khi chạy bằng Docker:
 
 | Địa chỉ | Nội dung |
 |---|---|
-| `http://<máy chủ>:8080` | Trang công khai. nginx trả 404 cho `/admin...`, `/api-docs...` và các API chỉ dành cho quản trị. |
+| `http://<máy chủ>` (cổng 80) | Trang công khai. nginx trả 404 cho `/admin...`, `/api-docs...` và các API chỉ dành cho quản trị. |
 | `http://localhost:8081/admin` | Trang quản trị, chỉ nghe trên `127.0.0.1:8081` của máy chủ. Mở SSH tunnel trước: `ssh -L 8081:127.0.0.1:8081 <máy chủ>`. |
 | `http://localhost:8081/api-docs` | Swagger, qua cùng SSH tunnel. Backend chỉ bật Swagger khi `NODE_ENV` khác `production` hoặc `SWAGGER_ENABLED=true`. |
 
@@ -133,7 +133,7 @@ chủ. Từ máy khác thì dùng SSH tunnel, ví dụ `ssh -L 7474:127.0.0.1:74
 SePay gọi IPN qua trang công khai: nginx chuyển `/hooks/*` sang backend.
 
 Với `NODE_ENV=production`, cookie phiên `fl_jwt` có cờ `Secure`, nên trình duyệt chỉ lưu nó khi trang công
-khai chạy qua HTTPS (hoặc `localhost`). nginx trong repo chỉ nghe HTTP; lớp HTTPS đặt trước cổng 8080 là
+khai chạy qua HTTPS (hoặc `localhost`). nginx trong repo chỉ nghe HTTP; lớp HTTPS đặt trước cổng 80 là
 [cần nhóm xác nhận: tên miền và nơi kết thúc TLS (reverse proxy, Cloudflare...) của máy chủ thật].
 
 ### Dịch vụ, cổng và giới hạn tài nguyên
@@ -150,7 +150,7 @@ Số liệu lấy từ `docker-compose.yml`.
 | `neo4j` | `neo4j:5-community` | `127.0.0.1:7474`, `127.0.0.1:7687` | 640 MB | 0,75 |
 | `ai-service` | build `./ai-engine` | `127.0.0.1:8001` | 8.192 MB | 1,00 |
 | `backend` | build `./backend` | `127.0.0.1:${PORT:-3001}` → 3001 | 384 MB | 0,75 |
-| `frontend` | build `./frontend` (nginx) | `8080` → 80, `127.0.0.1:8081` → 8081 | 64 MB | 0,25 |
+| `frontend` | build `./frontend` (nginx) | `80` → 80, `127.0.0.1:8081` → 8081 | 64 MB | 0,25 |
 | `rag-ingest` (profile `ingest`, chạy tay) | image của `ai-service` | không mở | 3.072 MB | 1,00 |
 
 - Tổng giới hạn của 9 dịch vụ chạy thường trực: **10.912 MB (khoảng 10,7 GiB) RAM và 5,5 CPU**. Khi chạy
@@ -422,7 +422,7 @@ Kiểm thử toàn hệ thống qua HTTP API (kèm trình giả lập dịch v�
 ## Bảo mật
 
 - Các file `.env` nằm trong `.gitignore`; không commit mật khẩu hay khóa thật.
-- Chỉ cổng 8080 (trang công khai) mở ra ngoài. Trang quản trị, Swagger và các cổng hạ tầng chỉ nghe trên
+- Chỉ cổng 80 (trang công khai) mở ra ngoài. Trang quản trị, Swagger và các cổng hạ tầng chỉ nghe trên
   `127.0.0.1`, vào bằng SSH tunnel. Backend tin `X-Forwarded-For` do nginx ghi (trust proxy = 1), nên không
   được mở cổng backend ra ngoài.
 - Khóa API cho nhà phát triển chưa phát hành: ở `v1.1.1` module `api-key` không được nạp, guard chỉ nhận JWT và
@@ -434,9 +434,9 @@ Kiểm thử toàn hệ thống qua HTTP API (kèm trình giả lập dịch v�
 ## Kiến trúc
 
 ```
-Trình duyệt ──► :8080 (công khai) ──────────────┐
+Trình duyệt ──► :80 (công khai) ────────────────┐
 Quản trị ──SSH tunnel──► 127.0.0.1:8081 ─────────┤
-SePay (IPN) ──► :8080/hooks/sepay-payment ───────┤
+SePay (IPN) ──► :80/hooks/sepay-payment ─────────┤
                                                  ▼
                          frontend (nginx: SPA, proxy /api, /uploads, /hooks)
                                                  │

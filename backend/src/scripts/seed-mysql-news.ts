@@ -3,7 +3,6 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import * as mysql from 'mysql2/promise';
 
-// Load .env
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(process.cwd(), '../.env') });
@@ -31,7 +30,6 @@ export async function seedNewsDataToMySQL(): Promise<number> {
   console.log(`🎯 Kết nối tới: ${dbHost}:${dbPort}/${dbName}`);
   console.log('==================================================');
 
-  // 1. Locate JSON file
   const pathsToTry = [
     path.join(__dirname, '../data/news-seed.json'),
     path.join(__dirname, '../../data/news-seed.json'),
@@ -58,7 +56,6 @@ export async function seedNewsDataToMySQL(): Promise<number> {
   const newsList: NewsItem[] = JSON.parse(rawData);
   console.log(`📖 Đã đọc ${newsList.length} bài viết tin tức từ: ${foundPath}`);
 
-  // 2. Connect to MySQL
   const connection = await mysql.createConnection({
     host: dbHost,
     port: dbPort,
@@ -68,7 +65,6 @@ export async function seedNewsDataToMySQL(): Promise<number> {
   });
 
   try {
-    // 3. Ensure Table Exists
     await connection.query(`
       CREATE TABLE IF NOT EXISTS \`News\` (
         \`id\` INT AUTO_INCREMENT PRIMARY KEY,
@@ -82,7 +78,6 @@ export async function seedNewsDataToMySQL(): Promise<number> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
-    // Check existing records count
     const [rows]: any = await connection.query('SELECT COUNT(*) as total FROM `News`');
     const totalExisting = rows[0]?.total || 0;
 

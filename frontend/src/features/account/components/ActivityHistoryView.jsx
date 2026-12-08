@@ -2,8 +2,6 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 
 const NEWS_HISTORY_KEY = "lamluat_news_history";
-// Đặt lịch tư vấn đang phát triển, chưa chính thức: phần lịch hẹn bị ẩn.
-// const APPOINTMENT_HISTORY_KEY = "lamluat_appointment_history";
 const AI_CHATS_KEY = "lam-luat-ai-chats-v2";
 
 const readList = (key) => {
@@ -26,18 +24,12 @@ const newsId = (x) => String(x?.id ?? x?._id ?? "");
 
 export default function ActivityHistoryView() {
   const [newsHistory, setNewsHistory] = useState(() => readList(NEWS_HISTORY_KEY));
-  // const [appointments, setAppointments] = useState(() => readList(APPOINTMENT_HISTORY_KEY));
   const [aiChats] = useState(() => readList(AI_CHATS_KEY));
 
   const clearNewsHistory = () => {
     setNewsHistory([]);
     localStorage.removeItem(NEWS_HISTORY_KEY);
   };
-
-  // const clearAppointments = () => {
-  //   setAppointments([]);
-  //   localStorage.removeItem(APPOINTMENT_HISTORY_KEY);
-  // };
 
   return (
     <div className="template-view activity-template-view">
@@ -63,17 +55,8 @@ export default function ActivityHistoryView() {
           </div>
         </div>
 
-        {/* Lịch hẹn tư vấn: tính năng đang phát triển, chưa chính thức.
-        <div className="activity-metric-box">
-          <div className="metric-info">
-            <strong>{appointments.length}</strong>
-            <small>Lịch hẹn tư vấn</small>
-          </div>
-        </div>
-        */}
       </div>
 
-      {/* Subsection: Lịch sử tin tức */}
       <div className="activity-section">
         <div className="activity-section-header">
           <h4>Tin tức xem gần đây</h4>
@@ -112,7 +95,6 @@ export default function ActivityHistoryView() {
         )}
       </div>
 
-      {/* Subsection: Lịch sử Chat AI */}
       <div className="activity-section">
         <div className="activity-section-header">
           <h4>Cuộc trò chuyện Trợ lý AI gần đây</h4>
@@ -147,46 +129,6 @@ export default function ActivityHistoryView() {
         )}
       </div>
 
-      {/* Subsection: Lịch hẹn tư vấn — tính năng đang phát triển, chưa chính thức, nên bị ẩn.
-      <div className="activity-section">
-        <div className="activity-section-header">
-          <h4>Lịch hẹn tư vấn pháp lý</h4>
-          <div className="activity-section-actions">
-            <Link to="/appointments" className="btn-item-link font-mono">
-              ĐẶT LỊCH MỚI
-            </Link>
-            {appointments.length > 0 && (
-              <button type="button" className="btn-clear-history font-mono" onClick={clearAppointments}>
-                XÓA DANH SÁCH
-              </button>
-            )}
-          </div>
-        </div>
-
-        {appointments.length > 0 ? (
-          <div className="activity-list">
-            {appointments.map((item, i) => (
-              <div key={item.id || i} className="activity-item">
-                <div className="activity-item-body">
-                  <h5 className="activity-item-title">{item.fullName || "Yêu cầu tư vấn luật"}</h5>
-                  <div className="activity-meta-line font-mono">
-                    <span className="activity-item-badge">LỊCH HẸN</span>
-                    <small className="activity-item-date">
-                      Ngày hẹn: {item.date || "Chưa rõ ngày"} / Giờ: {item.time || "Chưa rõ giờ"}
-                      {item.requestCode && ` / Mã tra cứu: ${item.requestCode}`}
-                    </small>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="activity-empty-state">
-            <p>Chưa có lịch hẹn tư vấn pháp luật nào được đăng ký.</p>
-          </div>
-        )}
-      </div>
-      */}
     </div>
   );
 }

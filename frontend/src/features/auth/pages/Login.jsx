@@ -13,7 +13,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  // Máy chủ trả 429 LOGIN_RATE_LIMITED kèm retryAfterSeconds: khóa nút đăng nhập tới hết thời gian chờ.
   const [cooldown, startCooldown] = useCooldown();
   const [forgotModal, setForgotModal] = useState(false);
   const [params] = useSearchParams();
@@ -35,7 +34,6 @@ export default function Login() {
     setLoading(true);
     setError(null);
     try {
-      // Máy chủ đặt cookie HttpOnly fl_jwt; token trong body (nếu có) bị bỏ qua, không lưu ở trình duyệt.
       await signin(form);
       await confirmLoginSession();
 
@@ -57,9 +55,7 @@ export default function Login() {
   return (
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-archival-pass">
-        {/* Left Column: Passcard & Form */}
         <div className="forestry-form-column">
-          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -117,7 +113,6 @@ export default function Login() {
           )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Input 1: Identity */}
             <div className="forestry-field-box">
               <label htmlFor="login-identity" className="forestry-field-tag font-mono">
                 TÊN ĐĂNG NHẬP HOẶC EMAIL
@@ -135,7 +130,6 @@ export default function Login() {
               />
             </div>
 
-            {/* Input 2: Password with Text Toggle */}
             <div className="forestry-field-box">
               <label htmlFor="login-password" className="forestry-field-tag font-mono">
                 MẬT MÃ TRUY CẬP
@@ -164,7 +158,6 @@ export default function Login() {
               </div>
             </div>
 
-            {/* Row: Remember me + Forgot Password */}
             <div className="forestry-meta-row font-mono">
               <label className="forestry-checkbox-label">
                 <input
@@ -184,7 +177,6 @@ export default function Login() {
               </Link>
             </div>
 
-            {/* Main Submit Button */}
             <button
               type="submit"
               className="forestry-login-btn font-mono"
@@ -198,7 +190,6 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Under Button: Sign up Link */}
           <div className="forestry-signup-row font-mono">
             <span>CHƯA CÓ HỒ SƠ ĐỊNH DANH?</span>{" "}
             <Link to="/register" className="forestry-signup-link">
@@ -206,7 +197,6 @@ export default function Login() {
             </Link>
           </div>
 
-          {/* OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng nhập"
             disabled={loading}
@@ -214,7 +204,6 @@ export default function Login() {
           />
         </div>
 
-        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
           <div className="forestry-archival-card">
             <div className="forestry-archival-header font-mono">
@@ -242,7 +231,6 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Forgot Password Modal Dialog */}
       {forgotModal && (
         <div
           className="forestry-modal-overlay"

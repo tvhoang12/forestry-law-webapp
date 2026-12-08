@@ -1,24 +1,4 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# Forestry Law Web App — Create/Reset Admin Account Script
-# ==============================================================================
-# In this system, admin authorization strictly requires:
-#   1. role = 'admin'
-#   2. id = ADMIN_USER_ID (configured as 1 in backend/.env)
-#   3. password hashed using PBKDF2-HMAC-SHA512, 210000 iterations, 64-byte key, stored as
-#      pbkdf2_sha512$210000$<salt hex>$<hash hex>  (same as backend/src/common/security/password-hash.util.ts)
-#
-# Cách dùng: ./create-admin.sh [username] [password] [email] [phone]
-#   Bỏ trống password thì script hỏi mật khẩu ở chế độ ẩn (khuyên dùng): mật khẩu truyền qua tham số
-#   dòng lệnh sẽ nằm trong lịch sử shell.
-#
-# An toàn:
-#   - Mật khẩu không bao giờ được in ra; chỉ đi vào bộ băm qua stdin (không qua tham số tiến trình).
-#   - Tên đăng nhập, email, số điện thoại được kiểm tra định dạng (không cho dấu nháy, dấu \ ...), rồi
-#     mã hóa hex và truyền vào container MySQL bằng biến môi trường. Câu SQL chỉ chứa chuỗi hex, ghép
-#     thành biến người dùng MySQL bằng UNHEX(): không giá trị nào được chèn nguyên văn vào câu SQL.
-#   - Username/email đang thuộc tài khoản khác thì dừng và báo lỗi, không xóa tài khoản đó.
-# ==============================================================================
 set -euo pipefail
 
 GREEN='\033[0;32m'
@@ -44,14 +24,12 @@ cat << "EOF"
 EOF
 echo -e "${NC}"
 
-# Check if docker is running
 if ! docker compose ps mysql &> /dev/null; then
     echo -e "${RED}[ERROR] Dịch vụ MySQL chưa được khởi động bằng Docker Compose!${NC}"
     echo -e "Vui lòng chạy: ${YELLOW}./deploy.sh${NC} hoặc ${YELLOW}docker compose up -d mysql${NC} trước."
     exit 1
 fi
 
-# 1. Gather Input
 ADMIN_USER="${1:-}"
 ADMIN_PASS="${2:-}"
 ADMIN_EMAIL="${3:-}"
@@ -67,7 +45,6 @@ if [ -z "$ADMIN_USER" ]; then
 fi
 
 if [ -z "$ADMIN_PASS" ]; then
-    # Không có mật khẩu mặc định: nhập ẩn (không hiện trên màn hình) và nhập lại để xác nhận.
     read -r -s -p "👉 Nhập Mật khẩu Admin (không hiển thị khi gõ): " ADMIN_PASS || ADMIN_PASS=""
     echo
     read -r -s -p "👉 Nhập lại Mật khẩu Admin: " ADMIN_PASS_CONFIRM || ADMIN_PASS_CONFIRM=""
@@ -83,9 +60,6 @@ if [ -z "$ADMIN_EMAIL" ]; then
     ADMIN_EMAIL="${input_email:-admin@forestry.vn}"
 fi
 
-# 2. Kiểm tra dữ liệu nhập. Các mẫu dưới đây không cho phép dấu nháy, dấu \, khoảng trắng hay ký tự
-#    điều khiển, nên giá trị hợp lệ không thể làm thay đổi câu lệnh SQL hay shell.
-#    Liệt kê chữ cái tường minh thay cho dải A-Z: dải ký tự trong regex phụ thuộc locale của máy.
 UPPER='ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 LOWER='abcdefghijklmnopqrstuvwxyz'
 DIGIT='0123456789'
@@ -103,7 +77,6 @@ fi
 if ! [[ "$ADMIN_PHONE" =~ $RE_PHONE ]]; then
     fail "Số điện thoại không hợp lệ: 10 chữ số bắt đầu bằng 0, hoặc +84 và 9 chữ số."
 fi
-# Cùng quy tắc với backend (UserService.validatePasswordStrength, LoginUserDto tối đa 128 ký tự).
 if [ "${#ADMIN_PASS}" -lt 8 ] || [ "${#ADMIN_PASS}" -gt 128 ] \
     || ! [[ "$ADMIN_PASS" =~ [$UPPER] ]] || ! [[ "$ADMIN_PASS" =~ [$LOWER] ]] \
     || ! [[ "$ADMIN_PASS" =~ [$DIGIT] ]] || ! [[ "$ADMIN_PASS" =~ [^$ALNUM] ]]; then
@@ -112,9 +85,6 @@ fi
 
 echo -e "\n${BLUE}[INFO] Đang tạo chuỗi băm mật khẩu bảo mật (PBKDF2-SHA512)...${NC}"
 
-# 3. Generate PBKDF2 hash (using backend container Node.js, host Node.js, or Python).
-# Ba cách cho cùng một kết quả: salt hex 16 byte dùng nguyên chuỗi làm đầu vào PBKDF2, 210000 vòng.
-# Mật khẩu đi vào qua stdin, không nằm trong tham số tiến trình (ps không thấy được).
 HASHED_PASSWORD=""
 PBKDF2_ITERATIONS=210000
 NODE_HASH_JS="
@@ -126,17 +96,14 @@ NODE_HASH_JS="
     console.log('pbkdf2_sha512\$' + iterations + '\$' + salt + '\$' + hash);
 "
 
-# Method A: Via docker container backend
 if docker compose ps -q backend &> /dev/null && [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -q backend 2>/dev/null)" 2>/dev/null)" = "true" ]; then
     HASHED_PASSWORD=$(printf '%s' "$ADMIN_PASS" | docker compose exec -T backend node -e "$NODE_HASH_JS" "$PBKDF2_ITERATIONS" 2>/dev/null || true)
 fi
 
-# Method B: Via local node (if available)
 if [ -z "$HASHED_PASSWORD" ] && command -v node &> /dev/null; then
     HASHED_PASSWORD=$(printf '%s' "$ADMIN_PASS" | node -e "$NODE_HASH_JS" "$PBKDF2_ITERATIONS" 2>/dev/null || true)
 fi
 
-# Method C: Via python3 (exact mathematical equivalent of Node.js crypto.pbkdf2Sync)
 if [ -z "$HASHED_PASSWORD" ] && command -v python3 &> /dev/null; then
     HASHED_PASSWORD=$(printf '%s' "$ADMIN_PASS" | python3 -c "
 import hashlib, secrets, sys
@@ -154,7 +121,6 @@ if ! [[ "$HASHED_PASSWORD" =~ ^pbkdf2_sha512\$${PBKDF2_ITERATIONS}\$[0-9a-f]{32}
     fail "Không thể tạo mật khẩu băm (yêu cầu Node.js trong container backend hoặc python3 trên host)."
 fi
 
-# 4. Read ADMIN_USER_ID from backend/.env if available, default to 1
 TARGET_ADMIN_ID=1
 if [ -f "backend/.env" ]; then
     ENV_ADMIN_ID=$(grep -E '^ADMIN_USER_ID=' backend/.env | cut -d '=' -f2 | tr -d ' "\r\n' || true)
@@ -168,12 +134,6 @@ fi
 
 echo -e "${BLUE}[INFO] Đang ghi tài khoản Admin vào CSDL MySQL (ID = $TARGET_ADMIN_ID)...${NC}"
 
-# 5. Insert or Update User into MySQL Container
-# Mỗi giá trị được mã hóa hex (chỉ gồm 0-9a-f) rồi truyền qua biến môi trường của container. Script
-# trong container kiểm tra lại đúng là hex, ghép vào câu SQL dạng UNHEX('...') và gán cho biến người
-# dùng MySQL; câu INSERT chỉ tham chiếu các biến đó. Biến được gắn rõ collation utf8mb4_unicode_ci của
-# bảng Users (CONVERT ... USING utf8mb4 mặc định cho utf8mb4_0900_ai_ci, so sánh với cột sẽ báo lỗi
-# "Illegal mix of collations").
 to_hex() {
     printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n'
 }

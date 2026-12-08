@@ -6,7 +6,6 @@ import { getDocuments } from "../features/documents/api/documentsApi";
 const unwrap = (r) =>
   Array.isArray(r) ? r : r?.data || r?.items || r?.results || [];
 
-
 const titleOf = (x) =>
   x.title ||
   x.name ||
@@ -14,7 +13,6 @@ const titleOf = (x) =>
   x.tenVanBan ||
   x.subject ||
   "Nội dung pháp luật";
-
 
 const descOf = (x) =>
   x.description ||
@@ -27,7 +25,6 @@ const stripHtml = (html) =>
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-
 
 const DEMO_NEWS = [
   {
@@ -122,7 +119,6 @@ const DEMO_DOCS = [
   },
 ];
 
-
 export default function Home() {
   const [news, setNews] = useState([]);
   const [docs, setDocs] = useState([]);
@@ -214,10 +210,8 @@ export default function Home() {
       .finally(() => setLoading(false));
   }, []);
 
-
   return (
     <div className="home-editorial">
-      {/* 1. Masthead & Hero Search */}
       <section className="gazette-hero">
         <div className="container">
           <div className="gazette-meta-strip">
@@ -262,7 +256,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2. System Ledger Metrics Strip */}
       <section className="ledger-metrics-strip">
         <div className="container metrics-row">
           <div className="metric-cell">
@@ -284,7 +277,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. Editorial Gazette News Section */}
       <section className="gazette-news-section">
         <div className="container">
           <div className="editorial-section-head">
@@ -296,7 +288,6 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Personalized Topic Filter Strip */}
           <div className="topic-filter-bar">
             <span className="topic-bar-label">Lọc theo chủ đề bạn quan tâm:</span>
             <div className="topic-pills">
@@ -317,7 +308,6 @@ export default function Home() {
             <div className="news-loading-skeleton">Đang tải bản tin chính sách...</div>
           ) : (
             <div className="gazette-news-layout">
-              {/* Primary Lead Story */}
               {personalizedNews[0] && (
                 <article className="gazette-lead-story">
                   <Link
@@ -370,7 +360,6 @@ export default function Home() {
                 </article>
               )}
 
-              {/* Side Chronological Dispatches */}
               <div className="gazette-side-dispatches">
                 <div className="side-column-heading">
                   <span>Cập nhật mới nhất</span>
@@ -407,7 +396,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. Statutory Register (Văn bản quy phạm mới ban hành) */}
       <section className="statutory-register-section">
         <div className="container">
           <div className="editorial-section-head">
@@ -458,7 +446,6 @@ export default function Home() {
           </div>
       </section>
 
-      {/* 5. AI Legal Assistant Workbench Spotlight */}
       <section className="ai-workbench-section">
         <div className="container">
           <div className="ai-workbench-card">

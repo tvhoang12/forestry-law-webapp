@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""
-Tách toàn văn một văn bản quy phạm pháp luật (bản Markdown thô trong data/raw_crawled) thành Chương,
-Điều, Khoản. build_rag_corpus.py dùng module này để dựng kho RAG từ bản thô.
-
-Hai dạng bản thô:
-- "mỗi dòng một đoạn" (đa số văn bản): mỗi dòng không rỗng là một đoạn.
-- "ngắt dòng cứng" (NĐ 42/2026, TT 84/2025): câu bị ngắt giữa chừng thành nhiều dòng, tiêu đề in đậm
-  (**...**), lời dẫn in nghiêng (*...*). Các mảnh được nối lại thành đoạn: mảnh mở đầu bằng dấu hiệu cấu
-  trúc (Điều, Chương, Mục, "1.", "a)", ngoặc kép mở...) hoặc đứng sau một câu đã kết thúc thì mở đoạn
-  mới; ranh giới in đậm/nghiêng cũng là ranh giới đoạn; các mảnh còn lại nối vào đoạn trước.
-
-Phân biệt Điều của chính văn bản với Điều được trích trong nội dung sửa đổi: văn bản sửa đổi đặt nội dung
-mới trong cặp ngoặc kép “...” (có thể dài nhiều đoạn, chứa cả "Điều 32a.", "Mục 4a"). Bộ tách đếm độ sâu
-ngoặc kép; chỉ dòng "Điều N." ở độ sâu 0 mới là Điều của văn bản. Dãy Điều phải liên tục 1, 2, 3... (cho
-phép hậu tố chữ như 9a), sai thì báo lỗi chứ không đoán.
-
-Phần sau Điều cuối (Nơi nhận, chữ ký, phụ lục, biểu mẫu) không thuộc nội dung Điều nên bị cắt; tên phần
-cắt được ghi lại để báo cáo.
-"""
+"""Tách toàn văn một văn bản quy phạm pháp luật (bản Markdown thô trong data/raw_crawled) thành Chương, Điều, Khoản."""
 
 from __future__ import annotations
 
@@ -26,10 +8,6 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-# ------------------------------------------------------------
-# Kết quả
-# ------------------------------------------------------------
-
 
 class LegalParseError(ValueError):
     """Bản thô không tách được thành dãy Điều hợp lệ."""
@@ -37,17 +15,17 @@ class LegalParseError(ValueError):
 
 @dataclass
 class Clause:
-    clause_id: str  # "Phần dẫn" hoặc "Khoản N"
+    clause_id: str
     text: str
 
 
 @dataclass
 class Article:
-    number: str  # chữ thường: "9", "9a"
-    title: str  # "Điều 9. Tên Điều"
+    number: str
+    title: str
     chapter: Optional[str]
     paragraphs: List[str] = field(default_factory=list)
-    depths: List[int] = field(default_factory=list)  # độ sâu ngoặc kép ở đầu mỗi đoạn
+    depths: List[int] = field(default_factory=list)
     clauses: List[Clause] = field(default_factory=list)
 
 
@@ -56,14 +34,10 @@ class ParsedDocument:
     meta: Dict[str, object]
     hard_wrapped: bool
     articles: List[Article]
-    tail_marker: Optional[str]  # đoạn mở đầu phần bị cắt sau Điều cuối ("Nơi nhận:", "PHỤ LỤC I"...)
+    tail_marker: Optional[str]
     tail_paragraphs: int
     warnings: List[str]
 
-
-# ------------------------------------------------------------
-# Frontmatter
-# ------------------------------------------------------------
 
 def split_frontmatter(text: str) -> Tuple[Dict[str, object], str]:
     """Frontmatter dạng YAML đơn giản (khóa: giá trị, danh sách '  - mục') ở đầu file giữa hai dòng '---'."""
@@ -94,10 +68,6 @@ def split_frontmatter(text: str) -> Tuple[Dict[str, object], str]:
     return meta, body.split("\n", 1)[1] if "\n" in body else ""
 
 
-# ------------------------------------------------------------
-# Từ dòng thô đến đoạn
-# ------------------------------------------------------------
-
 _SEPARATOR_ONLY = re.compile(r"^[\s|*_\-=–—~#>]*$")
 _STRUCTURAL_START = re.compile(
     r"^(?:"
@@ -110,8 +80,6 @@ _STRUCTURAL_START = re.compile(
     r"|Nơi nhận\s*:"
     r")"
 )
-# Dấu hiệu chỉ mở đoạn mới khi câu trước đã kết thúc (bản ngắt dòng cứng hay ngắt ngay trước các cụm này,
-# ví dụ "theo mẫu tại" / "Mẫu số 01 Phụ lục V ban hành kèm theo Thông tư này").
 _SOFT_START = re.compile(
     r"^(?:Căn cứ\b|Theo đề nghị\b|PHỤ LỤC\b|Phụ lục\b|Mẫu số\b"
     r"|Chương\s+(?:[IVXLCDM]+|\d+)\b|Mục\s+\d+[a-zđ]?\b|Phần\s+thứ\b)"
@@ -138,10 +106,7 @@ def _strip_markup(text: str) -> str:
 
 
 def _raw_pieces(body: str) -> List[Tuple[str, bool, bool]]:
-    """
-    Các mảnh không rỗng của bản thô: (nội dung đã bỏ dấu Markdown, mở đầu bằng **/*, kết thúc bằng **/*).
-    Dòng chỉ gồm gạch, dấu | của bảng hoặc dấu * bị bỏ.
-    """
+    """Các mảnh không rỗng của bản thô: (nội dung đã bỏ dấu Markdown, mở đầu bằng **/*, kết thúc bằng **/*)."""
     pieces: List[Tuple[str, bool, bool]] = []
     for line in body.splitlines():
         raw = unicodedata.normalize("NFC", line).strip()
@@ -174,7 +139,7 @@ def to_paragraphs(body: str) -> Tuple[List[str], bool]:
     pieces = _raw_pieces(body)
     hard = detect_hard_wrapped(pieces)
     paragraphs: List[str] = []
-    prev_closed = True  # đoạn trước đã đóng bằng ranh giới in đậm/nghiêng
+    prev_closed = True
     for text, opens, closes in pieces:
         if not paragraphs:
             paragraphs.append(text)
@@ -190,7 +155,6 @@ def to_paragraphs(body: str) -> Tuple[List[str], bool]:
                     or (ended and not _starts_lowercase(text))
                 )
             else:
-                # Mỗi dòng một đoạn; chỉ nối dòng rõ ràng là phần tiếp của câu trước (bản thô còn sót ngắt dòng).
                 new = not (
                     _starts_lowercase(text)
                     and not _is_point_marker(text)
@@ -211,15 +175,10 @@ def _clean_spaces(text: str) -> str:
     return text
 
 
-# ------------------------------------------------------------
-# Độ sâu ngoặc kép
-# ------------------------------------------------------------
-
 def quote_delta(text: str, use_straight: bool) -> int:
     opens = text.count("“")
     closes = text.count("”")
     if use_straight:
-        # Văn bản dùng ngoặc thẳng: dấu " đầu đoạn mở, dấu " ở cuối đoạn (trước . ; ,) đóng.
         stripped = text.strip()
         if stripped.startswith('"'):
             opens += 1
@@ -228,16 +187,10 @@ def quote_delta(text: str, use_straight: bool) -> int:
     return opens - closes
 
 
-# ------------------------------------------------------------
-# Tách Điều
-# ------------------------------------------------------------
-
 _ARTICLE = re.compile(r"^Điều\s+(\d+)([a-zđ]?)\s*[.:]\s*(.*)$", re.IGNORECASE)
 _CHAPTER = re.compile(r"^(Chương\s+(?:[IVXLCDM]+|\d+))\b\.?\s*(.*)$", re.IGNORECASE)
 _SECTION = re.compile(r"^(Mục\s+\d+[a-zđ]?)\b\.?\s*(.*)$", re.IGNORECASE)
 _PART = re.compile(r"^(Phần\s+thứ\s+\S+)\s*(.*)$", re.IGNORECASE)
-# Đoạn mở đầu phần sau Điều cuối: nơi nhận, chữ ký, câu thông qua của Luật, phụ lục, biểu mẫu.
-# "Phụ lục"/"Mẫu số" chỉ tính khi đứng riêng thành tiêu đề ngắn (không phải câu "theo Mẫu số 01 ...;").
 _TAIL = re.compile(
     r"^(?:Nơi nhận\s*:|TM\.|T/M\b|KT\.|CHỦ TỊCH QUỐC HỘI\b|THỦ TƯỚNG\b|BỘ TRƯỞNG\s*$"
     r"|Luật này (?:đã )?được Quốc hội"
@@ -288,7 +241,7 @@ def parse_document(text: str) -> ParsedDocument:
     current: Optional[Article] = None
     tail_marker: Optional[str] = None
     tail_paragraphs = 0
-    pending_title: Optional[str] = None  # "chapter" | "section" | "part": đoạn sau là tên in hoa
+    pending_title: Optional[str] = None
 
     i = 0
     while i < len(paragraphs):
@@ -306,7 +259,6 @@ def parse_document(text: str) -> ParsedDocument:
                 number, suffix = int(match.group(1)), match.group(2).lower()
                 if _sequence_ok(last, number, suffix):
                     title_rest = match.group(3).strip()
-                    # Tên Điều nằm ở đoạn sau (bản ngắt dòng cứng: "**Điều 70.**" rồi "**Điều khoản chuyển tiếp**").
                     if not title_rest and i + 1 < len(paragraphs) and _looks_like_title(paragraphs[i + 1]):
                         i += 1
                         title_rest = paragraphs[i]
@@ -318,7 +270,6 @@ def parse_document(text: str) -> ParsedDocument:
                     i += 1
                     continue
                 if current is None:
-                    # Điều được nhắc trong lời dẫn trước Điều 1 (hiếm): bỏ qua.
                     i += 1
                     continue
                 raise LegalParseError(
@@ -327,7 +278,6 @@ def parse_document(text: str) -> ParsedDocument:
                 )
             for regex, kind in ((_PART, "part"), (_CHAPTER, "chapter"), (_SECTION, "section")):
                 heading = regex.match(para)
-                # "Chương II và Phụ lục III ban hành kèm theo..." là câu, không phải tiêu đề: tên Chương phải in hoa.
                 if heading and heading.group(2).strip(" .:-") and not _is_upper_title(heading.group(2)):
                     heading = None
                 if heading and (current is None or len(para) < 300):
@@ -387,19 +337,11 @@ def _join_heading(part: Optional[str], chapter: Optional[str], section: Optional
     return " - ".join(items) if items else None
 
 
-# ------------------------------------------------------------
-# Tách Khoản
-# ------------------------------------------------------------
-
 _CLAUSE_START = re.compile(r"^(\d{1,3})\.\s+\S")
 
 
 def split_clauses(article: Article) -> List[Clause]:
-    """
-    Khoản = đoạn ở độ sâu ngoặc kép 0 mở đầu bằng 'N. ' với N nối tiếp (1, 2, 3...); đoạn trước Khoản 1 là
-    'Phần dẫn'. Điều không có Khoản thì cả nội dung là 'Phần dẫn'. Đoạn của một Khoản nối bằng xuống dòng,
-    giữ nguyên số thứ tự Khoản ở đầu.
-    """
+    """Khoản = đoạn ở độ sâu ngoặc kép 0 mở đầu bằng 'N."""
     groups: List[Tuple[str, List[str]]] = [("Phần dẫn", [])]
     expected = 1
     for para, depth in zip(article.paragraphs, article.depths):
@@ -411,18 +353,13 @@ def split_clauses(article: Article) -> List[Clause]:
             groups[-1][1].append(para)
     clauses = [Clause(clause_id, "\n".join(paras).strip()) for clause_id, paras in groups if paras]
     if not clauses:
-        # Điều chỉ có tiêu đề (ví dụ "Điều 5. (được bãi bỏ)"): giữ tiêu đề làm nội dung.
         clauses = [Clause("Phần dẫn", article.title)]
     return clauses
 
 
-# ------------------------------------------------------------
-# Chia Khoản dài thành nhiều phần
-# ------------------------------------------------------------
-
-MAX_CHUNK_CHARS = 3000  # Khoản dài hơn thì chia phần
-TARGET_PART_CHARS = 1800  # cỡ mỗi phần khi chia
-LEAD_IN_MAX_CHARS = 300  # câu dẫn dài hơn thì rút gọn khi lặp lại ở đầu phần sau
+MAX_CHUNK_CHARS = 3000
+TARGET_PART_CHARS = 1800
+LEAD_IN_MAX_CHARS = 300
 OMISSION = "[…]"
 
 _QUOTED_HEADING = re.compile(r"^[“\"]?\s*(?:Điều\s+\d+[a-zđ]?\s*[.:]|Mục\s+\d+[a-zđ]?\b|Chương\s+[IVXLCDM\d]+\b)")
@@ -474,13 +411,7 @@ def split_long_clause(
     max_chars: int = MAX_CHUNK_CHARS,
     target_chars: int = TARGET_PART_CHARS,
 ) -> List[str]:
-    """
-    Khoản dài hơn `max_chars` ký tự được chia thành các phần khoảng `target_chars` ký tự, cắt ở ranh giới tự
-    nhiên theo thứ tự ưu tiên: Điều/Mục được trích trong nội dung sửa đổi, mục đánh số "N.", điểm "a)", đoạn,
-    cuối cùng là câu. Mỗi phần từ phần thứ hai lặp lại câu dẫn của Khoản (đoạn đầu) và tiêu đề Điều được
-    trích gần nhất, ngăn với nội dung bằng dòng "[…]", để phần đó đọc riêng vẫn hiểu được. Câu chữ của nội
-    dung giữ nguyên. Khoản không dài quá thì trả về nguyên văn.
-    """
+    """Khoản dài hơn `max_chars` ký tự được chia thành các phần khoảng `target_chars` ký tự, cắt ở ranh giới tự nhiên theo thứ tự ưu tiên: Điều/Mục được trích trong nội dung sửa đổi, mục đánh số "N.", điểm "a)", đoạn, cuối cùng là câu."""
     if len(text) <= max_chars:
         return [text]
     paragraphs: List[str] = []
@@ -492,7 +423,6 @@ def split_long_clause(
     levels = [_boundary_level(p) for p in paragraphs]
     ranges = _split_range(paragraphs, levels, 0, len(paragraphs), target_chars)
 
-    # Gom các khúc nhỏ liền nhau tới khoảng target_chars.
     merged: List[List[int]] = []
     for a, b in ranges:
         size = sum(len(p) + 1 for p in paragraphs[a:b])

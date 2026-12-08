@@ -17,23 +17,16 @@ import { loginRateLimiter, normalizeLoginAccount } from '../../common/security/l
 import { signSessionToken } from '../../common/security/session-token.util';
 import { httpError } from '../../common/utils/http-error.util';
 
-/**
- * Đăng nhập sai vì bất kỳ lý do nào (không có tài khoản, sai mật khẩu, tài khoản chỉ dùng Google/GitHub)
- * đều trả cùng một mã và câu thông báo, để không ai dò được email/tên đăng nhập nào đã có tài khoản.
- */
+/** Đăng nhập sai vì bất kỳ lý do nào (không có tài khoản, sai mật khẩu, tài khoản chỉ dùng Google/GitHub) đều trả cùng một mã và câu thông báo, để không ai dò được email/tên đăng nhập nào đã có tài khoản */
 const LOGIN_INVALID_CREDENTIALS = 'LOGIN_INVALID_CREDENTIALS';
 const LOGIN_INVALID_MESSAGE =
   'Tên đăng nhập hoặc mật khẩu không đúng. Nếu bạn đã đăng ký bằng Google hoặc GitHub, hãy đăng nhập bằng nút tương ứng.';
 
-/** Câu trả lời chung của bước quên mật khẩu, giống nhau dù email có tài khoản hay không. */
+/** Câu trả lời chung của bước quên mật khẩu, giống nhau dù email có tài khoản hay không */
 const FORGOT_PASSWORD_MESSAGE =
   'Nếu email này đã đăng ký tài khoản, mã xác thực khôi phục mật khẩu đã được gửi tới hộp thư. Vui lòng kiểm tra email.';
 
-/**
- * Chuỗi băm dùng để chạy PBKDF2 khi không có mật khẩu để so (không có tài khoản, tài khoản OAuth), để thời
- * gian trả lời của mọi lần đăng nhập sai như nhau. Tạo một lần khi cần.
- */
-/** Dữ liệu của lượt quên mật khẩu; userId null là lượt của email không có tài khoản. */
+/** Dữ liệu của lượt quên mật khẩu; userId null là lượt của email không có tài khoản */
 interface ForgotCodeData {
   userId: number | null;
 }
@@ -44,11 +37,11 @@ function getDummyPasswordHash(): Promise<string> {
   return dummyPasswordHash;
 }
 
-/** Các cột của bảng Users được phép trả về client. Không bao giờ chứa `password`. */
+/** Các cột của bảng Users được phép trả về client */
 const PUBLIC_USER_COLUMNS =
   'id, username, email, role, firstName, lastName, phoneNumber, avatarUrl, authProvider, createdAt, updatedAt';
 
-/** Dữ liệu đăng ký chờ xác minh email. Chỉ giữ băm mật khẩu, không giữ mật khẩu gốc. */
+/** Dữ liệu đăng ký chờ xác minh email */
 interface PendingRegistration {
   username: string;
   email: string;
@@ -58,10 +51,10 @@ interface PendingRegistration {
   passwordHash: string;
 }
 
-/** Sau khi nhập đúng mã quên mật khẩu, người dùng có 15 phút để đặt mật khẩu mới. */
+/** Sau khi nhập đúng mã quên mật khẩu, người dùng có 15 phút để đặt mật khẩu mới */
 const RESET_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
 
-/** Ngày sinh dạng YYYY-MM-DD (cột DATE có thể về dạng Date hoặc chuỗi); không có thì chuỗi rỗng. */
+/** Ngày sinh dạng YYYY-MM-DD (cột DATE có thể về dạng Date hoặc chuỗi); không có thì chuỗi rỗng */
 function formatDateOnly(value: unknown): string {
   if (!value) return '';
   if (typeof value === 'string') return value.slice(0, 10);
@@ -69,11 +62,7 @@ function formatDateOnly(value: unknown): string {
   return String(value).slice(0, 10);
 }
 
-/**
- * Thông tin người dùng trả cho client sau đăng nhập và ở POST /api/auth/session.
- * Nhận một dòng của bảng Users (có thể từ SELECT *) và chỉ chép các trường được phép: không bao giờ có
- * `password`, `providerId` hay token.
- */
+/** Thông tin người dùng trả cho client sau đăng nhập và ở POST /api/auth/session */
 export function toSessionUser(row: any) {
   return {
     id: row.id,
@@ -94,19 +83,11 @@ export function toSessionUser(row: any) {
   };
 }
 
-/**
- * Mã xác minh (đăng ký, quên mật khẩu) dùng kho chung verificationCodes: tối đa 10 lần nhập sai mỗi
- * lượt, quá thì mã bị hủy và trả 429 OTP_ATTEMPTS_EXCEEDED; mỗi email nhận tối đa 5 mã mỗi luồng trong
- * 24 giờ (429 OTP_DAILY_LIMIT). Mật khẩu băm bằng password-hash.util.
- *
- * Tài khoản công khai chỉ được tạo qua OTP: POST /api/user/register/send-code rồi
- * POST /api/user/register/verify. Ngoài ra chỉ có đăng nhập OAuth (email đã được nhà cung cấp xác minh)
- * và POST /api/user (chỉ quản trị viên, AdminAuthGuard).
- */
+/** Mã xác minh (đăng ký, quên mật khẩu) dùng kho chung verificationCodes: tối đa 10 lần nhập sai mỗi lượt, quá thì mã bị hủy và trả 429 OTP_ATTEMPTS_EXCEEDED; mỗi email nhận tối đa 5 mã mỗi luồng trong 24 giờ (429 OTP_DAILY_LIMIT) */
 @Injectable()
 export class UserService {
 
-  /** Gửi mail chứa mã vừa phát; gửi lỗi thì hủy mã đó (không tính vào giới hạn trong ngày) rồi ném lại lỗi. */
+  /** Gửi mail chứa mã vừa phát; gửi lỗi thì hủy mã đó (không tính vào giới hạn trong ngày) rồi ném lại lỗi */
   private async sendCodeOrDiscard(
     purpose: 'register' | 'forgot',
     email: string,
@@ -120,9 +101,7 @@ export class UserService {
     }
   }
 
-  /**
-   * Đọc lại một người dùng theo id, chỉ lấy các cột được phép trả cho client (không có `password`).
-   */
+  /** Đọc lại một người dùng theo id, chỉ lấy các cột được phép trả cho client (không có `password`) */
   private async fetchPublicUser(pool: IDbPool, id: number) {
     const result = await pool
       .request()
@@ -135,7 +114,7 @@ export class UserService {
     return result.recordset[0] || null;
   }
 
-  /** Người dùng theo id, chỉ gồm các cột được phép trả cho client; không có thì trả null. */
+  /** Người dùng theo id, chỉ gồm các cột được phép trả cho client; không có thì trả null */
   async getPublicUserById(id: number) {
     const pool = await poolPromise;
     if (!pool) {
@@ -144,10 +123,7 @@ export class UserService {
     return this.fetchPublicUser(pool, id);
   }
 
-  /**
-   * Thông tin phiên của người dùng theo id (cùng dạng `user` mà đăng nhập trả về); không có thì null.
-   * Đọc SELECT * vì các cột hồ sơ mở rộng (gender, bio...) được UserInfoService thêm lúc khởi động.
-   */
+  /** Thông tin phiên của người dùng theo id (cùng dạng `user` mà đăng nhập trả về); không có thì null */
   async getSessionUser(id: number) {
     const pool = await poolPromise;
     if (!pool) {
@@ -171,9 +147,7 @@ export class UserService {
     }
   }
 
-  /**
-   * Bước 1 của luồng Đăng Ký: Kiểm tra thông tin, gửi mã xác thực OTP về Email
-   */
+  /** Bước 1 của luồng Đăng Ký: Kiểm tra thông tin, gửi mã xác thực OTP về Email */
   async requestRegisterCode(dto: RegisterUserDto) {
     const { username, firstName, lastName, phoneNumber, email, password, reCheckPassword } = dto;
 
@@ -235,7 +209,6 @@ export class UserService {
     };
     const code = verificationCodes.issue('register', cleanEmail, pending);
 
-    // Gửi không được thì hủy mã vừa phát (người dùng chưa nhận được) và trả lỗi gửi mail.
     await this.sendCodeOrDiscard('register', cleanEmail, {
       to: cleanEmail,
       subject: 'Mã xác thực đăng ký tài khoản - Cổng Pháp Luật Lâm Nghiệp',
@@ -251,24 +224,19 @@ export class UserService {
     };
   }
 
-  /**
-   * Bước 2 của luồng Đăng Ký: Xác thực mã OTP và chính thức kích hoạt tài khoản
-   */
+  /** Bước 2 của luồng Đăng Ký: Xác thực mã OTP và chính thức kích hoạt tài khoản */
   async verifyRegisterCode(dto: VerifyCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const cleanCode = dto.code.trim();
 
-    // Sai thì tăng bộ đếm (quá 10 lần: hủy mã, 429). Đúng thì mã chỉ dùng được một lần.
     const regData = verificationCodes.verify<PendingRegistration>('register', cleanEmail, cleanCode);
     verificationCodes.consume('register', cleanEmail);
 
-    // Execute standard registration logic into DB
     const pool = await poolPromise;
     if (!pool) {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
-    // Double check duplicate before insert
     const dupCheck = await pool
       .request()
       .input('username', sql.NVarChar, regData.username)
@@ -318,9 +286,7 @@ export class UserService {
     };
   }
 
-  /**
-   * Bước 1 của Quên Mật Khẩu: Kiểm tra email người dùng và gửi mã xác thực
-   */
+  /** Bước 1 của Quên Mật Khẩu: Kiểm tra email người dùng và gửi mã xác thực */
   async forgotPassword(dto: ForgotPasswordDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
 
@@ -334,8 +300,6 @@ export class UserService {
       .input('email', sql.NVarChar, cleanEmail)
       .query('SELECT id, username, email, firstName, lastName FROM Users WHERE email = @email');
 
-    // Email không có tài khoản: vẫn tạo một lượt xác minh (mã không gửi đi đâu) để mọi phản hồi về sau
-    // (câu trả lời, chờ 60 giây, giới hạn 5 mã/ngày, gửi lại mã) giống hệt email có tài khoản.
     if (check.recordset.length === 0) {
       const decoyCode = verificationCodes.issue<ForgotCodeData>('forgot', cleanEmail, { userId: null });
       return { message: FORGOT_PASSWORD_MESSAGE, email: cleanEmail, devCode: devCodeForResponse(decoyCode) };
@@ -355,14 +319,11 @@ export class UserService {
     return { message: FORGOT_PASSWORD_MESSAGE, email: cleanEmail, devCode: devCodeForResponse(code) };
   }
 
-  /**
-   * Bước 2 của Quên Mật Khẩu: Xác minh mã xác thực OTP trước khi cho phép đặt mật khẩu
-   */
+  /** Bước 2 của Quên Mật Khẩu: Xác minh mã xác thực OTP trước khi cho phép đặt mật khẩu */
   async verifyForgotCode(dto: VerifyCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const cleanCode = dto.code.trim();
 
-    // Sai thì tăng bộ đếm (quá 10 lần: hủy mã, 429). Đúng thì mở 15 phút cho bước đặt mật khẩu mới.
     verificationCodes.verify('forgot', cleanEmail, cleanCode);
     verificationCodes.markVerified('forgot', cleanEmail, RESET_PASSWORD_WINDOW_MS);
 
@@ -373,9 +334,7 @@ export class UserService {
     };
   }
 
-  /**
-   * Bước 3 của Quên Mật Khẩu: Đặt lại mật khẩu mới cho tài khoản
-   */
+  /** Bước 3 của Quên Mật Khẩu: Đặt lại mật khẩu mới cho tài khoản */
   async resetPassword(dto: ResetPasswordDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const cleanCode = dto.code.trim();
@@ -391,13 +350,11 @@ export class UserService {
 
     this.validatePasswordStrength(password);
 
-    // Cần lượt quên mật khẩu đã xác minh mã và đúng mã đó; mã dùng một lần.
     const { userId } = verificationCodes.verify<ForgotCodeData>('forgot', cleanEmail, cleanCode, {
       requireVerified: true,
     });
     verificationCodes.consume('forgot', cleanEmail);
     if (userId === null) {
-      // Lượt của email không có tài khoản (mã không được gửi cho ai).
       throw new BadRequestException('Không thể cập nhật mật khẩu. Tài khoản không tồn tại hoặc email đã thay đổi.');
     }
 
@@ -428,12 +385,7 @@ export class UserService {
     };
   }
 
-  /**
-   * Gửi lại mã xác thực trong lượt đăng ký hoặc quên mật khẩu đang chờ.
-   * Mã mới thay mã cũ nhưng bộ đếm số lần nhập sai được giữ nguyên; lượt đã bị hủy (sai quá
-   * 10 lần) thì không gửi lại được, người dùng phải bắt đầu lại. Mã đổi email gửi lại qua
-   * POST /api/user-info/change-email/resend (cần đăng nhập).
-   */
+  /** Gửi lại mã xác thực trong lượt đăng ký hoặc quên mật khẩu đang chờ */
   async resendCode(dto: ResendCodeDto) {
     const cleanEmail = dto.email.trim().toLowerCase();
     const type = dto.type;
@@ -457,7 +409,6 @@ export class UserService {
         type,
       });
     } catch (err) {
-      // Mã chưa tới tay người dùng: không tính vào giới hạn 5 mã mỗi ngày.
       verificationCodes.refundLastDelivery(type, cleanEmail);
       throw err;
     }
@@ -469,17 +420,7 @@ export class UserService {
     };
   }
 
-  /**
-   * Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại và mật khẩu.
-   *
-   * Chống dò mật khẩu (login-rate-limiter.ts): tối đa 5 lần sai cho mỗi (tài khoản, IP) và 20 lần sai cho
-   * mỗi IP trong 15 phút. Vượt thì ném 429 LOGIN_RATE_LIMITED trước khi kiểm tra mật khẩu. Đăng nhập đúng
-   * xóa bộ đếm (tài khoản, IP).
-   *
-   * Lỗi 400 LOGIN_INVALID_CREDENTIALS, cùng một câu thông báo cho cả ba trường hợp: không có tài khoản, tài
-   * khoản chỉ đăng nhập bằng Google/GitHub, sai mật khẩu (đều chạy PBKDF2 nên thời gian trả lời như nhau).
-   * Cả ba đều tính là một lần sai.
-   */
+  /** Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại và mật khẩu */
   async login(dto: LoginUserDto, clientIp: string) {
     const { username, password } = dto;
 
@@ -487,7 +428,6 @@ export class UserService {
       throw new BadRequestException('Tên đăng nhập (hoặc email/số điện thoại) và mật khẩu là bắt buộc.');
     }
 
-    // Giữ chỗ trong bộ đếm của IP ngay từ đầu; finally trả chỗ nếu lượt dừng vì lỗi khác (ví dụ CSDL).
     const attempt = loginRateLimiter.begin(clientIp);
     try {
       const pool = await poolPromise;
@@ -517,12 +457,9 @@ export class UserService {
 
       const user = result.recordset[0];
 
-      // Bộ đếm theo email của tài khoản tìm thấy (đăng nhập bằng username/email/SĐT đều chung một bộ đếm);
-      // không có tài khoản thì theo chuỗi đã nhập. Đã sai quá 5 lần thì 429, kể cả khi mật khẩu đúng.
       attempt.bindAccount(normalizeLoginAccount(user?.email || identifier));
 
       if (!user || !user.password) {
-        // Không có tài khoản hoặc tài khoản chỉ dùng OAuth: vẫn chạy PBKDF2 để thời gian trả lời không lộ.
         await verifyPassword(password, await getDummyPasswordHash());
         attempt.fail();
         throw httpError(HttpStatus.BAD_REQUEST, LOGIN_INVALID_CREDENTIALS, LOGIN_INVALID_MESSAGE);
@@ -554,7 +491,7 @@ export class UserService {
     }
   }
 
-  /** JWT phiên cho người dùng; hạn dùng theo JWT_EXPIRES_IN (mặc định 1 ngày), bằng Max-Age của cookie fl_jwt. */
+  /** JWT phiên cho người dùng; hạn dùng theo JWT_EXPIRES_IN (mặc định 1 ngày), bằng Max-Age của cookie fl_jwt */
   generateUserToken(user: any): string {
     return signSessionToken(user);
   }
@@ -573,7 +510,6 @@ export class UserService {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
-    // 1. Check if user with this provider & providerId already exists
     const existingProviderUser = await pool
       .request()
       .input('provider', sql.NVarChar, provider)
@@ -677,7 +613,7 @@ export class UserService {
     return newUser;
   }
 
-  /** Controller đã thu hồi JWT phiên (RevokedSessions) và xóa cookie fl_jwt. */
+  /** Controller đã thu hồi JWT phiên (RevokedSessions) và xóa cookie fl_jwt */
   async logout() {
     return {
       message: 'Đăng xuất thành công.',
@@ -845,7 +781,6 @@ export class UserService {
       throw new BadRequestException('Không thể xóa tài khoản quản trị viên.');
     }
 
-    // Chỉ xóa đúng một dòng theo id; rowsAffected cho biết có dòng nào bị xóa hay không.
     const result = await pool
       .request()
       .input('id', sql.Int, id)

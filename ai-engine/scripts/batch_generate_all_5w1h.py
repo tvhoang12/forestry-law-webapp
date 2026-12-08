@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script bóc tách và sinh dữ liệu 5W1H chuẩn RAG cho 24 văn bản quy phạm pháp luật lâm nghiệp còn lại.
-Đọc văn bản từ: ai-engine/data/raw_crawled/
-Xuất tệp JSON chuẩn vào: ai-engine/data/processed/<doc_id>_sample_5w1h.json
-Tuân thủ nghiêm ngặt quy tắc Grounded 100%, cấu trúc 5W1H và quy tắc null.
-"""
+"""Script bóc tách và sinh dữ liệu 5W1H chuẩn RAG cho 24 văn bản quy phạm pháp luật lâm nghiệp còn lại."""
 
 import os
 import sys
@@ -118,20 +113,17 @@ def parse_clauses(article_text: str) -> list[tuple[str, str]]:
 
 def build_5w1h_fields(doc_type: str, doc_num: str, article_title: str, clause_id: str, text: str, effective_date: str) -> dict:
     """Xây dựng 5W1H strictly grounded từ văn bản."""
-    # 1. WHAT: tóm tắt nội dung quy định
     clean_t = re.sub(r'^\d+\.\s*', '', text)
     what_summary = clean_t[:200]
     if len(clean_t) > 200:
         what_summary = what_summary.rsplit(' ', 1)[0] + '...'
     what = f"Quy định về {what_summary.lower()}" if not what_summary.lower().startswith("quy định") else what_summary
     
-    # 2. WHY: chỉ khi có từ khóa chỉ mục đích
     why = None
     why_match = re.search(r'(?:nhằm|để|phục vụ|bảo đảm|mục đích)\s+([^,\.;]+)', clean_t, re.IGNORECASE)
     if why_match:
         why = f"Nhằm {why_match.group(1).strip()}."
         
-    # 3. WHEN: mốc thời gian hoặc thời hạn
     when = None
     time_match = re.search(r'(\d+\s+tháng|\d+\s+ngày|hằng năm|định kỳ|kể từ ngày[^,\.;]+)', clean_t, re.IGNORECASE)
     if time_match:
@@ -139,7 +131,6 @@ def build_5w1h_fields(doc_type: str, doc_num: str, article_title: str, clause_id
     elif effective_date:
         when = f"Áp dụng từ ngày văn bản có hiệu lực ({effective_date})."
         
-    # 4. WHERE: phạm vi không gian, địa bàn, loại rừng
     where = None
     loc_match = re.search(r'(rừng đặc dụng|rừng phòng hộ|rừng sản xuất|rừng tự nhiên|rừng trồng|toàn quốc|cấp tỉnh|cấp xã|cấp huyện|trên địa bàn[^,\.;]+)', clean_t, re.IGNORECASE)
     if loc_match:
@@ -147,7 +138,6 @@ def build_5w1h_fields(doc_type: str, doc_num: str, article_title: str, clause_id
     else:
         where = "Áp dụng trong phạm vi quản lý lâm nghiệp toàn quốc."
         
-    # 5. WHO: chủ thể có quyền, nghĩa vụ
     who = None
     who_match = re.findall(r'(Bộ Nông nghiệp[^,\.;]*|Ủy ban nhân dân[^,\.;]*|Chủ tịch Ủy ban nhân dân[^,\.;]*|chủ rừng|Hội đồng nhân dân[^,\.;]*|Kiểm lâm|cơ quan kiểm lâm|tổ chức, cá nhân|cộng đồng dân cư|doanh nghiệp)', clean_t, re.IGNORECASE)
     if who_match:
@@ -158,7 +148,6 @@ def build_5w1h_fields(doc_type: str, doc_num: str, article_title: str, clause_id
                 unique_who.append(w_strip)
         who = ", ".join(unique_who[:4])
         
-    # 6. HOW: phương thức, trình tự, thủ tục
     how = None
     how_match = re.search(r'(trình tự|thủ tục|hồ sơ|thẩm định|phê duyệt|nộp tiền|cấp phép|kiểm tra|báo cáo|thực hiện theo[^,\.;]+)', clean_t, re.IGNORECASE)
     if how_match:
@@ -200,7 +189,6 @@ def process_single_doc(doc_info: dict) -> list[dict]:
     source_file = doc_info.get("doc_file", fm.get("source_file", ""))
     forestry_focus = doc_info.get("forestry_focus", fm.get("forestry_focus", ""))
     
-    # Xác định target_amended_doc
     target_amended = None
     if "sửa đổi" in doc_title.lower() or "hướng dẫn" in doc_title.lower():
         num_m = re.search(r'(?:Nghị định số|Luật số|Thông tư số|\b)(\d+[\/\d\w\-_]+)', doc_title)
@@ -225,21 +213,17 @@ def process_single_doc(doc_info: dict) -> list[dict]:
         print(f"⚠️ Không parse được Điều nào trong: {doc_id}")
         return []
         
-    # Chọn các điều trọng tâm
     selected_articles = []
     
-    # 1. Kiểm tra nếu có điều được chỉ định trong forestry_focus
     dieu_focus_nums = re.findall(r'Điều\s+(\d+[a-z]?)', forestry_focus)
     
     for art in articles:
-        # Nếu điều nằm trong danh mục focus
         art_num_m = re.search(r'Điều\s+(\d+[a-z]?)', art["title"], re.IGNORECASE)
         art_num = art_num_m.group(1) if art_num_m else ""
         
         if art_num in dieu_focus_nums:
             selected_articles.append(art)
             
-    # 2. Nếu chưa đủ hoặc không có trong focus, lấy các điều đầu tiên (Điều 1, 2, 3...)
     if len(selected_articles) < 3:
         for art in articles:
             if art not in selected_articles:
@@ -251,7 +235,6 @@ def process_single_doc(doc_info: dict) -> list[dict]:
             if len(selected_articles) >= 5:
                 break
                 
-    # Giới hạn tối đa 6 điều
     selected_articles = selected_articles[:6]
     
     chunks = []
@@ -260,7 +243,6 @@ def process_single_doc(doc_info: dict) -> list[dict]:
         if not clauses:
             clauses = [("Phần dẫn", art["content"])]
             
-        # Lấy tối đa 2-3 khoản trọng tâm mỗi điều
         for c_id, c_text in clauses[:3]:
             if len(c_text.strip()) < 15:
                 continue
@@ -294,11 +276,9 @@ def process_single_doc(doc_info: dict) -> list[dict]:
             }
             chunks.append(chunk)
             
-    # Giới hạn 3 đến 8 chunks
     if len(chunks) > 8:
         chunks = chunks[:8]
     elif len(chunks) < 3 and articles:
-        # Nếu chưa đủ 3 chunks, bổ sung thêm từ điều tiếp theo
         for art in articles[len(selected_articles):]:
             clauses = parse_clauses(art["content"])
             for c_id, c_text in clauses:

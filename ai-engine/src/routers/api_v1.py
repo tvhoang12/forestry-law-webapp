@@ -19,9 +19,6 @@ def _to_http_error(e: Exception) -> HTTPException:
         return HTTPException(status_code=503, detail=f"Retrieval error: {e}")
     return HTTPException(status_code=500, detail=f"AI engine error: {e}")
 
-# ============================================================
-# Request / Response Schemas
-# ============================================================
 
 class EmbeddingRequest(BaseModel):
     text: Optional[str] = Field(None, min_length=1, description="Single text string to encode")
@@ -87,15 +84,10 @@ class ChatResponse(BaseModel):
     agent_orchestrator: str
     usage: Dict[str, int] = Field(default_factory=dict)
 
-# ============================================================
-# API Endpoints
-# ============================================================
 
 @router.post("/embeddings", response_model=EmbeddingResponse)
 async def generate_embeddings(payload: EmbeddingRequest):
-    """
-    Generates normalized dense vector embeddings using paraphrase-multilingual-MiniLM-L12-v2.
-    """
+    """Generates normalized dense vector embeddings using paraphrase-multilingual-MiniLM-L12-v2."""
     if not payload.text and not payload.texts:
         raise HTTPException(status_code=400, detail="Either 'text' or 'texts' must be provided.")
 
@@ -112,9 +104,7 @@ async def generate_embeddings(payload: EmbeddingRequest):
 
 @router.post("/rag/search", response_model=SearchResponse)
 async def search_legal_context(payload: SearchRequest):
-    """
-    Hybrid Search combining Milvus Vector Search and Neo4j Knowledge Graph Traversal.
-    """
+    """Hybrid Search combining Milvus Vector Search and Neo4j Knowledge Graph Traversal."""
     try:
         res = await run_in_threadpool(rag_service.search_hybrid, payload.query, payload.top_k)
         return SearchResponse(
@@ -127,9 +117,7 @@ async def search_legal_context(payload: SearchRequest):
 
 @router.post("/rag/ask", response_model=AskResponse)
 async def ask_legal_question(payload: AskRequest):
-    """
-    End-to-End RAG: Vector Search + Graph Traversal + one grounded LLM generation (Single Query).
-    """
+    """End-to-End RAG: Vector Search + Graph Traversal + one grounded LLM generation (Single Query)."""
     try:
         res = await run_in_threadpool(rag_service.ask, payload.question, payload.top_k)
         return AskResponse(
@@ -144,15 +132,7 @@ async def ask_legal_question(payload: AskRequest):
 
 @router.post("/rag/chat", response_model=ChatResponse)
 async def chat_multi_agent_session(payload: ChatRequest):
-    """
-    Conversational Context-Aware Multi-Agent RAG with LangGraph:
-    - Supervisor / Intent Router Agent
-    - Contextual Query Rewriter Agent (resolves pronouns & context)
-    - Hybrid Knowledge Graph & Vector Search Agent
-    - Legal Reasoning & Synthesis Agent
-    - Compliance & Citation Auditor (Critic Agent)
-    Errors are returned as HTTP errors; there is no fallback answer path.
-    """
+    """Conversational Context-Aware Multi-Agent RAG with LangGraph: - Supervisor / Intent Router Agent - Contextual Query Rewriter Agent (resolves pronouns & context) - Hybrid Knowledge Graph & Vector Search Agent - Legal Reasoning & Synthesis Agent - Compliance & Citation Auditor (Critic Agent) Errors are returned as HTTP errors; there is no fallback answer path."""
     try:
         raw_history = [{"role": h.role, "content": h.content} for h in (payload.history or [])]
         res = await multi_agent_service.chat(

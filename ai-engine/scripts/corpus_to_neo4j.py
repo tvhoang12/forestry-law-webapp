@@ -1,30 +1,5 @@
 #!/usr/bin/env python3
-"""
-Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Neo4j (thay update_neo4j_comprehensive.py và
-json_to_neo4j.py, B13).
-
-Lược đồ đồ thị
-- (:VanBan {id, so_hieu, loai, ten, nhan, co_quan_ban_hanh, ngay_ban_hanh, ngay_hieu_luc, tinh_trang})
-- (:Chuong {id: "{document_id}::C::{tên chương}", ten})-[:THUOC_VAN_BAN]->(:VanBan)
-- (:Dieu {id: "{document_id}::D{article_key}", so_dieu, ten_dieu, document_id, van_ban_nguon,
-         historical_note, is_amended, amended_by, amendment_type, effective_from})
-    -[:THUOC_VAN_BAN]->(:VanBan), -[:THUOC_CHUONG]->(:Chuong) khi có chương
-- (:Khoan {id: chunk_id, ten, noi_dung, vi_tri, trich_dan})-[:THUOC_DIEU]->(:Dieu)
-    Khoản dài được chia phần trong kho (chunk_id ...::K2.p1, ...::K2.p2) thành nhiều nút cùng tên "Khoản 2".
-- (:Dieu)-[:SUA_DOI_BOI {can_cu, hieu_luc, loai, tom_tat}]->(:VanBan)   từ ghi chú sửa đổi của từng Khoản
-- (:VanBan)-[:SUA_DOI_VAN_BAN]->(:VanBan)                                từ target_amended_doc
-- (:Dieu)-[:TRICH_TU]->(:VanBan)   Điều của luật khác được chép trong văn bản hợp nhất
-
-Id của Điều gồm cả document_id, nên Điều 5 của Luật Lâm nghiệp và Điều 5 của Nghị định 156/2018 là
-hai nút khác nhau. historical_note của Điều gộp ghi chú sửa đổi của các Khoản và chú thích văn bản hợp nhất;
-dịch vụ truy hồi tra ghi chú theo id này, lấy từ văn bản và Điều của chính đoạn đã truy hồi.
-
-Đồ thị đã có nút thuộc các nhãn do script quản lý (kể cả nhãn cũ Luat, VanBanSuaDoi, CoQuan) thì dừng
-với lỗi, trừ khi có --recreate (xóa các nút đó rồi nạp lại).
-
-Chạy:  python -X utf8 scripts/corpus_to_neo4j.py [--corpus PATH] [--recreate]
-Biến môi trường bắt buộc: NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD.
-"""
+"""Nạp kho rag_corpus_v3 (corpus/rag_corpus.json) vào Neo4j (thay update_neo4j_comprehensive.py và json_to_neo4j.py, B13)."""
 
 import argparse
 import os
@@ -55,10 +30,7 @@ def chapter_node_id(document_id: str, chapter: str) -> str:
 
 
 def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
-    """
-    Chuyển kho (chunks đã mở rộng đủ trường, như corpus_store.load_corpus trả về) thành danh sách nút và quan hệ
-    (thuần Python, kiểm thử được không cần Neo4j).
-    """
+    """Chuyển kho (chunks đã mở rộng đủ trường, như corpus_store.load_corpus trả về) thành danh sách nút và quan hệ (thuần Python, kiểm thử được không cần Neo4j)."""
     if corpus.get("schema") != CORPUS_SCHEMA:
         raise GraphLoadError(f"Kho không phải {CORPUS_SCHEMA}.")
     documents = {d["document_id"]: d for d in corpus["documents"]}
@@ -164,10 +136,6 @@ def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         ],
     }
 
-
-# ------------------------------------------------------------
-# Ghi Neo4j
-# ------------------------------------------------------------
 
 _CONSTRAINTS = [
     "CREATE CONSTRAINT vanban_id IF NOT EXISTS FOR (n:VanBan) REQUIRE n.id IS UNIQUE",

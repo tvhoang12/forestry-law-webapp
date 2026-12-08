@@ -26,7 +26,7 @@ export default function VerifyCode() {
 
   const queryEmail = params.get("email") || "";
   const queryNewEmail = params.get("newEmail") || "";
-  const queryFlow = params.get("flow") || "forgot"; // 'register' | 'forgot' | 'change-email'
+  const queryFlow = params.get("flow") || "forgot";
 
   const [email, setEmail] = useState(() => {
     return queryEmail || sessionStorage.getItem("auth_flow_email") || "";
@@ -47,14 +47,9 @@ export default function VerifyCode() {
   const [successMsg, setSuccessMsg] = useState("");
   const [countdown, setCountdown] = useState(60);
   const [showCode, setShowCode] = useState(true);
-  // Sai mã 10 lần: máy chủ đã hủy mã, khóa ô nhập trong lúc chuyển trang.
   const [locked, setLocked] = useState(false);
 
-  /**
-   * Máy chủ trả 429 OTP_ATTEMPTS_EXCEEDED khi nhập sai mã lần thứ 10 và đã hủy mã đó.
-   * Xóa trạng thái của lượt xác minh rồi tải lại trang bắt đầu luồng (đăng nhập, hoặc thông tin cá
-   * nhân với luồng đổi email); lượt mới sẽ nhận mã mới.
-   */
+  /** Máy chủ trả 429 OTP_ATTEMPTS_EXCEEDED khi nhập sai mã lần thứ 10 và đã hủy mã đó */
   const lockAndRestart = () => {
     setLocked(true);
     clearFlowStorage();
@@ -91,7 +86,6 @@ export default function VerifyCode() {
     setSuccessMsg("");
 
     try {
-      // Mã đổi email gắn với tài khoản đang đăng nhập nên gửi lại qua route riêng của user-info.
       const res =
         flow === "change-email"
           ? await resendChangeEmailCode({})
@@ -104,7 +98,6 @@ export default function VerifyCode() {
       }
       setCountdown(60);
     } catch (err) {
-      // 429 OTP_RESEND_TOO_SOON hoặc OTP_DAILY_LIMIT: khóa nút gửi lại theo retryAfterSeconds của máy chủ.
       const wait = cooldownSecondsOf(err);
       if (wait) setCountdown(wait);
       setError(err instanceof Error ? err : new Error("Gửi lại mã thất bại. Vui lòng thử lại sau."));
@@ -128,7 +121,6 @@ export default function VerifyCode() {
 
     try {
       if (flow === "register") {
-        // Complete registration flow
         await verifyRegisterCode({ email, code: cleanCode });
         try {
           sessionStorage.removeItem("auth_flow_email");
@@ -137,7 +129,6 @@ export default function VerifyCode() {
         } catch {}
         nav("/login?registered=1");
       } else if (flow === "change-email") {
-        // Complete change-email flow
         const res = await verifyChangeEmailCode({
           code: cleanCode,
           email,
@@ -152,11 +143,8 @@ export default function VerifyCode() {
         } catch {}
         nav("/user-info?emailChanged=1");
       } else {
-        // Verify code for forgot password flow
         const res = await verifyForgotCode({ email, code: cleanCode });
         const resetCode = res?.token || cleanCode;
-        // Mã đặt lại mật khẩu chỉ đi qua state của router (bộ nhớ lịch sử của tab), không lên URL
-        // (tránh lọt vào nhật ký truy cập nginx) và không ghi vào localStorage/sessionStorage.
         nav(`/set-password?email=${encodeURIComponent(email)}`, { state: { resetCode } });
       }
     } catch (err) {
@@ -173,9 +161,7 @@ export default function VerifyCode() {
   return (
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-archival-pass">
-        {/* Left Column: Verification Form */}
         <div className="forestry-form-column">
-          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -190,7 +176,6 @@ export default function VerifyCode() {
             <div className="forestry-doc-badge font-mono">MẪU: LL-OTP/2026</div>
           </div>
 
-          {/* Back link */}
           <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link font-mono">
             <span>TRỞ LẠI: {flow === "change-email" ? "THÔNG TIN CÁ NHÂN" : "ĐĂNG NHẬP"}</span>
           </Link>
@@ -207,8 +192,6 @@ export default function VerifyCode() {
                   <strong>{newEmail}</strong>.
                 </>
               ) : flow === "forgot" ? (
-                // Máy chủ trả cùng câu trả lời dù email có tài khoản hay không (chống dò tài khoản),
-                // nên trang không khẳng định đã gửi mã.
                 <>
                   Nếu địa chỉ <strong>{email || "này"}</strong> đã đăng ký tài khoản, mã xác thực một lần
                   đã được gửi tới hộp thư đó.
@@ -239,7 +222,6 @@ export default function VerifyCode() {
             </div>
           )}
 
-          {/* Developer quick helper if devCode exists */}
           {devCode && (
             <div className="forestry-devcode-box font-mono">
               <span>
@@ -256,7 +238,6 @@ export default function VerifyCode() {
           )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Outline Box for OTP Code */}
             <div className="forestry-field-box">
               <div className="forestry-field-label-row">
                 <label htmlFor="verify-code-input" className="forestry-field-tag font-mono">
@@ -289,7 +270,6 @@ export default function VerifyCode() {
               </div>
             </div>
 
-            {/* Resend Code row */}
             <div className="forestry-resend-row font-mono">
               <span>CHƯA NHẬN ĐƯỢC MÃ BẢO MẬT?</span>
               <button
@@ -306,7 +286,6 @@ export default function VerifyCode() {
               </button>
             </div>
 
-            {/* Verify Button */}
             <button
               type="submit"
               className="forestry-login-btn font-mono"
@@ -317,7 +296,6 @@ export default function VerifyCode() {
           </form>
         </div>
 
-        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
           <div className="forestry-archival-card">
             <div className="forestry-archival-header font-mono">

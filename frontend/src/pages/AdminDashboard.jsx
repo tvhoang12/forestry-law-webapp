@@ -30,7 +30,6 @@ export default function AdminDashboard({ mode = "news" }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
 
-  // Lỗi tải danh sách (vd. 403 ADMIN_REQUIRED, 500 DB_UNAVAILABLE) hiện nguyên văn mã và thông báo của máy chủ.
   const load = async () => {
     const results = await Promise.allSettled([getNews(), getUsers()]);
     const errors = [];
@@ -165,23 +164,6 @@ export default function AdminDashboard({ mode = "news" }) {
                 <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
               </div>
               <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
-              {/* PHẦN ẢNH MINH HỌA NGOÀI — TẠM ẨN VÌ ĐÃ CÓ TIPTAP EDITOR HỖ TRỢ COPY/PASTE VÀ CHÈN ẢNH TRỰC TIẾP
-              <div className="admin-pdf-upload admin-image-upload">
-                <label htmlFor="news-images">Ảnh minh họa (chọn file ảnh, tối đa 10 ảnh)</label>
-                <input id="news-images" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple disabled={pdfBusy} onChange={(e) => {
-                  const chosen = Array.from(e.target.files || []);
-                  setError("");
-                  if (chosen.length > 10) { setError("Bạn chỉ được chọn tối đa 10 ảnh cho một bài báo."); e.target.value = ""; return; }
-                  const invalid = chosen.find((file) => !file.type.startsWith("image/"));
-                  if (invalid) { setError("Vui lòng chỉ chọn file ảnh hợp lệ."); e.target.value = ""; return; }
-                  const tooLarge = chosen.find((file) => file.size > 5 * 1024 * 1024);
-                  if (tooLarge) { setError(`Ảnh “${tooLarge.name}” vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.`); e.target.value = ""; return; }
-                  setImageFiles(chosen);
-                }} />
-                <p className="muted admin-form-note">Có thể chọn nhiều ảnh cùng lúc. Hỗ trợ tối đa 10 ảnh, mỗi ảnh tối đa 5 MB. Không cần nhập URL.</p>
-                {imageFiles.length > 0 && <div className="admin-image-preview-grid">{imagePreviews.map(({ file, url }, index) => <div className="admin-image-preview" key={`${file.name}-${file.lastModified}-${index}`}><img src={url} alt={`Ảnh xem trước ${index + 1}`} /><div><b>{index + 1}. {file.name}</b><small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small></div></div>)}<button type="button" className="btn btn-secondary" onClick={() => { setImageFiles([]); const input = document.getElementById("news-images"); if (input) input.value = ""; }}>Bỏ tất cả ảnh</button></div>}
-              </div>
-              */}
               <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
             </form>
           </div>

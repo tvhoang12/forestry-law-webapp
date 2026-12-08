@@ -16,11 +16,7 @@ import { clearAuthCookie, setAuthCookie } from '../../common/utils/cookie.util';
 import { getClientIp } from '../../common/security/client-ip.util';
 import { revokeRequestSessions } from '../../common/security/session-token.util';
 
-/**
- * Tài khoản công khai chỉ tạo qua OTP (register/send-code rồi register/verify). Không có
- * POST /api/user/register: tạo tài khoản không qua xác minh email đã bị bỏ (trả 404).
- * POST /api/user (tạo tài khoản bất kỳ) chỉ dành cho quản trị viên.
- */
+/** Tài khoản công khai chỉ tạo qua OTP (register/send-code rồi register/verify) */
 @ApiTags('Users')
 @Controller('user')
 @UseInterceptors(RetryAfterInterceptor)

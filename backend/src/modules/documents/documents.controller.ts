@@ -66,7 +66,6 @@ export class DocumentsController {
     @Body() dto: ReviewProposalDto,
     @Req() req: any,
   ) {
-    // AdminAuthGuard đã gắn req.user là quản trị viên.
     return this.documentsService.reviewProposal(id, Number(req.user.id), dto.action, dto.reviewNote);
   }
 

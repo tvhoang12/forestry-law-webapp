@@ -24,7 +24,6 @@ class BuildGraphTest(unittest.TestCase):
         for article in self.graph["articles"]:
             self.assertTrue(article["id"].startswith(f"{article['document_id']}::D"), article["id"])
             self.assertIsNone(re.match(r"^D\d", article["id"]), "không còn id Điều kiểu cũ 'D23'")
-        # Cùng số Điều ở hai văn bản là hai nút khác nhau.
         self.assertIn("luat_16_2017_qh14::D5", ids)
         self.assertIn("nd_156_2018_nd_cp::D5", ids)
         self.assertIn("luat_16_2017_qh14::D75@luat_16_2023_qh15", ids)

@@ -39,7 +39,6 @@ export default function SocialLoginButtons({ actionText = "Đăng nhập", disab
     if (disabled || redirecting) return;
     setRedirecting(provider);
 
-    // Save current pathname to return after OAuth if desirable
     try {
       localStorage.setItem("oauth_redirect_intended", "/");
     } catch { }

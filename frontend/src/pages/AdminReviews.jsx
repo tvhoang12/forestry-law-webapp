@@ -12,17 +12,16 @@ export default function AdminReviews() {
   const navigate = useNavigate();
   const me = useSessionUser();
 
-  const [activeTab, setActiveTab] = useState("news"); // 'news' | 'documents'
-  const [filterStatus, setFilterStatus] = useState("pending"); // 'pending' | 'approved' | 'rejected' | 'all'
+  const [activeTab, setActiveTab] = useState("news");
+  const [filterStatus, setFilterStatus] = useState("pending");
   const [newsProposals, setNewsProposals] = useState([]);
   const [docProposals, setDocProposals] = useState([]);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
-  // Review modal / action state
-  const [actionItem, setActionItem] = useState(null); // item being reviewed
-  const [actionType, setActionType] = useState(null); // 'approve' | 'reject'
+  const [actionItem, setActionItem] = useState(null);
+  const [actionType, setActionType] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,7 +35,6 @@ export default function AdminReviews() {
         getAdminDocumentProposals({ status: filterStatus }),
       ]);
 
-      // Lỗi từng nguồn (vd. 403 ADMIN_REQUIRED) hiện nguyên văn; phiên không bị đăng xuất.
       const errors = [];
       if (newsRes.status === "fulfilled") {
         setNewsProposals(arr(newsRes.value));
@@ -120,7 +118,6 @@ export default function AdminReviews() {
     <div className="admin-portal">
       <AdminSidebar />
 
-      {/* Main Content Area */}
       <main className="admin-main">
         <div className="admin-topbar">
           <div>
@@ -138,7 +135,6 @@ export default function AdminReviews() {
         {msg && <div className="alert success">{msg}</div>}
         {error && <div className="alert error">{error}</div>}
 
-        {/* Tab & Filter Bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "24px 0", flexWrap: "wrap", gap: "16px" }}>
           <div style={{ display: "flex", gap: "10px" }}>
             <button
@@ -212,7 +208,6 @@ export default function AdminReviews() {
           </div>
         </div>
 
-        {/* Proposals List */}
         {loading ? (
           <div style={{ padding: "40px", textAlign: "center", color: "#64748b" }}>Đang tải danh sách đề xuất...</div>
         ) : currentList.length === 0 ? (
@@ -273,7 +268,6 @@ export default function AdminReviews() {
                       </div>
                     </div>
 
-                    {/* Review Actions */}
                     <div style={{ display: "flex", gap: "8px", minWidth: "220px", justifyContent: "flex-end" }}>
                       {isPending ? (
                         <>
@@ -325,7 +319,6 @@ export default function AdminReviews() {
                     </div>
                   </div>
 
-                  {/* Content Preview */}
                   <div
                     style={{
                       background: "#f8fafc",
@@ -357,7 +350,6 @@ export default function AdminReviews() {
                     )}
                   </div>
 
-                  {/* Review Note Display if reviewed */}
                   {item.reviewNote && (
                     <div style={{ background: "#fffbeb", borderLeft: "3px solid #f59e0b", padding: "8px 12px", borderRadius: "4px", fontSize: "12.5px", color: "#92400e" }}>
                       <strong>Ghi chú xét duyệt:</strong> {item.reviewNote}
@@ -369,7 +361,6 @@ export default function AdminReviews() {
           </div>
         )}
 
-        {/* Modal: Review confirmation with feedback note */}
         {actionItem && (
           <div
             style={{

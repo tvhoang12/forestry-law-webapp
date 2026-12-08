@@ -2,23 +2,11 @@ import { HttpStatus } from '@nestjs/common';
 import { poolPromise, sql } from '../../core/database/database.provider';
 import { httpError } from '../utils/http-error.util';
 
-/**
- * Thu hồi JWT phiên khi đăng xuất.
- *
- * Mỗi JWT phiên mang `jti` (UUID ngẫu nhiên, đặt lúc ký). Đăng xuất ghi `jti` vào bảng
- * `RevokedSessions` (migration 2026_add_revoked_sessions.sql); mọi guard và POST /api/auth/session
- * từ chối token có `jti` nằm trong bảng, nên token đã đăng xuất không dùng lại được dù chưa hết hạn
- * (kể cả khi ai đó đã chép token từ cookie hay header).
- *
- * Bảng chỉ giữ token chưa hết hạn: token hết hạn đã bị jwt.verify từ chối, nên mỗi lần đăng xuất xóa
- * luôn các dòng có `expiresAt` đã qua.
- *
- * Không kết nối được cơ sở dữ liệu thì báo lỗi 500 DB_UNAVAILABLE, không coi token là còn hiệu lực.
- */
+/** Thu hồi JWT phiên khi đăng xuất */
 
 export const SESSION_REVOKED_MESSAGE = 'Phiên đăng nhập đã đăng xuất. Vui lòng đăng nhập lại.';
 
-/** `jti` hợp lệ: UUID dạng chuẩn do crypto.randomUUID() sinh ra. */
+/** `jti` hợp lệ: UUID dạng chuẩn do crypto.randomUUID() sinh ra */
 export const SESSION_JTI_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function requirePool() {
@@ -29,7 +17,7 @@ async function requirePool() {
   return pool;
 }
 
-/** true nếu phiên có `jti` này đã đăng xuất. */
+/** true nếu phiên có `jti` này đã đăng xuất */
 export async function isSessionRevoked(jti: string): Promise<boolean> {
   const pool = await requirePool();
   const result = await pool
@@ -39,10 +27,7 @@ export async function isSessionRevoked(jti: string): Promise<boolean> {
   return (result?.recordset?.length ?? 0) > 0;
 }
 
-/**
- * Ghi phiên vào danh sách thu hồi (gọi lại cho cùng phiên không lỗi), rồi xóa các dòng đã hết hạn.
- * `expiresAtUnix` là claim `exp` của JWT (giây).
- */
+/** Ghi phiên vào danh sách thu hồi (gọi lại cho cùng phiên không lỗi), rồi xóa các dòng đã hết hạn */
 export async function revokeSession(session: { jti: string; userId: number; expiresAtUnix: number }): Promise<void> {
   const pool = await requirePool();
   await pool

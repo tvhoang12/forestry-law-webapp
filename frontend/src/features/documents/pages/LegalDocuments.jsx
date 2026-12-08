@@ -95,7 +95,6 @@ export default function LegalDocuments() {
     });
   };
 
-  // Pre-calculate counts by category
   const counts = useMemo(() => {
     const c = {
       "Tất cả": items.length,
@@ -156,7 +155,6 @@ export default function LegalDocuments() {
   return (
     <div className="page documents-redesign">
       <div className="container">
-        {/* Editorial Gazette Masthead */}
         <header className="documents-masthead">
           <div className="masthead-kicker">
             <span>Công báo & Kho Lưu Trữ Pháp Luật Lâm Nghiệp</span>
@@ -171,7 +169,6 @@ export default function LegalDocuments() {
               </p>
             </div>
 
-            {/* Gazette Ledger Stats */}
             <div className="masthead-stats-panel" aria-label="Thống kê dữ liệu văn bản">
               <div className="stat-box">
                 <span className="stat-value">{items.length}</span>
@@ -193,7 +190,6 @@ export default function LegalDocuments() {
           </div>
         </header>
 
-        {/* Gazette Ledger Command Toolbar */}
         <section className="documents-toolbar-panel" aria-label="Bộ lọc và tra cứu">
           <div className="search-row">
             <div className="search-input-container">
@@ -231,7 +227,6 @@ export default function LegalDocuments() {
             </div>
           </div>
 
-          {/* Filter Tabs with Saved Documents Toggle */}
           <div className="filter-tabs-row" role="tablist" aria-label="Phân loại văn bản">
             {filterTabs.map((tab) => {
               const isActive = type === tab.key;
@@ -257,7 +252,6 @@ export default function LegalDocuments() {
           </div>
         </section>
 
-        {/* Error Alert */}
         {err && (
           <div className="documents-alert-error" role="alert">
             <div className="alert-content">
@@ -273,7 +267,6 @@ export default function LegalDocuments() {
           </div>
         )}
 
-        {/* Results Meta Header */}
         <div className="documents-result-meta">
           <div className="result-count-label">
             <span className="result-number">{filtered.length}</span> văn bản phù hợp
@@ -296,7 +289,6 @@ export default function LegalDocuments() {
           )}
         </div>
 
-        {/* Content States: Loading / Full / Empty */}
         {loading ? (
           <div className="documents-skeleton-list" aria-busy="true" aria-label="Đang tải danh sách văn bản">
             {[1, 2, 3, 4].map((i) => (
@@ -329,7 +321,6 @@ export default function LegalDocuments() {
 
               return (
                 <article className="law-ledger-card" key={docId}>
-                  {/* Left Column: Classification & Metadata */}
                   <div className="law-column-meta">
                     <span className={`law-type-chip law-type-${docType.toLowerCase().replace(/\s+/g, "-")}`}>
                       {docType}
@@ -348,7 +339,6 @@ export default function LegalDocuments() {
                     </span>
                   </div>
 
-                  {/* Middle Column: Title & Excerpt */}
                   <div className="law-column-content">
                     <h2 className="law-title">
                       <Link to={`/documents/${d.id}`}>{title(d)}</Link>
@@ -358,7 +348,6 @@ export default function LegalDocuments() {
                     </p>
                   </div>
 
-                  {/* Right Column: Actions */}
                   <div className="law-column-actions">
                     <button
                       type="button"

@@ -230,7 +230,6 @@ export default function Appointments() {
   return (
     <div className="page appointment-editorial-page">
       <div className="container">
-        {/* Page Header / Hero with balanced typography scale */}
         <header className="appointment-header-block">
           <div className="appointment-header-meta">
             <span className="appointment-badge">Tham vấn chuyên môn</span>
@@ -242,9 +241,7 @@ export default function Appointments() {
           </p>
         </header>
 
-        {/* 2-Column Asymmetrical Editorial Grid */}
         <div className="appointment-grid-layout">
-          {/* Main Form Section */}
           <main className="appointment-form-panel">
             <div className="panel-step-banner">
               <span className="panel-step-label">Bước 1 trên 2</span>
@@ -367,7 +364,6 @@ export default function Appointments() {
             </form>
           </main>
 
-          {/* Editorial Advisory Aside */}
           <aside className="appointment-aside-panel" aria-label="Thông tin quy trình tham vấn">
             <div className="aside-guidance-card">
               <h2 className="aside-card-title">Quy trình làm việc</h2>
@@ -433,7 +429,6 @@ export default function Appointments() {
           </aside>
         </div>
 
-        {/* Modal: Confirmation Step */}
         {step === "confirm" && (
           <div className="appointment-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
             <div className="appointment-modal-dialog">

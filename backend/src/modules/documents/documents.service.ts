@@ -63,9 +63,7 @@ export class DocumentsService implements OnModuleInit {
     return { message: 'Tạo văn bản thành công', data: { id: result.insertId, ...dto, fileType: dto.fileType || 'pdf' } };
   }
 
-  /**
-   * User proposal for Legal Document (Only for PRO / MAX subscription tiers or Admin)
-   */
+  /** User proposal for Legal Document (Only for PRO / MAX subscription tiers or Admin) */
   async propose(dto: CreateDocumentDto, userId: number, username: string, isAdmin = false) {
     const canPropose = await this.subscriptionService.canUserProposeContent(userId, isAdmin);
     if (!canPropose) {
@@ -106,9 +104,7 @@ export class DocumentsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Admin proposal review: list all legal document proposals with status filter
-   */
+  /** Admin proposal review: list all legal document proposals with status filter */
   async findProposals(status?: string, page = 1, limit = 50) {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
@@ -136,9 +132,7 @@ export class DocumentsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Admin review action: Approve or Reject legal document proposal
-   */
+  /** Admin review action: Approve or Reject legal document proposal */
   async reviewProposal(id: string | number, adminId: number, action: 'approve' | 'reject', reviewNote?: string) {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
@@ -171,9 +165,7 @@ export class DocumentsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Get document proposals submitted by a specific user
-   */
+  /** Get document proposals submitted by a specific user */
   async getMyProposals(userId: number) {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
@@ -210,10 +202,7 @@ export class DocumentsService implements OnModuleInit {
     return { message: 'Xóa văn bản thành công' };
   }
 
-  /**
-   * Văn bản chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất
-   * xem/tải được; người khác nhận 404 như văn bản không tồn tại.
-   */
+  /** Văn bản chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất xem/tải được; người khác nhận 404 như văn bản không tồn tại */
   private async getVisibleById(id: string, viewer?: DocumentViewer) {
     const document = await this.getById(id);
     const approved = document.status === 'approved' || document.status === null || document.status === undefined;

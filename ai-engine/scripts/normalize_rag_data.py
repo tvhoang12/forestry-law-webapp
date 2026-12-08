@@ -25,7 +25,6 @@ def normalize_value(value: Any) -> Any:
             "diện tích liền vùng từ 0,3 ha trở lên; độ tàn che từ 0,1 trở lên.",
         "diện tích liên vùng từ 0, ha trở lên; độ tàn che từ 0, trở lên.":
             "diện tích liên vùng từ 0,3 ha trở lên; độ tàn che từ 0,1 trở lên.",
-        # Lỗi gõ trong bản thô Nghị định 156/2018/NĐ-CP (khoản 1 Điều 3).
         "Phát triển rùng là hoạt động": "Phát triển rừng là hoạt động",
     }
     for source, target in replacements.items():

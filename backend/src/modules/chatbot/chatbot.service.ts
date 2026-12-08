@@ -27,20 +27,15 @@ import * as neo4j from 'neo4j-driver';
 
 import { sql, poolPromise, IDbPool, IDbTransaction } from '../../core/database/database.provider';
 
-/** Một lượt hội thoại gửi kèm cho dịch vụ AI làm ngữ cảnh. */
+/** Một lượt hội thoại gửi kèm cho dịch vụ AI làm ngữ cảnh */
 interface ChatTurn {
   role: string;
   content: string;
 }
 
-/**
- * Chatbot pháp luật lâm nghiệp. Câu trả lời chỉ đến từ bước tổng hợp có căn cứ (grounded synthesis)
- * của dịch vụ AI (POST {AI_SERVICE_URL}/api/v1/rag/chat); backend không tự truy xuất điều luật và
- * không có đường trả lời thay thế. Dịch vụ AI lỗi thì request lỗi, không trừ token.
- */
+/** Chatbot pháp luật lâm nghiệp */
 @Injectable()
 export class ChatbotService implements OnModuleInit, OnModuleDestroy {
-  // Kết nối Milvus/Neo4j chỉ dùng để báo trạng thái ở GET /chatbot/health; truy xuất do dịch vụ AI làm.
   private milvusClient: MilvusClient | null = null;
   private neo4jDriver: neo4j.Driver | null = null;
   private hasInitializedConnections = false;
@@ -52,7 +47,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    // Chỉ ghi log trạng thái dịch vụ AI lúc khởi động.
     this.checkAiMicroservice().then((isAvailable) => {
       if (isAvailable) {
         console.log(`[ChatbotService] Dedicated Python AI Microservice is ONLINE at ${this.getAiServiceUrl()}`);
@@ -79,9 +73,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     return process.env.AI_SERVICE_URL || 'http://localhost:8001';
   }
 
-  /**
-   * Pings the dedicated Python FastAPI AI Microservice healthcheck
-   */
+  /** Pings the dedicated Python FastAPI AI Microservice healthcheck */
   private async checkAiMicroservice(): Promise<boolean> {
     try {
       const resp = await fetch(`${this.getAiServiceUrl()}/health`, { signal: AbortSignal.timeout(1500) });
@@ -95,10 +87,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     return false;
   }
 
-  /**
-   * Calls the Python AI Microservice for one conversational Multi-Agent LangGraph RAG turn.
-   * Throws when the service fails; the caller does not try any other answer path.
-   */
+  /** Calls the Python AI Microservice for one conversational Multi-Agent LangGraph RAG turn */
   private async callAiServiceChat(
     message: string,
     sessionId = 'default_session',
@@ -153,7 +142,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       throw new BadGatewayException('Dịch vụ AI trả về câu trả lời rỗng.');
     }
 
-    // Token được tính theo số máy chủ mô hình báo; không ước lượng thay khi thiếu.
     const usage = data.usage || {};
     const totalTokens = Number(usage.total_tokens);
     if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
@@ -176,10 +164,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /**
-   * Kết nối Milvus và Neo4j cho GET /chatbot/health. Thiếu biến môi trường nào thì báo lỗi nêu tên biến
-   * trước khi tạo kết nối nào (không dùng địa chỉ mặc định viết cứng).
-   */
+  /** Kết nối Milvus và Neo4j cho GET /chatbot/health */
   private initConnections() {
     if (this.hasInitializedConnections) return;
     const env = readRequiredEnv(
@@ -194,7 +179,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     console.log('Successfully initialized connections to Milvus and Neo4j');
   }
 
-  /** Pool MySQL dùng để lưu trò chuyện. Không kết nối được thì 503 CHAT_STORAGE_UNAVAILABLE. */
+  /** Pool MySQL dùng để lưu trò chuyện */
   private async getChatPool(): Promise<IDbPool> {
     const pool = await poolPromise;
     if (!pool) {
@@ -207,19 +192,14 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     return pool;
   }
 
-  /**
-   * Lỗi khi đọc/ghi phiên trò chuyện. Lỗi HTTP đã có (403, 404, 503...) giữ nguyên; lỗi cơ sở dữ
-   * liệu được ghi log và trả 503 CHAT_STORAGE_UNAVAILABLE với thông báo cho trước.
-   */
+  /** Lỗi khi đọc/ghi phiên trò chuyện */
   private chatStorageError(message: string, err: any): HttpException {
     if (err instanceof HttpException) return err;
     console.error(`[ChatbotService] ${message} ${err?.message ?? err}`);
     return codedHttpError(ServiceUnavailableException, 'CHAT_STORAGE_UNAVAILABLE', `${message} Vui lòng thử lại sau.`);
   }
 
-  /**
-   * Ensures ChatSessions and ChatMessages tables exist in MySQL. Lỗi thì ném ra cho bên gọi.
-   */
+  /** Ensures ChatSessions and ChatMessages tables exist in MySQL */
   private async ensureChatTablesInMySQL() {
     if (this.chatTablesReady) return;
     const pool = await this.getChatPool();
@@ -250,9 +230,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     this.chatTablesReady = true;
   }
 
-  /**
-   * Retrieves all chat sessions for a specific authenticated user.
-   */
+  /** Retrieves all chat sessions for a specific authenticated user */
   async getUserSessions(userId: number) {
     try {
       await this.ensureChatTablesInMySQL();
@@ -276,9 +254,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Creates a new chat session for a user
-   */
+  /** Creates a new chat session for a user */
   async createSession(userId: number, title = 'Cuộc trò chuyện mới') {
     const sessionId = crypto.randomUUID();
     try {
@@ -300,9 +276,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     return { id: sessionId, userId, title, createdAt: new Date(), updatedAt: new Date(), messageCount: 0 };
   }
 
-  /**
-   * Gets details and full message history of a specific session (Anti-IDOR protected)
-   */
+  /** Gets details and full message history of a specific session (Anti-IDOR protected) */
   async getSessionDetails(userId: number, sessionId: string, isAdmin = false) {
     try {
       await this.ensureChatTablesInMySQL();
@@ -360,15 +334,12 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Deletes a chat session and its cascade messages (Anti-IDOR protected)
-   */
+  /** Deletes a chat session and its cascade messages (Anti-IDOR protected) */
   async deleteSession(userId: number, sessionId: string, isAdmin = false) {
     try {
       await this.ensureChatTablesInMySQL();
       const pool = await this.getChatPool();
 
-      // Check ownership before deleting
       const sessionRes = await pool
         .request()
         .input('id', sql.VarChar, sessionId)
@@ -383,7 +354,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
         throw new ForbiddenException('Bạn không có quyền xóa phiên hội thoại của người dùng khác.');
       }
 
-      // Xóa tin nhắn và phiên trong một giao dịch: không để lại phiên mất một nửa tin nhắn.
       await pool.transaction(async (tx) => {
         await tx
           .request()
@@ -402,9 +372,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Updates session title (Anti-IDOR protected)
-   */
+  /** Updates session title (Anti-IDOR protected) */
   async updateSessionTitle(userId: number, sessionId: string, title: string, isAdmin = false) {
     try {
       await this.ensureChatTablesInMySQL();
@@ -436,14 +404,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /**
-   * Trạng thái dịch vụ AI (đường trả lời duy nhất của chatbot), Milvus, Neo4j và Redis.
-   */
+  /** Trạng thái dịch vụ AI (đường trả lời duy nhất của chatbot), Milvus, Neo4j và Redis */
   async getHealth() {
     let aiServiceOk = false;
     let milvusOk = false;
     let neo4jOk = false;
-    // Lý do một thành phần không sẵn sàng (lỗi cấu hình, hết thời gian, collection chưa nạp...).
     let aiServiceError: string | null = null;
     let milvusError: string | null = null;
     let neo4jError: string | null = null;
@@ -452,7 +417,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       return String(response?.message ?? (err as Error)?.message ?? err);
     };
 
-    // 1. Check Python FastAPI AI Microservice
     try {
       const resp = await fetch(`${this.getAiServiceUrl()}/health`, { signal: AbortSignal.timeout(1500) });
       if (resp.ok) {
@@ -467,7 +431,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       aiServiceError = errorText(err);
     }
 
-    // 2. Check Milvus: collection phải trùng collection của ai-service (MILVUS_COLLECTION, bắt buộc).
     try {
       this.initConnections();
       const { MILVUS_COLLECTION } = readRequiredEnv(['MILVUS_COLLECTION'] as const, 'Kiểm tra Milvus');
@@ -484,7 +447,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       milvusError = errorText(err);
     }
 
-    // 3. Check Neo4j
     try {
       if (this.neo4jDriver) {
         const session = this.neo4jDriver.session();
@@ -519,17 +481,12 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /**
-   * Bước trước khi gọi AI, trong một giao dịch: kiểm tra quyền với phiên (tạo phiên nếu chưa có), đọc
-   * 10 tin nhắn gần nhất làm lịch sử và lưu câu hỏi. Phiên của người khác: 403. Lỗi cơ sở dữ liệu:
-   * 503 CHAT_PERSIST_FAILED; khi đó AI chưa được gọi và chưa trừ token.
-   */
+  /** Bước trước khi gọi AI, trong một giao dịch: kiểm tra quyền với phiên (tạo phiên nếu chưa có), đọc 10 tin nhắn gần nhất làm lịch sử và lưu câu hỏi */
   private async saveUserTurn(userId: number, sessionId: string, message: string, isAdmin: boolean): Promise<ChatTurn[]> {
     try {
       await this.ensureChatTablesInMySQL();
       const pool = await this.getChatPool();
       return await pool.transaction(async (tx) => {
-        // Check if session exists; verify ownership to prevent IDOR session hijacking
         const checkSession = await tx
           .request()
           .input('id', sql.VarChar, sessionId)
@@ -550,7 +507,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
             .query('INSERT INTO `ChatSessions` (id, userId, title, createdAt, updatedAt) VALUES (@id, @userId, @title, NOW(), NOW())');
         }
 
-        // Fetch the 10 most recent messages (before this one) as conversation history, oldest first
         const historyRes = await tx
           .request()
           .input('sessionId', sql.VarChar, sessionId)
@@ -559,7 +515,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
           .map((r: any) => ({ role: r.role, content: r.content }))
           .reverse();
 
-        // Save incoming user message
         await tx
           .request()
           .input('sessionId', sql.VarChar, sessionId)
@@ -580,7 +535,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Lưu câu trả lời của trợ lý trong giao dịch trừ token (xem sendMessage, bước 4). */
+  /** Lưu câu trả lời của trợ lý trong giao dịch trừ token (xem sendMessage, bước 4) */
   private async saveAssistantTurn(
     tx: IDbTransaction,
     sessionId: string,
@@ -608,14 +563,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       .query('UPDATE `ChatSessions` SET updatedAt = NOW() WHERE id = @id');
   }
 
-  /**
-   * Một lượt hỏi đáp:
-   * 1. Kiểm tra số dư token (thiếu thì 429, chưa làm gì khác).
-   * 2. Lưu câu hỏi (lỗi: 503 CHAT_PERSIST_FAILED, không gọi AI, không trừ token).
-   * 3. Gọi dịch vụ AI (504 hết thời gian, 503 không kết nối được, 502 dịch vụ AI lỗi; không trừ token).
-   * 4. Lưu câu trả lời và trừ token trong cùng một giao dịch: lưu lỗi hoặc trừ lỗi thì cả hai cùng
-   *    rollback, trả 500 CHAT_PERSIST_FAILED; không trừ token cho câu trả lời chưa được lưu.
-   */
+  /** Một lượt hỏi đáp: 1 */
   async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number, userRole?: string) {
     const { message } = dto;
 
@@ -623,18 +571,14 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Message is required');
     }
 
-    // Guard đã xác định người dùng (JWT, hoặc chủ developerId của khóa API); không có thì từ chối.
     if (!webUserId) {
       throw new UnauthorizedException('Yêu cầu đăng nhập.');
     }
     const userId = webUserId;
-    // Request bằng khóa API không bao giờ mang quyền quản trị (xem admin.util.ts).
     const isAdmin = !authenticatedKey && isAdminUser({ id: userId, role: userRole });
 
-    // 1. Validate Token Allowance & minTokenAsk (Admin has unlimited ask privilege)
     const allowance = await this.subscriptionService.checkTokenAllowance(userId, isAdmin);
     if (!allowance.allowed) {
-      // User's remaining token < minTokenAsk: Return HTTP 429 Too Many Requests
       const outOfTokenMsg =
         allowance.message ||
         this.subscriptionService.buildOutOfTokensMessage(
@@ -663,11 +607,8 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       planName.includes('paid');
     const userTier: 'free' | 'paid' = isPaidUser ? 'paid' : 'free';
 
-    // 2. Lưu câu hỏi trước khi gọi AI; lịch sử hội thoại đọc từ phiên đã lưu (Anti-IDOR protected).
     const conversationHistory = await this.saveUserTurn(userId, sessionId, message, isAdmin);
 
-    // 3. Answer through the Multi-Agent LangGraph RAG of the Python AI Microservice.
-    //    There is no other answer path: if it fails, the request fails and no tokens are charged.
     const aiResult = await this.callAiServiceChat(message, sessionId, userTier, conversationHistory);
     const references = aiResult.references;
     const rewrittenQuery = aiResult.rewrittenQuery || message;
@@ -676,8 +617,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       `[ChatbotService] Answered via Multi-Agent AI Microservice (Tier: ${userTier}, References: ${references.length}, Tokens: ${aiResult.totalTokens}).`,
     );
 
-    // 4. Trừ token theo số máy chủ mô hình báo và lưu câu trả lời trong cùng một giao dịch. Số dư
-    //    không đủ thì trừ về 0, không ném lỗi: câu trả lời vẫn được lưu và trả, kèm thông báo hết token.
     let reply = aiResult.answer;
     let tokenRecord: TokenUsageCharge;
     try {
@@ -693,8 +632,6 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
           isAdmin,
         },
         async (tx, charge) => {
-          // Số dư sau khi trừ thấp hơn minTokenAsk (kể cả khi đã về 0): nối thông báo hết token;
-          // câu hỏi kế tiếp bị checkTokenAllowance chặn.
           reply =
             !isAdmin && charge.isOutOfTokens
               ? aiResult.answer +
@@ -726,11 +663,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       userTier,
       references,
       rewrittenQuery: rewrittenQuery !== message ? rewrittenQuery : undefined,
-      // [v1.1] Khóa API chưa phát hành: bỏ apiKeyUsed, authenticatedDeveloperId, authenticatedKeyPrefix khỏi phản hồi.
-      // apiKeyUsed: true,
       retrievalMethod,
-      // authenticatedDeveloperId: authenticatedKey?.developerId || `user_${userId}`,
-      // authenticatedKeyPrefix: authenticatedKey?.keyPrefix || null,
       outOfTokens,
       tokenUsage: {
         promptTokens: aiResult.promptTokens,

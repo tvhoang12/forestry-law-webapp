@@ -1,33 +1,5 @@
 #!/usr/bin/env python3
-"""
-Dựng kho RAG một file ai-engine/corpus/rag_corpus.json (lược đồ rag_corpus_v3, xem
-src/services/corpus_store.py) từ dữ liệu nguồn trong data_RAG_new.zip (--input-zip, mặc định) hoặc thư mục
-đã giải nén (--input-dir, thư mục chứa processed/ và raw_crawled/).
-
-Nguồn và cách dùng
-- raw_crawled/{luat,nghi_dinh,thong_tu}/*.md: toàn văn 28 văn bản. scripts/legal_parser.py tách thành Chương,
-  Điều, Khoản; đây là nguồn nội dung của mọi văn bản trừ Luật Lâm nghiệp. Văn bản nào không tách được thành
-  dãy Điều liên tục 1, 2, 3... thì dừng với lỗi.
-- processed/all_documents_5w1h.json và processed/*_5w1h.json:
-  - thông tin văn bản (số hiệu, tên, cơ quan, ngày ban hành, hiệu lực, văn bản bị sửa đổi) của cả 29 văn bản;
-  - nội dung Luật Lâm nghiệp 16/2017/QH14 bản hợp nhất (đã gộp các lần sửa đổi, kèm Điều của luật khác chép
-    vào). Bản thô của luật này (luat_16_2017_qh14_clean.txt) là bản gốc 2017 nên chỉ dùng để đo độ phủ;
-  - các bản ghi mẫu của 28 văn bản còn lại (vài Khoản mỗi văn bản) không vào kho, chỉ dùng để đối chiếu với kết
-    quả tách (báo cáo sample_check). Chúng có lỗi đã biết: nội dung không có trong văn bản (NĐ 42/2026,
-    TT 84/2025), dính tên Chương sau hoặc phần "Nơi nhận", lấy nhầm Điều được trích trong nội dung sửa đổi.
-- scripts/luatlamnghiep_2026.json: ghi chú lịch sử sửa đổi, ghép vào từng Khoản của Luật Lâm nghiệp.
-
-Các bước
-1. Đọc thông tin văn bản và bản ghi từ processed; tách bản thô của từng văn bản.
-2. Chuẩn hóa câu chữ (src/services/legal_text.py và bảng sửa lỗi của normalize_rag_data.py), sinh khóa ổn định.
-3. Ghép ghi chú sửa đổi vào Luật Lâm nghiệp, rồi sửa các lỗi đã biết của bản processed: tách Điều của luật khác
-   bị dính vào Khoản trước (split_glued_embedded_articles), sửa tiêu đề Điều đã bị đổi tên theo lệnh sửa đổi trong
-   bản thô của văn bản sửa đổi và đổi "Phần dẫn" dính đuôi tiêu đề thành Khoản 1 (fix_consolidated_titles), khôi
-   phục số khóa Quốc hội bị cắt trong số hiệu văn bản (restore_qh_numbers).
-4. Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự được chia thành phần (khóa K2.p1, K2.p2...).
-5. Kiểm tra kho đã mở rộng (corpus_store.validate_corpus); có lỗi thì không ghi file, in lỗi và thoát mã 1.
-Báo cáo (số lượng, kết quả tách từng văn bản, đối chiếu bản ghi mẫu, cảnh báo) nằm trong khóa "report" của file.
-"""
+"""Dựng kho RAG một file ai-engine/corpus/rag_corpus.json (lược đồ rag_corpus_v3, xem src/services/corpus_store.py) từ dữ liệu nguồn trong data_RAG_new.zip (--input-zip, mặc định) hoặc thư mục đã giải nén (--input-dir, thư mục chứa processed/ và raw_crawled/)."""
 
 import argparse
 import hashlib
@@ -78,17 +50,12 @@ SAMPLE_EXAMPLES = 3
 
 REQUIRED_META = ("document_id", "document_type", "document_number", "document_title")
 
-# Dòng tiêu đề Điều trong bản thô (đo độ phủ của Luật Lâm nghiệp).
 _RAW_ARTICLE_HEADING = re.compile(r"^\s*(?:#{1,6}\s*)?(?:\*\*\s*)?Điều\s+(\d+[a-zđ]?)\s*[.:]", re.IGNORECASE)
 
 
 class CorpusBuildError(RuntimeError):
     pass
 
-
-# ------------------------------------------------------------
-# Nguồn dữ liệu: file zip hoặc thư mục đã giải nén
-# ------------------------------------------------------------
 
 class ZipSource:
     """Đọc trong zip; mọi đường dẫn tương đối so với thư mục 'data/' trong zip."""
@@ -154,10 +121,6 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# ------------------------------------------------------------
-# Bản ghi đã xử lý (processed)
-# ------------------------------------------------------------
-
 def _record_key(record: Dict[str, Any]) -> Tuple[str, str, str, str]:
     meta = record.get("document_metadata") or {}
     return (
@@ -216,10 +179,6 @@ def _group_by_document(records: Iterable[Dict[str, Any]]) -> "OrderedDict[str, L
         groups.setdefault(_record_key(record)[0], []).append(record)
     return groups
 
-
-# ------------------------------------------------------------
-# Bản thô
-# ------------------------------------------------------------
 
 def load_raw_index(source) -> Dict[str, str]:
     """document_id -> đường dẫn bản thô (tương đối so với thư mục dữ liệu), theo raw_crawled/documents_index.json."""
@@ -302,10 +261,7 @@ def _sample_norm(text: Optional[str]) -> str:
 
 
 def sample_check(samples: List[Dict[str, Any]], raw_records: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """
-    Đối chiếu bản ghi mẫu của processed với kết quả tách: 'exact' cùng Điều, Khoản và câu chữ; 'contained'
-    câu chữ nằm trong Điều cùng số; 'missing' không tìm thấy (ghi ví dụ để người đọc xem bên nào sai).
-    """
+    """Đối chiếu bản ghi mẫu của processed với kết quả tách: 'exact' cùng Điều, Khoản và câu chữ; 'contained' câu chữ nằm trong Điều cùng số; 'missing' không tìm thấy (ghi ví dụ để người đọc xem bên nào sai)."""
     clauses: Dict[Tuple[str, str], str] = {}
     articles: Dict[str, List[str]] = {}
     for record in raw_records:
@@ -335,10 +291,6 @@ def sample_check(samples: List[Dict[str, Any]], raw_records: List[Dict[str, Any]
         del result["missing_examples"]
     return result
 
-
-# ------------------------------------------------------------
-# Văn bản
-# ------------------------------------------------------------
 
 def build_documents(records: List[Dict[str, Any]], errors: List[str], warnings: List[str], stats: Counter) -> "OrderedDict[str, Dict[str, Any]]":
     documents: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
@@ -401,11 +353,6 @@ def resolve_document_ids(text: str, documents: Dict[str, Dict[str, Any]]) -> Lis
     return [doc_id for doc_id, doc in documents.items() if doc_number_key(doc["document_number"]) in keys]
 
 
-# ------------------------------------------------------------
-# Đoạn
-# ------------------------------------------------------------
-
-# Khóa Quốc hội theo năm ban hành; năm chuyển khóa (2002, 2007, 2011, 2016, 2021, 2026) không suy ra được.
 _QH_TERM_BY_YEAR = {
     **{y: 10 for y in range(1997, 2002)},
     **{y: 11 for y in range(2003, 2007)},
@@ -418,10 +365,7 @@ _TRUNCATED_QH_NUMBER = re.compile(r"\b(\d{1,4})/(\d{4})/QH(?![\dA-Za-z])")
 
 
 def restore_qh_numbers(text: str, stats: Counter) -> str:
-    """
-    Bản processed của Luật Lâm nghiệp mất số khóa ở cuối số hiệu ("Luật Giá số 11/2012/QH" thay vì ".../QH13"),
-    có lẽ do bước bỏ số chú thích dính sau chữ. Khôi phục theo năm ban hành; năm chuyển khóa giữ nguyên và đếm.
-    """
+    """Bản processed của Luật Lâm nghiệp mất số khóa ở cuối số hiệu ("Luật Giá số 11/2012/QH" thay vì ".../QH13"), có lẽ do bước bỏ số chú thích dính sau chữ."""
     def _fix(match: "re.Match[str]") -> str:
         term = _QH_TERM_BY_YEAR.get(int(match.group(2)))
         if term is None:
@@ -462,7 +406,7 @@ def build_chunks(
         meta = record.get("document_metadata") or {}
         doc_id = str(meta.get("document_id") or "").strip()
         if doc_id not in documents:
-            continue  # lỗi metadata đã ghi ở build_documents
+            continue
         article_title = normalize_legal_text(record.get("article"), stats)
         clause_id = normalize_legal_text(record.get("clause_id"), stats)
         if not article_title:
@@ -503,7 +447,7 @@ def build_chunks(
         variants.append(text)
         cl_key = base_clause_key if len(variants) == 1 else f"{base_clause_key}#{len(variants)}"
         if len(variants) > 1:
-            counts["duplicate_keys_disambiguated"] += 1  # cảnh báo ở duplicate_key_warnings, sau các bước sửa
+            counts["duplicate_keys_disambiguated"] += 1
 
         chunk: Dict[str, Any] = {
             "chunk_id": make_chunk_id(doc_id, art_key, cl_key),
@@ -525,10 +469,7 @@ def build_chunks(
 
 
 def split_long_chunks(chunks: List[Dict[str, Any]], counts: Counter) -> List[Dict[str, Any]]:
-    """
-    Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự thành nhiều đoạn (legal_parser.split_long_clause), khóa
-    '{clause_key}.p{n}'; ghi chú sửa đổi và chú thích VBHN chỉ gắn ở phần đầu. Đánh lại position theo văn bản.
-    """
+    """Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự thành nhiều đoạn (legal_parser.split_long_clause), khóa '{clause_key}.p{n}'; ghi chú sửa đổi và chú thích VBHN chỉ gắn ở phần đầu."""
     out: List[Dict[str, Any]] = []
     for chunk in chunks:
         parts = legal_parser.split_long_clause(chunk["text"])
@@ -553,10 +494,6 @@ def split_long_chunks(chunks: List[Dict[str, Any]], counts: Counter) -> List[Dic
     return out
 
 
-# ------------------------------------------------------------
-# Ghi chú sửa đổi của Luật Lâm nghiệp
-# ------------------------------------------------------------
-
 def merge_amendments(
     chunks: List[Dict[str, Any]],
     documents: Dict[str, Dict[str, Any]],
@@ -566,10 +503,7 @@ def merge_amendments(
     stats: Counter,
     counts: Counter,
 ) -> None:
-    """
-    Mỗi bản ghi của luatlamnghiep_2026.json phải khớp đúng một đoạn của Luật Lâm nghiệp theo
-    (tiêu đề Điều, Khoản, nội dung đã chuẩn hóa); bản ghi không khớp là lỗi để ghi chú không bị mất lặng lẽ.
-    """
+    """Mỗi bản ghi của luatlamnghiep_2026.json phải khớp đúng một đoạn của Luật Lâm nghiệp theo (tiêu đề Điều, Khoản, nội dung đã chuẩn hóa); bản ghi không khớp là lỗi để ghi chú không bị mất lặng lẽ."""
     index: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
     for chunk in chunks:
         if chunk["document_id"] == CONSOLIDATED_LAW_ID:
@@ -586,7 +520,7 @@ def merge_amendments(
         text, _ = clean_text(record.get("original_text"), Counter())
         key = (title, clause_id, text)
         if key in seen:
-            continue  # bản ghi trùng hệt nhau trong file ghi chú
+            continue
         seen.add(key)
         matched = index.get(key, [])
         if len(matched) != 1:
@@ -624,11 +558,6 @@ def merge_amendments(
         )
 
 
-# ------------------------------------------------------------
-# Điều của luật khác chép vào Luật Lâm nghiệp hợp nhất
-# ------------------------------------------------------------
-
-# Dòng dẫn của văn bản hợp nhất trước khi chép Điều của luật khác, rồi Điều đó bắt đầu bằng “Điều N. <tiêu đề> 1. ...
 _EMBEDDED_INTRO = re.compile(
     r"\n(?P<intro>Điều\s+\d+[a-zđ]?(?:\s+và\s+Điều\s+\d+[a-zđ]?)?\s+của\s+(?P<law>Luật[^\n]*?\d+/\d{4}/QH\d*)"
     r"[^\n]*?quy định như sau:)\s*\n[“\"]Điều\s+(?P<no>\d+[a-zđ]?)\.\s*(?P<title>[^\n]+?)\s+(?P<rest>1\.\s.*)$",
@@ -642,13 +571,7 @@ def split_glued_embedded_articles(
     warnings: List[str],
     counts: Counter,
 ) -> List[str]:
-    """
-    Trong bản processed, phần cuối Khoản 2 Điều 75 (Luật Giá) dính dòng dẫn "Điều 252 và Điều 253 của Luật Đất đai...
-    quy định như sau:" cùng Khoản 1 Điều 252 Luật Đất đai, và các Khoản 2-4 của Điều 252 bị gán vào Điều 75.
-    Bước này tách Khoản 1 thành Điều mới (khóa '252@luat_31_2024_qh15', tiêu đề theo mẫu các Điều chép khác) và chuyển
-    các đoạn tiếp theo của cùng Điều cũ sang Điều mới. Dòng dẫn là chú thích của văn bản hợp nhất nên vào
-    vbhn_footnotes. Chỉ sửa khi Khoản các đoạn tiếp theo chạy liền 2, 3, ...; không thì cảnh báo và giữ nguyên.
-    """
+    """Trong bản processed, phần cuối Khoản 2 Điều 75 (Luật Giá) dính dòng dẫn "Điều 252 và Điều 253 của Luật Đất đai."""
     done: List[str] = []
     i = 0
     while i < len(chunks):
@@ -680,7 +603,6 @@ def split_glued_embedded_articles(
             i += 1
             continue
 
-        # Bỏ dấu đóng ngoặc của Điều được chép trước đó: 'Luật này.”.' -> 'Luật này.'
         chunk["text"] = re.sub(r"\.?”\.?$", ".", chunk["text"][: match.start()].rstrip())
         first = {
             k: v for k, v in chunk.items() if k not in ("amendment", "vbhn_footnotes")
@@ -711,7 +633,7 @@ def split_glued_embedded_articles(
         chunks.insert(i + 1, corpus_store.compact_chunk(first))
         counts["glued_embedded_articles_split"] += 1
         done.append(f"{chunk['chunk_id']} -> {', '.join(moved)}")
-        i = j + 1  # đã chèn một đoạn nên đoạn cuối của Điều cũ nằm ở j
+        i = j + 1
     return done
 
 
@@ -725,36 +647,25 @@ def duplicate_key_warnings(chunks: List[Dict[str, Any]], warnings: List[str]) ->
             )
 
 
-# ------------------------------------------------------------
-# Tiêu đề Điều của Luật Lâm nghiệp hợp nhất
-# ------------------------------------------------------------
-
-# Điều của văn bản sửa đổi chứa các lệnh sửa Luật Lâm nghiệp (Điều 248 Luật Đất đai, Điều 8 Luật 146/2025...).
 _AMENDING_ARTICLE = re.compile(r"Sửa đổi, bổ sung một số điều của Luật Lâm nghiệp", re.IGNORECASE)
-# "Sửa đổi, bổ sung Điều 19 như sau: “Điều 19. <tiêu đề>" hoặc "Sửa đổi, bổ sung tên Điều 53 như sau: “Điều 53. <tiêu đề>”".
 _TITLE_INSTRUCTION = re.compile(
     r"(?:Sửa đổi, bổ sung|Bổ sung)\s+(?:tên\s+)?Điều\s+(\d+[a-zđ]?)\b[^“\"\n]{0,80}?như sau:\s*[“\"]"
     r"Điều\s+\1\.\s*([^\n“”\"]+)"
 )
 _ARTICLE_TITLE_PREFIX = re.compile(r"^Điều\s+\S+?(?:\s*\([^)]*\))?\.\s*")
-# Phần dẫn bắt đầu bằng phần đuôi của tiêu đề Điều (chữ thường hoặc dấu phẩy) rồi đến Khoản 1.
 _TITLE_TAIL_LEAD_IN = re.compile(r"^([,;]?\s*[a-zà-ỹđ][^\n]*?)\s+(1\.\s.*)$", re.DOTALL)
 
 
 def amended_article_titles(
     chunks: List[Dict[str, Any]], documents: Dict[str, Dict[str, Any]]
 ) -> Dict[str, Tuple[str, str]]:
-    """
-    Tiêu đề hiện hành của các Điều Luật Lâm nghiệp bị sửa tên, đọc từ chính lệnh sửa đổi trong bản thô của văn bản
-    sửa đổi; văn bản có hiệu lực sau ghi đè văn bản trước. Trả về {số Điều: (tiêu đề, chunk_id của lệnh sửa)}.
-    """
+    """Tiêu đề hiện hành của các Điều Luật Lâm nghiệp bị sửa tên, đọc từ chính lệnh sửa đổi trong bản thô của văn bản sửa đổi; văn bản có hiệu lực sau ghi đè văn bản trước."""
     sources = [
         c for c in chunks
         if c["document_id"] != CONSOLIDATED_LAW_ID
         and documents.get(c["document_id"], {}).get("document_type") == "Luật"
         and _AMENDING_ARTICLE.search(c["article_title"])
     ]
-    # Sắp ổn định theo ngày hiệu lực: trong cùng văn bản giữ thứ tự xuất hiện.
     sources.sort(key=lambda c: documents[c["document_id"]].get("effective_date") or "")
     titles: Dict[str, Tuple[str, str]] = {}
     for chunk in sources:
@@ -771,14 +682,7 @@ def fix_consolidated_titles(
     warnings: List[str],
     counts: Counter,
 ) -> Dict[str, List[Any]]:
-    """
-    Bản processed của Luật Lâm nghiệp giữ tiêu đề năm 2017 cho các Điều đã bị đổi tên, và ở vài Điều phần đuôi của
-    tiêu đề (dòng tiêu đề bị ngắt trong bản hợp nhất) nằm ở đầu "Phần dẫn" trước Khoản 1. Bước này:
-    1. thay tiêu đề bằng tiêu đề trong lệnh sửa đổi (amended_article_titles);
-    2. với Phần dẫn có dạng "<đuôi tiêu đề> 1. ...": nếu tiêu đề kết thúc bằng phần đuôi đó và Điều chưa có Khoản 1
-       thì bỏ phần đuôi và đổi đoạn thành Khoản 1; không thỏa thì giữ nguyên và cảnh báo.
-    Chạy sau merge_amendments vì ghi chú sửa đổi được ghép theo tiêu đề và Khoản của bản processed.
-    """
+    """Bản processed của Luật Lâm nghiệp giữ tiêu đề năm 2017 cho các Điều đã bị đổi tên, và ở vài Điều phần đuôi của tiêu đề (dòng tiêu đề bị ngắt trong bản hợp nhất) nằm ở đầu "Phần dẫn" trước Khoản 1."""
     titles = amended_article_titles(chunks, documents)
     changed: Dict[str, Dict[str, str]] = {}
     for chunk in chunks:
@@ -824,19 +728,12 @@ def fix_consolidated_titles(
     }
 
 
-# ------------------------------------------------------------
-# Độ phủ
-# ------------------------------------------------------------
-
 def raw_article_numbers(text: str) -> List[str]:
     return [m.group(1).lower() for m in (_RAW_ARTICLE_HEADING.match(line) for line in text.splitlines()) if m]
 
 
 def sequential_article_numbers(numbers: List[str]) -> List[str]:
-    """
-    Điều của chính văn bản xuất hiện theo thứ tự 1, 2, 3... (cho phép 9a sau 9). Điều được trích trong
-    nội dung sửa đổi hoặc phụ lục làm đứt dãy nên bị bỏ qua; đây là ước lượng số Điều của văn bản.
-    """
+    """Điều của chính văn bản xuất hiện theo thứ tự 1, 2, 3."""
     accepted: List[str] = []
     last = 0
     for value in numbers:
@@ -883,10 +780,6 @@ def _length_stats(values: Iterable[int]) -> Dict[str, Any]:
         "mean": round(statistics.fmean(data), 1),
     }
 
-
-# ------------------------------------------------------------
-# Chương trình chính
-# ------------------------------------------------------------
 
 def build_corpus(source, amendments_path: Path) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """Dựng kho từ nguồn; trả về (kho dạng gọn hoặc None nếu có lỗi, báo cáo)."""

@@ -10,7 +10,6 @@ export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Thông tin hiển thị của người dùng; phiên hợp lệ hay không do máy chủ xác nhận (services/session.js).
   const user = useSessionUser();
 
   const avatar = user?.avatarUrl || localStorage.getItem("lamluat_user_avatar") || "";
@@ -95,7 +94,6 @@ export default function Navbar() {
     ["/news", "Tin tức"],
     ["/chatbot", "Trợ lý AI"],
     ["/pricing", "Gói cước AI"],
-    // ["/appointments", "Đặt lịch tư vấn"], // tính năng đang phát triển, chưa chính thức
   ];
 
   const profileMenuItems = [
@@ -121,7 +119,6 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Navigation (chỉ hiển thị trên màn hình lớn > 900px) */}
           <nav
             className="nav-links desktop-nav"
             role="navigation"
@@ -138,7 +135,6 @@ export default function Navbar() {
               </NavLink>
             ))}
 
-            {/* Desktop User Avatar Dropdown */}
             {user ? (
               <div className="nav-user-dropdown-wrap desktop-only-user" ref={dropdownRef}>
                 <button
@@ -241,7 +237,6 @@ export default function Navbar() {
             )}
           </nav>
 
-          {/* Nút Hamburger bật Sidebar trên Mobile */}
           <button
             type="button"
             className="mobile-toggle font-mono"
@@ -254,25 +249,21 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Render Mobile Sidebar Drawer & Backdrop qua Portal ra document.body */}
       {typeof document !== "undefined" &&
         createPortal(
           <>
-            {/* Lớp phủ Backdrop làm mờ & tối màn hình nền khi mở Sidebar trên Mobile */}
             <div
               className={`mobile-sidebar-backdrop ${open ? "active" : ""}`}
               onClick={closeMenu}
               aria-hidden="true"
             />
 
-            {/* Sidebar Drawer thò ra thụt vào trên Mobile */}
             <aside
               className={`mobile-sidebar-drawer ${open ? "open" : ""}`}
               role="dialog"
               aria-modal="true"
               aria-label="Menu điều hướng di động"
             >
-              {/* Header chỉ hiển thị trong Sidebar Mobile */}
               <div className="mobile-drawer-header">
                 <div className="mobile-drawer-brand">
                   <b>LÂM LUẬT</b>
@@ -291,7 +282,6 @@ export default function Navbar() {
                 </button>
               </div>
 
-              {/* Danh sách liên kết điều hướng */}
               <div className="mobile-drawer-links">
                 {links.map(([to, label]) => (
                   <NavLink
@@ -306,7 +296,6 @@ export default function Navbar() {
                 ))}
               </div>
 
-              {/* Mobile User Section (Tích hợp dạng danh sách native trong Sidebar Drawer) */}
               <div className="mobile-drawer-user-section">
                 <div className="mobile-drawer-divider" />
                 {user ? (
@@ -373,7 +362,6 @@ export default function Navbar() {
                 )}
               </div>
 
-              {/* Mobile Footer trong Sidebar */}
               <div className="mobile-drawer-footer">
                 <span className="font-mono">TƯ VẤN PHÁP LUẬT: 1900 6868</span>
                 <small>© 2026 LÂM LUẬT. MỌI QUYỀN ĐƯỢC BẢO LƯU.</small>

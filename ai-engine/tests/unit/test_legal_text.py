@@ -27,7 +27,6 @@ class NormalizeTextTest(unittest.TestCase):
         stats = Counter()
         self.assertEqual(normalize_legal_text("được sửa đổi, bổ sungĐiều 4 Luật này", stats), "được sửa đổi, bổ sung Điều 4 Luật này")
         self.assertEqual(stats["glued_words_split"], 1)
-        # Ký hiệu viết hoa không bị tách.
         self.assertEqual(normalize_legal_text("Nghị định số 156/2018/NĐ-CP"), "Nghị định số 156/2018/NĐ-CP")
 
     def test_spaces_quotes_and_punctuation(self):
@@ -102,7 +101,6 @@ class QuestionParsingTest(unittest.TestCase):
 
     def test_typed_numbers(self):
         self.assertEqual(parse_typed_numbers("Theo Nghị định 156 thì sao?"), [("nghị định", 156)])
-        # Số hiệu có năm do find_doc_numbers xử lý, không tính là "loại + số".
         self.assertEqual(parse_typed_numbers("Nghị định 156/2018/NĐ-CP"), [])
 
     def test_query_terms_drop_question_words(self):

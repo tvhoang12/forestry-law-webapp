@@ -20,8 +20,6 @@ export default function Footer() {
           <Link to="/documents">Văn bản quy phạm</Link>
           <Link to="/news">Bản tin chính sách</Link>
           <Link to="/chatbot">Trợ lý pháp lý AI</Link>
-          {/* Đặt lịch tư vấn đang phát triển, chưa chính thức.
-          <Link to="/appointments">Đặt lịch tư vấn</Link> */}
           <Link to="/pricing">Gói nâng cấp dịch vụ</Link>
         </div>
 

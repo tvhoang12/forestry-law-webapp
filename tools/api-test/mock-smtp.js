@@ -1,44 +1,11 @@
 #!/usr/bin/env node
 'use strict';
-/**
- * mock-smtp.js: máy chủ SMTP giả lập (hộp thư hứng thư) cho kiểm thử, chỉ dùng module có sẵn của Node.
- *
- * Nói chuyện SMTP giống cách backend/src/core/mail/mail.service.ts gửi thư:
- *   - socket TCP thường (mail.service chỉ bật TLS khi SMTP_PORT=465, không dùng STARTTLS),
- *     nên mock từ chối chạy trên cổng 465;
- *   - chuỗi lệnh EHLO -> AUTH LOGIN (tên đăng nhập, mật khẩu base64) -> MAIL FROM -> RCPT TO -> DATA -> QUIT;
- *   - thư MIME multipart/alternative, phần text/plain và text/html mã hóa base64, Subject dạng =?UTF-8?B?...?=.
- * Thư nhận được chỉ nằm trong bộ nhớ, không chuyển tiếp đi đâu. Mã OTP 6 chữ số được tách sẵn.
- *
- * API HTTP (mặc định http://127.0.0.1:8025):
- *   GET    /health                          trạng thái mock
- *   GET    /messages?to=&subject=&limit=    danh sách thư (tóm tắt, cũ trước mới sau)
- *   GET    /messages/latest?to=             thư mới nhất (đầy đủ), 404 nếu không có
- *   GET    /messages/:id                    một thư (đầy đủ, kèm html)
- *   GET    /messages/:id/raw                nội dung gốc của thư (text/plain)
- *   DELETE /messages?to=                    xóa thư (tất cả, hoặc theo người nhận)
- *   DELETE /messages/:id                    xóa một thư
- *   GET    /otp?to=                         mã OTP trong thư mới nhất có mã của người nhận, 404 nếu chưa có
- *
- * Cấu hình (tham số dòng lệnh hoặc biến môi trường):
- *   --smtp-port  / MOCK_SMTP_PORT       cổng SMTP, mặc định 2525 (không được là 465)
- *   --http-port  / MOCK_SMTP_HTTP_PORT  cổng API HTTP, mặc định 8025
- *   --host       / MOCK_SMTP_BIND       địa chỉ lắng nghe, mặc định 127.0.0.1
- *                                       (dùng 0.0.0.0 khi backend chạy trong Docker; khi đó ai trong mạng
- *                                       cũng đọc được thư qua API, chỉ dùng trên máy thử nghiệm)
- *   --user / MOCK_SMTP_USER, --pass / MOCK_SMTP_PASS
- *                                       nếu đặt thì AUTH phải khớp (sai trả 535); bỏ trống thì nhận mọi giá trị
- *   MOCK_SMTP_REQUIRE_AUTH=0            cho phép MAIL FROM khi chưa AUTH (mặc định bắt buộc AUTH như máy chủ thật)
- *   MOCK_SMTP_MAX_MESSAGES              số thư giữ tối đa, mặc định 500 (thư cũ nhất bị bỏ)
- *   MOCK_SMTP_QUIET=1                   không ghi log từng thư
- */
+/** mock-smtp.js: máy chủ SMTP giả lập (hộp thư hứng thư) cho kiểm thử, chỉ dùng module có sẵn của Node */
 
 const net = require('net');
 const http = require('http');
 const { URL } = require('url');
 const { StringDecoder } = require('string_decoder');
-
-// ------------------------------------------------------------------ cấu hình
 
 function parseArgs(argv) {
   const out = {};
@@ -81,7 +48,6 @@ const MAX_MESSAGE_BYTES = 10 * 1024 * 1024;
 const QUIET = process.env.MOCK_SMTP_QUIET === '1';
 
 if (SMTP_PORT === 465) {
-  // mail.service.ts dùng TLS trực tiếp khi SMTP_PORT=465; mock chỉ nói SMTP thường.
   console.error('[mock-smtp] Không chạy trên cổng 465: backend sẽ mở TLS ở cổng này. Hãy chọn cổng khác, ví dụ 2525.');
   process.exit(2);
 }
@@ -94,8 +60,6 @@ function log(...parts) {
   if (!QUIET) console.log(`[mock-smtp ${new Date().toISOString()}]`, ...parts);
 }
 
-// ------------------------------------------------------------------ kho thư
-
 const messages = [];
 let nextId = 1;
 
@@ -104,10 +68,7 @@ function storeMessage(msg) {
   while (messages.length > MAX_MESSAGES) messages.shift();
 }
 
-// ------------------------------------------------------------------ phân tích MIME
-
 function decodeWords(value) {
-  // RFC 2047: =?charset?B?...?= hoặc =?charset?Q?...?=
   return String(value || '').replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_m, charset, enc, text) => {
     const cs = /utf-?8/i.test(charset) ? 'utf8' : 'latin1';
     if (enc.toUpperCase() === 'B') return Buffer.from(text, 'base64').toString(cs);
@@ -168,7 +129,7 @@ function collectParts(raw, out) {
     if (!boundary) return headers;
     const chunks = body.split(`--${boundary}`);
     for (const chunk of chunks.slice(1)) {
-      if (chunk.startsWith('--')) break; // phần kết thúc
+      if (chunk.startsWith('--')) break;
       collectParts(chunk.replace(/^\r?\n/, ''), out);
     }
   } else if (ctype.startsWith('text/html')) {
@@ -213,8 +174,6 @@ function parseMessage(raw) {
   };
 }
 
-// ------------------------------------------------------------------ máy chủ SMTP
-
 function extractAddress(arg) {
   const m = /<([^>]*)>/.exec(arg);
   return (m ? m[1] : arg.replace(/^[^:]*:/, '')).trim();
@@ -224,7 +183,7 @@ const smtpServer = net.createServer((socket) => {
   const peer = `${socket.remoteAddress}:${socket.remotePort}`;
   const decoder = new StringDecoder('utf8');
   let buffer = '';
-  let mode = 'command'; // command | data | auth-login-user | auth-login-pass | auth-plain
+  let mode = 'command';
   let authUser = null;
   let pendingUser = '';
   let envelope = { from: null, to: [] };
@@ -237,7 +196,6 @@ const smtpServer = net.createServer((socket) => {
     socket.end();
   });
   socket.on('error', () => {
-    // Backend gọi socket.end() ngay sau QUIT; lỗi EPIPE/ECONNRESET lúc đó là bình thường.
   });
 
   function write(line) {
@@ -299,7 +257,7 @@ const smtpServer = net.createServer((socket) => {
   function handleLine(line) {
     if (mode === 'data') {
       if (line === '.') return finishData();
-      const content = line.startsWith('..') ? line.slice(1) : line; // bỏ dot-stuffing
+      const content = line.startsWith('..') ? line.slice(1) : line;
       dataBytes += Buffer.byteLength(content) + 2;
       if (dataBytes > MAX_MESSAGE_BYTES) tooBig = true;
       else dataLines.push(content);
@@ -391,7 +349,7 @@ const smtpServer = net.createServer((socket) => {
   }
 
   socket.on('data', (chunk) => {
-    buffer += decoder.write(chunk); // giữ nguyên ký tự UTF-8 bị cắt giữa hai gói TCP
+    buffer += decoder.write(chunk);
     let idx;
     while ((idx = buffer.indexOf('\n')) >= 0) {
       let line = buffer.slice(0, idx);
@@ -404,8 +362,6 @@ const smtpServer = net.createServer((socket) => {
   log(`Kết nối SMTP từ ${peer}`);
   write('220 mock-smtp ESMTP (gia lap, khong gui thu that)');
 });
-
-// ------------------------------------------------------------------ API HTTP
 
 function summary(msg) {
   return {
@@ -522,8 +478,6 @@ const httpServer = http.createServer((req, res) => {
 
   return sendJson(res, 404, { error: `Không có route ${method} ${path}` });
 });
-
-// ------------------------------------------------------------------ khởi động / dừng
 
 function onListenError(what, port) {
   return (err) => {

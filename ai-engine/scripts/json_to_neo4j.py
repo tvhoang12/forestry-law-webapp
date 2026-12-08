@@ -1,7 +1,5 @@
 import sys
 
-# Script cũ: ghi nút Điều với id không kèm văn bản ("D23") nên Điều cùng số của các văn bản khác nhau
-# bị gộp làm một (B13). Đồ thị hiện nạp bằng scripts/corpus_to_neo4j.py qua chu trình rag_pipeline.
 sys.exit(
     "json_to_neo4j.py đã ngừng dùng. Nạp đồ thị Neo4j bằng: "
     "python -X utf8 scripts/rag_pipeline.py neo4j --recreate "
@@ -31,7 +29,6 @@ def build_knowledge_graph(json_path):
     print("⏳ Bước 2: Kết nối tới Neo4j...")
     driver = GraphDatabase.driver(URI, auth=AUTH)
 
-    # Hàm thực thi lệnh Cypher
     def execute_query(query, parameters=None):
         with driver.session() as session:
             session.run(query, parameters)

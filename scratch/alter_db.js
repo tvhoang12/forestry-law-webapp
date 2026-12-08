@@ -9,7 +9,6 @@ async function main() {
         }
         console.log('Adding columns to Users table...');
         
-        // Check first if columns exist before adding them
         const result = await pool.request().query(`
             IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('[dbo].[Users]') AND name = 'firstName')
             BEGIN

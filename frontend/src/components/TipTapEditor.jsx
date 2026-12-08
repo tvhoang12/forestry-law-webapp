@@ -20,7 +20,6 @@ export default function TipTapEditor({
   const [wordCount, setWordCount] = useState(0);
   const fileInputRef = useRef(null);
 
-  // Upload file helper
   const uploadAndInsertImage = useCallback(async (file, editorInstance) => {
     if (!file || !editorInstance) return;
     if (!file.type.startsWith("image/")) {
@@ -199,7 +198,6 @@ export default function TipTapEditor({
 
   return (
     <section className={`rte tiptap-editor-wrap ${disabled ? "rte-disabled" : ""}`} aria-label="Trình soạn thảo văn bản Tiptap">
-      {/* Uploading Banner */}
       {isUploading && (
         <div className="rte-upload-banner">
           <span className="rte-upload-spinner" />
@@ -207,7 +205,6 @@ export default function TipTapEditor({
         </div>
       )}
 
-      {/* Error alert */}
       {uploadError && (
         <div className="rte-error-banner">
           <span>{uploadError}</span>
@@ -215,9 +212,7 @@ export default function TipTapEditor({
         </div>
       )}
 
-      {/* Modern Word/LibreOffice Toolbar */}
       <div className="rte-toolbar">
-        {/* Undo / Redo */}
         <div className="rte-tool-group">
           <button
             type="button"
@@ -239,7 +234,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Headings & Paragraph */}
         <div className="rte-tool-group">
           <select
             aria-label="Kiểu đoạn"
@@ -256,7 +250,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Text Formats */}
         <div className="rte-tool-group">
           <button
             type="button"
@@ -298,7 +291,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Alignment */}
         <div className="rte-tool-group">
           <button
             type="button"
@@ -340,7 +332,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Lists & Quotes */}
         <div className="rte-tool-group">
           <button
             type="button"
@@ -382,7 +373,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Tables */}
         <div className="rte-tool-group">
           <button
             type="button"
@@ -446,7 +436,6 @@ export default function TipTapEditor({
 
         <div className="rte-divider" />
 
-        {/* Image Actions */}
         <div className="rte-tool-group">
           <input
             ref={fileInputRef}
@@ -468,7 +457,6 @@ export default function TipTapEditor({
         </div>
       </div>
 
-      {/* Editor Canvas (Paper Mode) */}
       <div className="rte-paper-wrap">
         <div className="rte-paper-label">
           <span>BẢN THẢO BÀI BÁO (TIPTAP ENGINE)</span>
@@ -481,7 +469,6 @@ export default function TipTapEditor({
         </div>
       </div>
 
-      {/* Status Bar */}
       <div className="rte-footer">
         <div className="rte-footer-left">
           <span>{wordCount} từ</span>

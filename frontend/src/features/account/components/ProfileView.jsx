@@ -33,12 +33,10 @@ export default function ProfileView({ user, setUser }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Change Email State
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [newEmailInput, setNewEmailInput] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailError, setEmailError] = useState("");
-  // Quay về từ trang nhập mã sau 10 lần nhập sai: mã đổi email cũ đã bị hủy.
   const otpLocked = Boolean(params.get("otpLocked"));
 
   const displayName =
@@ -156,7 +154,6 @@ export default function ProfileView({ user, setUser }) {
         )}&flow=change-email`
       );
     } catch (err) {
-      // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON: hiện mã lỗi và thời gian phải chờ do máy chủ báo.
       setEmailError(apiErrorText(err, "Không thể gửi mã xác thực. Vui lòng thử lại."));
     } finally {
       setEmailBusy(false);
@@ -266,7 +263,6 @@ export default function ProfileView({ user, setUser }) {
 
       <form onSubmit={save} className="profile-form">
         <div className="profile-form-grid">
-          {/* Nhóm 1: Thông tin cơ bản (Bắt buộc) */}
           <div className="form-group">
             <label htmlFor="input-firstName">
               Họ <span className="field-required">*</span>
@@ -356,7 +352,6 @@ export default function ProfileView({ user, setUser }) {
             />
           </div>
 
-          {/* Nhóm 2: Thông tin mở rộng (Tùy chọn) */}
           <div className="form-group">
             <label htmlFor="input-organization">
               Đơn vị công tác / Nghề nghiệp <span className="field-optional">(Không bắt buộc)</span>
@@ -398,7 +393,6 @@ export default function ProfileView({ user, setUser }) {
             />
           </div>
 
-          {/* Email row with verification status */}
           <div className="form-group full-width user-email-container">
             <div className="user-email-header">
               <label htmlFor="profile-email-readonly">Địa chỉ Email</label>
@@ -427,7 +421,6 @@ export default function ProfileView({ user, setUser }) {
           </div>
         </div>
 
-        {/* Change email sub-card */}
         {showChangeEmail && (
           <div className="change-email-card">
             <div className="change-email-card-header">

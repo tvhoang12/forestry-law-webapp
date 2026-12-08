@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script tổng hợp toàn bộ các tệp dữ liệu đã xử lý 5W1H thành một tệp duy nhất:
-1. Quét toàn bộ 28 tệp JSON trong: ai-engine/data/processed/*.json
-2. Đọc tệp Luật Lâm nghiệp hợp nhất 2026: ai-engine/scripts/luatlamnghiep_2026.json
-3. Chuẩn hóa dữ liệu: xử lý null, đồng bộ schema, đảm bảo trường embedding_text
-4. Xuất tệp tổng hợp: ai-engine/data/processed/all_documents_5w1h.json
-"""
+"""Script tổng hợp toàn bộ các tệp dữ liệu đã xử lý 5W1H thành một tệp duy nhất: 1."""
 
 import os
 import sys
@@ -41,7 +35,6 @@ def normalize_chunk(chunk: dict, fallback_doc_id: str = "unknown") -> dict:
     if not parent_context:
         parent_context = original_text or search_text
 
-    # Đảm bảo nếu có ghi chú lịch sử sửa đổi thì đưa vào parent_context để RAG có đầy đủ dữ liệu
     if hist_amend and isinstance(hist_amend, dict) and hist_amend.get("historical_note"):
         hist_note = hist_amend["historical_note"]
         if "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】" not in parent_context:
@@ -54,7 +47,6 @@ def normalize_chunk(chunk: dict, fallback_doc_id: str = "unknown") -> dict:
     if not embedding_text:
         embedding_text = search_text or original_text
 
-    # Giữ nguyên cấu trúc đầy đủ chuẩn 5W1H và dữ liệu đa thời kỳ
     norm_doc = {
         "document_metadata": {
             "document_id": doc_id,
@@ -94,7 +86,6 @@ def main():
     all_chunks = []
     doc_stats = {}
 
-    # 1. Đọc tệp Luật Lâm nghiệp hợp nhất chính (luatlamnghiep_2026.json)
     if CORE_LAW_PATH.exists():
         print(f"📂 Đang nạp tệp Luật Lâm nghiệp hợp nhất: {CORE_LAW_PATH.name}...")
         try:
@@ -113,7 +104,6 @@ def main():
     else:
         print(f"⚠️ Không tìm thấy tệp {CORE_LAW_PATH}")
 
-    # 2. Quét toàn bộ tệp trong ai-engine/data/processed/*.json (ngoại trừ OUTPUT_FILE nếu đã có)
     processed_files = sorted(glob.glob(str(PROCESSED_DIR / "*.json")))
     print(f"\n📂 Tìm thấy {len(processed_files)} tệp trong {PROCESSED_DIR}...")
 
@@ -140,7 +130,6 @@ def main():
         except Exception as e:
             print(f"❌ Lỗi đọc {p.name}: {e}")
 
-    # 3. Xuất file tổng hợp
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     print(f"\n💾 Đang ghi tổng hợp {len(all_chunks)} chunks vào {OUTPUT_FILE}...")
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:

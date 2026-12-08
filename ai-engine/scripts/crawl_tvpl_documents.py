@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""
-Crawler & Parser thu thập 28 văn bản pháp luật lâm nghiệp nguồn từ thuvienphapluat.vn
-Dành cho hệ thống Forestry Law RAG Web App.
-
-Chức năng:
-1. Thu thập toàn bộ 28 văn bản (3 Luật, 14 Nghị định, 11 Thông tư).
-2. Lưu bản thô HTML tại: ai-engine/data/raw_crawled/html/<id>.html
-3. Bóc tách thẻ nội dung chính <div class="content1">, làm sạch quảng cáo, script, bookmark.
-4. Chuyển đổi thành Markdown chuẩn lưu tại:
-   - ai-engine/data/raw_crawled/luat/
-   - ai-engine/data/raw_crawled/nghi_dinh/
-   - ai-engine/data/raw_crawled/thong_tu/
-5. Đánh dấu và trích xuất các điều khoản trọng tâm Lâm nghiệp đối với văn bản đa ngành (Luật 146/2025, Luật Đất đai, Luật Giá, NĐ 136/2025...).
-6. Xuất metadata chỉ mục: ai-engine/data/raw_crawled/documents_index.json
-"""
+"""Crawler & Parser thu thập 28 văn bản pháp luật lâm nghiệp nguồn từ thuvienphapluat.vn Dành cho hệ thống Forestry Law RAG Web App."""
 
 import os
 import sys
@@ -25,7 +11,6 @@ import urllib.error
 from html import unescape
 from pathlib import Path
 
-# Cố gắng import BeautifulSoup nếu có, nếu không fallback regex/html parser
 try:
     from bs4 import BeautifulSoup
     HAS_BS4 = True
@@ -42,9 +27,7 @@ THONG_TU_DIR = RAW_DIR / "thong_tu"
 
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
-# Danh sách 28 văn bản pháp luật nguồn
 DOCUMENTS = [
-    # ------------------ 03 VĂN BẢN LUẬT ------------------
     {
         "id": "luat_146_2025_qh15",
         "type": "luat",
@@ -82,7 +65,6 @@ DOCUMENTS = [
         "forestry_focus": "Điều 73: Bãi bỏ quy định về khung giá rừng tại Điều 90 Luật Lâm nghiệp số 16/2017/QH14 để thực hiện thống nhất theo Luật Giá."
     },
 
-    # ------------------ 14 NGHỊ ĐỊNH ------------------
     {
         "id": "nd_136_2025_nd_cp",
         "type": "nghi_dinh",
@@ -252,7 +234,6 @@ DOCUMENTS = [
         "forestry_focus": "Toàn văn: Nghị định xương sống quy định chi tiết phân loại rừng, quản lý bảo vệ rừng, giao rừng, cho thuê rừng, dịch vụ môi trường rừng."
     },
 
-    # ------------------ 11 THÔNG TƯ ------------------
     {
         "id": "tt_84_2025_tt_bnnmt",
         "type": "thong_tu",
@@ -410,7 +391,6 @@ def download_html(url: str, retries: int = 3, delay: float = 1.5) -> str:
         try:
             with urllib.request.urlopen(req, timeout=30) as response:
                 content = response.read()
-                # Thử decode UTF-8, sau đó đến CP1258/windows-1258
                 try:
                     return content.decode("utf-8")
                 except UnicodeDecodeError:
@@ -423,25 +403,19 @@ def download_html(url: str, retries: int = 3, delay: float = 1.5) -> str:
 
 
 def extract_content_block(html_text: str) -> str:
-    """
-    Trích xuất vùng văn bản quy phạm chính (thường là <div class="content1">).
-    Loại bỏ header, footer, script, iframe, quảng cáo.
-    """
+    """Trích xuất vùng văn bản quy phạm chính (thường là <div class="content1">)."""
     if HAS_BS4:
         soup = BeautifulSoup(html_text, "html.parser")
         
-        # Xóa các thẻ rác
         for tag in soup(["script", "style", "iframe", "noscript", "svg"]):
             tag.decompose()
             
-        # Tìm div.content1 hoặc div#divContentDoc
         content_div = soup.find("div", class_="content1")
         if not content_div:
             content_div = soup.find(id="divContentDoc")
         if not content_div:
             content_div = soup.body if soup.body else soup
             
-        # Xóa các phần tử rác bên trong content_div
         for junk in content_div.find_all(id=re.compile(r"hdsdcondau|divToanVanBanIn")):
             junk.decompose()
         for junk in content_div.find_all(class_=re.compile(r"TaiVanBan|guiders|lsEvent")):
@@ -449,11 +423,9 @@ def extract_content_block(html_text: str) -> str:
             
         return str(content_div)
     else:
-        # Fallback regex nếu chưa cài bs4
         match = re.search(r'<div[^>]*class=["\']content1["\'][^>]*>(.*?)</div>\s*<div[^>]*class=["\'](?:box-thong-tin-vb|footer|contentDoc)', html_text, re.DOTALL | re.IGNORECASE)
         if match:
             return match.group(1)
-        # Fallback rộng hơn
         match2 = re.search(r'<div[^>]*class=["\']content1["\'][^>]*>(.*)', html_text, re.DOTALL | re.IGNORECASE)
         if match2:
             return match2.group(1)
@@ -465,7 +437,6 @@ def html_to_clean_markdown(html_block: str, doc_info: dict) -> str:
     if HAS_BS4:
         soup = BeautifulSoup(html_block, "html.parser")
         
-        # Chuyển đổi bảng sang text / markdown table đơn giản
         for table in soup.find_all("table"):
             rows = []
             for tr in table.find_all("tr"):
@@ -476,7 +447,6 @@ def html_to_clean_markdown(html_block: str, doc_info: dict) -> str:
                 table_md = "\n\n" + "\n".join(rows) + "\n\n"
                 table.replace_with(table_md)
         
-        # Xử lý các thẻ b, strong, i, em
         for b in soup.find_all(["b", "strong"]):
             text = b.get_text(strip=True)
             if text:
@@ -486,18 +456,15 @@ def html_to_clean_markdown(html_block: str, doc_info: dict) -> str:
             if text:
                 i.replace_with(f" *{text}* ")
                 
-        # Lấy text từng dòng
         lines = []
         for elem in soup.find_all(["p", "div", "h1", "h2", "h3", "h4"]):
             text = elem.get_text(separator=" ", strip=True)
             if text and len(text) > 1:
-                # Chuẩn hóa khoảng trắng
                 text = re.sub(r'\s+', ' ', text)
                 lines.append(text)
         
         raw_text = "\n\n".join(lines)
     else:
-        # Regex cleaner
         text = re.sub(r'<script.*?</script>', '', html_block, flags=re.DOTALL | re.IGNORECASE)
         text = re.sub(r'<style.*?</style>', '', text, flags=re.DOTALL | re.IGNORECASE)
         text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
@@ -510,17 +477,14 @@ def html_to_clean_markdown(html_block: str, doc_info: dict) -> str:
         text = unescape(text)
         raw_text = text
 
-    # Dọn dẹp khoảng trắng thừa và dòng trống
     clean_lines = []
     for line in raw_text.splitlines():
         line = line.strip()
-        # Bỏ các dòng navigation hoặc script thừa
         if line and not line.startswith("$(document)") and "jQuery" not in line and "datepicker" not in line:
             clean_lines.append(line)
             
     content_body = "\n\n".join(clean_lines)
     
-    # Tạo Frontmatter chuẩn
     frontmatter = f"""---
 document_id: "{doc_info['id']}"
 document_type: "{doc_info['type'].upper()}"
@@ -569,18 +533,14 @@ def crawl_document(doc_info: dict, delay_after: float = 1.2) -> dict:
     
     print(f"[*] Đang thu thập: [{doc_info['number']}] {doc_info['title'][:60]}...")
     
-    # Tải HTML
     try:
         html_content = download_html(url)
-        # Lưu raw HTML
         with open(html_path, "w", encoding="utf-8") as f:
             f.write(html_content)
             
-        # Trích xuất và dọn dẹp
         content_block = extract_content_block(html_content)
         md_content = html_to_clean_markdown(content_block, doc_info)
         
-        # Lưu Markdown
         with open(md_path, "w", encoding="utf-8") as f:
             f.write(md_content)
             
@@ -690,7 +650,6 @@ def main():
     results = []
     
     if mode == "--test":
-        # Chỉ chạy 2 văn bản đại diện
         test_ids = ["nd_42_2026_nd_cp", "tt_84_2025_tt_bnnmt"]
         test_docs = [d for d in DOCUMENTS if d["id"] in test_ids]
         for doc in test_docs:
@@ -708,7 +667,6 @@ def main():
         else:
             print(f"Không tìm thấy văn bản có id: {target_id}")
     else:
-        # Chạy toàn bộ 28 văn bản
         for idx, doc in enumerate(DOCUMENTS, 1):
             print(f"\n({idx}/{len(DOCUMENTS)})")
             res = crawl_document(doc)

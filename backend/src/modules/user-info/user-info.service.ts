@@ -20,11 +20,7 @@ import {
 import { hashPassword, verifyPassword } from '../../common/security/password-hash.util';
 import { verificationCodes, devCodeForResponse } from '../../common/security/verification-code.store';
 
-/**
- * Lượt đổi email đang chờ xác minh, lưu trong kho verificationCodes theo id người dùng.
- * Mã gửi về email cũ; tối đa 10 lần nhập sai, quá thì mã bị hủy (429 OTP_ATTEMPTS_EXCEEDED).
- * Email cũ nhận tối đa 5 mã đổi email trong 24 giờ (429 OTP_DAILY_LIMIT).
- */
+/** Lượt đổi email đang chờ xác minh, lưu trong kho verificationCodes theo id người dùng */
 interface PendingEmailChange {
   oldEmail: string;
   newEmail: string;
@@ -44,8 +40,6 @@ export class UserInfoService implements OnModuleInit {
         { name: 'citizenId', type: 'VARCHAR(50) NULL' },
         { name: 'bio', type: 'TEXT NULL' },
       ];
-      // MySQL 8.0 không có "ADD COLUMN IF NOT EXISTS" (cú pháp này chỉ MariaDB có),
-      // nên kiểm tra INFORMATION_SCHEMA trước rồi mới ALTER. Tên cột lấy từ danh sách cố định ở trên.
       for (const col of columnsToAdd) {
         const checkCol = await pool
           .request()
@@ -76,9 +70,7 @@ export class UserInfoService implements OnModuleInit {
     }
   }
 
-  /**
-   * Lấy thông tin cá nhân của người dùng hiện tại
-   */
+  /** Lấy thông tin cá nhân của người dùng hiện tại */
   async getProfile(userId: number) {
     const pool = await poolPromise;
     if (!pool) {
@@ -116,7 +108,6 @@ export class UserInfoService implements OnModuleInit {
       }
     }
 
-    // Nếu người dùng chưa có ảnh đại diện, tự động sinh avatar SVG tạm thời dựa vào 2 ký tự đầu Họ & Tên
     let effectiveAvatarUrl = user.avatarUrl || null;
     if (!effectiveAvatarUrl) {
       effectiveAvatarUrl = generateDefaultAvatarSvg(
@@ -159,16 +150,13 @@ export class UserInfoService implements OnModuleInit {
     };
   }
 
-  /**
-   * Cập nhật thông tin cá nhân (họ tên, số điện thoại, avatar và các trường mở rộng)
-   */
+  /** Cập nhật thông tin cá nhân (họ tên, số điện thoại, avatar và các trường mở rộng) */
   async updateProfile(userId: number, dto: UpdateProfileDto) {
     const pool = await poolPromise;
     if (!pool) {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
-    // Check user exists
     const check = await pool
       .request()
       .input('id', sql.Int, userId)
@@ -196,13 +184,11 @@ export class UserInfoService implements OnModuleInit {
     const finalCitizenId = dto.citizenId !== undefined ? sanitizeField(dto.citizenId) : current.citizenId;
     const finalBio = dto.bio !== undefined ? sanitizeField(dto.bio) : current.bio;
 
-    // Xử lý logic avatarUrl:
     let finalAvatarUrl: string = current.avatarUrl;
     const isAvatarExplicitlyCleared =
       dto.avatarUrl === null || (typeof dto.avatarUrl === 'string' && dto.avatarUrl.trim() === '');
 
     if (isAvatarExplicitlyCleared) {
-      // Người dùng chủ động gỡ avatar: xóa ảnh cũ trên server và tự động sinh avatar SVG tạm từ Họ & Tên
       deletePhysicalAvatarFile(current.avatarUrl);
       finalAvatarUrl = generateDefaultAvatarSvg(userId, finalFirstName, finalLastName, current.username);
     } else if (dto.avatarUrl !== undefined && typeof dto.avatarUrl === 'string' && dto.avatarUrl.trim().length > 0) {
@@ -212,7 +198,6 @@ export class UserInfoService implements OnModuleInit {
       }
       finalAvatarUrl = cleanAvatar;
     } else {
-      // Trường avatarUrl không gửi lên: nếu người dùng đang dùng avatar tạm mà đổi họ tên, tự động cập nhật lại avatar tạm
       if (isDefaultAvatarUrl(current.avatarUrl)) {
         const nameChanged =
           (dto.firstName !== undefined && finalFirstName !== current.firstName) ||
@@ -274,9 +259,7 @@ export class UserInfoService implements OnModuleInit {
     return this.getProfile(userId);
   }
 
-  /**
-   * Gỡ ảnh đại diện và tự động sinh avatar tạm thời dựa vào 2 ký tự đầu Họ và Tên
-   */
+  /** Gỡ ảnh đại diện và tự động sinh avatar tạm thời dựa vào 2 ký tự đầu Họ và Tên */
   async deleteAvatar(userId: number) {
     const pool = await poolPromise;
     if (!pool) {
@@ -296,7 +279,6 @@ export class UserInfoService implements OnModuleInit {
     // 1. Dọn dẹp file ảnh vật lý cũ trên server nếu có
     deletePhysicalAvatarFile(user.avatarUrl);
 
-    // 2. Tự động sinh avatar SVG tạm mới dựa vào 2 ký tự đầu Họ & Tên
     const newAvatarUrl = generateDefaultAvatarSvg(
       userId,
       user.firstName,
@@ -304,7 +286,6 @@ export class UserInfoService implements OnModuleInit {
       user.username,
     );
 
-    // 3. Cập nhật URL ảnh mới vào CSDL
     await pool
       .request()
       .input('id', sql.Int, userId)
@@ -321,9 +302,7 @@ export class UserInfoService implements OnModuleInit {
     };
   }
 
-  /**
-   * Bước 1 Thay Đổi Email: Kiểm tra email mới và gửi mã xác thực về EMAIL CŨ (email hiện tại trong tài khoản)
-   */
+  /** Bước 1 Thay Đổi Email: Kiểm tra email mới và gửi mã xác thực về EMAIL CŨ (email hiện tại trong tài khoản) */
   async requestChangeEmail(userId: number, dto: RequestChangeEmailDto) {
     const cleanNewEmail = dto.newEmail.trim().toLowerCase();
 
@@ -348,7 +327,6 @@ export class UserInfoService implements OnModuleInit {
       throw new BadRequestException('Email mới phải khác với địa chỉ email hiện tại của tài khoản.');
     }
 
-    // Check if new email is already occupied by another account
     const dupCheck = await pool
       .request()
       .input('newEmail', sql.NVarChar, cleanNewEmail)
@@ -360,7 +338,6 @@ export class UserInfoService implements OnModuleInit {
     }
 
     const subject = String(user.id);
-    // Mã gửi về email cũ, nên giới hạn 5 mã mỗi ngày tính theo email cũ.
     const code = verificationCodes.issue<PendingEmailChange>(
       'change-email',
       subject,
@@ -368,8 +345,6 @@ export class UserInfoService implements OnModuleInit {
       oldEmail,
     );
 
-    // Gửi mã xác thực về EMAIL CŨ của tài khoản. Gửi không được thì hủy mã vừa phát (không tính vào giới
-    // hạn trong ngày) để người dùng không phải chờ hết thời gian giãn cách; lỗi gửi mail trả về cho người dùng.
     try {
       await MailService.getInstance().sendVerificationCode({
         to: oldEmail,
@@ -396,10 +371,7 @@ export class UserInfoService implements OnModuleInit {
     };
   }
 
-  /**
-   * Bước 2 Thay Đổi Email: Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới.
-   * Mã gắn với id người dùng đang đăng nhập; trường email (cũ) trong body không được dùng để tra mã.
-   */
+  /** Bước 2 Thay Đổi Email: Xác thực mã OTP nhận từ email cũ và cập nhật sang email mới */
   async verifyChangeEmail(currentUserId: number, dto: VerifyChangeEmailDto) {
     if (!currentUserId) {
       throw new UnauthorizedException('Bạn cần đăng nhập để đổi email.');
@@ -408,12 +380,10 @@ export class UserInfoService implements OnModuleInit {
     const cleanCode = dto.code.trim();
     const cleanNewEmail = dto.newEmail.trim().toLowerCase();
 
-    // Sai mã thì tăng bộ đếm; lần sai thứ 10 hủy mã và trả 429 OTP_ATTEMPTS_EXCEEDED.
     const pending = verificationCodes.verify<PendingEmailChange>('change-email', subject, cleanCode);
     if (pending.newEmail !== cleanNewEmail) {
       throw new BadRequestException('Địa chỉ email mới không khớp với yêu cầu thay đổi.');
     }
-    // Mã đúng chỉ dùng được một lần.
     verificationCodes.consume('change-email', subject);
 
     const pool = await poolPromise;
@@ -421,7 +391,6 @@ export class UserInfoService implements OnModuleInit {
       throw new InternalServerErrorException('Không thể kết nối đến cơ sở dữ liệu.');
     }
 
-    // Final check for duplicates before applying update
     const dupCheck = await pool
       .request()
       .input('newEmail', sql.NVarChar, cleanNewEmail)
@@ -432,7 +401,6 @@ export class UserInfoService implements OnModuleInit {
       throw new BadRequestException('Địa chỉ email này đã được sử dụng bởi một tài khoản khác.');
     }
 
-    // Chỉ đổi khi email hiện tại vẫn là email đã nhận mã.
     const updateResult = await pool
       .request()
       .input('userId', sql.Int, currentUserId)
@@ -461,10 +429,7 @@ export class UserInfoService implements OnModuleInit {
     };
   }
 
-  /**
-   * Gửi lại mã đổi email về email cũ cho lượt đang chờ của người dùng hiện tại. Mã mới thay mã cũ,
-   * bộ đếm số lần nhập sai giữ nguyên. Muốn đổi sang email khác thì gửi yêu cầu đổi email mới.
-   */
+  /** Gửi lại mã đổi email về email cũ cho lượt đang chờ của người dùng hiện tại */
   async resendChangeEmailCode(userId: number) {
     const pool = await poolPromise;
     if (!pool) {
@@ -492,7 +457,6 @@ export class UserInfoService implements OnModuleInit {
         newEmail: data.newEmail,
       });
     } catch (err) {
-      // Mã chưa tới tay người dùng: không tính vào giới hạn 5 mã mỗi ngày.
       verificationCodes.refundLastDelivery('change-email', String(userId));
       throw err;
     }
@@ -509,9 +473,7 @@ export class UserInfoService implements OnModuleInit {
     };
   }
 
-  /**
-   * Đổi mật khẩu tài khoản cho người dùng đã đăng nhập
-   */
+  /** Đổi mật khẩu tài khoản cho người dùng đã đăng nhập */
   async changePassword(userId: number, dto: ChangePasswordDto) {
     const { currentPassword, newPassword, confirmPassword } = dto;
 
@@ -574,10 +536,6 @@ export class UserInfoService implements OnModuleInit {
       message: 'Đổi mật khẩu thành công! Hãy ghi nhớ mật khẩu mới của bạn.',
     };
   }
-
-  // ============================================================
-  // USER SAVED NEWS & NEWS HISTORY (DATABASE PERSISTENCE)
-  // ============================================================
 
   async getSavedNews(userId: number) {
     const pool = await poolPromise;
@@ -668,10 +626,6 @@ export class UserInfoService implements OnModuleInit {
     return { success: true, message: 'Đã xóa toàn bộ lịch sử xem bài viết.' };
   }
 
-  // ============================================================
-  // USER SAVED DOCUMENTS & DOCUMENT HISTORY (DATABASE PERSISTENCE)
-  // ============================================================
-
   async getSavedDocuments(userId: number) {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Không thể kết nối cơ sở dữ liệu.');
@@ -760,10 +714,6 @@ export class UserInfoService implements OnModuleInit {
       .query('DELETE FROM UserDocumentHistory WHERE userId = @userId');
     return { success: true, message: 'Đã xóa toàn bộ lịch sử xem văn bản.' };
   }
-
-  // ============================================================
-  // USER APPOINTMENTS (DATABASE PERSISTENCE)
-  // ============================================================
 
   async getUserAppointments(userId: number) {
     const pool = await poolPromise;

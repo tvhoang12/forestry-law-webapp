@@ -10,10 +10,7 @@ import { UpdateNewsDto } from './dto/update-news.dto';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { isAdminUser } from '../../common/utils/admin.util';
 
-/**
- * Bài chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất xem
- * được; người khác nhận 404 như bài không tồn tại.
- */
+/** Bài chưa được duyệt (status khác 'approved' và khác NULL) chỉ quản trị viên và chính người đề xuất xem được; người khác nhận 404 như bài không tồn tại */
 function isVisibleTo(
   record: { status?: string | null; submittedBy?: number | string | null },
   viewer?: { id?: number | string; role?: string; isApiKey?: boolean },
@@ -96,16 +93,7 @@ export class NewsService implements OnModuleInit {
     return uploadDir;
   }
 
-  /**
-   * Bóc tách các ảnh/video base64 có trong HTML content hoặc mảng media:
-   * Lưu vật lý thành file tĩnh trong /uploads/news/, thay thế link nội bộ /api/uploads/news/...
-   * và gom metadata vào danh sách media để lưu DB (không lưu file nhị phân vào DB).
-   *
-   * Mọi phần tử được kiểm tra trước khi ghi tệp nào (decodeEmbeddedMedia: chỉ ảnh raster và video
-   * mp4/webm/ogg, chữ ký nhị phân khớp kiểu, đuôi tệp theo kiểu đã kiểm tra). Một phần tử sai thì cả
-   * request bị 400 và không tệp nào được ghi. Ghi tệp lỗi thì xóa các tệp đã ghi và báo lỗi, không giữ
-   * nguyên chuỗi base64 trong nội dung.
-   */
+  /** Bóc tách các ảnh/video base64 có trong HTML content hoặc mảng media: Lưu vật lý thành file tĩnh trong /uploads/news/, thay thế link nội bộ /api/uploads/news/ */
   private processBase64Media(
     rawContent: string,
     existingMedia?: NewsMediaDto[],
@@ -128,7 +116,6 @@ export class NewsService implements OnModuleInit {
       };
     };
 
-    // 1. Quét chuỗi base64 có trong nội dung content (ví dụ thẻ <img> hoặc <video>)
     const base64Regex = /data:(image|video)\/([a-zA-Z0-9\+\-\.]+);base64,([A-Za-z0-9+/=]+)/g;
     content = content.replace(base64Regex, (_match, mediaCategory, subType, base64Data) => {
       const item = stage(`${mediaCategory}/${subType}`, base64Data, 'news-paste');
@@ -152,7 +139,6 @@ export class NewsService implements OnModuleInit {
       }
     }
 
-    // 3. Ghi tệp sau khi mọi phần tử đã hợp lệ.
     const written: string[] = [];
     try {
       for (const file of pending) {
@@ -203,7 +189,6 @@ export class NewsService implements OnModuleInit {
     const pageSize = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.min(Math.floor(Number(limit)), 100) : 50;
     const pageNumber = Number.isFinite(Number(page)) && Number(page) > 0 ? Math.floor(Number(page)) : 1;
     const request = pool.request();
-    // Only return approved news for public feed
     let query = 'SELECT * FROM `News` WHERE (`status` = \'approved\' OR `status` IS NULL)';
     if (search?.trim()) {
       query += ' AND (`title` LIKE @search OR `content` LIKE @search)';
@@ -215,9 +200,7 @@ export class NewsService implements OnModuleInit {
     return { message: 'Lấy danh sách tin tức thành công', data, page: pageNumber, limit: pageSize };
   }
 
-  /**
-   * User proposal for News (Only for PRO / MAX subscription tiers or Admin)
-   */
+  /** User proposal for News (Only for PRO / MAX subscription tiers or Admin) */
   async propose(dto: CreateNewsDto, userId: number, username: string, isAdmin = false) {
     const canPropose = await this.subscriptionService.canUserProposeContent(userId, isAdmin);
     if (!canPropose) {
@@ -265,9 +248,7 @@ export class NewsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Admin proposal review: list all proposals with status filter
-   */
+  /** Admin proposal review: list all proposals with status filter */
   async findProposals(status?: string, page = 1, limit = 50) {
     const pool = await this.getPool();
     const pageSize = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.min(Math.floor(Number(limit)), 100) : 50;
@@ -295,9 +276,7 @@ export class NewsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Admin review action: Approve or Reject proposal
-   */
+  /** Admin review action: Approve or Reject proposal */
   async reviewProposal(id: number | string, adminId: number, action: 'approve' | 'reject', reviewNote?: string) {
     const pool = await this.getPool();
     const current = await this.getById(id);
@@ -329,9 +308,7 @@ export class NewsService implements OnModuleInit {
     };
   }
 
-  /**
-   * Get proposals submitted by a specific user
-   */
+  /** Get proposals submitted by a specific user */
   async getMyProposals(userId: number) {
     const pool = await this.getPool();
     const result = await pool

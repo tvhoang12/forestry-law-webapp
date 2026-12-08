@@ -56,7 +56,6 @@ class CommittedCorpusTest(unittest.TestCase):
         for chunk in self.chunks:
             self.assertEqual(chunk["chunk_id"], make_chunk_id(chunk["document_id"], chunk["article_key"], chunk["clause_key"]))
             self.assertRegex(chunk["chunk_id"], pattern)
-        # Điều của luật khác chép trong văn bản hợp nhất có khóa riêng, không trùng Điều cùng số của Luật Lâm nghiệp.
         self.assertIn(f"{LAW}::D75@luat_16_2023_qh15::K2", ids)
         self.assertIn(f"{LAW}::D75::K1", ids)
 
@@ -81,7 +80,6 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertIn("Phát triển rừng là hoạt động", self.by_id["nd_156_2018_nd_cp::D3::K1"]["text"])
         for chunk in self.chunks:
             self.assertNotIn("Phát triển rùng", chunk["text"], chunk["chunk_id"])
-            # Số hiệu luật phải đủ khóa Quốc hội (bản processed từng cắt "QH13" thành "QH").
             self.assertIsNone(re.search(r"\b\d+/\d{4}/QH(?!\d)", chunk["text"]), chunk["chunk_id"])
         pattern = re.compile(r"\snày\s+được\s+sửa đổi[^\n]*có hiệu lực kể từ ngày")
         for chunk in (c for c in self.chunks if c.get("vbhn_footnotes")):

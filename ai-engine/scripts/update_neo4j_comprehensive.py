@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""
-Script cập nhật và làm giàu tri thức toàn diện trên Neo4j:
-- Khắc phục triệt để lỗi ghi đè thuộc tính trên node (d:Dieu) khi một Điều có nhiều Khoản.
-- Tổng hợp đầy đủ parent_context chứa toàn bộ các Khoản của Điều.
-- Tổng hợp toàn diện historical_note chứa đầy đủ đối chiếu lịch sử sửa đổi của tất cả các Khoản.
-- Đặc biệt với Điều 23: Nạp toàn văn đối chiếu giữa Luật 2017 gốc (thẩm quyền UBND cấp huyện)
-  và Luật 2026 (phân cấp cho Chủ tịch UBND cấp xã).
-"""
+"""Script cập nhật và làm giàu tri thức toàn diện trên Neo4j: - Khắc phục triệt để lỗi ghi đè thuộc tính trên node (d:Dieu) khi một Điều có nhiều Khoản."""
 
 import sys
 
-# Script cũ: ghi nút Điều với id không kèm văn bản ("D23") nên Điều cùng số của các văn bản khác nhau
-# bị gộp làm một (B13). Đồ thị hiện nạp bằng scripts/corpus_to_neo4j.py qua chu trình rag_pipeline.
 sys.exit(
     "update_neo4j_comprehensive.py đã ngừng dùng. Nạp đồ thị Neo4j bằng: "
     "python -X utf8 scripts/rag_pipeline.py neo4j --recreate "
@@ -35,7 +26,6 @@ for env_path in [
         load_dotenv(env_path)
 
 URI = os.environ.get("NEO4J_URI", "bolt://localhost:7687")
-# If running inside docker container or host
 if "neo4j:" in URI and os.environ.get("RUNNING_ON_HOST"):
     URI = "bolt://localhost:7687"
 USER = os.environ.get("NEO4J_USER", "neo4j")
@@ -63,7 +53,6 @@ def main():
     with open(json_path, "r", encoding="utf-8") as f:
         chunks = json.load(f)
 
-    # Nhóm theo Dieu
     articles = {}
     for chunk in chunks:
         art_title = chunk.get("article", "")
@@ -104,13 +93,11 @@ def main():
 
     print(f"🔍 Đã nhóm được {len(articles)} Điều luật.")
 
-    # Kết nối Neo4j
     driver = GraphDatabase.driver(URI, auth=(USER, PASSWORD))
     with driver.session() as session:
         for dieu_id, art_data in articles.items():
             ten_dieu = art_data["ten_dieu"]
             
-            # Xây dựng full parent_context chứa toàn văn điều luật
             clause_texts = []
             for c in art_data["clauses"]:
                 txt = c["original_text"] or c["search_text"]
@@ -119,13 +106,11 @@ def main():
             
             combined_context = f"{ten_dieu}\n" + "\n".join(clause_texts)
 
-            # Xây dựng historical_note tổng hợp cho Điều
             if art_data["hist_notes"]:
                 combined_hist = "\n\n".join(art_data["hist_notes"])
             else:
                 combined_hist = "Quy định giữ nguyên từ Luật Lâm nghiệp 2017 gốc đến nay."
 
-            # Xử lý ĐẶC BIỆT cho Điều 23 để đảm bảo tuyệt đối không sót thẩm quyền UBND cấp huyện
             if dieu_id == "D_23":
                 d23_custom_hist = """【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ - ĐIỀU 23】:
 - Căn cứ sửa đổi: Khoản 7 Điều 8 Luật số 146/2025/QH15 (có hiệu lực từ ngày 01/01/2026).
@@ -158,7 +143,6 @@ def main():
                 combined_hist = d23_custom_hist
                 combined_context = f"{combined_context}\n\n{d23_custom_hist}"
 
-            # Cập nhật node (d:Dieu) trong Neo4j
             session.run("""
             MERGE (d:Dieu {id: $dieu_id})
             SET d.ten_dieu = $ten_dieu,
@@ -177,7 +161,6 @@ def main():
                 "amendment_type": ", ".join(art_data["amendment_types"])
             })
 
-            # Nếu là Điều 23, đảm bảo liên kết Cơ quan và Quan hệ Thay thế Thẩm quyền
             if dieu_id == "D_23":
                 session.run("""
                 MATCH (d:Dieu {id: 'D_23'})

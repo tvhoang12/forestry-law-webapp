@@ -1,15 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { httpError } from '../utils/http-error.util';
 
-/**
- * Thời hạn phiên đăng nhập: dùng chung cho hạn của JWT và Max-Age của cookie fl_jwt, để cookie
- * không sống lâu hơn token bên trong.
- *
- * Đọc từ JWT_EXPIRES_IN lúc dùng. Không đặt biến này thì phiên sống 1 ngày. Đặt mà sai định dạng
- * thì báo lỗi (main.ts gọi hàm này lúc khởi động để backend dừng ngay nếu cấu hình sai).
- * Định dạng: <số><đơn vị>, đơn vị s (giây), m (phút), h (giờ), d (ngày); chỉ có số thì tính là giây.
- * Giới hạn từ 60 giây đến 30 ngày.
- */
+/** Thời hạn phiên đăng nhập: dùng chung cho hạn của JWT và Max-Age của cookie fl_jwt, để cookie không sống lâu hơn token bên trong */
 export const DEFAULT_SESSION_TTL_SECONDS = 24 * 60 * 60;
 export const MIN_SESSION_TTL_SECONDS = 60;
 export const MAX_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;

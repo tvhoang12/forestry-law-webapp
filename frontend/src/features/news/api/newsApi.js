@@ -17,8 +17,6 @@ export const updateNews = (id, payload) => api.put(`/news/${encodeURIComponent(i
 export const deleteNews = (id) => api.delete(`/news/${encodeURIComponent(id)}`);
 export const bulkCreateNews = (payload) => api.post("/news/bulk", payload);
 
-// Upload a news article together with its original PDF. This requires the backend
-// POST /news endpoint to accept multipart/form-data; the frontend does not alter BE.
 export const createNewsWithFiles = (payload, { pdfFile = null, imageFiles = [] } = {}) => {
   const body = new FormData();
   Object.entries(payload || {}).forEach(([key, value]) => {

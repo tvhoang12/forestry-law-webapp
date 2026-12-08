@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-"""
-Chu trình dữ liệu RAG (B12). Kho một file ai-engine/corpus/rag_corpus.json (rag_corpus_v3) nằm trong git và
-trong image ai-service, nên máy chủ chỉ cần nạp; dựng lại kho là việc trên máy phát triển khi dữ liệu nguồn đổi.
-
-Các bước (mỗi bước lỗi thì dừng và thoát mã khác 0, không bỏ qua bước nào):
-  extract   (tùy chọn) giải nén data_RAG_new.zip vào ai-engine/data để xem hoặc sửa dữ liệu nguồn
-  build     dựng lại corpus/rag_corpus.json từ --data-dir (thư mục chứa processed/, raw_crawled/) hoặc từ zip
-  validate  đọc lại kho (sha256, lược đồ, chunk_id trùng, trường rỗng, giới hạn VARCHAR của Milvus)
-  milvus    nhúng theo cửa sổ token và nạp vào collection MILVUS_COLLECTION
-  neo4j     nạp đồ thị văn bản, Điều, Khoản, quan hệ sửa đổi
-  ingest    validate, milvus, neo4j: nạp kho có sẵn (việc của máy chủ)
-  all       build, validate, milvus, neo4j
-
-Ví dụ trên máy chủ (dịch vụ rag-ingest trong docker-compose.yml, profile "ingest"):
-  docker compose --profile ingest run --rm rag-ingest ingest
-  docker compose --profile ingest run --rm rag-ingest ingest --recreate   # nạp lại collection/đồ thị đã có
-Trên máy phát triển:  python -X utf8 scripts/rag_pipeline.py build --data-dir data
-"""
+"""Chu trình dữ liệu RAG (B12)."""
 
 import argparse
 import shutil
@@ -74,7 +57,6 @@ def stage_extract(args: argparse.Namespace) -> None:
 
 
 def stage_build(args: argparse.Namespace) -> None:
-    # Chỉ nạp khi cần: image ai-service không mang mã tách văn bản thô vào đường chạy.
     import build_rag_corpus
 
     source = ["--input-dir", str(args.data_dir)] if args.data_dir else ["--input-zip", str(args.zip)]

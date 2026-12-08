@@ -18,8 +18,6 @@ export default function AuthCallback() {
       return;
     }
 
-    // Token không nằm trên URL và không được lưu ở trình duyệt: backend đã đặt cookie HttpOnly ở
-    // bước callback, trang này hỏi POST /api/auth/session để xác nhận phiên và lấy thông tin người dùng.
     let cancelled = false;
     let timer;
     restoreSession({ force: true }).then((session) => {
@@ -28,7 +26,6 @@ export default function AuthCallback() {
         setStatus("success");
         const intended = localStorage.getItem("oauth_redirect_intended") || "/";
         localStorage.removeItem("oauth_redirect_intended");
-        // Chỉ chuyển tới đường dẫn nội bộ của ứng dụng.
         const target = intended.startsWith("/") && !intended.startsWith("//") ? intended : "/";
         timer = setTimeout(() => nav(target, { replace: true }), 700);
         return;
@@ -56,7 +53,6 @@ export default function AuthCallback() {
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-archival-pass" style={{ maxWidth: "600px", margin: "40px auto" }}>
         <div className="forestry-form-column" style={{ width: "100%", maxWidth: "100%" }}>
-          {/* Header Brand */}
           <div className="forestry-brand-header">
             <Link to="/" className="forestry-brand-logo" title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp">
               <div className="forestry-brand-info">
@@ -67,7 +63,6 @@ export default function AuthCallback() {
             <div className="forestry-doc-badge font-mono">MẪU: LL-AUTH-CALLBACK/2026</div>
           </div>
 
-          {/* Banner Status */}
           <div className="forestry-pass-banner">
             <span className="forestry-pass-kicker font-mono">TIẾP NHẬN PHẢN HỒI ỦY QUYỀN TRUY CẬP OAUTH</span>
             <h1 className="forestry-page-title">
@@ -82,7 +77,6 @@ export default function AuthCallback() {
             </p>
           </div>
 
-          {/* Administrative Status Box */}
           {status === "processing" && (
             <div className="forestry-alert-admin callback-processing font-mono">
               <span className="alert-code">TRẠNG THÁI: ĐANG XỬ LÝ</span>

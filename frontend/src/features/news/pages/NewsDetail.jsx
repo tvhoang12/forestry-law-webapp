@@ -33,7 +33,7 @@ const plainText = (value) => String(value || "").replace(/<[^>]*>/g, " ").replac
 const isPublic = (x) => {
   const raw = x?.status ?? x?.publicationStatus ?? x?.publishStatus ?? x?.state;
   if (x?.published === false || x?.isPublished === false) return false;
-  if (raw == null || raw === "") return true; // API cũ có thể không trả trạng thái; BE vẫn phải lọc quyền truy cập.
+  if (raw == null || raw === "") return true;
   return ["published", "public", "approved", "đã duyệt", "đã công khai", "active"].includes(String(raw).toLowerCase()) || x?.published === true || x?.isPublished === true;
 };
 export default function NewsDetail() {
@@ -88,8 +88,6 @@ export default function NewsDetail() {
 
   const printArticle = () => window.print();
 
-  // Tải PDF dùng luồng in chuẩn của trình duyệt để giữ nguyên tiếng Việt, ảnh và bố cục.
-  // Người dùng chọn “Save as PDF / Lưu dưới dạng PDF” trong hộp thoại in.
   const downloadArticle = () => {
     document.title = `${title(item)} - Lam Luat`;
     window.print();
@@ -106,7 +104,6 @@ export default function NewsDetail() {
       setShareMessage("Đã sao chép liên kết bài viết.");
       window.setTimeout(() => setShareMessage(""), 2200);
     } catch {
-      // Người dùng có thể đóng hộp thoại chia sẻ; không coi đó là lỗi.
     }
   };
 

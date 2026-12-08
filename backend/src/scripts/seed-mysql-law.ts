@@ -3,7 +3,6 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import * as mysql from 'mysql2/promise';
 
-// Load .env
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(process.cwd(), '../.env') });
@@ -32,7 +31,6 @@ export async function seedLawDataToMySQL(): Promise<number> {
   console.log(`🎯 Kết nối tới: ${dbHost}:${dbPort}/${dbName}`);
   console.log('==================================================');
 
-  // 1. Locate JSON file
   const pathsToTry = [
     path.join(__dirname, '../data/luatlamnghiep_2026.json'),
     path.join(__dirname, '../../data/luatlamnghiep_2026.json'),
@@ -62,7 +60,6 @@ export async function seedLawDataToMySQL(): Promise<number> {
   const lawChunks: LawChunk[] = JSON.parse(rawData);
   console.log(`📖 Đã đọc ${lawChunks.length} bản ghi luật từ: ${foundPath}`);
 
-  // 2. Connect to MySQL
   const connection = await mysql.createConnection({
     host: dbHost,
     port: dbPort,
@@ -72,7 +69,6 @@ export async function seedLawDataToMySQL(): Promise<number> {
   });
 
   try {
-    // 3. Ensure Table Exists
     await connection.query(`
       CREATE TABLE IF NOT EXISTS \`LegalChunks\` (
         \`id\` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -90,7 +86,6 @@ export async function seedLawDataToMySQL(): Promise<number> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
-    // Check existing records count
     const [rows]: any = await connection.query('SELECT COUNT(*) as total FROM `LegalChunks` WHERE docId = "luatlamnghiep_2026"');
     const totalExisting = rows[0]?.total || 0;
 
@@ -100,10 +95,8 @@ export async function seedLawDataToMySQL(): Promise<number> {
     }
 
     console.log(`⚡ Đang nạp ${lawChunks.length} bản ghi vào bảng LegalChunks...`);
-    // Clear old data for clean state
     await connection.query('DELETE FROM `LegalChunks` WHERE docId = "luatlamnghiep_2026"');
 
-    // Batch insert in chunks of 100
     const BATCH_SIZE = 100;
     for (let i = 0; i < lawChunks.length; i += BATCH_SIZE) {
       const batch = lawChunks.slice(i, i + BATCH_SIZE);

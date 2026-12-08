@@ -1,17 +1,4 @@
-"""
-Xếp hạng lai cho truy hồi điều luật: BM25 (từ vựng) + vector (ngữ nghĩa) hợp nhất bằng
-Reciprocal Rank Fusion, cộng ưu tiên cho Điều được trích dẫn rõ trong câu hỏi, rồi lọc theo bằng chứng.
-
-Module thuần Python (không gọi Milvus, Neo4j hay mô hình), để kiểm thử ngoại tuyến được.
-rag_service.py lấy danh sách đoạn từ Milvus, gọi các hàm ở đây và ghép ngữ cảnh cho LLM.
-
-Quy tắc giữ một đoạn làm ngữ cảnh (B15): đoạn phải có ít nhất một bằng chứng sau
-- "dense": cosine thô giữa câu hỏi và cửa sổ tốt nhất của đoạn >= min_similarity;
-- "lexical": độ phủ từ khóa có trọng số IDF >= min_lexical_coverage, tức các từ và cụm hai âm tiết
-  của câu hỏi (đã bỏ từ để hỏi) có trong đoạn chiếm ít nhất tỉ lệ đó tổng IDF của câu hỏi;
-- "citation": câu hỏi nêu rõ Điều này (kèm văn bản, hoặc văn bản mặc định khi không nêu văn bản).
-Không đoạn nào đạt thì ngữ cảnh rỗng, và luồng trả lời dùng câu "không tìm thấy" (từ chối có căn cứ).
-"""
+"""Xếp hạng lai cho truy hồi điều luật: BM25 (từ vựng) + vector (ngữ nghĩa) hợp nhất bằng Reciprocal Rank Fusion, cộng ưu tiên cho Điều được trích dẫn rõ trong câu hỏi, rồi lọc theo bằng chứng."""
 
 import math
 import re
@@ -38,8 +25,6 @@ from src.services.legal_text import (
 HISTORY_MARKER = "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】"
 CONTEXT_SEPARATOR = "-" * 40
 
-# Giá trị mặc định của tham số truy hồi. config.py đọc biến môi trường RAG_* và dùng các giá trị này
-# khi biến không được đặt; scripts/evaluate_retrieval.py (chế độ lexical) cũng dùng chung.
 DEFAULT_TOP_K_FREE = 5
 DEFAULT_TOP_K_PAID = 8
 DEFAULT_MIN_SIMILARITY = 0.45
@@ -47,7 +32,6 @@ DEFAULT_MIN_LEXICAL_COVERAGE = 0.5
 DEFAULT_DENSE_CANDIDATES = 40
 DEFAULT_LEXICAL_CANDIDATES = 40
 DEFAULT_RRF_K = 60
-# Văn bản áp dụng khi câu hỏi nêu "Điều N" mà không nêu văn bản nào (RAG_DEFAULT_DOCUMENT_ID).
 DEFAULT_DOCUMENT_ID = "luat_16_2017_qh14"
 
 CHUNK_FIELDS = (
@@ -108,10 +92,6 @@ class ChunkRecord:
         return f"{self.document_label} {self.article_title} {clause} {self.text}"
 
 
-# ------------------------------------------------------------
-# Danh mục văn bản: nhận ra văn bản được nhắc trong câu hỏi
-# ------------------------------------------------------------
-
 @dataclass
 class DocumentInfo:
     document_id: str
@@ -156,10 +136,6 @@ class DocumentRegistry:
                 found.add(doc.document_id)
         return found
 
-
-# ------------------------------------------------------------
-# BM25
-# ------------------------------------------------------------
 
 class BM25Index:
     """BM25 Okapi trên âm tiết và cặp âm tiết; IDF kiểu Lucene nên luôn dương."""
@@ -207,10 +183,6 @@ class BM25Index:
         return sum(self.idf(t) for t in terms if t in present) / total
 
 
-# ------------------------------------------------------------
-# Kho đoạn trong bộ nhớ
-# ------------------------------------------------------------
-
 class CorpusIndex:
     def __init__(self, chunks: Sequence[ChunkRecord]):
         if not chunks:
@@ -244,10 +216,6 @@ class CorpusIndex:
         return self.chunks[idx]
 
 
-# ------------------------------------------------------------
-# Xếp hạng
-# ------------------------------------------------------------
-
 @dataclass(frozen=True)
 class RankingParams:
     min_similarity: float
@@ -265,7 +233,7 @@ class Candidate:
     lexical_score: float = 0.0
     lexical_rank: Optional[int] = None
     lexical_coverage: float = 0.0
-    citation_level: int = 0  # 2: câu hỏi nêu đúng Khoản và Điều; 1: nêu đúng Điều; 0: không
+    citation_level: int = 0
     rrf_score: float = 0.0
     evidence: List[str] = field(default_factory=list)
 
@@ -306,11 +274,7 @@ def group_dense_hits(hits: Iterable[Tuple[str, float]]) -> List[Tuple[str, float
 
 
 def cited_targets(question: str, index: CorpusIndex, default_document_id: str) -> Dict[int, int]:
-    """
-    Các đoạn thuộc Điều được nêu rõ trong câu hỏi -> mức ưu tiên (2 nếu khớp cả Khoản).
-    Chỉ tính khi văn bản cũng khớp: văn bản nêu trong câu hỏi, hoặc văn bản mặc định khi câu hỏi
-    không nêu văn bản nào. Điều của luật khác chép trong văn bản hợp nhất chỉ khớp khi câu hỏi nêu luật đó.
-    """
+    """Các đoạn thuộc Điều được nêu rõ trong câu hỏi -> mức ưu tiên (2 nếu khớp cả Khoản)."""
     refs = parse_article_refs(question)
     if not refs:
         return {}
@@ -338,10 +302,7 @@ def rank_chunks(
     index: CorpusIndex,
     params: RankingParams,
 ) -> List[Candidate]:
-    """
-    Trả về mọi ứng viên (đạt và không đạt ngưỡng bằng chứng), đã sắp xếp: đoạn được trích dẫn trước,
-    sau đó theo điểm RRF. Gọi select_top để lấy các đoạn đạt.
-    """
+    """Trả về mọi ứng viên (đạt và không đạt ngưỡng bằng chứng), đã sắp xếp: đoạn được trích dẫn trước, sau đó theo điểm RRF."""
     candidates: Dict[int, Candidate] = {}
 
     def _candidate(idx: int) -> Candidate:
@@ -352,7 +313,7 @@ def rank_chunks(
     for rank, (chunk_id, score) in enumerate(group_dense_hits(dense_hits), start=1):
         idx = index.position_of.get(chunk_id)
         if idx is None:
-            index.get(chunk_id)  # báo lỗi lệch kho
+            index.get(chunk_id)
         cand = _candidate(idx)
         cand.dense_score = score
         cand.dense_rank = rank
@@ -398,21 +359,13 @@ def top_k_for_tier(user_tier: Optional[str], free_top_k: int, paid_top_k: int) -
     return paid_top_k if (user_tier or "free") == "paid" else free_top_k
 
 
-# ------------------------------------------------------------
-# Ghép ngữ cảnh
-# ------------------------------------------------------------
-
 def _note_block(note: str) -> str:
     note = note.strip()
     return note if note.startswith(HISTORY_MARKER) else f"{HISTORY_MARKER}:\n{note}"
 
 
 def build_context(selected: Sequence[Candidate], notes: Mapping[str, str]) -> Tuple[str, List[str]]:
-    """
-    Ghép ngữ cảnh cho LLM theo từng Điều: các Khoản được chọn của cùng một Điều đứng chung dưới
-    một tiêu đề, theo thứ tự trong văn bản; Điều xếp theo thứ hạng của Khoản tốt nhất.
-    `notes` là ghi chú lịch sử sửa đổi theo id nút Điều trong Neo4j ({document_id}::D{n}).
-    """
+    """Ghép ngữ cảnh cho LLM theo từng Điều: các Khoản được chọn của cùng một Điều đứng chung dưới một tiêu đề, theo thứ tự trong văn bản; Điều xếp theo thứ hạng của Khoản tốt nhất."""
     groups: Dict[Tuple[str, str], List[ChunkRecord]] = {}
     for cand in selected:
         groups.setdefault(cand.chunk.article_group, []).append(cand.chunk)

@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script chuẩn hóa, làm sạch và làm giàu dữ liệu Luật Lâm nghiệp 2026
-vào tệp: ai-engine/scripts/luatlamnghiep_2026.json
-
-Dựa trên:
-- Văn bản gốc: ai-engine/data/raw_crawled/16_2017_QH14_m_367277.doc
-- Văn bản hợp nhất 2026: ai-engine/scripts/luatlamnghiep_2026.md (68/VBHN-VPQH)
-- Các luật sửa đổi: Luật Giá 16/2023/QH15, Luật Đất đai 31/2024/QH15, Luật 146/2025/QH15.
-
-Bổ sung trường WHEN:
-- Trả lời rõ ràng câu hỏi 'áp dụng từ khi nào đến khi nào' (đến khi nào là optional).
-- Phân định rõ các mốc hiệu lực:
-  + Từ 01/01/2019: Luật Lâm nghiệp số 16/2017/QH14 gốc.
-  + Từ 01/07/2024: Luật Giá số 16/2023/QH15 (sửa Điều 90).
-  + Từ 01/08/2024: Luật Đất đai số 31/2024/QH15 (sửa Điều 14, 16...).
-  + Từ 01/01/2026: Luật số 146/2025/QH15 (bổ sung Điều 9a, 26a, sửa đổi 32 điều...).
-  + Bãi bỏ: Áp dụng đến hết ngày 31/12/2025; hết hiệu lực từ ngày 01/01/2026 (Điều 10-13).
-- Tích hợp thời hạn, kỳ hạn cụ thể nếu điều khoản có quy định.
-- Đồng bộ cập nhật trường embedding_text phục vụ Vector Search.
-"""
+"""Script chuẩn hóa, làm sạch và làm giàu dữ liệu Luật Lâm nghiệp 2026 vào tệp: ai-engine/scripts/luatlamnghiep_2026.json."""
 
 import os
 import re
@@ -52,7 +33,6 @@ EXPLANATION_METADATA = {
     "explanation_version": "1.0"
 }
 
-# Các điều/khoản sửa đổi, bổ sung bởi Luật số 146/2025/QH15 (hiệu lực từ 01/01/2026)
 DIEU_146 = {"9a", "26a", "21", "102"}
 KHOAN_146 = {
     ("14", "Khoản 1"), ("14", "Khoản 5"),
@@ -92,15 +72,10 @@ def load_official_titles_from_doc() -> dict[str, str]:
 
 
 def extract_when(article_title: str, clause_id: str, clean_t: str) -> str:
-    """
-    Xác định thời điểm và thời hạn áp dụng ('áp dụng từ khi nào đến khi nào')
-    cho từng điều/khoản theo đúng lịch sử lập pháp và nội dung quy phạm.
-    """
-    # 1. Các điều khoản bãi bỏ (Điều 10, 11, 12, 13)
+    """Xác định thời điểm và thời hạn áp dụng ('áp dụng từ khi nào đến khi nào') cho từng điều/khoản theo đúng lịch sử lập pháp và nội dung quy phạm."""
     if "(bãi bỏ)" in article_title.lower():
         return "Áp dụng đến hết ngày 31/12/2025; hết hiệu lực từ ngày 01/01/2026 (bị bãi bỏ theo khoản 19 Điều 8 Luật số 146/2025/QH15)."
 
-    # 2. Điều khoản chuyển tiếp của các luật sửa đổi
     if "Luật số 146/2025/QH15" in article_title:
         clean_lower = clean_t.lower()
         if "trước ngày 30 tháng 6 năm 2026" in clean_lower:
@@ -117,7 +92,6 @@ def extract_when(article_title: str, clause_id: str, clean_t: str) -> str:
     if "Luật Giá số 16/2023/QH15" in article_title:
         return "Áp dụng từ ngày 01/07/2024 (theo hiệu lực thi hành của Luật Giá số 16/2023/QH15)."
 
-    # 3. Phân định theo số Điều và số Khoản
     m_num = re.search(r"Điều\s+(\d+[a-z]?)", article_title, re.IGNORECASE)
     d_tag = m_num.group(1).lower() if m_num else ""
     
@@ -137,7 +111,6 @@ def extract_when(article_title: str, clause_id: str, clean_t: str) -> str:
         base_eff = "01/07/2024"
         law_ref = "Luật Giá số 16/2023/QH15"
 
-    # 4. Trích xuất thời hạn hoặc kỳ hạn nội dung nếu có trong điều khoản
     internal_time = []
     m_th = re.search(r"trong thời hạn\s+(\d+\s+(?:ngày|tháng|năm)[^,\.;]*)", clean_t, re.IGNORECASE)
     if m_th:
@@ -159,13 +132,9 @@ def extract_when(article_title: str, clause_id: str, clean_t: str) -> str:
 
 
 def extract_5w1h(article_title: str, clause_id: str, original_text: str) -> dict:
-    """
-    Trích xuất 5W1H strictly grounded từ câu chữ quy phạm.
-    Tuyệt đối không suy diễn. Nếu không có thông tin rõ ràng thì trả về None (null).
-    """
+    """Trích xuất 5W1H strictly grounded từ câu chữ quy phạm."""
     clean_t = re.sub(r'^\d+\.\s*', '', original_text).strip()
     
-    # 1. WHAT: Tóm tắt nội dung quy định
     if "bãi bỏ" in clean_t.lower() or "bãi bỏ" in article_title.lower():
         what = f"Quy định bãi bỏ: {clean_t}"
     elif "Giải thích từ ngữ" in article_title and clause_id != "Phần dẫn":
@@ -185,7 +154,6 @@ def extract_5w1h(article_title: str, clause_id: str, original_text: str) -> dict
             first_sent = first_sent[:197].rsplit(" ", 1)[0] + "..."
         what = f"Quy định về {first_sent.lower()}" if not first_sent.lower().startswith("quy định") else first_sent
 
-    # 2. WHY: Chỉ khi có từ chỉ lý do/mục đích rõ ràng trong điều khoản
     why = None
     why_match = re.search(r'(?:nhằm|phục vụ cho mục đích|bảo đảm mục tiêu)\s+([^,\.;]+)', clean_t, re.IGNORECASE)
     if why_match:
@@ -199,11 +167,8 @@ def extract_5w1h(article_title: str, clause_id: str, original_text: str) -> dict
         if m_de:
             why = f"Mục đích: {m_de.group(1).strip()}."
 
-    # 3. WHEN: Áp dụng từ khi nào đến khi nào (kết hợp hiệu lực luật + thời hạn nội dung)
     when = extract_when(article_title, clause_id, clean_t)
 
-    # 4. WHERE: Chỉ khi điều khoản nêu rõ phạm vi không gian, loại rừng hoặc địa bàn cụ thể
-    # TUYỆT ĐỐI KHÔNG MẶC ĐỊNH LÀ "Toàn quốc"
     where = None
     loc_matches = []
     for r_type in ["rừng đặc dụng", "rừng phòng hộ", "rừng sản xuất", "rừng tự nhiên", "rừng trồng", "vùng đệm"]:
@@ -218,7 +183,6 @@ def extract_5w1h(article_title: str, clause_id: str, original_text: str) -> dict
     if loc_matches:
         where = f"Áp dụng đối với {', '.join(dict.fromkeys(loc_matches))}."
 
-    # 5. WHO: Chủ thể cụ thể có quyền, trách nhiệm, nghĩa vụ hoặc đối tượng áp dụng
     who = None
     who_patterns = [
         r'(Chính phủ)',
@@ -249,7 +213,6 @@ def extract_5w1h(article_title: str, clause_id: str, original_text: str) -> dict
         unique_who = list(dict.fromkeys(found_who))
         who = ", ".join(unique_who[:4])
 
-    # 6. HOW: Phương thức, trình tự, thủ tục hoặc công cụ thực hiện được quy định rõ
     how = None
     how_match = re.search(
         r'(thông qua [^,\.;]+|theo quy định của pháp luật[^,\.;]*|bằng quyết định[^,\.;]*|trả tiền[^,\.;]*một lần hoặc hằng năm|lập phương án[^,\.;]+|theo trình tự[^,\.;]+)',
@@ -293,17 +256,14 @@ def parse_and_enrich():
     print(f"⏳ Bước 2: Đọc và làm sạch văn bản hợp nhất 2026 từ: {MD_2026_PATH}...")
     raw_md = MD_2026_PATH.read_text(encoding="utf-8")
     
-    # Chỉ lấy phần nội dung từ Chương I trở đi
     if "# CHƯƠNG I" in raw_md:
         body = raw_md[raw_md.index("# CHƯƠNG I"):]
     else:
         body = raw_md
 
-    # Làm sạch các đoạn rác cụ thể
     body = re.sub(r"\n35/2018/QH14 và Luật số 64/2020/QH14;.*?\.\”\.", "", body, flags=re.DOTALL)
     body = re.sub(r"VĂN PHÒNG QUỐC HỘI\s+Số:\s*68/VBHN-VPQH\s+XÁC THỰC VĂN BẢN HỢP NHẤT\s+Hà Nội, ngày 24 tháng 3 năm 2026\s+CHỦ NHIỆM\s+Lê Quang Mạnh", "", body)
 
-    # Loại bỏ các dòng chú thích chân trang / giải thích sửa đổi bổ sung
     cleaned_lines = []
     for line in body.splitlines():
         l = line.strip()
@@ -313,11 +273,9 @@ def parse_and_enrich():
 
     cleaned_text = "\n".join(cleaned_lines)
 
-    # Tách các khối Điều
     art_blocks = re.split(r"\n(?=##\s*Điều\s+\d+[a-z]?[\.:])", cleaned_text)
     print(f"✅ Bóc tách được {len(art_blocks) - 1} khối Điều từ văn bản hợp nhất.")
 
-    # Bản đồ Chương của từng Điều
     chapter_map = {
         1: "CHƯƠNG I. NHỮNG QUY ĐỊNH CHUNG",
         10: "CHƯƠNG II. QUY HOẠCH LÂM NGHIỆP",
@@ -346,7 +304,6 @@ def parse_and_enrich():
     khoan_pattern = re.compile(r"^(\d+)\.\s+(.*)$")
     enriched_items = []
 
-    # Bổ sung các Điều 10, 11, 12, 13 (Bị bãi bỏ bởi Luật 146/2025/QH15)
     repealed_articles = [
         ("Điều 10. Nguyên tắc, căn cứ lập quy hoạch lâm nghiệp (Bãi bỏ)",
          "Điều 10 của Luật Lâm nghiệp số 16/2017/QH14 đã được bãi bỏ theo quy định tại khoản 19 Điều 8 của Luật số 146/2025/QH15. Quy hoạch lâm nghiệp được thực hiện thống nhất theo Điều 9a và pháp luật về quy hoạch."),
@@ -369,7 +326,6 @@ def parse_and_enrich():
         m_tag = re.match(r"^(Điều\s+\d+[a-z]?)", header_raw)
         dieu_tag = m_tag.group(1) if m_tag else header_raw.split(".")[0]
         
-        # Nếu đã qua Điều 9a và chuẩn bị vào Điều 14, chèn các Điều 10-13 bãi bỏ
         if not has_added_repealed and "điều 14" in dieu_tag.lower():
             for rep_title, rep_desc in repealed_articles:
                 exp_5w1h = {
@@ -395,7 +351,6 @@ def parse_and_enrich():
                 })
             has_added_repealed = True
 
-        # Xác định tiêu đề đầy đủ chính thức
         ch = get_chapter_for_dieu(dieu_tag)
         if dieu_tag.lower() == "điều 9a":
             full_title = "Điều 9a. Quy hoạch lâm nghiệp"
@@ -422,14 +377,12 @@ def parse_and_enrich():
             if rem and body_lines and body_lines[0].startswith(rem):
                 body_lines[0] = body_lines[0][len(rem):].strip()
 
-        # Cắt bỏ các tiêu đề Chương, Mục vô tình lọt vào đuôi khối Điều
         cleaned_body_lines = []
         for l in body_lines:
             if l.startswith("# CHƯƠNG") or l.startswith("### Mục") or l.startswith("# "):
                 break
             cleaned_body_lines.append(l)
 
-        # Làm sạch nội dung dòng thân
         processed_body = []
         for l in cleaned_body_lines:
             l = re.sub(r"^(\d+)\.\d{1,2}\s+", r"\1. ", l)
@@ -437,10 +390,8 @@ def parse_and_enrich():
             l = re.sub(r",\s*\d{1,2}\s+", ", ", l)
             processed_body.append(l)
 
-        # Xây dựng parent_context sạch
         parent_context = f"{full_title}\n" + "\n".join(processed_body)
 
-        # Phân tách Khoản
         clauses = []
         curr_k_id = "Phần dẫn"
         curr_lines = []
@@ -456,7 +407,6 @@ def parse_and_enrich():
         if curr_lines:
             clauses.append((curr_k_id, "\n".join(curr_lines).strip()))
 
-        # Trường hợp điều không đánh số khoản nhưng có nội dung
         if not clauses and processed_body:
             clauses = [("Phần dẫn", "\n".join(processed_body).strip())]
 
@@ -488,7 +438,6 @@ def parse_and_enrich():
 
     print(f"🎉 Hoàn tất thành công! Kích thước tệp: {TARGET_JSON_PATH.stat().st_size:,} bytes")
 
-    # Kiểm tra tỷ lệ có dữ liệu trường WHEN
     when_filled = sum(1 for it in enriched_items if it["explanation_5w1h"]["when"] is not None)
     total = len(enriched_items)
     print("\n📊 BÁO CÁO KIỂM ĐỊNH TRƯỜNG WHEN:")

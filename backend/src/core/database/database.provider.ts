@@ -2,7 +2,6 @@ import * as mysql from 'mysql2/promise';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 
-// Load environment variables from .env
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(__dirname, '../../../.env') });
 dotenv.config({ path: path.join(process.cwd(), '../.env') });
@@ -24,7 +23,7 @@ const dbName = requiredEnv('DB_NAME');
 export interface IDbResult {
   recordset: any[];
   rowsAffected: number[];
-  /** Id của dòng vừa INSERT (AUTO_INCREMENT); 0 hoặc undefined nếu câu lệnh không tạo dòng mới. */
+  /** Id của dòng vừa INSERT (AUTO_INCREMENT); 0 hoặc undefined nếu câu lệnh không tạo dòng mới */
   insertId?: number;
 }
 
@@ -39,17 +38,11 @@ export interface IDbTransaction {
 
 export interface IDbPool {
   request(): IDbRequest;
-  /**
-   * Chạy `work` trong một transaction MySQL trên cùng một kết nối.
-   * `work` ném lỗi thì transaction bị ROLLBACK và lỗi được ném lại cho bên gọi.
-   */
+  /** Chạy `work` trong một transaction MySQL trên cùng một kết nối */
   transaction<T>(work: (tx: IDbTransaction) => Promise<T>): Promise<T>;
 }
 
-/**
- * Nhãn kiểu cho tham số truy vấn. mysql2 tự chuyển kiểu theo giá trị JavaScript,
- * nên nhãn chỉ cho người đọc biết cột mong đợi kiểu gì; nó không đổi giá trị gửi đi.
- */
+/** Nhãn kiểu cho tham số truy vấn */
 export const sql = {
   Int: 'INT',
   BigInt: 'BIGINT',
@@ -63,10 +56,7 @@ export const sql = {
   Decimal: (_precision?: number, _scale?: number) => 'DECIMAL',
 } as const;
 
-/**
- * Câu lệnh còn cú pháp SQL Server thì dừng ngay, thay vì để MySQL hiểu sai nghĩa
- * (lỗi B4: `DELETE ... OUTPUT DELETED.id WHERE ...` từng bị biến thành `DELETE FROM Users`).
- */
+/** Câu lệnh còn cú pháp SQL Server thì dừng ngay, thay vì để MySQL hiểu sai nghĩa (lỗi B4: `DELETE */
 const SQL_SERVER_SYNTAX: Array<{ pattern: RegExp; name: string }> = [
   { pattern: /\bOUTPUT\s+(INSERTED|DELETED)\./i, name: 'OUTPUT INSERTED/DELETED' },
   { pattern: /\bGETDATE\s*\(\s*\)/i, name: 'GETDATE()' },
@@ -74,7 +64,7 @@ const SQL_SERVER_SYNTAX: Array<{ pattern: RegExp; name: string }> = [
   { pattern: /\bSCOPE_IDENTITY\s*\(\s*\)/i, name: 'SCOPE_IDENTITY()' },
 ];
 
-/** Tách câu SQL thành phần mã và phần nằm trong '...', "..." hoặc `...` (giữ nguyên phần trích dẫn). */
+/** Tách câu SQL thành phần mã và phần nằm trong '...', "..." hoặc `...` (giữ nguyên phần trích dẫn) */
 const QUOTED_SEGMENT = /('(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|`(?:[^`]|``)*`)/g;
 
 function assertBindableValue(name: string, value: unknown): void {
@@ -94,8 +84,6 @@ function assertBindableValue(name: string, value: unknown): void {
     return;
   }
   if (Buffer.isBuffer(value)) return;
-  // mysql2 mở rộng object thành `cột = giá trị, ...` và mảng thành danh sách: một nguồn
-  // injection quen thuộc của MySQL (ví dụ password = {"password": 1}). Không cho phép.
   throw new Error(
     `Tham số @${name} có kiểu ${Array.isArray(value) ? 'array' : t} không được phép; chỉ nhận chuỗi, số, boolean, Date, Buffer hoặc null.`,
   );
@@ -107,21 +95,19 @@ class MySQLRequest implements IDbRequest {
   constructor(private readonly executor: mysql.Pool | mysql.PoolConnection) {}
 
   input(name: string, typeOrValue: any, value?: any): IDbRequest {
-    // Dạng .input(tên, kiểu, giá trị) hoặc .input(tên, giá trị).
     const val = arguments.length >= 3 ? value : typeOrValue;
     assertBindableValue(name, val);
     this.params.set(name, val === undefined ? null : val);
     return this;
   }
 
-  /** Đổi @tên thành ? theo thứ tự xuất hiện, bỏ qua phần nằm trong dấu nháy. */
+  /** Đổi @tên thành ? */
   private bindNamedParams(sqlStr: string): { text: string; values: unknown[] } {
     const values: unknown[] = [];
     const parts = sqlStr.split(QUOTED_SEGMENT);
     for (let i = 0; i < parts.length; i += 2) {
       parts[i] = parts[i].replace(/(?<!@)@([A-Za-z_][A-Za-z0-9_]*)/g, (_match, paramName: string) => {
         if (!this.params.has(paramName)) {
-          // Ở MySQL, @tên chưa gán là biến phiên có giá trị NULL: câu lệnh vẫn chạy nhưng sai nghĩa.
           throw new Error(`Tham số @${paramName} được dùng trong câu SQL nhưng chưa được truyền giá trị.`);
         }
         values.push(this.params.get(paramName));
@@ -194,9 +180,7 @@ export const poolPromise: Promise<IDbPool | null> = (async () => {
       waitForConnections: true,
       connectionLimit: 45,
       queueLimit: 500,
-      // Mỗi lần gọi chỉ chạy một câu lệnh: chặn kiểu injection nối thêm "; DROP TABLE ...".
       multipleStatements: false,
-      // Object lọt vào tham số sẽ thành chuỗi chứ không thành `cột = giá trị`.
       stringifyObjects: true,
     });
 

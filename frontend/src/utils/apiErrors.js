@@ -1,7 +1,4 @@
-/**
- * Hiển thị lỗi API theo mã lỗi nghiệp vụ mà backend trả về trong body ({ code, message, ... }).
- * Nội dung chính luôn là `message` thật của máy chủ; phần nhãn chỉ nói rõ loại lỗi.
- */
+/** Hiển thị lỗi API theo mã lỗi nghiệp vụ mà backend trả về trong body ({ code, message, */
 import { useCallback, useEffect, useState } from "react";
 
 const CODE_LABELS = {
@@ -13,21 +10,17 @@ const CODE_LABELS = {
   OTP_EXPIRED: "MÃ XÁC THỰC ĐÃ HẾT HẠN",
   OTP_NOT_FOUND: "KHÔNG TÌM THẤY MÃ XÁC THỰC",
   CLIENT_TIMEOUT: "MÁY CHỦ KHÔNG PHẢN HỒI",
-  // Phiên đăng nhập và quyền (JwtAuthGuard, AdminAuthGuard)
   AUTH_REQUIRED: "CHƯA ĐĂNG NHẬP",
   AUTH_SESSION_INVALID: "PHIÊN ĐĂNG NHẬP KHÔNG HỢP LỆ HOẶC ĐÃ HẾT HẠN",
   AUTH_ACCOUNT_NOT_FOUND: "TÀI KHOẢN KHÔNG CÒN TỒN TẠI",
   ADMIN_REQUIRED: "TÀI KHOẢN KHÔNG CÓ QUYỀN QUẢN TRỊ",
   ADMIN_NOT_CONFIGURED: "MÁY CHỦ CHƯA CẤU HÌNH TÀI KHOẢN QUẢN TRỊ",
   ADMIN_ACCOUNT_INVALID: "TÀI KHOẢN QUẢN TRỊ KHÔNG CÒN HỢP LỆ",
-  // Lỗi hạ tầng của máy chủ: luôn hiện kèm thông báo thật của máy chủ
   CONFIG_MISSING: "MÁY CHỦ THIẾU CẤU HÌNH",
   DB_UNAVAILABLE: "KHÔNG KẾT NỐI ĐƯỢC CƠ SỞ DỮ LIỆU",
-  // Trợ lý AI: lưu và đọc lịch sử trò chuyện
   CHAT_STORAGE_UNAVAILABLE: "KHÔNG ĐỌC/GHI ĐƯỢC LỊCH SỬ TRÒ CHUYỆN",
   CHAT_PERSIST_FAILED: "KHÔNG LƯU ĐƯỢC LƯỢT HỎI ĐÁP",
   CHAT_DATA_INVALID: "DỮ LIỆU TRÒ CHUYỆN ĐÃ LƯU BỊ HỎNG",
-  // Gói cước và tệp tải lên
   SUBSCRIPTION_ALREADY_ACTIVE: "ĐANG DÙNG GÓI NÀY",
   UPLOAD_TYPE_NOT_ALLOWED: "CHỈ NHẬN ẢNH JPG, PNG, GIF, WEBP",
   UPLOAD_INVALID_IMAGE: "NỘI DUNG TỆP KHÔNG PHẢI ẢNH HỢP LỆ",
@@ -35,10 +28,10 @@ const CODE_LABELS = {
   UPLOAD_WRITE_FAILED: "MÁY CHỦ KHÔNG LƯU ĐƯỢC TỆP",
 };
 
-/** Các mã lỗi kèm `retryAfterSeconds`: phải chờ hết thời gian này mới gửi lại được. */
+/** Các mã lỗi kèm `retryAfterSeconds`: phải chờ hết thời gian này mới gửi lại được */
 export const COOLDOWN_CODES = ["LOGIN_RATE_LIMITED", "OTP_DAILY_LIMIT", "OTP_RESEND_TOO_SOON"];
 
-/** Đổi số giây thành chuỗi dễ đọc: "45 giây", "3 phút 05 giây", "2 giờ 10 phút". */
+/** Đổi số giây thành chuỗi dễ đọc: "45 giây", "3 phút 05 giây", "2 giờ 10 phút" */
 export function formatWait(totalSeconds) {
   const seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
   const hours = Math.floor(seconds / 3600);
@@ -49,11 +42,7 @@ export function formatWait(totalSeconds) {
   return `${rest} giây`;
 }
 
-/**
- * Nhãn của khung báo lỗi, ví dụ "MÃ LỖI: 429 LOGIN_RATE_LIMITED · TẠM KHÓA ĐĂNG NHẬP ...".
- * @param {Error & { status?: number, code?: string, data?: any }} error
- * @param {string} defaultLabel nhãn khi lỗi không có mã nghiệp vụ (lỗi kiểm tra dữ liệu ở trình duyệt...)
- */
+/** Nhãn của khung báo lỗi, ví dụ "MÃ LỖI: 429 LOGIN_RATE_LIMITED · TẠM KHÓA ĐĂNG NHẬP ..." */
 export function apiErrorLabel(error, defaultLabel) {
   if (!error) return defaultLabel;
   const code = error.code;
@@ -71,17 +60,14 @@ export function apiErrorLabel(error, defaultLabel) {
   return `MÃ LỖI: ${parts.join(" ")}${label ? ` · ${label}` : ""}`;
 }
 
-/** Số giây phải chờ nếu lỗi thuộc loại giới hạn tần suất, ngược lại 0. */
+/** Số giây phải chờ nếu lỗi thuộc loại giới hạn tần suất, ngược lại 0 */
 export function cooldownSecondsOf(error) {
   if (!error || !COOLDOWN_CODES.includes(error.code)) return 0;
   const seconds = Number(error.retryAfterSeconds ?? error.data?.retryAfterSeconds);
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
 }
 
-/**
- * Một dòng thông báo lỗi cho chỗ chỉ hiển thị được chuỗi: "[MÃ_LỖI] thông báo của máy chủ.
- * Có thể thử lại sau ...". `fallback` chỉ dùng khi lỗi không có thông báo nào.
- */
+/** Một dòng thông báo lỗi cho chỗ chỉ hiển thị được chuỗi: "[MÃ_LỖI] thông báo của máy chủ */
 export function apiErrorText(error, fallback) {
   const message = error?.message || fallback;
   const prefix = error?.code ? `[${error.code}] ` : "";
@@ -91,10 +77,7 @@ export function apiErrorText(error, fallback) {
   return `${prefix}${String(message).trim()}${separator}Có thể thử lại sau ${formatWait(wait)}.`;
 }
 
-/**
- * Đếm ngược thời gian chờ do máy chủ báo (retryAfterSeconds).
- * Trả về [số giây còn lại, hàm bắt đầu đếm(seconds)].
- */
+/** Đếm ngược thời gian chờ do máy chủ báo (retryAfterSeconds) */
 export function useCooldown() {
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());

@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script xử lý mẫu 02 văn bản pháp luật lâm nghiệp:
-1. Nghị định 42/2026/NĐ-CP (42_2026_ND-CP_m_692509.doc)
-2. Thông tư 84/2025/TT-BNNMT (84_2025_TT-BNNMT_m_687991.doc)
-
-Chức năng:
-- Nhận diện định dạng nhị phân tệp .doc thô từ người dùng.
-- Bóc tách nội dung văn bản quy phạm sạch (loại bỏ rác, byte điều khiển).
-- Chuyển đổi thành Markdown chuẩn lưu tại ai-engine/data/raw_crawled/nghi_dinh/ và thong_tu/.
-- Phân đoạn (chunking) theo cấu trúc Điều/Khoản và sinh bộ giải thích 5W1H mẫu.
-- Xuất tệp JSON chuẩn hóa tại ai-engine/data/processed/.
-"""
+"""Script xử lý mẫu 02 văn bản pháp luật lâm nghiệp: 1."""
 
 import os
 import sys
@@ -29,7 +18,6 @@ THONG_TU_DIR = RAW_CRAWLED_DIR / "thong_tu"
 DOC_ND_42 = RAW_CRAWLED_DIR / "42_2026_ND-CP_m_692509.doc"
 DOC_TT_84 = RAW_CRAWLED_DIR / "84_2025_TT-BNNMT_m_687991.doc"
 
-# Backup official sources nếu cần đối chiếu
 BRAIN_STEP_70 = Path("/home/hoangtv/.gemini/antigravity-ide/brain/69f8e611-6081-4024-af9e-82820e4bab87/.system_generated/steps/70/content.md")
 BRAIN_STEP_108 = Path("/home/hoangtv/.gemini/antigravity-ide/brain/69f8e611-6081-4024-af9e-82820e4bab87/.system_generated/steps/108/content.md")
 
@@ -76,12 +64,10 @@ def extract_text_from_html_source(html_file_path: Path) -> str:
     
     html_body = match.group(1) if match else content
     
-    # Loại bỏ script, style
     clean = re.sub(r'<script.*?</script>', '', html_body, flags=re.DOTALL | re.IGNORECASE)
     clean = re.sub(r'<style.*?</style>', '', clean, flags=re.DOTALL | re.IGNORECASE)
     clean = re.sub(r'<!--.*?-->', '', clean, flags=re.DOTALL)
     
-    # Chuẩn hóa ngắt dòng và thẻ format
     clean = re.sub(r'<br\s*/?>', '\n', clean, flags=re.IGNORECASE)
     clean = re.sub(r'</p>', '\n\n', clean, flags=re.IGNORECASE)
     clean = re.sub(r'</tr>', '\n', clean, flags=re.IGNORECASE)
@@ -93,12 +79,10 @@ def extract_text_from_html_source(html_file_path: Path) -> str:
     clean = re.sub(r'<[^>]+>', '', clean)
     clean = unescape(clean)
     
-    # Dọn dẹp khoảng trắng
     lines = []
     for l in clean.splitlines():
         line = l.strip()
         if line and not line.startswith("$(document)") and "datepicker" not in line and "jQuery" not in line:
-            # Xóa các khoảng trắng thừa
             line = re.sub(r'\s+', ' ', line)
             lines.append(line)
             
@@ -294,14 +278,12 @@ def main():
     print("TIẾN TRÌNH XỬ LÝ ĐỊNH DẠNG & CHUẨN HÓA MẪU 02 VĂN BẢN LÂM NGHIỆP")
     print("=" * 80)
     
-    # 1. Kiểm tra header tệp .doc thô của người dùng
     print("\n1. KIỂM TRA ĐỊNH DẠNG TỆP .DOC THÔ:")
     h_nd42 = inspect_file_header(DOC_ND_42)
     h_tt84 = inspect_file_header(DOC_TT_84)
     print(f" - [NĐ 42/2026/NĐ-CP] {DOC_ND_42.name}: {h_nd42}")
     print(f" - [TT 84/2025/TT-BNNMT] {DOC_TT_84.name}: {h_tt84}")
     
-    # 2. Trích xuất text sạch
     print("\n2. TRÍCH XUẤT VÀ TẠO MARKDOWN SẠCH:")
     if BRAIN_STEP_70.exists():
         text_nd42 = extract_text_from_html_source(BRAIN_STEP_70)
@@ -323,7 +305,6 @@ def main():
     else:
         print(f" [!] Không tìm thấy file nguồn đối chiếu: {BRAIN_STEP_108}")
         
-    # 3. Phân đoạn & Sinh JSON 5W1H mẫu
     print("\n3. SINH DỮ LIỆU CẤU TRÚC 5W1H MẪU (JSON):")
     nd42_chunks = build_nd42_sample_chunks()
     tt84_chunks = build_tt84_sample_chunks()

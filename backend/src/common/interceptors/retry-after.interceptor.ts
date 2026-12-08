@@ -2,11 +2,7 @@ import { CallHandler, ExecutionContext, HttpException, HttpStatus, Injectable, N
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
-/**
- * Lỗi 429 có trường `retryAfterSeconds` trong body (LOGIN_RATE_LIMITED, OTP_DAILY_LIMIT,
- * OTP_RESEND_TOO_SOON) thì thêm header `Retry-After` cùng giá trị (RFC 9110 mục 10.2.3).
- * Body lỗi giữ nguyên.
- */
+/** Lỗi 429 có trường `retryAfterSeconds` trong body (LOGIN_RATE_LIMITED, OTP_DAILY_LIMIT, OTP_RESEND_TOO_SOON) thì thêm header `Retry-After` cùng giá trị (RFC 9110 mục 10.2.3) */
 @Injectable()
 export class RetryAfterInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {

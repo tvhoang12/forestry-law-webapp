@@ -23,7 +23,6 @@ export default function Register() {
   const [termsModal, setTermsModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON kèm retryAfterSeconds: khóa nút gửi mã tới hết thời gian chờ.
   const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
 
@@ -35,7 +34,6 @@ export default function Register() {
     setForm((prev) => {
       const next = { ...prev, email: val };
       if (!usernameEdited) {
-        // Automatically suggest username from email prefix
         const prefix = val.split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "");
         if (prefix) next.username = prefix;
       }
@@ -120,9 +118,7 @@ export default function Register() {
   return (
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-signup-container forestry-archival-pass">
-        {/* Left Column: Register Form */}
         <div className="forestry-form-column">
-          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -156,7 +152,6 @@ export default function Register() {
           )}
 
           <form onSubmit={submit} className="forestry-login-form forestry-signup-form">
-            {/* Row 1: First Name & Last Name */}
             <div className="forestry-field-row">
               <div className="forestry-field-box">
                 <label htmlFor="reg-firstName" className="forestry-field-tag font-mono">
@@ -186,7 +181,6 @@ export default function Register() {
               </div>
             </div>
 
-            {/* Row 2: Email & Phone Number */}
             <div className="forestry-field-row">
               <div className="forestry-field-box">
                 <label htmlFor="reg-email" className="forestry-field-tag font-mono">
@@ -217,7 +211,6 @@ export default function Register() {
               </div>
             </div>
 
-            {/* Row 3: Username */}
             <div className="forestry-field-box">
               <label htmlFor="reg-username" className="forestry-field-tag font-mono">
                 TÊN ĐỊNH DANH HỒ SƠ (USERNAME)
@@ -232,7 +225,6 @@ export default function Register() {
               />
             </div>
 
-            {/* Row 4: Password with Text Toggle */}
             <div className="forestry-field-box">
               <label htmlFor="reg-password" className="forestry-field-tag font-mono">
                 MẬT MÃ TRUY CẬP
@@ -258,7 +250,6 @@ export default function Register() {
               </div>
             </div>
 
-            {/* Row 5: Confirm Password with Text Toggle */}
             <div className="forestry-field-box">
               <label htmlFor="reg-confirmPassword" className="forestry-field-tag font-mono">
                 XÁC NHẬN MẬT MÃ TRUY CẬP
@@ -284,7 +275,6 @@ export default function Register() {
               </div>
             </div>
 
-            {/* Row 6: Agreement Checkbox */}
             <div className="forestry-terms-row font-mono">
               <label className="forestry-checkbox-label">
                 <input
@@ -320,7 +310,6 @@ export default function Register() {
               </label>
             </div>
 
-            {/* Submit Register Button */}
             <button
               type="submit"
               className="forestry-login-btn font-mono"
@@ -334,7 +323,6 @@ export default function Register() {
             </button>
           </form>
 
-          {/* Under Button: Already have an account? Login */}
           <div className="forestry-signup-row font-mono">
             <span>ĐÃ CÓ HỒ SƠ XÁC THỰC?</span>{" "}
             <Link to="/login" className="forestry-signup-link">
@@ -342,7 +330,6 @@ export default function Register() {
             </Link>
           </div>
 
-          {/* OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng ký"
             disabled={loading}
@@ -350,7 +337,6 @@ export default function Register() {
           />
         </div>
 
-        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
           <div className="forestry-archival-card">
             <div className="forestry-archival-header font-mono">
@@ -378,7 +364,6 @@ export default function Register() {
         </div>
       </div>
 
-      {/* Terms and Privacy Modal Dialog */}
       {termsModal && (
         <div
           className="forestry-modal-overlay"

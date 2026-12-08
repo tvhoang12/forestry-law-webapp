@@ -69,8 +69,6 @@ function toSourceList(value) {
   return [];
 }
 
-// The backend returns the cited articles as `references` (and stores them as the
-// JSON string `contextReferences`); older payloads used `sources`.
 function extractSources(r) {
   const candidates = [
     r?.references,
@@ -108,11 +106,7 @@ function readSessionId(response) {
   return id ? String(id) : "";
 }
 
-/**
- * Lỗi của lượt hỏi đáp, hiện trong bong bóng trả lời. Giữ mã lỗi và thông báo thật của máy chủ, ví dụ
- * 503 CHAT_PERSIST_FAILED (câu hỏi chưa lưu, chưa gọi AI) hay 500 CHAT_PERSIST_FAILED (câu trả lời
- * không lưu được nên bị hủy, chưa trừ token).
- */
+/** Lỗi của lượt hỏi đáp, hiện trong bong bóng trả lời */
 function chatErrorText(error) {
   const label = apiErrorLabel(error, "LỖI KHI GỬI CÂU HỎI");
   return `**${label}**\n\n${error?.message || "Không rõ nguyên nhân."}`;
@@ -269,7 +263,6 @@ function MarkdownMessage({ text }) {
 export default function Chatbot() {
   const [searchParams, setSearchParams] = useSearchParams();
   const documentContext = searchParams.get("document") || "";
-  // Đăng nhập hay chưa do phiên máy chủ xác nhận (cookie HttpOnly), không dựa vào token lưu ở trình duyệt.
   const sessionUserId = useSessionUser()?.id ?? null;
   const [chats, setChats] = useState(loadChats);
   const [activeId, setActiveId] = useState(() => loadChats()[0]?.id || null);
@@ -280,11 +273,8 @@ export default function Chatbot() {
   const [mode, setMode] = useState("Tra cứu pháp luật");
   const [copied, setCopied] = useState(null);
   const [search, setSearch] = useState("");
-  // Danh sách phiên trên máy chủ (chỉ khi đã đăng nhập): "idle" | "loading" | "loaded" | "error".
-  // Lỗi (vd. 503 CHAT_STORAGE_UNAVAILABLE) được hiện ra, không coi như danh sách rỗng.
   const [remoteList, setRemoteList] = useState({ status: "idle", error: null });
   const [sessionsReload, setSessionsReload] = useState(0);
-  // Lỗi khi tạo, mở hoặc đổi tên phiên: { action, error }
   const [sessionError, setSessionError] = useState(null);
   const endRef = useRef(null);
   const textareaRef = useRef(null);
@@ -364,7 +354,6 @@ export default function Chatbot() {
     setSessionError(null);
     let chat = makeChat();
     if (sessionUserId) {
-      // Đã đăng nhập: phiên phải được tạo trên máy chủ; lỗi thì báo, không tạo cuộc trò chuyện chỉ có ở trình duyệt.
       try {
         const response = await createChatSession({ title: chat.title });
         const remoteId = readSessionId(response);
@@ -403,7 +392,6 @@ export default function Chatbot() {
           messages: toChatMessages(history),
         }));
       } catch (error) {
-        // 503 CHAT_STORAGE_UNAVAILABLE, 500 CHAT_DATA_INVALID, 403, 404...: nội dung đang hiện là bản lưu trên trình duyệt.
         setSessionError({ action: "Không tải được nội dung phiên trò chuyện từ máy chủ", error });
       }
     }
@@ -457,8 +445,6 @@ export default function Chatbot() {
     try {
       let remoteSessionId = existing?.remote ? chatId : "";
       if (!remoteSessionId && sessionUserId) {
-        // Cuộc trò chuyện chưa có trên máy chủ: tạo phiên trước. Lịch sử hội thoại gửi cho AI do máy
-        // chủ đọc từ phiên đã lưu, trình duyệt không gửi lịch sử. Tạo phiên lỗi thì báo lỗi, không gửi câu hỏi.
         const response = await createChatSession({ title: text.slice(0, 60) });
         const createdId = readSessionId(response);
         if (!createdId) throw new Error("Máy chủ không trả về mã phiên trò chuyện mới.");
@@ -543,7 +529,6 @@ export default function Chatbot() {
   return (
     <div className="chat-workbench">
       <div className="chat-layout">
-        {/* Mobile Backdrop */}
         {mobileSidebar && (
           <button
             className="chat-backdrop"
@@ -552,7 +537,6 @@ export default function Chatbot() {
           />
         )}
 
-        {/* Sidebar */}
         <aside
           className={`chat-sidebar ${mobileSidebar ? "open" : ""} ${sidebarCollapsed ? "collapsed" : ""
             }`}
@@ -588,7 +572,6 @@ export default function Chatbot() {
               <span>+ Cuộc trò chuyện mới</span>
             </button>
           </div>
-
 
           <div className="chat-sidebar-filter">
             <input
@@ -663,7 +646,6 @@ export default function Chatbot() {
           </div>
         </aside>
 
-        {/* Main Conversation Canvas */}
         <section className="chat-canvas">
           {sidebarCollapsed && (
             <button
@@ -686,7 +668,6 @@ export default function Chatbot() {
             LỊCH SỬ PHIÊN
           </button>
 
-          {/* Conversation Scroll Space */}
           <div className="chat-scroll-space">
             <div className="chat-thread-container">
               {sessionError && (
@@ -737,7 +718,6 @@ export default function Chatbot() {
                 </div>
               )}
 
-              {/* Message List */}
               {messages.map((m, i) => (
                 <div
                   key={i}
@@ -757,7 +737,6 @@ export default function Chatbot() {
                       <MarkdownMessage text={m.text} />
                     </div>
 
-                    {/* Sources / Citations */}
                     {m.sources?.length > 0 && (
                       <div className="legal-sources-box">
                         <div className="sources-head font-mono">
@@ -776,7 +755,6 @@ export default function Chatbot() {
                       </div>
                     )}
 
-                    {/* Action Footnotes */}
                     {m.role === "assistant" && !loading && !m.error && (
                       <div className="bubble-footer font-mono">
                         <div className="bubble-actions font-mono">
@@ -836,7 +814,6 @@ export default function Chatbot() {
                 </div>
               ))}
 
-              {/* Loading State */}
               {loading && (
                 <div className="chat-bubble-row assistant loading-row">
                   <div className="bubble-card">
@@ -855,7 +832,6 @@ export default function Chatbot() {
             </div>
           </div>
 
-          {/* Composer Input Area */}
           <div className="chat-composer-box">
             {documentContext && (
               <div className="composer-context-bar">

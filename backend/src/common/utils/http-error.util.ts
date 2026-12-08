@@ -26,7 +26,7 @@ const STATUS_LABEL: Partial<Record<number, string>> = {
   [HttpStatus.GATEWAY_TIMEOUT]: 'Gateway Timeout',
 };
 
-/** Lớp lỗi dựng sẵn của Nest theo mã trạng thái, để `instanceof ConflictException`... vẫn đúng. */
+/** Lớp lỗi dựng sẵn của Nest theo mã trạng thái, để `instanceof ConflictException` */
 const EXCEPTION_BY_STATUS: Partial<Record<number, new (body?: unknown) => HttpException>> = {
   [HttpStatus.BAD_REQUEST]: BadRequestException,
   [HttpStatus.UNAUTHORIZED]: UnauthorizedException,
@@ -39,11 +39,7 @@ const EXCEPTION_BY_STATUS: Partial<Record<number, new (body?: unknown) => HttpEx
   [HttpStatus.GATEWAY_TIMEOUT]: GatewayTimeoutException,
 };
 
-/**
- * Lỗi HTTP có trường `code` cố định để frontend phân biệt từng trường hợp mà không phải so khớp câu chữ.
- * Body: { statusCode, error, code, message, ...extra }. Mã trạng thái có lớp lỗi riêng của Nest thì trả
- * đúng lớp đó; 402, 429 (Nest không có lớp riêng) trả HttpException.
- */
+/** Lỗi HTTP có trường `code` cố định để frontend phân biệt từng trường hợp mà không phải so khớp câu chữ */
 export function httpError(
   status: HttpStatus,
   code: string,
@@ -55,7 +51,7 @@ export function httpError(
   return Exception ? new Exception(body) : new HttpException(body, status);
 }
 
-/** Đổi số giây chờ thành chuỗi dễ đọc, ví dụ "45 giây", "15 phút", "3 giờ 20 phút". */
+/** Đổi số giây chờ thành chuỗi dễ đọc, ví dụ "45 giây", "15 phút", "3 giờ 20 phút" */
 export function formatWaitVi(totalSeconds: number): string {
   const seconds = Math.max(1, Math.ceil(totalSeconds));
   if (seconds < 60) return `${seconds} giây`;

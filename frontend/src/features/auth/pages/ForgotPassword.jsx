@@ -11,7 +11,6 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [info, setInfo] = useState("");
-  // 429 OTP_DAILY_LIMIT / OTP_RESEND_TOO_SOON kèm retryAfterSeconds: khóa nút gửi mã tới hết thời gian chờ.
   const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
 
@@ -31,7 +30,6 @@ export default function ForgotPassword() {
       const res = await forgotPassword({ email: email.trim() });
       const devCode = res?.devCode;
       
-      // Save email for verify-code page
       try {
         sessionStorage.setItem("auth_flow_email", email.trim());
         sessionStorage.setItem("auth_flow_type", "forgot");
@@ -51,9 +49,7 @@ export default function ForgotPassword() {
   return (
     <div className="forestry-auth-page">
       <div className="forestry-auth-container forestry-archival-pass">
-        {/* Left Column: Forgot Password Form */}
         <div className="forestry-form-column">
-          {/* Administrative Form Header */}
           <div className="forestry-brand-header">
             <Link
               to="/"
@@ -68,7 +64,6 @@ export default function ForgotPassword() {
             <div className="forestry-doc-badge font-mono">MẪU: LL-PWD-REC/2026</div>
           </div>
 
-          {/* Back to Login link */}
           <Link to="/login" className="forestry-back-link font-mono">
             <span>TRỞ LẠI: QUAY LẠI ĐĂNG NHẬP</span>
           </Link>
@@ -98,7 +93,6 @@ export default function ForgotPassword() {
           )}
 
           <form onSubmit={submit} className="forestry-login-form">
-            {/* Outline box with label for Email */}
             <div className="forestry-field-box">
               <label htmlFor="forgot-email" className="forestry-field-tag font-mono">
                 ĐỊA CHỈ HỘP THƯ EMAIL ĐĂNG KÝ
@@ -115,7 +109,6 @@ export default function ForgotPassword() {
               />
             </div>
 
-            {/* Main Submit Button */}
             <button
               type="submit"
               className="forestry-login-btn font-mono"
@@ -129,7 +122,6 @@ export default function ForgotPassword() {
             </button>
           </form>
 
-          {/* Social OAuth Buttons */}
           <SocialLoginButtons
             actionText="Đăng nhập"
             disabled={loading}
@@ -137,7 +129,6 @@ export default function ForgotPassword() {
           />
         </div>
 
-        {/* Right Column: Hallmark Real Forestry Photography Showcase */}
         <div className="forestry-showcase-column">
           <div className="forestry-archival-card">
             <div className="forestry-archival-header font-mono">

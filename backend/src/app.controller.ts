@@ -30,7 +30,6 @@ export class AppController {
 
     if (redisAvailable) {
       try {
-        // Run a simple write/read/delete test to verify full Redis capability
         const testKey = 'healthcheck:test_key';
         const testVal = 'ok_' + Date.now();
         await this.redisService.set(testKey, testVal, 10);

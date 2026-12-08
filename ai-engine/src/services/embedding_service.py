@@ -5,7 +5,6 @@ from typing import List, Optional
 from sentence_transformers import SentenceTransformer
 from src.config import settings
 
-# Optimize PyTorch CPU memory footprint and thread allocations
 try:
     import torch
     torch.set_num_threads(2)

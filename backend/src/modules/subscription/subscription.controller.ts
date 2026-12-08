@@ -48,7 +48,6 @@ export class SubscriptionController {
       minTokenAsk: subscription.minTokenAsk,
       canProposeContent: subscription.canProposeContent,
       recentOrders: orders.slice(0, 5),
-      // Backwards-compatible fields for older UI widgets
       usageToday: {
         used: subscription.totalTokensUsed,
         dailyLimit: subscription.isUnlimited ? 'Không giới hạn' : subscription.tokenBalance,

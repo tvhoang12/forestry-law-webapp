@@ -1,14 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { httpError } from '../utils/http-error.util';
 
-/**
- * Địa chỉ IP của client cho các bộ đếm chống dò mật khẩu.
- *
- * Lấy từ `req.ip` của Express. main.ts đặt `trust proxy` = 1 vì backend đứng sau đúng một nginx:
- * Express lấy địa chỉ cuối cùng trong X-Forwarded-For (do nginx ghi), client không tự khai IP được
- * bằng cách gửi thêm X-Forwarded-For. Dạng IPv4 nhúng trong IPv6 (::ffff:1.2.3.4) được đưa về 1.2.3.4
- * để cùng một máy luôn có cùng một khóa.
- */
+/** Địa chỉ IP của client cho các bộ đếm chống dò mật khẩu */
 export function getClientIp(req: { ip?: string }): string {
   const ip = String(req?.ip ?? '').trim();
   if (!ip) {

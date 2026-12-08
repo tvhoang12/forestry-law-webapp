@@ -6,8 +6,6 @@ export enum SubscriptionPlanEnum {
   PLUS = 'plus',
   PRO = 'pro',
   MAX = 'max',
-  // PREMIUM = 'premium', // Cấu hình gói cũ (Premium) đã được comment out
-  // BUSINESS = 'business', // Cấu hình gói cũ (Business) đã được comment out
 }
 
 export class UpgradeSubscriptionDto {

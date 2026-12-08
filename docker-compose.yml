@@ -1,7 +1,7 @@
 # ============================================================
 # Docker Compose — Forestry Law Web App
 # Services: MySQL, Redis, Milvus (etcd, minio, standalone), Neo4j, AI service (FastAPI), Backend (NestJS),
-#           Frontend (React/Nginx: 8080 công khai, 127.0.0.1:8081 quản trị); rag-ingest (profile "ingest",
+#           Frontend (React/Nginx: 80 công khai, 127.0.0.1:8081 quản trị); rag-ingest (profile "ingest",
 #           chạy tay để nạp dữ liệu RAG). Các cổng hạ tầng chỉ nghe trên 127.0.0.1.
 # ============================================================
 # Usage:
@@ -374,7 +374,7 @@ services:
     pids_limit: 128
     ports:
       # Trang công khai (nginx server 80).
-      - "8080:80"
+      - "80:80"
       # Trang quản trị (nginx server 8081): chỉ nghe trên 127.0.0.1, vào bằng SSH tunnel
       #   ssh -L 8081:127.0.0.1:8081 <server>  rồi mở http://localhost:8081/admin
       - "127.0.0.1:8081:8081"

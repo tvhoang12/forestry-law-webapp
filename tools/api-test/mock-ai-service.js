@@ -38,7 +38,8 @@ function toInt(value, fallback, name, min = 0) {
 
 const PORT = toInt(args.port ?? process.env.MOCK_AI_PORT, 8011, 'Cổng', 1);
 const HOST = args.host || process.env.MOCK_AI_HOST || '127.0.0.1';
-const MODES = ['normal', 'error502', 'error500', 'error503', 'hangup', 'empty', 'nousage', 'nomodel', 'badjson', 'timeout'];
+const NO_CONTEXT_ANSWER = 'Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này.';
+const MODES = ['normal', 'error502', 'error500', 'error503', 'hangup', 'empty', 'nousage', 'nomodel', 'badjson', 'timeout', 'nocontext', 'zerotokens'];
 
 function initialConfig() {
   return {
@@ -230,10 +231,12 @@ async function handleChat(req, res) {
   const answer =
     mode === 'empty'
       ? ''
+      : mode === 'nocontext'
+      ? NO_CONTEXT_ANSWER
       : `[MOCK-AI] Câu trả lời mô phỏng cho câu hỏi: "${shortQuestion}". ` +
         'Theo Điều 1 Luật Lâm nghiệp 2017 (dữ liệu giả lập, không phải tư vấn pháp lý), ' +
         `nội dung này chỉ dùng để kiểm thử. Lượt hội thoại thứ ${turn}, ma kiem tra ${digest}.`;
-  const references = knobs.noref ? [] : ['Luật Lâm nghiệp 2017 - Điều 1 (mock)', 'Nghị định 156/2018/NĐ-CP - Điều 2 (mock)'];
+  const references = knobs.noref || mode === 'nocontext' ? [] : ['Luật Lâm nghiệp 2017 - Điều 1 (mock)', 'Nghị định 156/2018/NĐ-CP - Điều 2 (mock)'];
 
   const response = {
     success: true,
@@ -245,8 +248,10 @@ async function handleChat(req, res) {
     rewritten_query: message,
     model: config.model,
     agent_orchestrator: 'MOCK_LANGGRAPH_EMULATOR',
-    usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: total },
+    usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: total, llm_calls: 1 },
   };
+  if (mode === 'nocontext') response.usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, llm_calls: 0 };
+  if (mode === 'zerotokens') response.usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, llm_calls: 1 };
   if (mode === 'nousage') delete response.usage;
   if (mode === 'nomodel') delete response.model;
   return sendJson(res, 200, response);

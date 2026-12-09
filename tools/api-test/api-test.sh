@@ -1734,6 +1734,8 @@ sec_chatbot() {
     expect "AI trả 502: backend trả 502, không có câu trả lời thay thế" 502 '!r.response'
     send_msg "$UA_TOKEN" "$s1" "Thieu usage [mock:nousage]"
     expect "AI không báo usage.total_tokens: backend trả 502" 502
+    send_msg "$UA_TOKEN" "$s1" "Khong token du da goi mo hinh [mock:zerotokens]"
+    expect "AI báo 0 token dù đã gọi mô hình: backend trả 502" 502
     send_msg "$UA_TOKEN" "$s1" "Tra loi rong [mock:empty]"
     expect "AI trả câu trả lời rỗng: backend trả 502" 502
     send_msg "$UA_TOKEN" "$s1" "Khong phai JSON [mock:badjson]"
@@ -1748,6 +1750,11 @@ sec_chatbot() {
     fi
     if [ "$(my_balance)" = "$before" ]; then pass "Lượt hỏi lỗi không bị trừ token"
     else fail "Lượt hỏi lỗi không bị trừ token" "Số dư thay đổi từ $before." nobody; fi
+
+    send_msg "$UA_TOKEN" "$s1" "Khong co can cu [mock:nocontext]"
+    expect "Không tìm thấy căn cứ, AI không gọi mô hình: backend trả câu không tìm thấy, 0 token" 2xx 'r.response.length>0 && r.references.length===0 && r.tokenUsage.totalTokens===0 && r.tokenUsage.tokensCharged===0'
+    if [ "$(my_balance)" = "$before" ]; then pass "Lượt hỏi không tìm thấy căn cứ không bị trừ token"
+    else fail "Lượt hỏi không tìm thấy căn cứ không bị trừ token" "Số dư thay đổi từ $before." nobody; fi
 
     if [ "$UA_THROWAWAY" != 1 ]; then
       skip "Hết token: trừ về 0, thông báo, chặn lượt sau" "$NOT_THROWAWAY_REASON"

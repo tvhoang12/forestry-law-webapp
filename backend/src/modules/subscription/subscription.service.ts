@@ -1154,7 +1154,7 @@ export class SubscriptionService {
     withinTransaction?: (tx: IDbTransaction, charge: TokenUsageCharge) => Promise<void>,
   ): Promise<TokenUsageCharge> {
     const totalTokens = Number(data.totalTokens);
-    if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
+    if (!Number.isInteger(totalTokens) || totalTokens < 0) {
       throw codedHttpError(
         InternalServerErrorException,
         'TOKEN_USAGE_INVALID',

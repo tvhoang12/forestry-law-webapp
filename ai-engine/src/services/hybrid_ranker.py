@@ -34,6 +34,10 @@ DEFAULT_LEXICAL_CANDIDATES = 40
 DEFAULT_RRF_K = 60
 DEFAULT_DOCUMENT_ID = "luat_16_2017_qh14"
 
+# Văn bản người dùng đang mở được cộng điểm RRF tương đương một kết quả xếp hạng 10,
+# đủ để ưu tiên văn bản đó khi điểm sát nhau nhưng không lấn được kết quả thực sự liên quan.
+DOCUMENT_HINT_RANK = 10
+
 CHUNK_FIELDS = (
     "chunk_id", "document_id", "document_type", "document_number", "document_label", "document_title",
     "chapter", "article_no", "article_key", "article_title", "article_source_doc",
@@ -236,6 +240,7 @@ class Candidate:
     citation_level: int = 0
     rrf_score: float = 0.0
     evidence: List[str] = field(default_factory=list)
+    document_hint_match: bool = False
 
     @property
     def passed(self) -> bool:
@@ -259,6 +264,7 @@ class Candidate:
             "lexical_coverage": round(self.lexical_coverage, 4),
             "combined_score": round(self.rrf_score, 6),
             "citation_match": self.citation_level,
+            "document_hint_match": self.document_hint_match,
             "evidence": list(self.evidence),
         }
 
@@ -273,12 +279,21 @@ def group_dense_hits(hits: Iterable[Tuple[str, float]]) -> List[Tuple[str, float
     return sorted(best.items(), key=lambda item: item[1], reverse=True)
 
 
-def cited_targets(question: str, index: CorpusIndex, default_document_id: str) -> Dict[int, int]:
-    """Các đoạn thuộc Điều được nêu rõ trong câu hỏi -> mức ưu tiên (2 nếu khớp cả Khoản)."""
+def cited_targets(
+    question: str,
+    index: CorpusIndex,
+    default_document_id: str,
+    hinted_documents: Optional[Set[str]] = None,
+) -> Dict[int, int]:
+    """Các đoạn thuộc Điều được nêu rõ trong câu hỏi -> mức ưu tiên (2 nếu khớp cả Khoản).
+
+    hinted_documents: văn bản suy ra từ ngữ cảnh ngoài câu hỏi (văn bản người dùng đang mở);
+    dùng khi chính câu hỏi không nhắc tên văn bản nào, thay cho default_document_id.
+    """
     refs = parse_article_refs(question)
     if not refs:
         return {}
-    hinted = index.registry.hints(question)
+    hinted = index.registry.hints(question) or set(hinted_documents or ())
     documents = hinted or ({default_document_id} if default_document_id else set())
     if not documents:
         return {}
@@ -301,6 +316,7 @@ def rank_chunks(
     dense_hits: Iterable[Tuple[str, float]],
     index: CorpusIndex,
     params: RankingParams,
+    document_hint: str = "",
 ) -> List[Candidate]:
     """Trả về mọi ứng viên (đạt và không đạt ngưỡng bằng chứng), đã sắp xếp: đoạn được trích dẫn trước, sau đó theo điểm RRF."""
     candidates: Dict[int, Candidate] = {}
@@ -325,7 +341,11 @@ def rank_chunks(
         cand.lexical_score = score
         cand.lexical_rank = rank
 
-    for idx, level in cited_targets(question, index, params.default_document_id).items():
+    hinted_documents = index.registry.hints(document_hint) if document_hint else set()
+
+    for idx, level in cited_targets(
+        question, index, params.default_document_id, hinted_documents
+    ).items():
         _candidate(idx).citation_level = level
 
     for idx, cand in candidates.items():
@@ -334,6 +354,9 @@ def rank_chunks(
             cand.rrf_score += 1.0 / (params.rrf_k + cand.dense_rank)
         if cand.lexical_rank is not None:
             cand.rrf_score += 1.0 / (params.rrf_k + cand.lexical_rank)
+        if hinted_documents and cand.chunk.document_id in hinted_documents:
+            cand.rrf_score += 1.0 / (params.rrf_k + DOCUMENT_HINT_RANK)
+            cand.document_hint_match = True
         if cand.citation_level:
             cand.evidence.append("citation")
         if cand.dense_score is not None and cand.dense_score >= params.min_similarity:

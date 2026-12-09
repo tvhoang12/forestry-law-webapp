@@ -13,8 +13,8 @@ class FakeRag:
     def __init__(self):
         self.calls = []
 
-    def search_hybrid(self, question, top_k):
-        self.calls.append((question, top_k))
+    def search_hybrid(self, question, top_k, document_hint=""):
+        self.calls.append((question, top_k, document_hint))
         return {"context": "ngữ cảnh", "references": ["Điều 5. Phân loại rừng (Luật Lâm nghiệp số 16/2017/QH14)"]}
 
 
@@ -61,6 +61,40 @@ class RetrieverTopKTest(unittest.TestCase):
             {"question": "[Chế độ yêu cầu: Ngắn gọn]\nRừng phòng hộ là gì?", "user_tier": "free"}
         )
         self.assertEqual(RAG.calls[-1][0].strip(), "Rừng phòng hộ là gì?")
+
+    def test_document_tag_is_removed_from_retrieval_query(self):
+        """Dòng [Văn bản liên quan: ...] là siêu dữ liệu, không được lẫn vào câu truy vấn."""
+        graph.multi_agent_service._node_hybrid_retriever(
+            {
+                "question": "[Chế độ yêu cầu: Tra cứu pháp luật]\n\n"
+                            "[Văn bản liên quan: Nghị định 156/2018/NĐ-CP]\n\n"
+                            "Rừng phòng hộ là gì?",
+                "user_tier": "free",
+            }
+        )
+        self.assertEqual(RAG.calls[-1][0].strip(), "Rừng phòng hộ là gì?")
+
+    def test_document_hint_is_passed_to_retrieval(self):
+        """Văn bản người dùng đang mở được chuyển xuống tầng xếp hạng, không qua câu truy vấn."""
+        state = graph.multi_agent_service._node_supervisor_router(
+            {
+                "question": "[Văn bản liên quan: Nghị định 156/2018/NĐ-CP]\n\nĐiều 12 quy định gì?",
+                "user_tier": "free",
+            }
+        )
+        self.assertEqual(state["document_hint"], "Nghị định 156/2018/NĐ-CP")
+        self.assertEqual(state["clean_question"], "Điều 12 quy định gì?")
+
+        graph.multi_agent_service._node_hybrid_retriever({**state, "user_tier": "free"})
+        question, _, document_hint = RAG.calls[-1]
+        self.assertEqual(question.strip(), "Điều 12 quy định gì?")
+        self.assertEqual(document_hint, "Nghị định 156/2018/NĐ-CP")
+
+    def test_parse_directives_leaves_inline_brackets_alone(self):
+        parsed = graph.parse_directives("Điều 12 [theo bản hợp nhất] quy định gì?")
+        self.assertEqual(parsed["question"], "Điều 12 [theo bản hợp nhất] quy định gì?")
+        self.assertEqual(parsed["document"], "")
+        self.assertEqual(parsed["mode"], "")
 
 
 if __name__ == "__main__":

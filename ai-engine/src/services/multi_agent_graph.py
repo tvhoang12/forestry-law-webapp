@@ -12,7 +12,13 @@ from src.services.rag_service import NO_CONTEXT_ANSWER, rag_service
 
 logger = logging.getLogger("ai_service.multi_agent")
 
-_MODE_TAG_LINE = re.compile(r"^\s*\[Chế độ yêu cầu:[^\]]*\]\s*$", re.MULTILINE)
+# Frontend gắn các dòng chỉ dẫn "[Chế độ yêu cầu: ...]" và "[Văn bản liên quan: ...]" vào đầu
+# tin nhắn. Chúng là siêu dữ liệu, không phải nội dung câu hỏi, nên phải tách ra trước khi
+# truy hồi; để lẫn trong câu truy vấn thì embedding bị lệch và BM25 đếm cả từ của nhãn.
+_DIRECTIVE_LINE = re.compile(
+    r"^[ \t]*\[(Chế độ yêu cầu|Văn bản liên quan)[ \t]*:[ \t]*([^\]]*)\][ \t]*$",
+    re.MULTILINE,
+)
 
 _GREETINGS = ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"]
 
@@ -22,17 +28,17 @@ HISTORY_CHARS_PER_TURN = 1200
 AUX_MAX_TOKENS = 512
 
 SYNTHESIS_RULES = """Bạn là Chuyên gia Tư vấn Pháp lý Luật Lâm nghiệp Việt Nam.
-Hãy giải đáp câu hỏi của người dùng một cách chuẩn xác, mạch lạc và tự nhiên dựa trên các Điều luật được cung cấp.
+Trả lời đúng câu hỏi của người dùng, chỉ dựa trên các Điều luật được cung cấp bên dưới.
 
 QUY TẮC BẮT BUỘC:
-1. DẪN CHỨNG ĐIỀU KHOẢN LUẬT: Luôn trích dẫn rõ số Điều, Khoản và tên văn bản luật làm căn cứ pháp lý.
-2. ĐỐI CHIẾU THỜI KỲ (BẮT BUỘC NẾU CÓ SỬA ĐỔI): Nếu câu hỏi liên quan đến Luật Lâm nghiệp 2017 hoặc các quy định có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】:
-   - Nêu rõ quy định gốc ban đầu của Luật Lâm nghiệp 2017.
-   - Giải thích rõ sự chuyển giao thẩm quyền / sửa đổi bổ sung theo văn bản luật mới nhất (2024-2026).
-   - Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững bản chất.
-3. NGUYÊN TẮC NULL-SAFETY: Chỉ sử dụng dữ liệu từ phần trích xuất bên dưới. Nếu văn bản không quy định về nội dung nào (thời hạn, thẩm quyền, thủ tục), hãy nêu rõ là pháp luật hiện hành không quy định, tuyệt đối không tự bịa đặt.
-4. HÀNH VĂN TỰ NHIÊN: Viết liền mạch, chuẩn mực như luật sư tư vấn, không chia thành các gạch đầu dòng thô 5W1H (không viết What:, Who:, When:...).
-5. NGỮ CẢNH HỘI THOẠI: Các lượt trao đổi trước chỉ dùng để hiểu câu hỏi hiện tại đang nói về điều gì, không phải căn cứ pháp lý. Nếu câu hỏi có dòng [Chế độ yêu cầu: ...] hoặc [Văn bản liên quan: ...], hãy trình bày theo chế độ đó nhưng vẫn chỉ dựa trên các Điều luật trích xuất.
+1. TRẢ LỜI THẲNG: Câu đầu tiên phải trả lời trực tiếp câu hỏi. Không mở bài, không nhắc lại câu hỏi, không mô tả việc mình sắp làm.
+2. NGẮN GỌN: Không quá 200 từ, trừ khi người dùng hỏi nhiều nội dung khác nhau. Mỗi ý chỉ nói một lần, không diễn giải lại ý đã nói.
+3. DẪN CHỨNG ĐIỀU KHOẢN: Nêu rõ số Điều, Khoản và tên văn bản ngay tại chỗ dùng căn cứ đó.
+4. CHỈ DÙNG DỮ LIỆU ĐƯỢC CUNG CẤP: Tuyệt đối không nêu tên cơ quan, tên văn bản, thời hạn hay con số không có trong phần trích xuất. Nếu phần trích xuất không quy định nội dung được hỏi, hãy nói rõ là không tìm thấy quy định về nội dung đó, không suy diễn thêm.
+5. KHÔNG THÊM LỜI DẶN CHUNG: Không viết những câu khuyên chung chung như "bạn nên đối chiếu văn bản mới nhất", "nên liên hệ cơ quan có thẩm quyền", "pháp luật có thể đã thay đổi", "để biết chính xác bạn cần tham khảo thêm". Những câu này là nhiễu và bị coi là trả lời sai quy cách.
+6. ĐỐI CHIẾU SỬA ĐỔI - CHỈ KHI CÓ DỮ LIỆU: Chỉ bàn về sửa đổi, bổ sung hay chuyển giao thẩm quyền khi phần trích xuất có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】. Khi có mục đó, nêu gọn: quy định gốc, văn bản sửa đổi, quy định đang áp dụng. Khi không có mục đó, tuyệt đối không nhắc gì đến sửa đổi hay hiệu lực.
+7. HÀNH VĂN: Văn xuôi mạch lạc như luật sư tư vấn. Không dùng tiêu đề 5W1H (không viết What:, Who:, When:...). Không chèn "Thứ nhất,... Thứ hai,..." khi nội dung không phải danh sách; cần liệt kê thì dùng gạch đầu dòng ngắn.
+8. NGỮ CẢNH HỘI THOẠI: Các lượt trao đổi trước chỉ dùng để hiểu câu hỏi hiện tại đang nói về điều gì, không phải căn cứ pháp lý.
 """
 
 
@@ -40,6 +46,9 @@ class MultiAgentState(TypedDict, total=False):
     session_id: str
     user_tier: str
     question: str
+    clean_question: str
+    request_mode: str
+    document_hint: str
     history: List[Dict[str, str]]
     intent: str
     rewritten_query: str
@@ -65,10 +74,30 @@ def _add_usage(usage: Optional[Dict[str, int]], result: LLMResult) -> Dict[str, 
     return total
 
 
+def parse_directives(text: str) -> Dict[str, str]:
+    """Tách các dòng chỉ dẫn của frontend khỏi câu hỏi.
+
+    Trả về {"question": câu hỏi đã sạch, "mode": chế độ yêu cầu, "document": tên văn bản đang mở}.
+    Câu hỏi đã sạch là thứ duy nhất được đưa vào embedding và BM25; chế độ và tên văn bản
+    được dùng riêng (tên văn bản để xếp hạng, chế độ để định dạng câu trả lời).
+    """
+    raw = text or ""
+    found: Dict[str, str] = {}
+    for label, value in _DIRECTIVE_LINE.findall(raw):
+        value = value.strip()
+        if value:
+            found[label] = value
+    cleaned = _DIRECTIVE_LINE.sub("", raw).strip()
+    return {
+        "question": cleaned or raw.strip(),
+        "mode": found.get("Chế độ yêu cầu", ""),
+        "document": found.get("Văn bản liên quan", ""),
+    }
+
+
 def _retrieval_query(text: str) -> str:
-    """Drops the client's mode tag so it does not skew the embedding of the question."""
-    cleaned = _MODE_TAG_LINE.sub("", text or "").strip()
-    return cleaned or (text or "").strip()
+    """Câu hỏi đã bỏ mọi dòng chỉ dẫn, dùng cho truy hồi."""
+    return parse_directives(text)["question"]
 
 
 def _recent_history(history: List[Dict[str, str]], question: str, turns: int) -> List[Dict[str, str]]:
@@ -155,20 +184,32 @@ class MultiAgentGraphService:
         logger.info("Multi-agent LangGraph compiled.")
 
     def _node_supervisor_router(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = _retrieval_query(state.get("question", ""))
+        directives = parse_directives(state.get("question", ""))
+        question = directives["question"]
+        parsed = {
+            "clean_question": question,
+            "request_mode": directives["mode"],
+            "document_hint": directives["document"],
+        }
+        if directives["document"]:
+            logger.info("Ngữ cảnh văn bản người dùng đang mở: %r", directives["document"])
 
         lower_q = question.lower()
         if any(greet in lower_q for greet in _GREETINGS):
-            return {"intent": "chitchat"}
+            return {**parsed, "intent": "chitchat"}
 
         if state.get("user_tier", "free") == "free":
-            return {"intent": "legal_qa"}
+            return {**parsed, "intent": "legal_qa"}
 
         system_prompt = (
             "Bạn là Supervisor Agent điều phối của hệ thống Trợ lý Pháp luật Lâm nghiệp Việt Nam.\n"
             "Hãy phân loại câu hỏi của người dùng vào 1 trong 2 nhóm:\n"
-            "- 'legal_qa': Người dùng hỏi về luật lâm nghiệp, điều khoản, quyền lợi, nghĩa vụ, xử phạt, thủ tục, rừng, gỗ...\n"
-            "- 'chitchat': Lời chào hỏi, cảm ơn, hỏi thăm, hoặc câu hỏi hoàn toàn phi pháp luật.\n"
+            "- 'legal_qa': MỌI câu hỏi về pháp luật, điều khoản, quyền, nghĩa vụ, xử phạt, thẩm quyền, "
+            "thủ tục, hồ sơ, giấy tờ — kể cả khi nội dung KHÔNG thuộc lĩnh vực lâm nghiệp. "
+            "Nhóm này bắt buộc phải tra cứu cơ sở dữ liệu trước khi trả lời.\n"
+            "- 'chitchat': CHỈ gồm lời chào, cảm ơn, hỏi thăm, hoặc câu hỏi về chính trợ lý này "
+            "(tên, khả năng). Không có nội dung pháp luật nào.\n"
+            "Nếu còn do dự, hãy chọn 'legal_qa'.\n"
             "Chỉ trả về đúng 1 từ: 'legal_qa' hoặc 'chitchat'."
         )
         result = llm_service.generate(
@@ -179,11 +220,12 @@ class MultiAgentGraphService:
         )
         classified = result.text.lower()
         intent = "chitchat" if "chitchat" in classified and "legal_qa" not in classified else "legal_qa"
-        return {"intent": intent, "usage": _add_usage(state.get("usage"), result)}
+        return {**parsed, "intent": intent, "usage": _add_usage(state.get("usage"), result)}
 
     def _node_context_rewriter(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "").strip()
-        history = _recent_history(state.get("history", []), question, REWRITE_HISTORY_TURNS)
+        raw_question = state.get("question", "").strip()
+        question = state.get("clean_question") or _retrieval_query(raw_question)
+        history = _recent_history(state.get("history", []), raw_question, REWRITE_HISTORY_TURNS)
 
         if state.get("user_tier", "free") == "free" or not history:
             return {"rewritten_query": question}
@@ -201,7 +243,7 @@ class MultiAgentGraphService:
         )
         prompt = (
             f"[LỊCH SỬ TRÒ CHUYỆN]:\n{history_text}\n\n"
-            f"[CÂU HỎI MỚI CỦA NGƯỜI DÙNG]:\n{_retrieval_query(question)}\n\n"
+            f"[CÂU HỎI MỚI CỦA NGƯỜI DÙNG]:\n{question}\n\n"
             "[CÂU TRUY VẤN ĐỘC LẬP TÁI CẤU TRÚC]:"
         )
         result = llm_service.generate(
@@ -210,7 +252,7 @@ class MultiAgentGraphService:
             max_tokens=AUX_MAX_TOKENS,
             role="rewriter",
         )
-        rewritten = result.text.strip().strip('"').strip()
+        rewritten = _retrieval_query(result.text.strip().strip('"').strip())
         if len(rewritten) < 3:
             logger.warning("Rewriter returned no usable query (finish_reason=%s); searching with the original question.", result.finish_reason)
             rewritten = question
@@ -219,10 +261,14 @@ class MultiAgentGraphService:
         return {"rewritten_query": rewritten, "usage": _add_usage(state.get("usage"), result)}
 
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
-        query = _retrieval_query(state.get("rewritten_query") or state.get("question", ""))
+        query = _retrieval_query(
+            state.get("rewritten_query") or state.get("clean_question") or state.get("question", "")
+        )
         top_k = top_k_for_tier(state.get("user_tier"), settings.RAG_TOP_K_FREE, settings.RAG_TOP_K_PAID)
 
-        search_res = rag_service.search_hybrid(query, top_k=top_k)
+        search_res = rag_service.search_hybrid(
+            query, top_k=top_k, document_hint=state.get("document_hint", "")
+        )
         return {
             "retrieved_context": search_res.get("context", ""),
             "references": search_res.get("references", []),
@@ -235,11 +281,14 @@ class MultiAgentGraphService:
             return {"analyzed_context": "", "thinking_mode": False}
         return {
             "analyzed_context": raw_context,
-            "thinking_mode": detect_thinking_need(state.get("question", "")),
+            "thinking_mode": detect_thinking_need(
+                state.get("clean_question") or _retrieval_query(state.get("question", ""))
+            ),
         }
 
     def _node_legal_synthesis(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = state.get("question", "")
+        raw_question = state.get("question", "")
+        question = state.get("clean_question") or _retrieval_query(raw_question)
         rewritten_query = state.get("rewritten_query", question)
         context = state.get("analyzed_context") or state.get("retrieved_context", "")
         critique_feedback = state.get("critique_feedback", "")
@@ -256,7 +305,17 @@ class MultiAgentGraphService:
 
         prompt = f"Câu hỏi của người dùng: {question}\n"
         if rewritten_query and rewritten_query.strip() != question.strip():
-            prompt += f"(Ngữ cảnh truy vấn: {rewritten_query})\n"
+            prompt += f"(Ý người dùng đang hỏi: {rewritten_query})\n"
+        document_hint = state.get("document_hint", "")
+        if document_hint:
+            prompt += (
+                f"(Người dùng đang mở văn bản: {document_hint}. Nếu phần trích xuất có điều khoản "
+                "của văn bản này thì ưu tiên dẫn chứng từ đó; nếu không có, cứ trả lời theo phần "
+                "trích xuất và không nhận xét gì về văn bản đang mở.)\n"
+            )
+        request_mode = state.get("request_mode", "")
+        if request_mode:
+            prompt += f"(Chế độ trình bày người dùng chọn: {request_mode})\n"
         if critique_feedback:
             prompt += (
                 f"\n[GÓP Ý HIỆU CHỈNH TỪ KIỂM TOÁN VIÊN PHÁP LÝ]:\n{critique_feedback}\n"
@@ -266,7 +325,7 @@ class MultiAgentGraphService:
         result = llm_service.generate(
             prompt,
             system_instruction=system_instruction,
-            history=_recent_history(state.get("history", []), question, SYNTHESIS_HISTORY_TURNS),
+            history=_recent_history(state.get("history", []), raw_question, SYNTHESIS_HISTORY_TURNS),
             enable_thinking=bool(state.get("thinking_mode")),
             role="synthesis",
         )
@@ -293,13 +352,16 @@ class MultiAgentGraphService:
             return {"critique_passed": True, "final_answer": draft_answer}
 
         system_instruction = """Bạn là Kiểm toán viên Pháp lý & Đánh giá Trích dẫn (Legal Compliance & Citation Auditor Critic).
-Nhiệm vụ: Thẩm định xem bản thảo câu trả lời có đạt chuẩn pháp lý, có tuân thủ quy tắc 5W1H tự nhiên và nguyên tắc Null-Safety hay không.
+Nhiệm vụ: Thẩm định bản thảo câu trả lời về ba mặt: đúng căn cứ, không bịa, và không có nội dung nhiễu.
 
-TIÊU CHÍ ĐÁNH GIÁ:
-1. Bản thảo có trích dẫn đúng Điều/Khoản luật có trong dữ liệu trích xuất không?
-2. Có hiện tượng tự bịa số liệu, số điều luật hoặc suy diễn quy định không có trong văn bản không?
-3. Nếu nội dung luật không quy định hoặc mang giá trị null/trống, bản thảo có nêu rõ điều đó với người dùng không (hay tự ý bịa đặt bổ sung)? Nếu tự bịa đặt -> passed: false.
-4. Cách hành văn có tự nhiên, tròn văn (không viết thô kiểu tiêu đề What, When, Who...) không?
+TIÊU CHÍ ĐÁNH GIÁ (chỉ cần vi phạm một tiêu chí là passed: false):
+1. CĂN CỨ: Bản thảo có trích dẫn đúng Điều/Khoản có trong dữ liệu luật gốc không?
+2. KHÔNG BỊA: Có nêu số liệu, số điều, tên cơ quan, tên văn bản hay thời hạn KHÔNG xuất hiện trong dữ liệu luật gốc không? Có thì passed: false.
+3. NULL-SAFETY: Nếu dữ liệu luật gốc không quy định nội dung được hỏi, bản thảo có nói rõ là không tìm thấy quy định, thay vì tự bổ sung không?
+4. KHÔNG NHIỄU: Bản thảo có câu dặn dò chung chung ("nên đối chiếu văn bản mới nhất", "nên liên hệ cơ quan có thẩm quyền", "pháp luật có thể đã thay đổi", "cần tham khảo thêm") không? Có thì passed: false, feedback yêu cầu xoá hẳn các câu đó.
+5. ĐỐI CHIẾU SỬA ĐỔI: Bản thảo chỉ được bàn về sửa đổi/hiệu lực khi dữ liệu luật gốc có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】. Bàn về sửa đổi mà dữ liệu gốc không có mục đó -> passed: false.
+6. ĐỘ DÀI: Bản thảo dài quá 200 từ mà câu hỏi chỉ hỏi một nội dung, hoặc có đoạn lặp lại ý đã nói -> passed: false, feedback nêu rõ đoạn cần cắt.
+7. HÀNH VĂN: Văn xuôi tự nhiên, không dùng tiêu đề thô kiểu What:, When:, Who:.
 
 Hãy trả về định dạng JSON duy nhất:
 {
@@ -335,10 +397,16 @@ Hãy trả về định dạng JSON duy nhất:
         return {"critique_passed": False, "critique_feedback": feedback, "final_answer": draft_answer, "usage": usage}
 
     def _node_chitchat_service(self, state: MultiAgentState) -> Dict[str, Any]:
-        question = _retrieval_query(state.get("question", ""))
+        question = state.get("clean_question") or _retrieval_query(state.get("question", ""))
         system_instruction = (
-            "Bạn là Trợ lý AI Pháp luật Lâm nghiệp Việt Nam. "
-            "Hãy trả lời một cách lịch sự, thân thiện, ngắn gọn và giới thiệu bạn có thể giúp người dùng tra cứu các quy định, nghị định, thông tư của Luật Lâm nghiệp 2026."
+            "Bạn là Trợ lý AI Pháp luật Lâm nghiệp Việt Nam. Nhánh này chỉ dùng cho lời chào và câu hỏi "
+            "về chính bạn.\n"
+            "Trả lời lịch sự, thân thiện và RẤT NGẮN (tối đa 2 câu), có thể nói thêm rằng bạn tra cứu được "
+            "các quy định, nghị định, thông tư của Luật Lâm nghiệp. Không liệt kê tính năng, không viết đoạn dài.\n"
+            "TUYỆT ĐỐI KHÔNG trả lời nội dung pháp luật ở nhánh này: không nêu tên luật, số điều, thủ tục hay "
+            "hồ sơ, vì nhánh này không tra cứu cơ sở dữ liệu nên mọi nội dung luật đều là bịa. Nếu người dùng "
+            "hỏi về một lĩnh vực pháp luật khác (hôn nhân, đất đai, hình sự, lao động...), chỉ nói rằng bạn "
+            "chỉ tra cứu được pháp luật lâm nghiệp và mời họ hỏi về lĩnh vực đó."
         )
         result = llm_service.generate(
             question,
@@ -369,10 +437,14 @@ Hãy trả về định dạng JSON duy nhất:
         if self._graph is None:
             raise RuntimeError("Multi-agent graph is not initialized.")
 
+        directives = parse_directives(question)
         initial_state: MultiAgentState = {
             "session_id": session_id,
             "user_tier": user_tier,
             "question": question,
+            "clean_question": directives["question"],
+            "request_mode": directives["mode"],
+            "document_hint": directives["document"],
             "history": history or [],
             "iteration_count": 0,
             "references": [],
@@ -392,7 +464,7 @@ Hãy trả về định dạng JSON duy nhất:
             "answer": final_state.get("final_answer", ""),
             "context": final_state.get("analyzed_context") or final_state.get("retrieved_context", ""),
             "references": final_state.get("references", []),
-            "rewritten_query": final_state.get("rewritten_query", question),
+            "rewritten_query": final_state.get("rewritten_query") or directives["question"],
             "model": final_state.get("model", settings.ACTIVE_MODEL_NAME),
             "session_id": session_id,
             "user_tier": user_tier,

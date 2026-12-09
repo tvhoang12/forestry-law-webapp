@@ -76,6 +76,12 @@ class Settings:
 
     LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "2048"))
 
+    # Mô hình đang phục vụ trả phần suy luận ngay trong 'content' và chỉ đóng bằng </think>.
+    # Với ngữ cảnh RAG đầy đủ, phần suy luận thường dài hơn LLM_MAX_TOKENS nên bị cắt trước khi
+    # có </think>, và toàn bộ suy luận thô lọt ra thành câu trả lời. Vì vậy mặc định tắt chế độ
+    # suy luận; chỉ bật lại khi máy chủ LLM tách được reasoning ra khỏi content.
+    LLM_ENABLE_THINKING: bool = _env_bool("LLM_ENABLE_THINKING", "false")
+
     TUNNEL_API_URL: str = os.getenv("TUNNEL_API_URL", "").strip()
     TUNNEL_MODEL_NAME: str = os.getenv("TUNNEL_MODEL_NAME", "Qwen/Qwen3.5-4B").strip()
     TUNNEL_TIMEOUT: int = int(os.getenv("TUNNEL_TIMEOUT", "120"))

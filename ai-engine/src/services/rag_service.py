@@ -251,12 +251,16 @@ class RAGService:
             hits.append((str(chunk_id), _hit_distance(hit)))
         return hits
 
-    def rank(self, question: str):
-        """Mọi ứng viên đã xếp hạng (đạt và không đạt ngưỡng); dùng cho search_hybrid và đánh giá truy hồi."""
+    def rank(self, question: str, document_hint: str = ""):
+        """Mọi ứng viên đã xếp hạng (đạt và không đạt ngưỡng); dùng cho search_hybrid và đánh giá truy hồi.
+
+        document_hint: tên văn bản người dùng đang mở. Chỉ dùng để xếp hạng, không đưa vào
+        câu truy vấn vector để khỏi làm lệch embedding của chính câu hỏi.
+        """
         corpus = self._require_corpus()
         hits = self._dense_hits(question)
         try:
-            return rank_chunks(question, hits, corpus, self._ranking_params())
+            return rank_chunks(question, hits, corpus, self._ranking_params(), document_hint)
         except CorpusIndexError as e:
             raise RetrievalUnavailableError(str(e)) from e
 
@@ -278,11 +282,11 @@ class RAGService:
             raise RetrievalUnavailableError(f"Truy vấn Neo4j thất bại: {e}") from e
         return {rec.get("id"): rec.get("note") for rec in records if rec.get("id") and rec.get("note")}
 
-    def search_hybrid(self, question: str, top_k: int = 4) -> Dict[str, Any]:
-        """Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản, lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j."""
+    def search_hybrid(self, question: str, top_k: int = 4, document_hint: str = "") -> Dict[str, Any]:
+        """Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản và văn bản người dùng đang mở, lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j."""
         if top_k < 1:
             raise ValueError("top_k phải >= 1.")
-        candidates = self.rank(question)
+        candidates = self.rank(question, document_hint)
         if not self.ensure_neo4j_connected():
             raise RetrievalUnavailableError(f"Không kết nối được Neo4j tại {settings.NEO4J_URI}.")
         selected = select_top(candidates, top_k)

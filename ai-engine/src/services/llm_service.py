@@ -21,6 +21,17 @@ DEFAULT_SYSTEM_PROMPT = "Bạn là Trợ lý Cố vấn Pháp lý Luật Lâm ng
 
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
+# Phần suy luận bị cắt giữa dòng (hết max_tokens trước khi mô hình đóng </think>) lọt ra dưới
+# dạng văn bản thường, mở đầu bằng một tiêu đề như "Thinking Process:". Nhận ra để không đưa
+# cho người dùng.
+_LEAKED_REASONING_HEAD = re.compile(
+    r"^\s*[*#>\s]*"
+    r"(?:thinking process|thought process|chain of thought|reasoning|analysis|"
+    r"quá trình suy luận|quá trình suy nghĩ|suy luận|suy nghĩ)"
+    r"[*\s]*:",
+    re.IGNORECASE,
+)
+
 
 class LLMServiceError(RuntimeError):
     """The configured LLM could not produce a completion."""
@@ -49,6 +60,13 @@ def strip_reasoning(text: str) -> str:
     if "<think>" in cleaned:
         cleaned = cleaned.split("<think>", 1)[0]
     return cleaned.strip()
+
+
+def looks_like_leaked_reasoning(text: str) -> bool:
+    """Câu trả lời thực chất là phần suy luận thô bị cắt dở, không có </think> để tách."""
+    if not text:
+        return False
+    return "</think>" not in text and bool(_LEAKED_REASONING_HEAD.match(text))
 
 
 def detect_thinking_need(question: str) -> bool:
@@ -225,14 +243,22 @@ class LLMService:
         """Generates one completion with the configured provider."""
         messages = _build_messages(prompt, system_instruction, history)
         limit = max_tokens or settings.LLM_MAX_TOKENS
+        # Chế độ suy luận chỉ được bật khi cấu hình cho phép (xem LLM_ENABLE_THINKING).
+        thinking = bool(enable_thinking) and settings.LLM_ENABLE_THINKING
+        if enable_thinking and not thinking:
+            logger.debug("LLM %s: bỏ qua chế độ suy luận vì LLM_ENABLE_THINKING=false.", role)
         started = time.time()
         try:
-            if settings.LLM_PROVIDER == "tunnel":
-                result = self._generate_remote(messages, enable_thinking, temperature, limit)
-            elif settings.LLM_PROVIDER == "local":
-                result = self._generate_local(messages, enable_thinking, temperature, limit)
-            else:
-                raise LLMServiceError(f"LLM_PROVIDER='{settings.LLM_PROVIDER}' không hợp lệ.")
+            result = self._complete(messages, thinking, temperature, limit)
+            if thinking and looks_like_leaked_reasoning(result.text):
+                # Suy luận bị cắt trước khi có </think>: sinh lại một lần, không bật suy luận,
+                # để người dùng nhận câu trả lời chứ không phải nháp suy luận của mô hình.
+                logger.warning(
+                    "LLM %s trả về phần suy luận thô (finish_reason=%s, %d ký tự); "
+                    "sinh lại với chế độ suy luận tắt.",
+                    role, result.finish_reason or "-", len(result.text),
+                )
+                result = self._complete(messages, False, temperature, limit)
         except LLMServiceError as e:
             self._last_error = str(e)
             logger.error("LLM %s call failed: %s", role, e)
@@ -246,6 +272,20 @@ class LLMService:
             result.finish_reason or "-", len(result.text),
         )
         return result
+
+    def _complete(
+        self,
+        messages: List[Dict[str, str]],
+        enable_thinking: bool,
+        temperature: float,
+        max_tokens: int,
+    ) -> LLMResult:
+        """Một lần gọi tới provider đang cấu hình."""
+        if settings.LLM_PROVIDER == "tunnel":
+            return self._generate_remote(messages, enable_thinking, temperature, max_tokens)
+        if settings.LLM_PROVIDER == "local":
+            return self._generate_local(messages, enable_thinking, temperature, max_tokens)
+        raise LLMServiceError(f"LLM_PROVIDER='{settings.LLM_PROVIDER}' không hợp lệ.")
 
     def _generate_remote(
         self,

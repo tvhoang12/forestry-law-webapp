@@ -144,7 +144,8 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
 
     const usage = data.usage || {};
     const totalTokens = Number(usage.total_tokens);
-    if (!Number.isInteger(totalTokens) || totalTokens <= 0) {
+    const answeredWithoutModel = totalTokens === 0 && Number(usage.llm_calls) === 0;
+    if (!Number.isInteger(totalTokens) || totalTokens < 0 || (totalTokens === 0 && !answeredWithoutModel)) {
       console.error('[ChatbotService] AI Microservice response has no usage.total_tokens; cannot bill the answer.');
       throw new BadGatewayException('Dịch vụ AI không báo số token đã dùng nên không thể ghi nhận câu trả lời.');
     }

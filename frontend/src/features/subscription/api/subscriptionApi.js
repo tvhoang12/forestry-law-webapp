@@ -3,12 +3,8 @@ import api from "../../../services/api";
 export const getPlans = () => api.get("/subscription/plans");
 export const getMyPlan = () => api.get("/subscription/my-plan");
 export const getMyOrders = () => api.get("/subscription/orders");
-/** Tạo phiên thanh toán SePay PG (Chuyển khoản / Quét mã VietQR) */
-export const createSepayCheckout = (planCode, clientOrigin) =>
-  api.post("/payment/checkout", {
-    planCode,
-    clientOrigin: clientOrigin || window.location.origin,
-  });
+/** Tạo đơn chờ thanh toán và lấy mã VietQR SePay để quét ngay trên trang */
+export const createSepayCheckout = (planCode) => api.post("/payment/checkout", { planCode });
 
 /** Lấy thông tin hóa đơn / chi tiết đơn hàng (Bill) */
 export const getOrderDetails = (orderCode) =>

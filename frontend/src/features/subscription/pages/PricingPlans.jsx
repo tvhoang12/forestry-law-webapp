@@ -103,14 +103,15 @@ export default function PricingPlans() {
       const checkoutRes = await createSepayCheckout(planCode);
       const data = checkoutRes?.data || checkoutRes;
 
-      // Mở modal: người dùng sang trang thanh toán của cổng SePay, modal theo dõi trạng thái đơn.
+      // Mở modal: mã VietQR hiện ngay trong modal, modal theo dõi trạng thái đơn.
       setActiveOrder({
         orderCode: data.orderCode,
         planName: data.planName,
         amount: data.amount,
         tokensGranted: data.tokensGranted,
-        checkoutUrl: data.checkoutUrl,
-        formFields: data.checkoutFormfields,
+        qrCodeUrl: data.qrCodeUrl,
+        bankInfo: data.bankInfo,
+        expiresInSeconds: data.expiresInSeconds,
       });
       setIsModalOpen(true);
       setSubmittingPlan(null);

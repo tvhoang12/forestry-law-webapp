@@ -13,8 +13,10 @@ export class CreateCheckoutDto {
   @ApiProperty({
     example: 'https://forestrylaw.app',
     required: false,
+    deprecated: true,
     description:
-      'Origin của Frontend cho success_url sau thanh toán. Bỏ trống thì dùng FRONTEND_URL; nếu gửi thì phải trùng FRONTEND_URL hoặc một mục trong CORS_ORIGINS.',
+      'Không còn được dùng. Mã VietQR hiện ra ngay trên trang nên không có bước chuyển hướng về Frontend. ' +
+      'Trường này chỉ được giữ để các bản Frontend đã tải sẵn trong trình duyệt không bị lỗi 400.',
   })
   @IsOptional()
   @IsString()

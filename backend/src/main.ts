@@ -37,7 +37,15 @@ async function bootstrap() {
   app.useStaticAssets(uploadsDir, { prefix: '/api/uploads/', setHeaders: uploadHeaders });
 
   const express = require('express');
-  app.use(express.json({ limit: '15mb' }));
+
+  // IPN SePay kiểu HMAC-SHA256 được ký trên đúng chuỗi byte của body, nên phải giữ lại body thô
+  // trước khi JSON.parse. Chỉ giữ cho các đường dẫn /hooks để không tốn bộ nhớ ở request thường.
+  const captureWebhookRawBody = (req: any, _res: any, buf: Buffer) => {
+    if (buf?.length && typeof req.originalUrl === 'string' && req.originalUrl.startsWith('/hooks/')) {
+      req.rawBody = buf;
+    }
+  };
+  app.use(express.json({ limit: '15mb', verify: captureWebhookRawBody }));
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
 
   // Set global API prefix 'api', excluding root, healthcheck and webhook endpoints

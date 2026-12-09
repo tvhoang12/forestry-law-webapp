@@ -119,3 +119,12 @@ skills-lock.json
 # Docker images exported by build-images.sh (large binary archives)
 # ============================================================
 docker-images/
+
+# ============================================================
+# Tài liệu đồ án và tài liệu kỹ thuật — không đưa lên git
+# Bản gốc lưu ở /home/hoangtv/Documents/Baocaodoan
+# ============================================================
+docs/
+.thesis/
+bao_cao/
+tools/bao-cao/

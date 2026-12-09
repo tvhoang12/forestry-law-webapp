@@ -412,11 +412,12 @@ Kiểm thử toàn hệ thống qua HTTP API (kèm trình giả lập dịch v�
 ## Tài liệu bổ sung
 
 - [ai-engine/README.md](ai-engine/README.md): chu trình dữ liệu RAG, biến môi trường của dịch vụ AI, hành vi khi lỗi
-- [docs/API_KEY_MODULE.md](docs/API_KEY_MODULE.md): khóa API cho nhà phát triển (chưa phát hành, tắt ở `v1.1.1`)
-- [docs/user.md](docs/user.md): đăng ký, đăng nhập, phiên và các biện pháp bảo mật
-- [docs/git_setup.md](docs/git_setup.md): quy trình Git của nhóm
-- [docs/explain_step.md](docs/explain_step.md): nhật ký các bước dựng khung ban đầu (lịch sử, phần lớn đã lỗi thời)
 - [tools/api-test/README.md](tools/api-test/README.md): bộ kiểm thử qua HTTP API
+
+Tài liệu kỹ thuật chi tiết không nằm trong repo này (xem `.gitignore`). Bản gốc ở ngoài repo,
+thư mục `tai_lieu_ky_thuat/`: khóa API cho nhà phát triển, xác thực người dùng và bảo mật,
+quy trình Git của nhóm, cài đặt SePay, chu trình dựng kho RAG và hướng dẫn mở trang quản trị
+qua Cloudflare Tunnel.
 
 ---
 

@@ -20,7 +20,7 @@ import { SubscriptionService, TokenUsageCharge } from '../subscription/subscript
 import { codedHttpError } from '../subscription/coded-http-error';
 import { RedisService } from '../../core/redis/redis.service';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
-import { isAdminUser } from '../../common/utils/admin.util';
+import { isAdminUser, resolveUserTier } from '../../common/utils/admin.util';
 import { readRequiredEnv } from '../../common/utils/env.util';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
@@ -597,16 +597,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const sessionId = dto.sessionId || crypto.randomUUID();
-    const planName = (allowance.plan || 'Free').toLowerCase();
-    const isPaidUser =
-      isAdmin ||
-      planName.includes('plus') ||
-      planName.includes('pro') ||
-      planName.includes('max') ||
-      planName.includes('enterprise') ||
-      planName.includes('unlimited') ||
-      planName.includes('paid');
-    const userTier: 'free' | 'paid' = isPaidUser ? 'paid' : 'free';
+    const userTier = resolveUserTier(allowance.plan, userRole, isAdmin);
 
     const conversationHistory = await this.saveUserTurn(userId, sessionId, message, isAdmin);
 

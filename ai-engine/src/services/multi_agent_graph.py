@@ -22,6 +22,30 @@ _DIRECTIVE_LINE = re.compile(
 
 _GREETINGS = ["xin chào", "chào bạn", "hello", "hi bot", "tên bạn là gì", "bạn là ai"]
 
+# Dấu hiệu câu hỏi chỉ hiểu được khi ghép với các lượt trước: đại từ thay thế, câu rút gọn,
+# tham chiếu "quy định trên", so sánh "thế còn ... thì sao". Gặp một trong các dấu hiệu này thì
+# phải tái cấu trúc truy vấn, nếu không truy hồi sẽ mất chủ thể của câu hỏi.
+_CONTEXT_DEPENDENT_MARKERS = re.compile(
+    r"(?<!\w)(?:"
+    r"thế còn|vậy còn|thế nếu|vậy nếu|thì sao|thì thế nào|thì như thế nào|thì bao nhiêu|"
+    r"nó|chúng|cái đó|loại đó|điều đó|việc đó|trường hợp đó|cái này|loại này|trường hợp này|"
+    r"đó|ấy|kia|vừa rồi|vừa nói|vừa hỏi|nói trên|nêu trên|ở trên|phía trên|bên trên|"
+    r"quy định trên|điều trên|khoản trên|văn bản trên|luật trên|nghị định trên|"
+    r"tương tự|ngược lại|so với|khác nhau|khác gì|còn lại|cái nào|loại nào"
+    r")(?!\w)",
+    re.IGNORECASE,
+)
+
+# "Vậy ...", "Còn ...", "Thế ..." mở đầu câu là câu nối tiếp lượt trước; ở giữa câu thì không
+# ("quy định như thế nào", "còn lại bao nhiêu") nên chỉ xét ở đầu câu.
+_CONTEXT_DEPENDENT_OPENERS = re.compile(
+    r"^[\s,.;:\-–—]*(?:vậy|thế|còn|và|nhưng|hay)(?!\w)",
+    re.IGNORECASE,
+)
+
+# Câu quá ngắn thì gần như chắc chắn là câu nối tiếp ("còn rừng phòng hộ?", "phạt bao nhiêu?").
+CONTEXT_DEPENDENT_MAX_WORDS = 10
+
 REWRITE_HISTORY_TURNS = 6
 SYNTHESIS_HISTORY_TURNS = 4
 HISTORY_CHARS_PER_TURN = 1200
@@ -100,14 +124,36 @@ def _retrieval_query(text: str) -> str:
     return parse_directives(text)["question"]
 
 
+def needs_context_rewrite(question: str, history: List[Dict[str, str]]) -> bool:
+    """Câu hỏi có phụ thuộc các lượt trước của phiên nên phải tái cấu trúc truy vấn hay không."""
+    if not history:
+        return False
+    q = (question or "").strip()
+    if not q:
+        return False
+    if len(q.split()) <= CONTEXT_DEPENDENT_MAX_WORDS:
+        return True
+    if _CONTEXT_DEPENDENT_OPENERS.match(q):
+        return True
+    return bool(_CONTEXT_DEPENDENT_MARKERS.search(q))
+
+
 def _recent_history(history: List[Dict[str, str]], question: str, turns: int) -> List[Dict[str, str]]:
-    """Last `turns` user/assistant messages, without the current question if the caller included it."""
-    items = [
-        {"role": h.get("role", "user"), "content": str(h.get("content") or "").strip()}
-        for h in (history or [])
-        if h.get("role") in ("user", "assistant") and str(h.get("content") or "").strip()
-    ]
-    if items and items[-1]["role"] == "user" and items[-1]["content"] == (question or "").strip():
+    """Last `turns` user/assistant messages, without the current question if the caller included it.
+
+    Lượt của người dùng được lưu kèm các dòng chỉ dẫn "[Chế độ yêu cầu: ...]" / "[Văn bản liên
+    quan: ...]" mà frontend gắn vào. Đó là siêu dữ liệu, để lẫn trong lịch sử thì tác tử tái cấu
+    trúc truy vấn và tác tử tổng hợp đọc phải nhãn thay vì nội dung câu hỏi cũ.
+    """
+    items = []
+    for h in history or []:
+        if h.get("role") not in ("user", "assistant"):
+            continue
+        content = _retrieval_query(str(h.get("content") or "")).strip()
+        if content:
+            items.append({"role": h["role"], "content": content})
+    current = _retrieval_query(question or "").strip()
+    if items and items[-1]["role"] == "user" and items[-1]["content"] == current:
         items = items[:-1]
     clipped = []
     for item in items[-turns:]:
@@ -227,7 +273,13 @@ class MultiAgentGraphService:
         question = state.get("clean_question") or _retrieval_query(raw_question)
         history = _recent_history(state.get("history", []), raw_question, REWRITE_HISTORY_TURNS)
 
-        if state.get("user_tier", "free") == "free" or not history:
+        if not history:
+            return {"rewritten_query": question}
+
+        # Gói trả phí luôn tái cấu trúc. Gói free chỉ tái cấu trúc khi câu hỏi thực sự phụ thuộc
+        # lượt trước, để câu hỏi độc lập không phải trả thêm một lượt gọi LLM.
+        if state.get("user_tier", "free") != "paid" and not needs_context_rewrite(question, history):
+            logger.info("Context Rewriter: bỏ qua, câu hỏi đã độc lập: %r", question)
             return {"rewritten_query": question}
 
         history_text = "\n".join(f"{item['role']}: {item['content']}" for item in history)
@@ -261,14 +313,23 @@ class MultiAgentGraphService:
         return {"rewritten_query": rewritten, "usage": _add_usage(state.get("usage"), result)}
 
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
-        query = _retrieval_query(
-            state.get("rewritten_query") or state.get("clean_question") or state.get("question", "")
-        )
+        original_query = _retrieval_query(state.get("clean_question") or state.get("question", ""))
+        query = _retrieval_query(state.get("rewritten_query") or "") or original_query
         top_k = top_k_for_tier(state.get("user_tier"), settings.RAG_TOP_K_FREE, settings.RAG_TOP_K_PAID)
+        document_hint = state.get("document_hint", "")
 
-        search_res = rag_service.search_hybrid(
-            query, top_k=top_k, document_hint=state.get("document_hint", "")
-        )
+        search_res = rag_service.search_hybrid(query, top_k=top_k, document_hint=document_hint)
+
+        # Truy vấn tái cấu trúc có thể lệch khỏi từ ngữ của văn bản luật và không khớp gì. Khi đó
+        # thử lại bằng chính câu hỏi của người dùng thay vì trả về "không tìm thấy quy định".
+        if not search_res.get("context") and original_query and original_query.strip() != query.strip():
+            logger.info(
+                "Truy hồi với truy vấn tái cấu trúc %r không ra ngữ cảnh; thử lại với câu hỏi gốc %r.",
+                query, original_query,
+            )
+            search_res = rag_service.search_hybrid(
+                original_query, top_k=top_k, document_hint=document_hint
+            )
         return {
             "retrieved_context": search_res.get("context", ""),
             "references": search_res.get("references", []),

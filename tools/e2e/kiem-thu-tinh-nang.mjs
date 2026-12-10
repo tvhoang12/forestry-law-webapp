@@ -114,7 +114,7 @@ const cases = [
   }],
   ['TC_008', 'Đổi mật khẩu khi đã đăng nhập', async () => {
     const np = `DoiMoi#${RUN}3C`;
-    expect(await call('POST', '/user-info/change-password', { token: ctx.token, body: { currentPassword: 'Sai#mat-khau1', newPassword: np, confirmPassword: np } }), [400, 401], 'sai mật khẩu hiện tại');
+    expect(await call('POST', '/user-info/change-password', { token: ctx.token, body: { currentPassword: 'Sai#mat-khau1', newPassword: np, confirmPassword: np } }), 400, 'sai mật khẩu hiện tại');
     expect(await call('POST', '/user-info/change-password', { token: ctx.token, body: { currentPassword: user.password, newPassword: np, confirmPassword: np } }), [200, 201], 'đổi mật khẩu');
     user.password = np;
     ctx.token = await login(user.username, np);
@@ -165,10 +165,8 @@ const cases = [
   ['TC_014', 'Hỏi đáp pháp luật với chatbot', async () => {
     const before = expect(await call('GET', '/subscription/my-plan', { token: ctx.token }), 200, 'đọc số dư').tokenBalance;
     const r = expect(await call('POST', '/chatbot/message', { token: ctx.token, body: { message: 'Chủ rừng có những nghĩa vụ chung nào theo Luật Lâm nghiệp?' } }), [200, 201], 'gửi câu hỏi');
-    const answer = r.response || r.answer || r.message?.content || r.data?.response || '';
-    ok(answer.length > 50, 'câu trả lời không được rỗng');
-    ok(/Điều\s+\d+/.test(answer), 'câu trả lời phải trích dẫn Điều');
-    ctx.sessionId = r.sessionId || r.session?.id || r.data?.sessionId;
+    ok(r.response.length > 50 && /Điều\s+\d+/.test(r.response), 'câu trả lời phải trích dẫn Điều');
+    ctx.sessionId = r.sessionId;
     const after = expect(await call('GET', '/subscription/my-plan', { token: ctx.token }), 200, 'đọc số dư').tokenBalance;
     ok(after < before, `số dư token phải giảm (${before} → ${after})`);
     expect(await call('POST', '/chatbot/message', { body: { message: 'xin chào' } }), 401, 'hỏi khi chưa đăng nhập');

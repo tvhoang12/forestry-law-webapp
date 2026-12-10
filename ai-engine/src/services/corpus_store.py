@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any, Dict, Iterable, List, Optional
 
 from src.services.legal_text import (
     CORPUS_SCHEMA,
@@ -35,6 +35,9 @@ CHUNK_REQUIRED = (
     "text", "embedding_text", "context_text",
 )
 DOCUMENT_SOURCES = ("raw_markdown", "processed_json")
+EXAMPLE_FIELDS = ("document_id", "article_key", "status", "text")
+EXAMPLE_STATUSES = ("draft", "reviewed")
+EXAMPLE_MAX_CHARS = 1500
 
 
 class CorpusFileError(RuntimeError):
@@ -78,12 +81,20 @@ def expand_chunks(documents: Iterable[Dict[str, Any]], chunks: Iterable[Dict[str
     return out
 
 
-def corpus_sha256(documents: List[Dict[str, Any]], chunks: List[Dict[str, Any]]) -> str:
+def compact_example(example: Dict[str, Any]) -> Dict[str, Any]:
+    return {name: example[name] for name in EXAMPLE_FIELDS if name in example}
+
+
+def corpus_sha256(
+    documents: List[Dict[str, Any]],
+    chunks: List[Dict[str, Any]],
+    examples: Optional[List[Dict[str, Any]]] = None,
+) -> str:
     """sha256 của nội dung kho (văn bản và đoạn ở dạng gọn), không tính thời điểm dựng hay báo cáo."""
-    canonical = json.dumps(
-        {"documents": documents, "chunks": [compact_chunk(c) for c in chunks]},
-        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-    )
+    content: Dict[str, Any] = {"documents": documents, "chunks": [compact_chunk(c) for c in chunks]}
+    if examples:
+        content["examples"] = [compact_example(e) for e in examples]
+    canonical = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -137,6 +148,34 @@ def validate_corpus(corpus: Dict[str, Any]) -> List[str]:
         for name, limit in MILVUS_VARCHAR_LIMITS.items():
             if name in chunk and text_bytes(str(chunk[name])) > limit:
                 errors.append(f"{cid}: trường '{name}' dài {text_bytes(str(chunk[name]))} byte, vượt giới hạn {limit} của Milvus.")
+    errors.extend(validate_examples(corpus.get("examples") or [], chunks))
+    return errors
+
+
+def validate_examples(examples: List[Dict[str, Any]], chunks: Iterable[Dict[str, Any]]) -> List[str]:
+    if not isinstance(examples, list):
+        return ["examples phải là danh sách."]
+    articles = {(c.get("document_id"), c.get("article_key")) for c in chunks}
+    errors: List[str] = []
+    seen = set()
+    for i, example in enumerate(examples):
+        if not isinstance(example, dict):
+            errors.append(f"Ví dụ #{i}: phải là object.")
+            continue
+        key = (example.get("document_id"), example.get("article_key"))
+        name = f"Ví dụ {key[0]}::D{key[1]}"
+        missing = [f for f in EXAMPLE_FIELDS if not str(example.get(f) or "").strip()]
+        if missing:
+            errors.append(f"{name}: thiếu hoặc rỗng trường {missing}.")
+        if example.get("status") and example["status"] not in EXAMPLE_STATUSES:
+            errors.append(f"{name}: status '{example['status']}' không hợp lệ (chọn {list(EXAMPLE_STATUSES)}).")
+        if len(str(example.get("text") or "")) > EXAMPLE_MAX_CHARS:
+            errors.append(f"{name}: dài {len(example['text'])} ký tự, vượt {EXAMPLE_MAX_CHARS}.")
+        if key in seen:
+            errors.append(f"{name}: trùng, mỗi Điều chỉ có một ví dụ.")
+        seen.add(key)
+        if key not in articles:
+            errors.append(f"{name}: Điều không có trong kho.")
     return errors
 
 
@@ -156,8 +195,9 @@ def load_corpus(path: Path = DEFAULT_CORPUS_PATH, verify_hash: bool = True) -> D
     chunks = data.get("chunks") or []
     if not chunks:
         raise CorpusFileError(f"{path} không có đoạn nào.")
+    examples = data.get("examples") or []
     if verify_hash:
-        actual = corpus_sha256(documents, chunks)
+        actual = corpus_sha256(documents, chunks, examples)
         if actual != data.get("corpus_sha256"):
             raise CorpusFileError(
                 f"corpus_sha256 của {path} không khớp nội dung (file đã bị sửa sau khi dựng); "
@@ -165,6 +205,7 @@ def load_corpus(path: Path = DEFAULT_CORPUS_PATH, verify_hash: bool = True) -> D
             )
     corpus = dict(data)
     corpus["chunks"] = expand_chunks(documents, chunks)
+    corpus["examples"] = examples
     return corpus
 
 
@@ -180,7 +221,10 @@ def write_corpus(path: Path, corpus: Dict[str, Any]) -> None:
     lines = ["{"]
     for key in head_keys:
         lines.append(f"{_line(key)}: {json.dumps(corpus[key], ensure_ascii=False, indent=1)},")
-    for key, items in (("documents", corpus["documents"]), ("chunks", [compact_chunk(c) for c in corpus["chunks"]])):
+    sections = [("documents", corpus["documents"]), ("chunks", [compact_chunk(c) for c in corpus["chunks"]])]
+    if corpus.get("examples"):
+        sections.append(("examples", [compact_example(e) for e in corpus["examples"]]))
+    for key, items in sections:
         lines.append(f"{_line(key)}: [")
         lines.extend(f"{_line(item)}{',' if i + 1 < len(items) else ''}" for i, item in enumerate(items))
         lines.append("],")

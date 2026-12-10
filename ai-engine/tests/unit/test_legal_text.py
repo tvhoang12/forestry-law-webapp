@@ -19,6 +19,7 @@ from src.services.legal_text import (
     parse_article_refs,
     parse_typed_numbers,
     query_terms,
+    strip_example_request,
 )
 
 
@@ -110,6 +111,20 @@ class QuestionParsingTest(unittest.TestCase):
         for word in ("những", "nào", "những_loại", "loại_nào"):
             self.assertNotIn(word, terms)
         self.assertTrue(QUESTION_WORDS.isdisjoint(t for t in terms if "_" not in t))
+
+    def test_query_terms_drop_example_request(self):
+        plain = query_terms("khai thác gỗ rừng trồng")
+        for question in (
+            "Cho tôi ví dụ về khai thác gỗ rừng trồng",
+            "Ví dụ minh họa khai thác gỗ rừng trồng",
+            "Hãy nêu một tình huống cụ thể về khai thác gỗ rừng trồng",
+        ):
+            self.assertEqual(query_terms(question), plain, question)
+
+    def test_strip_example_request_keeps_legal_wording(self):
+        self.assertIn("tình huống khẩn cấp", strip_example_request("Trong tình huống khẩn cấp thì sao?"))
+        self.assertIn("cho thuê rừng", strip_example_request("Cho thuê rừng là gì?"))
+        self.assertIn("điều 20", strip_example_request("Cho ví dụ về Điều 20"))
 
 
 if __name__ == "__main__":

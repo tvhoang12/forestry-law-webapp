@@ -119,7 +119,14 @@ def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
             article["is_amended"] = True
             notes[dieu_id].append(f"{VBHN_NOTE_PREFIX}{footnote}")
 
+    for example in corpus.get("examples") or []:
+        dieu_id = dieu_node_id(example["document_id"], example["article_key"])
+        if dieu_id not in articles:
+            raise GraphLoadError(f"Ví dụ minh hoạ trỏ tới Điều {dieu_id} không có trong kho.")
+        articles[dieu_id]["vi_du"] = example["text"]
+
     for dieu_id, article in articles.items():
+        article.setdefault("vi_du", "")
         article["historical_note"] = "\n\n".join(unique(notes[dieu_id]))
         for key in ("amended_by", "amendment_type", "effective_from"):
             article[key] = ", ".join(unique(article[key]))
@@ -172,7 +179,7 @@ _WRITES = [
         SET d.so_dieu = r.so_dieu, d.ten_dieu = r.ten_dieu, d.document_id = r.document_id,
             d.van_ban_nguon = r.van_ban_nguon, d.historical_note = r.historical_note,
             d.is_amended = r.is_amended, d.amended_by = r.amended_by,
-            d.amendment_type = r.amendment_type, d.effective_from = r.effective_from
+            d.amendment_type = r.amendment_type, d.effective_from = r.effective_from, d.vi_du = r.vi_du
         MERGE (d)-[:THUOC_VAN_BAN]->(v)
         WITH d, r WHERE r.chapter_id <> ''
         MATCH (c:Chuong {id: r.chapter_id})
@@ -270,7 +277,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         finally:
             driver.close()
         amended = sum(1 for a in graph["articles"] if a["is_amended"])
-        print(f"✅ Neo4j: {counts}; {amended} Điều có ghi chú sửa đổi; {len(graph['article_amendments'])} quan hệ SUA_DOI_BOI.")
+        with_examples = sum(1 for a in graph["articles"] if a["vi_du"])
+        print(
+            f"✅ Neo4j: {counts}; {amended} Điều có ghi chú sửa đổi; {with_examples} Điều có ví dụ minh hoạ; "
+            f"{len(graph['article_amendments'])} quan hệ SUA_DOI_BOI."
+        )
         return 0
     except GraphLoadError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)

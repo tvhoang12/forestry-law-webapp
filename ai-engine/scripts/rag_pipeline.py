@@ -63,6 +63,8 @@ def stage_build(args: argparse.Namespace) -> None:
     argv = [*source, "--output", str(args.corpus)]
     if args.report:
         argv += ["--report", str(args.report)]
+    if args.include_draft_examples:
+        argv.append("--include-draft-examples")
     if build_rag_corpus.main(argv) != 0:
         raise PipelineError("Bước build thất bại (xem lỗi ở trên).")
 
@@ -119,6 +121,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--data-dir", type=Path, help=f"Thư mục dữ liệu nguồn cho build (đích của extract, mặc định {DEFAULT_DATA_DIR}).")
     parser.add_argument("--corpus", type=Path, default=corpus_store.DEFAULT_CORPUS_PATH)
     parser.add_argument("--report", type=Path, help="Tùy chọn: build ghi riêng báo cáo ra file này (báo cáo đã nằm trong kho).")
+    parser.add_argument("--include-draft-examples", action="store_true", help="build: đưa cả ví dụ minh hoạ chưa duyệt vào kho.")
     parser.add_argument("--recreate", action="store_true", help="Cho phép xóa collection Milvus / nút Neo4j đã có để nạp lại.")
     parser.add_argument("--overlap", type=int, default=32, help="Số token gối giữa hai cửa sổ embedding.")
     args = parser.parse_args(argv)

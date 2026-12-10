@@ -296,9 +296,104 @@ class CorpusStoreTest(unittest.TestCase):
         self.assertIn("chunk_id không khớp", errors)
         self.assertIn("document_id không có trong documents", errors)
 
+    def test_examples_round_trip_and_hash(self):
+        import tempfile
+        from pathlib import Path
+
+        compact = [corpus_store.compact_chunk(c) for c in self.corpus["chunks"]]
+        head = self.corpus["chunks"][0]
+        examples = [{"document_id": head["document_id"], "article_key": head["article_key"], "status": "reviewed",
+                     "text": "Ông A là ví dụ."}]
+        self.assertEqual(corpus_store.corpus_sha256(self.documents, compact, []),
+                         corpus_store.corpus_sha256(self.documents, compact))
+        sha = corpus_store.corpus_sha256(self.documents, compact, examples)
+        self.assertNotEqual(sha, corpus_store.corpus_sha256(self.documents, compact))
+        corpus = {"schema": CORPUS_SCHEMA, "corpus_sha256": sha, "documents": self.documents, "chunks": compact,
+                  "examples": examples, "report": {}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rag_corpus.json"
+            corpus_store.write_corpus(path, corpus)
+            loaded = corpus_store.load_corpus(path)
+            self.assertEqual(loaded["examples"], examples)
+            self.assertEqual(corpus_store.validate_corpus(loaded), [])
+            path.write_text(path.read_text(encoding="utf-8").replace("Ông A", "Ông B"), encoding="utf-8")
+            with self.assertRaisesRegex(corpus_store.CorpusFileError, "sha256"):
+                corpus_store.load_corpus(path)
+
+    def test_detects_bad_examples(self):
+        head = self.corpus["chunks"][0]
+        good = {"document_id": head["document_id"], "article_key": head["article_key"], "status": "reviewed", "text": "x"}
+        examples = [
+            good, dict(good),
+            dict(good, article_key="999"),
+            dict(good, article_key=self.corpus["chunks"][-1]["article_key"],
+                 document_id=self.corpus["chunks"][-1]["document_id"], status="ok"),
+            dict(good, document_id=_support.DECREE["document_id"], article_key="4", text=" "),
+        ]
+        errors = "\n".join(corpus_store.validate_corpus(dict(self.corpus, examples=examples)))
+        self.assertIn("trùng", errors)
+        self.assertIn("Điều không có trong kho", errors)
+        self.assertIn("status 'ok'", errors)
+        self.assertIn("rỗng trường ['text']", errors)
+
     def test_wrong_schema(self):
         corpus = dict(self.corpus, schema="v1")
         self.assertTrue(any("schema" in e for e in corpus_store.validate_corpus(corpus)))
+
+
+
+class SelectExamplesTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "article_examples.json"
+        self.chunks = [
+            {"document_id": LAW, "article_key": "5", "article_title": "Điều 5. Phân loại rừng"},
+            {"document_id": LAW, "article_key": "4", "article_title": "Điều 4. Chính sách"},
+        ]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _select(self, entries, include_draft=False):
+        import json
+
+        self.path.write_text(json.dumps({"schema": build_rag_corpus.EXAMPLES_SCHEMA, "examples": entries}), encoding="utf-8")
+        errors, counts, inputs = [], Counter(), {}
+        selected = build_rag_corpus.select_examples(self.path, self.chunks, include_draft, errors, counts, inputs)
+        return selected, errors, counts
+
+    def _entry(self, key, title, status):
+        return {"document_id": LAW, "article_key": key, "article_title": title, "status": status, "text": f"Ví dụ {key} "}
+
+    def test_only_reviewed_by_default_in_corpus_order(self):
+        entries = [self._entry("5", "Điều 5. Phân loại rừng", "draft"), self._entry("4", "Điều 4. Chính sách", "reviewed")]
+        selected, errors, counts = self._select(entries)
+        self.assertEqual(errors, [])
+        self.assertEqual(selected, [{"document_id": LAW, "article_key": "4", "status": "reviewed", "text": "Ví dụ 4"}])
+        self.assertEqual((counts["examples_in_file"], counts["examples_reviewed"], counts["examples_used"]), (2, 1, 1))
+        selected, _, _ = self._select(entries, include_draft=True)
+        self.assertEqual([e["article_key"] for e in selected], ["5", "4"])
+
+    def test_title_mismatch_is_an_error(self):
+        _, errors, _ = self._select([self._entry("5", "Điều 5. Tên cũ", "reviewed")])
+        self.assertTrue(any("khác tiêu đề trong kho" in e for e in errors), errors)
+
+    def test_wrong_schema_rejected(self):
+        self.path.write_text('{"examples": []}', encoding="utf-8")
+        with self.assertRaises(build_rag_corpus.CorpusBuildError):
+            build_rag_corpus.select_examples(self.path, self.chunks, False, [], Counter(), {})
+
+
+class CommittedExamplesTest(unittest.TestCase):
+    def test_every_example_matches_the_committed_corpus(self):
+        chunks = [corpus_store.compact_chunk(c) for c in _support.real_corpus()["corpus"]["chunks"]]
+        errors, counts = [], Counter()
+        selected = build_rag_corpus.select_examples(build_rag_corpus.DEFAULT_EXAMPLES, chunks, True, errors, counts, {})
+        self.assertEqual(errors, [])
+        self.assertEqual(len(selected), counts["examples_in_file"])
 
 
 if __name__ == "__main__":

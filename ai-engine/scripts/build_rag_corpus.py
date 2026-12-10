@@ -39,6 +39,8 @@ from src.services.legal_text import (  # noqa: E402
 
 DEFAULT_ZIP = BASE_DIR / "data_RAG_new.zip"
 DEFAULT_AMENDMENTS = SCRIPTS_DIR / "luatlamnghiep_2026.json"
+DEFAULT_EXAMPLES = SCRIPTS_DIR / "article_examples.json"
+EXAMPLES_SCHEMA = "article_examples_v1"
 DEFAULT_OUTPUT = corpus_store.DEFAULT_CORPUS_PATH
 
 MAIN_FILE = "processed/all_documents_5w1h.json"
@@ -768,6 +770,58 @@ def consolidated_coverage(source, chunks: List[Dict[str, Any]], raw_index: Dict[
     return row
 
 
+def select_examples(
+    examples_path: Path,
+    chunks: List[Dict[str, Any]],
+    include_draft: bool,
+    errors: List[str],
+    counts: Counter,
+    inputs: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    if not examples_path.is_file():
+        raise CorpusBuildError(f"Không tìm thấy file ví dụ minh hoạ: {examples_path}")
+    raw = examples_path.read_bytes()
+    inputs["examples_file"] = {"path": examples_path.name, "sha256": _sha256(raw)}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CorpusBuildError(f"{examples_path} không phải JSON UTF-8 hợp lệ: {exc}") from exc
+    if not isinstance(data, dict) or data.get("schema") != EXAMPLES_SCHEMA or not isinstance(data.get("examples"), list):
+        raise CorpusBuildError(f"{examples_path} phải là object có schema '{EXAMPLES_SCHEMA}' và danh sách examples.")
+
+    entries = data["examples"]
+    counts["examples_in_file"] = len(entries)
+    counts["examples_reviewed"] = sum(1 for e in entries if isinstance(e, dict) and e.get("status") == "reviewed")
+    errors.extend(corpus_store.validate_examples(entries, chunks))
+
+    titles: Dict[Tuple[str, str], str] = {}
+    order: Dict[Tuple[str, str], int] = {}
+    for i, chunk in enumerate(chunks):
+        key = (chunk["document_id"], chunk["article_key"])
+        titles.setdefault(key, chunk["article_title"])
+        order.setdefault(key, i)
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        key = (entry.get("document_id"), entry.get("article_key"))
+        if key in titles and entry.get("article_title") != titles[key]:
+            errors.append(
+                f"Ví dụ {key[0]}::D{key[1]}: article_title {entry.get('article_title')!r} khác tiêu đề trong kho "
+                f"{titles[key]!r}; kiểm tra lại ví dụ còn đúng với Điều này không."
+            )
+
+    allowed = ("reviewed", "draft") if include_draft else ("reviewed",)
+    selected = [
+        corpus_store.compact_example({**e, "text": e["text"].strip()})
+        for e in entries
+        if isinstance(e, dict) and e.get("status") in allowed and (e.get("document_id"), e.get("article_key")) in order
+        and str(e.get("text") or "").strip()
+    ]
+    selected.sort(key=lambda e: order[(e["document_id"], e["article_key"])])
+    counts["examples_used"] = len(selected)
+    return selected
+
+
 def _length_stats(values: Iterable[int]) -> Dict[str, Any]:
     data = sorted(values)
     if not data:
@@ -781,7 +835,12 @@ def _length_stats(values: Iterable[int]) -> Dict[str, Any]:
     }
 
 
-def build_corpus(source, amendments_path: Path) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+def build_corpus(
+    source,
+    amendments_path: Path,
+    examples_path: Path = DEFAULT_EXAMPLES,
+    include_draft_examples: bool = False,
+) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """Dựng kho từ nguồn; trả về (kho dạng gọn hoặc None nếu có lỗi, báo cáo)."""
     errors: List[str] = []
     warnings: List[str] = []
@@ -838,11 +897,14 @@ def build_corpus(source, amendments_path: Path) -> Tuple[Optional[Dict[str, Any]
     counts["chunks"] = len(chunks)
     counts["documents"] = len(documents)
     counts["articles"] = len({(c["document_id"], c["article_key"]) for c in chunks})
+    examples = select_examples(examples_path, chunks, include_draft_examples, errors, counts, inputs)
 
     document_list = list(documents.values())
     expanded = corpus_store.expand_chunks(document_list, chunks) if not errors else []
     if expanded:
-        errors.extend(corpus_store.validate_corpus({"schema": CORPUS_SCHEMA, "documents": document_list, "chunks": expanded}))
+        errors.extend(corpus_store.validate_corpus(
+            {"schema": CORPUS_SCHEMA, "documents": document_list, "chunks": expanded, "examples": examples}
+        ))
 
     missing_samples = sum(v["missing"] for v in samples.values())
     if missing_samples:
@@ -880,10 +942,11 @@ def build_corpus(source, amendments_path: Path) -> Tuple[Optional[Dict[str, Any]
     corpus = {
         "schema": CORPUS_SCHEMA,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "corpus_sha256": corpus_store.corpus_sha256(document_list, chunks),
+        "corpus_sha256": corpus_store.corpus_sha256(document_list, chunks, examples),
         "sources": inputs,
         "documents": document_list,
         "chunks": chunks,
+        "examples": examples,
         "report": report,
     }
     return corpus, report
@@ -913,6 +976,10 @@ def print_summary(report: Dict[str, Any]) -> None:
         print(f"  Phần dẫn dính đuôi tiêu đề thành Khoản 1: {row}")
     for row in fixes.get("embedded_articles_split", []):
         print(f"  Tách Điều của luật khác bị dính: {row}")
+    print(
+        f"Ví dụ minh hoạ: {counts.get('examples_used', 0)} vào kho / {counts.get('examples_reviewed', 0)} đã duyệt / "
+        f"{counts.get('examples_in_file', 0)} trong file"
+    )
     checked = report.get("sample_check", {})
     totals = Counter()
     for value in checked.values():
@@ -931,13 +998,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     group.add_argument("--input-zip", type=Path, help=f"File zip dữ liệu (mặc định {DEFAULT_ZIP.name} khi không chọn --input-dir).")
     group.add_argument("--input-dir", type=Path, help="Thư mục dữ liệu đã giải nén (chứa processed/ và raw_crawled/).")
     parser.add_argument("--amendments", type=Path, default=DEFAULT_AMENDMENTS, help="File ghi chú sửa đổi của Luật Lâm nghiệp.")
+    parser.add_argument("--examples", type=Path, default=DEFAULT_EXAMPLES, help="File ví dụ minh hoạ theo Điều.")
+    parser.add_argument("--include-draft-examples", action="store_true", help="Đưa cả ví dụ chưa duyệt (draft) vào kho.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--report", type=Path, help="Tùy chọn: ghi riêng báo cáo (kể cả khi dựng lỗi) ra file JSON này.")
     args = parser.parse_args(argv)
 
     try:
         source = DirSource(args.input_dir) if args.input_dir else ZipSource(args.input_zip or DEFAULT_ZIP)
-        corpus, report = build_corpus(source, args.amendments)
+        corpus, report = build_corpus(source, args.amendments, args.examples, args.include_draft_examples)
     except CorpusBuildError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)
         return 1

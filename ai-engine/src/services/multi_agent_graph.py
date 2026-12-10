@@ -63,6 +63,7 @@ QUY TẮC BẮT BUỘC:
 6. ĐỐI CHIẾU SỬA ĐỔI - CHỈ KHI CÓ DỮ LIỆU: Chỉ bàn về sửa đổi, bổ sung hay chuyển giao thẩm quyền khi phần trích xuất có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】. Khi có mục đó, nêu gọn: quy định gốc, văn bản sửa đổi, quy định đang áp dụng. Khi không có mục đó, tuyệt đối không nhắc gì đến sửa đổi hay hiệu lực.
 7. HÀNH VĂN: Văn xuôi mạch lạc như luật sư tư vấn. Không dùng tiêu đề 5W1H (không viết What:, Who:, When:...). Không chèn "Thứ nhất,... Thứ hai,..." khi nội dung không phải danh sách; cần liệt kê thì dùng gạch đầu dòng ngắn.
 8. NGỮ CẢNH HỘI THOẠI: Các lượt trao đổi trước chỉ dùng để hiểu câu hỏi hiện tại đang nói về điều gì, không phải căn cứ pháp lý.
+9. VÍ DỤ MINH HOẠ - CHỈ KHI CÓ DỮ LIỆU: Mục 【VÍ DỤ MINH HOẠ (TÌNH HUỐNG GIẢ ĐỊNH)】 là tình huống giả định đã biên soạn sẵn cho Điều luật đứng ngay trên nó, không phải căn cứ pháp lý: căn cứ vẫn là Điều, Khoản. Khi người dùng hỏi ví dụ, tình huống, hoặc chọn chế độ "Giải thích dễ hiểu", sau phần trả lời hãy kể lại ví dụ đó trong 2-4 câu và nói rõ là ví dụ giả định; các trường hợp khác không cần nêu. Không tự đặt ví dụ nào ngoài mục này; người dùng hỏi ví dụ mà phần trích xuất không có mục này thì nói rõ là hệ thống chưa có ví dụ cho quy định đó. Phần ví dụ không tính vào giới hạn 200 từ.
 """
 
 
@@ -423,6 +424,7 @@ TIÊU CHÍ ĐÁNH GIÁ (chỉ cần vi phạm một tiêu chí là passed: false
 5. ĐỐI CHIẾU SỬA ĐỔI: Bản thảo chỉ được bàn về sửa đổi/hiệu lực khi dữ liệu luật gốc có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】. Bàn về sửa đổi mà dữ liệu gốc không có mục đó -> passed: false.
 6. ĐỘ DÀI: Bản thảo dài quá 200 từ mà câu hỏi chỉ hỏi một nội dung, hoặc có đoạn lặp lại ý đã nói -> passed: false, feedback nêu rõ đoạn cần cắt.
 7. HÀNH VĂN: Văn xuôi tự nhiên, không dùng tiêu đề thô kiểu What:, When:, Who:.
+8. VÍ DỤ: Bản thảo chỉ được nêu ví dụ, tình huống lấy từ mục 【VÍ DỤ MINH HOẠ (TÌNH HUỐNG GIẢ ĐỊNH)】 của dữ liệu luật gốc và phải nói rõ là ví dụ giả định. Tự đặt ví dụ không có trong dữ liệu gốc, hoặc dùng ví dụ làm căn cứ pháp lý -> passed: false. Phần ví dụ không tính vào độ dài ở tiêu chí 6.
 
 Hãy trả về định dạng JSON duy nhất:
 {

@@ -54,6 +54,17 @@ class BuildGraphTest(unittest.TestCase):
         for rel in self.graph["article_amendments"]:
             self.assertIn(rel["document_id"], documents)
 
+    def test_examples_become_article_property(self):
+        corpus = dict(self.corpus, examples=[
+            {"document_id": "luat_16_2017_qh14", "article_key": "5", "status": "reviewed", "text": "Ví dụ Điều 5."}
+        ])
+        articles = {a["id"]: a for a in build_graph(corpus)["articles"]}
+        self.assertEqual(articles["luat_16_2017_qh14::D5"]["vi_du"], "Ví dụ Điều 5.")
+        self.assertEqual(articles["nd_156_2018_nd_cp::D5"]["vi_du"], "")
+        bad = dict(self.corpus, examples=[{"document_id": "luat_16_2017_qh14", "article_key": "999", "text": "x"}])
+        with self.assertRaises(GraphLoadError):
+            build_graph(bad)
+
     def test_wrong_schema_rejected(self):
         with self.assertRaises(GraphLoadError):
             build_graph({"schema": "v1", "documents": [], "chunks": []})

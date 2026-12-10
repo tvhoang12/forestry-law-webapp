@@ -296,9 +296,21 @@ def lexical_terms(text: str, bigrams: bool = True) -> List[str]:
 QUESTION_WORDS = frozenset({"gì", "nào", "nhiêu", "mấy", "ai", "đâu", "vậy", "nhé", "ạ", "hả", "những", "như", "là", "thì"})
 
 
+_EXAMPLE_REQUEST = re.compile(
+    r"(?<!\w)(?:(?:hãy|xin|vui\s+lòng)\s+)?(?:(?:cho|lấy|nêu|đưa\s+ra|đưa)\s+(?:(?:tôi|em|mình|tớ)\s+)?)?"
+    r"(?:(?:một|vài|các|mấy)\s+)?"
+    r"(?:ví\s+dụ|minh\s+h(?:ọa|oạ)|tình\s+huống\s+(?:cụ\s+thể|thực\s+tế|giả\s+định))"
+    r"(?:\s+(?:minh\s+h(?:ọa|oạ)|cụ\s+thể|thực\s+tế))?(?:\s+(?:về|cho|của))?(?!\w)"
+)
+
+
+def strip_example_request(question: str) -> str:
+    return _EXAMPLE_REQUEST.sub(" ", unicodedata.normalize("NFC", question or "").lower())
+
+
 def query_terms(question: str) -> List[str]:
     """Từ khóa BM25 của câu hỏi: như lexical_terms nhưng bỏ từ để hỏi và các cặp chứa chúng."""
-    tokens = syllables(question)
+    tokens = syllables(strip_example_request(question))
     bigrams = [f"{a}_{b}" for a, b in zip(tokens, tokens[1:]) if a not in QUESTION_WORDS and b not in QUESTION_WORDS]
     return [t for t in tokens if t not in QUESTION_WORDS] + bigrams
 

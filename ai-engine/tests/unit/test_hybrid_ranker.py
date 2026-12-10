@@ -2,6 +2,7 @@ import unittest
 
 import _support
 from src.services.hybrid_ranker import (
+    EXAMPLE_MARKER,
     HISTORY_MARKER,
     CorpusIndex,
     CorpusIndexError,
@@ -155,6 +156,14 @@ class TopKAndContextTest(unittest.TestCase):
         self.assertLess(law_block.index("Căn cứ vào mục đích"), law_block.index("Rừng sản xuất."))
         self.assertIn(HISTORY_MARKER, law_block)
         self.assertNotIn(HISTORY_MARKER, context.split("📌 ")[2])
+        self.assertNotIn(EXAMPLE_MARKER, context)
+
+        examples = {"luat_16_2017_qh14::D5": "Ông A trồng keo để bán gỗ."}
+        with_example, _ = build_context(selected, notes, examples)
+        law_block = with_example.split("📌 ")[1]
+        self.assertLess(law_block.index(HISTORY_MARKER), law_block.index(EXAMPLE_MARKER))
+        self.assertIn(f"{EXAMPLE_MARKER}:\nÔng A trồng keo để bán gỗ.", law_block)
+        self.assertNotIn(EXAMPLE_MARKER, with_example.split("📌 ")[2])
         self.assertEqual(references, [
             "Điều 5. Phân loại rừng (Luật Lâm nghiệp số 16/2017/QH14)",
             "Điều 4. Tiêu chí rừng tự nhiên (Nghị định số 156/2018/NĐ-CP)",

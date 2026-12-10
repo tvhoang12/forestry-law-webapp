@@ -23,6 +23,7 @@ from src.services.legal_text import (
 )
 
 HISTORY_MARKER = "【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】"
+EXAMPLE_MARKER = "【VÍ DỤ MINH HOẠ (TÌNH HUỐNG GIẢ ĐỊNH)】"
 CONTEXT_SEPARATOR = "-" * 40
 
 DEFAULT_TOP_K_FREE = 5
@@ -387,7 +388,11 @@ def _note_block(note: str) -> str:
     return note if note.startswith(HISTORY_MARKER) else f"{HISTORY_MARKER}:\n{note}"
 
 
-def build_context(selected: Sequence[Candidate], notes: Mapping[str, str]) -> Tuple[str, List[str]]:
+def build_context(
+    selected: Sequence[Candidate],
+    notes: Mapping[str, str],
+    examples: Optional[Mapping[str, str]] = None,
+) -> Tuple[str, List[str]]:
     """Ghép ngữ cảnh cho LLM theo từng Điều: các Khoản được chọn của cùng một Điều đứng chung dưới một tiêu đề, theo thứ tự trong văn bản; Điều xếp theo thứ hạng của Khoản tốt nhất."""
     groups: Dict[Tuple[str, str], List[ChunkRecord]] = {}
     for cand in selected:
@@ -402,6 +407,9 @@ def build_context(selected: Sequence[Candidate], notes: Mapping[str, str]) -> Tu
         note = notes.get(head.dieu_id)
         if note:
             body = f"{body}\n\n{_note_block(note)}"
+        example = (examples or {}).get(head.dieu_id, "").strip()
+        if example:
+            body = f"{body}\n\n{EXAMPLE_MARKER}:\n{example}"
         blocks.append(f"📌 {article_heading(head.document_label, head.chapter, head.article_title)}:\n{body}\n{CONTEXT_SEPARATOR}")
         references.append(f"{head.article_title} ({head.document_label})")
     return "\n".join(blocks).strip(), unique(references)

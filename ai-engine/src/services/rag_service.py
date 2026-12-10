@@ -264,23 +264,28 @@ class RAGService:
         except CorpusIndexError as e:
             raise RetrievalUnavailableError(str(e)) from e
 
-    def _historical_notes(self, ids: List[str]) -> Dict[str, str]:
+    def _article_annotations(self, ids: List[str]) -> Tuple[Dict[str, str], Dict[str, str]]:
         if not ids:
-            return {}
+            return {}, {}
         try:
             with self._neo4j_driver.session() as session:
                 records = list(session.run(
                     """
                     UNWIND $ids AS dieu_id
                     MATCH (d:Dieu {id: dieu_id})
-                    WHERE d.is_amended = true AND d.historical_note <> ''
-                    RETURN d.id AS id, d.historical_note AS note
+                    WITH d,
+                         CASE WHEN d.is_amended = true THEN coalesce(d.historical_note, '') ELSE '' END AS note,
+                         coalesce(d.vi_du, '') AS example
+                    WHERE note <> '' OR example <> ''
+                    RETURN d.id AS id, note, example
                     """,
                     ids=ids,
                 ))
         except Exception as e:
             raise RetrievalUnavailableError(f"Truy vấn Neo4j thất bại: {e}") from e
-        return {rec.get("id"): rec.get("note") for rec in records if rec.get("id") and rec.get("note")}
+        notes = {rec.get("id"): rec.get("note") for rec in records if rec.get("id") and rec.get("note")}
+        examples = {rec.get("id"): rec.get("example") for rec in records if rec.get("id") and rec.get("example")}
+        return notes, examples
 
     def search_hybrid(self, question: str, top_k: int = 4, document_hint: str = "") -> Dict[str, Any]:
         """Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản và văn bản người dùng đang mở, lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j."""
@@ -290,8 +295,8 @@ class RAGService:
         if not self.ensure_neo4j_connected():
             raise RetrievalUnavailableError(f"Không kết nối được Neo4j tại {settings.NEO4J_URI}.")
         selected = select_top(candidates, top_k)
-        notes = self._historical_notes(article_ids(selected))
-        context, references = build_context(selected, notes)
+        notes, examples = self._article_annotations(article_ids(selected))
+        context, references = build_context(selected, notes, examples)
         return {
             "context": context,
             "references": references,
@@ -324,6 +329,7 @@ QUY TẮC BẮT BUỘC:
    - Khẳng định rõ tình trạng áp dụng hiện nay để người dùng nắm vững bản chất.
 3. NGUYÊN TẮC NULL-SAFETY: Chỉ sử dụng dữ liệu từ phần trích xuất bên dưới. Nếu văn bản không quy định về nội dung nào (thời hạn, thẩm quyền, thủ tục), hãy nêu rõ là pháp luật hiện hành không quy định, tuyệt đối không tự bịa đặt.
 4. HÀNH VĂN TỰ NHIÊN: Viết liền mạch, chuẩn mực như luật sư tư vấn, không chia thành các gạch đầu dòng thô 5W1H (không viết What:, Who:, When:...).
+5. VÍ DỤ MINH HOẠ: Mục 【VÍ DỤ MINH HOẠ (TÌNH HUỐNG GIẢ ĐỊNH)】 là tình huống giả định, không phải căn cứ pháp lý. Khi người dùng hỏi ví dụ hoặc tình huống, chỉ dùng ví dụ trong mục đó và nói rõ là ví dụ giả định; không tự đặt ví dụ khác.
 
 [CÁC ĐIỀU LUẬT LIÊN QUAN TRÍCH XUẤT TỪ HỆ THỐNG]:
 {full_context}

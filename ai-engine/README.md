@@ -17,6 +17,7 @@ ai-engine/
 │   ├── corpus_to_neo4j.py      # Nạp đồ thị VanBan/Chuong/Dieu/Khoan, id Điều {document_id}::D{n}
 │   ├── evaluate_retrieval.py   # hit@k, MRR, quét ngưỡng trên eval/retrieval_eval.jsonl
 │   ├── luatlamnghiep_2026.json # Ghi chú lịch sử sửa đổi của Luật Lâm nghiệp (đầu vào của build)
+│   ├── article_examples.json   # Ví dụ minh hoạ theo Điều (đầu vào của build, chỉ ví dụ đã duyệt vào kho)
 │   └── json_to_neo4j.py, update_neo4j_comprehensive.py, hybrid_gemini_cli.py  # Script cũ, đã ngừng dùng (thoát với lỗi)
 ├── src/services/
 │   ├── legal_text.py           # Chuẩn hóa văn bản, định danh Điều/Khoản, tách từ (thuần Python)
@@ -70,6 +71,16 @@ python -X utf8 scripts/rag_pipeline.py milvus [--recreate] [--overlap 32]
 python -X utf8 scripts/rag_pipeline.py neo4j [--recreate]
 python -X utf8 scripts/rag_pipeline.py extract                 # tùy chọn: giải nén zip vào data/ để xem nguồn
 ```
+
+#### Ví dụ minh hoạ theo Điều
+
+`scripts/article_examples.json` chứa tình huống giả định cho từng Điều (`document_id`, `article_key`,
+`article_title`, `status`, `text`). `build` chỉ đưa vào kho các ví dụ `"status": "reviewed"`; thêm
+`--include-draft-examples` để thử cả ví dụ `draft`. Build báo lỗi khi ví dụ trỏ tới Điều không có trong kho
+hoặc `article_title` khác tiêu đề hiện tại của Điều (Điều đã bị sửa, cần đọc lại ví dụ). Ví dụ được ghi vào
+thuộc tính `vi_du` của nút `Dieu` trong Neo4j và gắn dưới Điều tương ứng trong ngữ cảnh, với nhãn
+`【VÍ DỤ MINH HOẠ (TÌNH HUỐNG GIẢ ĐỊNH)】`. Sau khi duyệt: chạy `build`, commit kho, rồi trên máy chủ chạy
+`rag-ingest neo4j --recreate` và khởi động lại ai-service (Milvus không cần nạp lại vì ví dụ không được nhúng).
 
 Collection Milvus phải đặt tên mới (ví dụ `MILVUS_COLLECTION=luat_lam_nghiep_v3`); collection theo lược đồ
 cũ không được nạp. Mô tả collection chứa manifest (lược đồ, sha256 của kho, số đoạn, số cửa sổ, mô hình

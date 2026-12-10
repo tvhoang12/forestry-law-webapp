@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 import _support
-from src.services.hybrid_ranker import CHUNK_FIELDS, HISTORY_MARKER
+from src.services.hybrid_ranker import CHUNK_FIELDS, EXAMPLE_MARKER, HISTORY_MARKER
 from src.services.legal_text import CORPUS_SCHEMA
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -67,8 +67,9 @@ class FakeMilvus:
 
 
 class FakeNeo4j:
-    def __init__(self, notes=None, reachable=True):
+    def __init__(self, notes=None, reachable=True, examples=None):
         self.notes = notes or {}
+        self.examples = examples or {}
         self.reachable = reachable
         self.queried_ids = []
 
@@ -87,7 +88,10 @@ class FakeNeo4j:
 
     def run(self, query, ids):
         self.queried_ids.extend(ids)
-        return [{"id": i, "note": self.notes[i]} for i in ids if i in self.notes]
+        return [
+            {"id": i, "note": self.notes.get(i, ""), "example": self.examples.get(i, "")}
+            for i in ids if i in self.notes or i in self.examples
+        ]
 
 
 class FakeLLM:
@@ -176,6 +180,14 @@ class RagServiceTest(unittest.TestCase):
         self.assertEqual(milvus.searches[0]["limit"], SETTINGS.RAG_DENSE_CANDIDATES)
         self.assertEqual(milvus.searches[0]["output_fields"], ["chunk_id"])
         self.assertEqual(len(service.search_hybrid("Phân loại rừng như thế nào?", top_k=5)["matches"]), 5)
+
+    def test_article_examples_reach_the_context(self):
+        hits = [(r["chunk_id"], 0.9) for r in self.rows]
+        neo4j = FakeNeo4j(examples={"luat_16_2017_qh14::D5": "Ông A trồng keo để bán gỗ."})
+        service = self.connect(FakeMilvus(self.rows, hits=hits), neo4j)
+        result = service.search_hybrid("Phân loại rừng như thế nào?", top_k=8)
+        self.assertIn(f"{EXAMPLE_MARKER}:\nÔng A trồng keo để bán gỗ.", result["context"])
+        self.assertNotIn(HISTORY_MARKER, result["context"])
 
     def test_out_of_scope_question_answers_not_found_without_llm(self):
         hits = [(r["chunk_id"], 0.12) for r in self.rows]

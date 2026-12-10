@@ -7,6 +7,12 @@ import { useSessionUser } from "../../../services/session";
 import { orderStatusLabel } from "../orderStatus";
 import { apiErrorText } from "../../../utils/apiErrors";
 
+// Gói trả phí chỉ mở rộng hạn mức token: không quảng bá đặc quyền đề xuất tin tức/tài liệu.
+const PROPOSAL_PERK_PATTERN = /đề xuất/i;
+
+const visibleFeatures = (features) =>
+  (Array.isArray(features) ? features : []).filter((feat) => !PROPOSAL_PERK_PATTERN.test(String(feat)));
+
 const PLAN_TIERS = {
   free: 0,
   plus: 1,
@@ -125,7 +131,6 @@ export default function PricingPlans() {
   const isUnlimited = myPlan?.subscription?.isUnlimited;
   const tokenBalance = isUnlimited ? "Không giới hạn" : (myPlan?.tokenBalance ?? myPlan?.subscription?.tokenBalance ?? 10000).toLocaleString("vi-VN");
   const minTokenAsk = myPlan?.minTokenAsk ?? myPlan?.subscription?.minTokenAsk ?? 50;
-  const canPropose = Boolean(myPlan?.canProposeContent || myPlan?.subscription?.canProposeContent);
 
   const corePlans = plans.filter((p) => ["plus", "pro", "max"].includes(p.code?.toLowerCase()));
   const displayPlans = corePlans.length > 0 ? corePlans : plans;
@@ -136,7 +141,7 @@ export default function PricingPlans() {
         <div className="pricing-hero">
           <h1>Gói cước Trợ lý AI Lâm nghiệp</h1>
           <p>
-            Hạn mức Token đo lường chuẩn xác từ mô hình Qwen 3.5-4B, hỗ trợ đặc quyền đề xuất bài viết và tra cứu chuyên sâu.
+            Hạn mức Token đo lường chuẩn xác từ mô hình Qwen 3.5-4B, mở rộng hạn mức hỏi đáp và tra cứu chuyên sâu.
           </p>
         </div>
 
@@ -150,11 +155,6 @@ export default function PricingPlans() {
               <div className="pricing-balance-stat">
                 <span className="font-mono">{(myPlan?.subscription?.plan || "free").toUpperCase()}</span>
                 <span className="pricing-badge active-plan font-mono">ĐANG KÍCH HOẠT</span>
-                {canPropose && (
-                  <span className="pricing-badge perk-allowed font-mono">
-                    ĐƯỢC ĐỀ XUẤT TIN TỨC &amp; TÀI LIỆU
-                  </span>
-                )}
               </div>
               {myPlan?.subscription?.expiresAt && (
                 <div style={{ marginTop: "6px", fontSize: "12.5px", color: "var(--color-muted)" }}>
@@ -234,17 +234,11 @@ export default function PricingPlans() {
                 </div>
 
                 <ul className="feature-list-v2">
-                  {plan.canProposeContent && (
-                    <li className="feature-item-v2 highlight-perk">
-                      <span>Được quyền đề xuất bài viết tin tức &amp; tài liệu cho Admin xét duyệt</span>
+                  {visibleFeatures(plan.features).map((feat, idx) => (
+                    <li key={idx} className="feature-item-v2">
+                      <span>{feat}</span>
                     </li>
-                  )}
-                  {Array.isArray(plan.features) &&
-                    plan.features.map((feat, idx) => (
-                      <li key={idx} className="feature-item-v2">
-                        <span>{feat}</span>
-                      </li>
-                    ))}
+                  ))}
                 </ul>
 
                 <button

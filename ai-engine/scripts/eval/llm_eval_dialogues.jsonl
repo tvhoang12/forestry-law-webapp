@@ -1,0 +1,10 @@
+{"id": "m01", "kind": "followup", "turns": ["Chủ rừng gồm những đối tượng nào?", "Còn nghĩa vụ chung của họ thì sao?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "74"}]}
+{"id": "m02", "kind": "followup", "turns": ["Kiểm lâm có chức năng gì?", "Thế còn nhiệm vụ, quyền hạn của lực lượng này?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "104"}]}
+{"id": "m03", "kind": "followup", "turns": ["Khai thác lâm sản trong rừng đặc dụng được quy định thế nào?", "Còn trong rừng phòng hộ thì sao?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "55"}]}
+{"id": "m04", "kind": "followup", "turns": ["Định giá rừng được thực hiện theo nguyên tắc nào?", "Những trường hợp nào phải làm việc đó?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "91"}]}
+{"id": "m05", "kind": "followup", "turns": ["Có những loại dịch vụ môi trường rừng nào?", "Nguyên tắc chi trả cho các dịch vụ này là gì?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "62"}]}
+{"id": "m06", "kind": "followup", "turns": ["Ban quản lý rừng đặc dụng có quyền và nghĩa vụ gì?", "Còn ban quản lý rừng phòng hộ thì sao?"], "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "76"}]}
+{"id": "g01", "kind": "chitchat", "turns": ["Cảm ơn bạn, câu trả lời rất hữu ích!"], "expected": []}
+{"id": "g02", "kind": "chitchat", "turns": ["Bạn có thể giúp tôi những việc gì?"], "expected": []}
+{"id": "g03", "kind": "chitchat", "turns": ["Chúc bạn buổi tối vui vẻ nhé."], "expected": []}
+{"id": "g04", "kind": "chitchat", "turns": ["Bạn được phát triển bởi ai?"], "expected": []}

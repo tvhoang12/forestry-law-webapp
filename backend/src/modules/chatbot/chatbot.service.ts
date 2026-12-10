@@ -174,6 +174,9 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     );
     const address = env.MILVUS_URL.replace('http://', '').replace('https://', '');
     this.milvusClient = new MilvusClient({ address });
+    // SDK kết nối ngay trong constructor; Milvus không truy cập được thì promise này bị từ chối mà
+    // không ai chờ, làm sập cả tiến trình. Lỗi vẫn được báo qua hasCollection ở checkHealth.
+    this.milvusClient.connectPromise.catch(() => undefined);
     this.neo4jDriver = neo4j.driver(env.NEO4J_URI, neo4j.auth.basic(env.NEO4J_USER, env.NEO4J_PASSWORD));
 
     this.hasInitializedConnections = true;

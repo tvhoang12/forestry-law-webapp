@@ -48,6 +48,7 @@ SMTP_PORT=2525          # không dùng 465: mail.service bật TLS ở cổng 46
 SMTP_USER=apitest       # giá trị giả, mock nhận mọi tên đăng nhập/mật khẩu
 SMTP_PASS=apitest
 SMTP_FROM=no-reply@example.test
+SMTP_ALLOW_PLAINTEXT=1  # bắt buộc: mock không có STARTTLS, mặc định mail.service từ chối gửi mật khẩu dạng rõ
 
 NODE_ENV=development    # cookie fl_jwt không có Secure khi chạy http://localhost
 ```
@@ -64,7 +65,7 @@ Container backend không gọi được `127.0.0.1` của máy chủ, nên:
    Khi đó máy khác trong mạng cũng đọc được thư qua API của mock: chỉ làm trên máy thử nghiệm, chặn cổng
    2525/8025/8011 bằng tường lửa.
 2. Trong `backend/.env`: `AI_SERVICE_URL=http://host.docker.internal:8011`, `SMTP_HOST=host.docker.internal`,
-   `SMTP_PORT=2525`, `SMTP_USER`/`SMTP_PASS` giả. Trên Linux, `host.docker.internal` cần
+   `SMTP_PORT=2525`, `SMTP_ALLOW_PLAINTEXT=1`, `SMTP_USER`/`SMTP_PASS` giả. Trên Linux, `host.docker.internal` cần
    `extra_hosts: ["host.docker.internal:host-gateway"]` cho service backend.
 3. `docker compose up -d backend` để nạp lại biến môi trường.
 

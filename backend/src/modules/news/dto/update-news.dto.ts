@@ -38,6 +38,15 @@ export class UpdateNewsDto {
   @MaxLength(2048, { message: 'mediaUrl tối đa 2048 ký tự' })
   mediaUrl?: string;
 
+  @ApiPropertyOptional({
+    description: 'Ảnh thumbnail hiển thị ở thẻ tin tức (đường dẫn trả về từ POST /news/upload-image hoặc URL ngoài); chuỗi rỗng = không có thumbnail',
+    example: '/api/uploads/news/news-1718000000-123456789.jpg',
+  })
+  @IsOptional()
+  @IsString({ message: 'thumbnailUrl phải là chuỗi ký tự' })
+  @MaxLength(1000, { message: 'thumbnailUrl tối đa 1000 ký tự' })
+  thumbnailUrl?: string;
+
   @ApiPropertyOptional({ example: 'image' })
   @IsOptional()
   @IsString({ message: 'mediaType phải là chuỗi ký tự' })

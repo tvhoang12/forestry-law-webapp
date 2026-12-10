@@ -7,6 +7,7 @@ export class News {
   media?: NewsMediaDto[];
   mediaUrl?: string;
   mediaType?: string;
+  thumbnailUrl?: string | null;
   categoryName?: string;
   createdAt?: Date;
   updatedAt?: Date;

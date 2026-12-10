@@ -6,6 +6,8 @@ const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghi�
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
 const dateOf = (x) => x?.createdAt ? new Date(x.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật";
 const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
+/** Ảnh của thẻ tin tức: ưu tiên thumbnail quản trị viên tải lên, sau đó mới tới ảnh bìa */
+const cardImageOf = (x) => x?.thumbnailUrl || imageOf(x);
 const sanitizeArticleHtml = (html) => {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
@@ -155,7 +157,7 @@ export default function NewsDetail() {
             <div className="news-grid">
               {related.map((n, i) => (
                 <Link className="news-card related-card" to={`/news/${n.id || n._id}`} key={n.id || n._id || i}>
-                  {imageOf(n) && <div className="news-image" style={{ backgroundImage: `url(${imageOf(n)})` }} />}
+                  {cardImageOf(n) && <div className="news-image" style={{ backgroundImage: `url(${cardImageOf(n)})` }} />}
                   <div className="news-body"><small className="font-mono">{dateOf(n)}</small><h3>{title(n)}</h3><span className="font-mono">ĐỌC BÀI VIẾT</span></div>
                 </Link>
               ))}

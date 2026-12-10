@@ -5,7 +5,29 @@ import { getNews } from "../api/newsApi";
 const unwrap = (r) => (Array.isArray(r) ? r : r?.data || r?.items || r?.results || []);
 const titleOf = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
 const bodyOf = (x) => x?.content || x?.description || x?.summary || "";
-const summaryOf = (x) => x?.summary || x?.description || bodyOf(x) || "Thông tin pháp luật và hoạt động lâm nghiệp.";
+
+/** Nội dung bài viết là HTML từ trình soạn thảo: thẻ tin tức chỉ hiển thị phần chữ (bỏ thẻ, ảnh, giải mã &nbsp; &amp;...) */
+const htmlToText = (html) => {
+  const raw = String(html || "");
+  if (!raw) return "";
+  const text =
+    typeof DOMParser !== "undefined"
+      ? new DOMParser().parseFromString(raw.replace(/<\/(p|div|h[1-6]|li|blockquote|tr)>|<br\s*\/?>/gi, "$& "), "text/html").body.textContent || ""
+      : raw.replace(/<[^>]*>/g, " ");
+  return text.replace(/\s+/g, " ").trim();
+};
+
+const summaryCache = new WeakMap();
+const summaryOf = (x) => {
+  if (x && typeof x === "object" && summaryCache.has(x)) return summaryCache.get(x);
+  const text =
+    htmlToText(x?.summary) ||
+    htmlToText(x?.description) ||
+    htmlToText(bodyOf(x)) ||
+    "Thông tin pháp luật và hoạt động lâm nghiệp.";
+  if (x && typeof x === "object") summaryCache.set(x, text);
+  return text;
+};
 const categoryOf = (x) => x?.category?.name || x?.categoryName || x?.category || x?.topic || "Chưa phân loại";
 const dateValue = (x) => x?.publishedAt || x?.createdAt || x?.created_at || x?.date || "";
 
@@ -16,7 +38,7 @@ const dateOf = (x) => {
     : "Mới cập nhật";
 };
 
-const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || x?.thumbnailUrl || "";
+const imageOf = (x) => x?.thumbnailUrl || x?.mediaUrl || x?.imageUrl || x?.image || "";
 
 const isPublic = (x) => {
   const status = String(x?.status || x?.publicationStatus || "").toLowerCase();
@@ -29,7 +51,7 @@ const isPublic = (x) => {
 };
 
 const readingTimeOf = (x) => {
-  const text = String(bodyOf(x) || summaryOf(x) || "").replace(/<[^>]*>/g, " ").trim();
+  const text = htmlToText(bodyOf(x)) || summaryOf(x);
   const wordCount = text.split(/\s+/).filter(Boolean).length;
   const mins = Math.max(1, Math.round(wordCount / 160));
   return `${mins} phút đọc`;

@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import TipTapEditor from "../components/TipTapEditor";
-import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews } from "../features/news/api/newsApi";
+import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews, uploadNewsImage } from "../features/news/api/newsApi";
 import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
 import { useSessionUser } from "../services/session";
 import { apiErrorText } from "../utils/apiErrors";
 
 const arr = (r) => (Array.isArray(r) ? r : r?.data || r?.items || []);
-const emptyNews = { title: "", content: "", mediaUrl: "", categoryName: "Chính sách pháp luật" };
+const emptyNews = { title: "", content: "", mediaUrl: "", thumbnailUrl: "", categoryName: "Chính sách pháp luật" };
+const THUMBNAIL_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_NEWS_CATEGORIES = ["Chính sách pháp luật", "Bảo vệ và phát triển rừng", "Hoạt động lâm nghiệp", "Hướng dẫn pháp luật", "Tin tức khác"].map((name) => ({ name, visible: true }));
 const emptyUser = { username: "", email: "", password: "", firstName: "", lastName: "", phoneNumber: "", role: "lawyer" };
 
@@ -29,6 +30,9 @@ export default function AdminDashboard({ mode = "news" }) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [thumbnailBusy, setThumbnailBusy] = useState(false);
+  const [thumbnailError, setThumbnailError] = useState("");
+  const [thumbnailInputKey, setThumbnailInputKey] = useState(0);
 
   const load = async () => {
     const results = await Promise.allSettled([getNews(), getUsers()]);
@@ -76,13 +80,35 @@ export default function AdminDashboard({ mode = "news" }) {
     persistCategories(next); setMsg("Đã cập nhật trạng thái danh mục."); setError("");
   };
 
-  const resetNews = () => { setForm(emptyNews); setEditing(null); setPdfFile(null); setImageFiles([]); };
+  const resetNews = () => { setForm(emptyNews); setEditing(null); setPdfFile(null); setImageFiles([]); setThumbnailError(""); setThumbnailInputKey((k) => k + 1); };
+
+  const pickThumbnail = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setThumbnailError("");
+    if (!file.type.startsWith("image/")) { setThumbnailError("Chỉ chấp nhận file hình ảnh (PNG, JPG, WEBP, GIF)."); setThumbnailInputKey((k) => k + 1); return; }
+    if (file.size > THUMBNAIL_MAX_BYTES) { setThumbnailError(`Ảnh “${file.name}” vượt quá dung lượng 10 MB.`); setThumbnailInputKey((k) => k + 1); return; }
+    setThumbnailBusy(true);
+    try {
+      const res = await uploadNewsImage(file);
+      const url = res?.url || res?.data?.url;
+      if (!url) throw new Error("Không nhận được đường dẫn ảnh từ server.");
+      setForm((current) => ({ ...current, thumbnailUrl: url }));
+    } catch (err) {
+      setThumbnailError(`Không tải được ảnh thumbnail: ${apiErrorText(err, err?.message || "Không rõ nguyên nhân.")}`);
+    } finally {
+      setThumbnailBusy(false);
+      setThumbnailInputKey((k) => k + 1);
+    }
+  };
+  const removeThumbnail = () => { setForm((current) => ({ ...current, thumbnailUrl: "" })); setThumbnailError(""); };
   const resetUser = () => { setUserForm(emptyUser); setEditingUser(null); };
 
   const submitNews = async (e) => {
     e.preventDefault(); setMsg(""); setError("");
     try {
-      const payload = { title: form.title, content: form.content, mediaUrl: form.mediaUrl, mediaType: form.mediaUrl ? "image" : null, categoryName: form.categoryName };
+      if (thumbnailBusy) { setError("Ảnh thumbnail đang được tải lên, vui lòng đợi trong giây lát."); return; }
+      const payload = { title: form.title, content: form.content, mediaUrl: form.mediaUrl, mediaType: form.mediaUrl ? "image" : null, thumbnailUrl: form.thumbnailUrl || "", categoryName: form.categoryName };
       if ((pdfFile || imageFiles.length) && editing) {
         setError("Để tránh mất file đính kèm hiện có, hãy tạo bài báo mới khi cần tải PDF/ảnh lên. Cập nhật file của bài đã đăng cần API cập nhật file từ backend.");
         return;
@@ -114,7 +140,7 @@ export default function AdminDashboard({ mode = "news" }) {
     } catch (e) { setError(e.message); }
   };
 
-  const editNews = (x) => { setEditing(x.id); setForm({ title: x.title || "", content: x.content || "", mediaUrl: x.mediaUrl || "", categoryName: x.categoryName || x.category?.name || x.category || "Chính sách pháp luật" }); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const editNews = (x) => { setEditing(x.id); setForm({ title: x.title || "", content: x.content || "", mediaUrl: x.mediaUrl || "", thumbnailUrl: x.thumbnailUrl || "", categoryName: x.categoryName || x.category?.name || x.category || "Chính sách pháp luật" }); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const editUser = (x) => { setEditingUser(x.id); setUserForm({ username: x.username || "", email: x.email || "", password: "", firstName: x.firstName || "", lastName: x.lastName || "", phoneNumber: x.phoneNumber || "", role: x.role === "admin" ? "admin" : "lawyer" }); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const removeNews = async (x) => { if (!window.confirm(`Xóa bài báo "${x.title || "này"}"?`)) return; try { await deleteNews(x.id); setMsg("Đã xóa bài báo."); await load(); } catch (e) { setError(e.message); } };
   const removeUser = async (x) => { if (x.id === me?.id) { setError("Không thể xóa tài khoản đang đăng nhập."); return; } if (!window.confirm(`Xóa tài khoản "${x.username || x.email || "này"}"?`)) return; try { await deleteUser(x.id); setMsg("Đã xóa tài khoản."); await load(); } catch (e) { setError(e.message); } };
@@ -163,8 +189,23 @@ export default function AdminDashboard({ mode = "news" }) {
                 <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />
                 <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
               </div>
+              <div className="admin-pdf-upload admin-thumbnail-upload">
+                <label htmlFor="news-thumbnail-input">Ảnh thumbnail</label>
+                <small className="muted">Ảnh hiển thị ở thẻ tin tức và bài tiêu điểm trên trang Tin tức. Để trống thì trang dùng ảnh đầu tiên trong bài.</small>
+                {form.thumbnailUrl ? (
+                  <div className="admin-thumbnail-preview">
+                    <img src={form.thumbnailUrl} alt="Ảnh thumbnail bài báo" />
+                    <div className="admin-thumbnail-actions">
+                      <label className="btn btn-secondary" htmlFor="news-thumbnail-input">{thumbnailBusy ? "Đang tải ảnh..." : "Đổi ảnh"}</label>
+                      <button type="button" className="btn btn-secondary" onClick={removeThumbnail} disabled={thumbnailBusy}>Gỡ ảnh</button>
+                    </div>
+                  </div>
+                ) : thumbnailBusy ? <div className="admin-pdf-selected"><div><b>Đang tải ảnh thumbnail lên...</b></div></div> : null}
+                <input key={thumbnailInputKey} id="news-thumbnail-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={pickThumbnail} disabled={thumbnailBusy || pdfBusy} className={form.thumbnailUrl ? "admin-thumbnail-input-hidden" : undefined} />
+                {thumbnailError && <div className="alert error">{thumbnailError}</div>}
+              </div>
               <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
-              <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
+              <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy || thumbnailBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
             </form>
           </div>
           <section className="admin-news-list-section">

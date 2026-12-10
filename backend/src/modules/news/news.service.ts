@@ -44,6 +44,7 @@ export class NewsService implements OnModuleInit {
           \`mediaType\` VARCHAR(50) NULL DEFAULT 'image',
           \`categoryName\` VARCHAR(150) NULL,
           \`media\` JSON NULL,
+          \`thumbnailUrl\` VARCHAR(1000) NULL,
           \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           \`updatedAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           INDEX \`IX_News_createdAt\` (\`createdAt\`)
@@ -58,6 +59,12 @@ export class NewsService implements OnModuleInit {
       );
       if (Number(mediaColumn.recordset?.[0]?.total || 0) === 0) {
         await pool.request().query('ALTER TABLE `News` ADD COLUMN `media` JSON NULL');
+      }
+      const thumbnailColumn = await pool.request().query(
+        "SELECT COUNT(*) AS total FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'News' AND COLUMN_NAME = 'thumbnailUrl'",
+      );
+      if (Number(thumbnailColumn.recordset?.[0]?.total || 0) === 0) {
+        await pool.request().query('ALTER TABLE `News` ADD COLUMN `thumbnailUrl` VARCHAR(1000) NULL');
       }
       this.tablesInitialized = true;
       const countResult = await pool.request().query('SELECT COUNT(*) as total FROM `News`');
@@ -157,6 +164,12 @@ export class NewsService implements OnModuleInit {
     return { cleanContent: content, mediaList };
   }
 
+  /** Chuỗi rỗng/khoảng trắng nghĩa là không có thumbnail: lưu NULL */
+  private normalizeThumbnail(value?: string | null): string | null {
+    const trimmed = typeof value === 'string' ? value.trim() : '';
+    return trimmed || null;
+  }
+
   private formatNewsRecord(record: any) {
     if (!record) return record;
     let parsedMedia: any[] = [];
@@ -225,14 +238,15 @@ export class NewsService implements OnModuleInit {
       .input('mediaType', sql.NVarChar, coverType)
       .input('categoryName', sql.NVarChar, dto.categoryName || 'Đề xuất thành viên')
       .input('media', sql.NVarChar, mediaJson)
+      .input('thumbnailUrl', sql.NVarChar, this.normalizeThumbnail(dto.thumbnailUrl))
       .input('status', sql.VarChar, 'pending')
       .input('submittedBy', sql.Int, userId)
       .input('submittedByName', sql.NVarChar, username)
       .query(`
         INSERT INTO \`News\` 
-          (\`title\`, \`content\`, \`mediaUrl\`, \`mediaType\`, \`categoryName\`, \`media\`, \`status\`, \`submittedBy\`, \`submittedByName\`, \`createdAt\`, \`updatedAt\`) 
+          (\`title\`, \`content\`, \`mediaUrl\`, \`mediaType\`, \`categoryName\`, \`media\`, \`thumbnailUrl\`, \`status\`, \`submittedBy\`, \`submittedByName\`, \`createdAt\`, \`updatedAt\`) 
         VALUES 
-          (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, @status, @submittedBy, @submittedByName, NOW(), NOW())
+          (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, @thumbnailUrl, @status, @submittedBy, @submittedByName, NOW(), NOW())
       `);
 
     const createdId = result.insertId;
@@ -339,6 +353,7 @@ export class NewsService implements OnModuleInit {
     const coverUrl = dto.mediaUrl || primaryMedia?.url || null;
     const coverType = dto.mediaType || primaryMedia?.type || 'image';
     const mediaJson = mediaList.length > 0 ? JSON.stringify(mediaList) : null;
+    const thumbnailUrl = this.normalizeThumbnail(dto.thumbnailUrl);
 
     const result = await pool
       .request()
@@ -348,8 +363,9 @@ export class NewsService implements OnModuleInit {
       .input('mediaType', sql.NVarChar, coverType)
       .input('categoryName', sql.NVarChar, dto.categoryName || null)
       .input('media', sql.NVarChar, mediaJson)
+      .input('thumbnailUrl', sql.NVarChar, thumbnailUrl)
       .query(
-        'INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `media`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, NOW(), NOW())',
+        'INSERT INTO `News` (`title`, `content`, `mediaUrl`, `mediaType`, `categoryName`, `media`, `thumbnailUrl`, `createdAt`, `updatedAt`) VALUES (@title, @content, @mediaUrl, @mediaType, @categoryName, @media, @thumbnailUrl, NOW(), NOW())',
       );
 
     const createdId = result.insertId;
@@ -363,6 +379,7 @@ export class NewsService implements OnModuleInit {
         mediaType: coverType,
         categoryName: dto.categoryName || null,
         media: mediaList,
+        thumbnailUrl,
       },
     };
   }
@@ -399,6 +416,8 @@ export class NewsService implements OnModuleInit {
     const coverUrl = dto.mediaUrl ?? current.mediaUrl ?? primaryMedia?.url ?? null;
     const coverType = dto.mediaType ?? current.mediaType ?? primaryMedia?.type ?? 'image';
     const mediaJson = existingMediaList.length > 0 ? JSON.stringify(existingMediaList) : null;
+    const thumbnailUrl =
+      dto.thumbnailUrl !== undefined ? this.normalizeThumbnail(dto.thumbnailUrl) : current.thumbnailUrl ?? null;
 
     await pool
       .request()
@@ -409,8 +428,9 @@ export class NewsService implements OnModuleInit {
       .input('mediaType', sql.NVarChar, coverType)
       .input('categoryName', sql.NVarChar, dto.categoryName ?? current.categoryName)
       .input('media', sql.NVarChar, mediaJson)
+      .input('thumbnailUrl', sql.NVarChar, thumbnailUrl)
       .query(
-        'UPDATE `News` SET `title` = @title, `content` = @content, `mediaUrl` = @mediaUrl, `mediaType` = @mediaType, `categoryName` = @categoryName, `media` = @media, `updatedAt` = NOW() WHERE `id` = @id',
+        'UPDATE `News` SET `title` = @title, `content` = @content, `mediaUrl` = @mediaUrl, `mediaType` = @mediaType, `categoryName` = @categoryName, `media` = @media, `thumbnailUrl` = @thumbnailUrl, `updatedAt` = NOW() WHERE `id` = @id',
       );
 
     return {
@@ -423,6 +443,7 @@ export class NewsService implements OnModuleInit {
         mediaType: coverType,
         categoryName: dto.categoryName ?? current.categoryName,
         media: existingMediaList,
+        thumbnailUrl,
       },
     };
   }

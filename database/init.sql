@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS `News` (
     `mediaType` VARCHAR(50) NULL,        -- 'image', 'video', 'pdf', 'none'
     `categoryName` VARCHAR(150) NULL,
     `media` JSON NULL,                   -- Array of media metadata items (JSON)
+    `thumbnailUrl` VARCHAR(1000) NULL,   -- Ảnh thumbnail hiển thị ở thẻ tin tức
     `createdAt` DATETIME NOT NULL DEFAULT NOW(),
     `updatedAt` DATETIME NOT NULL DEFAULT NOW() ON UPDATE NOW()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

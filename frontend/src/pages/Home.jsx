@@ -316,6 +316,7 @@ export default function Home() {
                   >
                     <img
                       src={
+                        personalizedNews[0].thumbnailUrl ||
                         personalizedNews[0].mediaUrl ||
                         personalizedNews[0].imageUrl ||
                         personalizedNews[0].image ||

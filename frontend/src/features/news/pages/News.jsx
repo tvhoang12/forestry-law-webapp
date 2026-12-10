@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { getNews } from "../api/newsApi";
+import { getSavedNews, saveNews, unsaveNews, unwrapList } from "../../account/api/userDataApi";
+import { useSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const unwrap = (r) => (Array.isArray(r) ? r : r?.data || r?.items || r?.results || []);
 const titleOf = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
@@ -103,14 +106,25 @@ export default function News() {
   const [toastMessage, setToastMessage] = useState("");
   const searchInputRef = useRef(null);
 
-  const [savedNews, setSavedNews] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
+  const sessionUserId = useSessionUser()?.id ?? null;
+  // Bài viết đã lưu của tài khoản đang đăng nhập, luôn đọc lại từ database khi tải trang hoặc đổi tài khoản
+  const [savedNews, setSavedNews] = useState([]);
+
+  useEffect(() => {
+    setSavedNews([]);
+    if (!sessionUserId) return undefined;
+    let alive = true;
+    getSavedNews()
+      .then((r) => {
+        if (alive) setSavedNews(unwrapList(r));
+      })
+      .catch(() => {
+        if (alive) setSavedNews([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUserId]);
 
   // Load custom categories from admin/storage
   useEffect(() => {
@@ -168,26 +182,33 @@ export default function News() {
   // Bookmark toggle handler
   const isItemSaved = (id) => savedNews.some((x) => String(x.id || x._id) === String(id));
 
-  const toggleBookmark = (e, item) => {
+  const showToast = (message) => {
+    setToastMessage(message);
+    window.setTimeout(() => setToastMessage(""), 2200);
+  };
+
+  const toggleBookmark = async (e, item) => {
     e.preventDefault();
     e.stopPropagation();
     const itemId = String(item?.id || item?._id || "");
     if (!itemId) return;
+    if (!sessionUserId) {
+      showToast("Vui lòng đăng nhập để lưu bài viết vào tài khoản.");
+      return;
+    }
 
+    const exists = isItemSaved(itemId);
     try {
-      const current = Array.isArray(savedNews) ? savedNews : [];
-      const exists = current.some((x) => String(x.id || x._id) === itemId);
-      const next = exists
-        ? current.filter((x) => String(x.id || x._id) !== itemId)
-        : [{ ...item, id: itemId, savedAt: new Date().toISOString() }, ...current];
-
-      localStorage.setItem("lamluat_saved_news", JSON.stringify(next));
-      setSavedNews(next);
-
-      setToastMessage(exists ? "Đã gỡ bài viết khỏi tủ lưu trữ" : "Đã lưu bài viết vào tủ tài liệu cá nhân");
-      window.setTimeout(() => setToastMessage(""), 2200);
-    } catch {
-      setToastMessage("Không thể cập nhật danh sách lưu trữ trên trình duyệt này.");
+      if (exists) await unsaveNews(itemId);
+      else await saveNews(itemId);
+      setSavedNews((current) =>
+        exists
+          ? current.filter((x) => String(x.id || x._id) !== itemId)
+          : [{ ...item, id: itemId, savedAt: new Date().toISOString() }, ...current]
+      );
+      showToast(exists ? "Đã gỡ bài viết khỏi tủ lưu trữ" : "Đã lưu bài viết vào tủ tài liệu cá nhân");
+    } catch (error) {
+      showToast(`Không cập nhật được bài viết đã lưu: ${apiErrorText(error, "Lỗi không rõ.")}`);
     }
   };
 

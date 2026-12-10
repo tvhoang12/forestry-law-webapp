@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getDocumentById, getDownloadUrl } from "../api/documentsApi";
+import { recordDocumentHistory } from "../../account/api/userDataApi";
+import { getSessionUser } from "../../../services/session";
 const title = (x) =>
   x?.title || x?.name || x?.documentName || x?.tenVanBan || "Văn bản pháp luật";
 const desc = (x) =>
@@ -22,13 +24,8 @@ export default function DocumentDetail() {
       .then((r) => {
         const x = r?.data || r;
         if (alive) setItem(x);
-        try {
-          const key = "lam-luat-document-history";
-          const current = JSON.parse(localStorage.getItem(key) || "[]");
-          const entry = { ...x, id: String(x.id ?? id), viewedAt: new Date().toISOString() };
-          const next = [entry, ...current.filter((v) => String(v.id) !== String(entry.id))].slice(0, 20);
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch {}
+        // Lịch sử xem văn bản ghi vào database của tài khoản đang đăng nhập
+        if (alive && getSessionUser()?.id) recordDocumentHistory(x?.id ?? id).catch(() => {});
       })
       .catch((e) => { if (alive) { setItem(null); setError(e.message || "Không thể tải văn bản."); } })
       .finally(() => { if (alive) setLoading(false); });

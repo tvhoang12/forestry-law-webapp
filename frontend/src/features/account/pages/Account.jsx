@@ -5,6 +5,8 @@ import {
   getPlans,
 } from "../../subscription/api/subscriptionApi";
 import { getUser, updateUser } from "../../user/api/userApi";
+import { getChatSessions } from "../../chatbot/api/chatbotApi";
+import { getSavedDocuments, unwrapList } from "../api/userDataApi";
 import { getSessionUser, updateSessionUser } from "../../../services/session";
 import { apiErrorText } from "../../../utils/apiErrors";
 export default function Account() {
@@ -13,8 +15,31 @@ export default function Account() {
   const [plan, setPlan] = useState(null);
   const [plans, setPlans] = useState([]);
   const [form, setForm] = useState({});
-  const [savedDocs] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-saved-docs") || "[]"); } catch { return []; } });
-  const [chatCount] = useState(() => { try { return JSON.parse(localStorage.getItem("lam-luat-ai-chats-v2") || "[]").length; } catch { return 0; } });
+  // Số văn bản đã lưu và số phiên chat đọc từ database của tài khoản đang đăng nhập
+  const [savedDocsCount, setSavedDocsCount] = useState(0);
+  const [chatCount, setChatCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    getSavedDocuments()
+      .then((response) => {
+        if (alive) setSavedDocsCount(unwrapList(response).length);
+      })
+      .catch(() => {
+        if (alive) setSavedDocsCount(0);
+      });
+    getChatSessions()
+      .then((response) => {
+        const source = response?.data ?? response;
+        const list = Array.isArray(source) ? source : source?.items || source?.sessions || [];
+        if (alive) setChatCount(Array.isArray(list) ? list.length : 0);
+      })
+      .catch(() => {
+        if (alive) setChatCount(0);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
@@ -70,7 +95,7 @@ export default function Account() {
         {msg && <div className="alert success font-mono">{msg}</div>}
         {error && <div className="alert error font-mono">{error}</div>}
         <div className="account-stats font-mono">
-          <div><span>01</span><b>{savedDocs.length}</b><small>Văn bản đã lưu</small></div>
+          <div><span>01</span><b>{savedDocsCount}</b><small>Văn bản đã lưu</small></div>
           <div><span>02</span><b>{chatCount}</b><small>Cuộc trò chuyện AI</small></div>
           <div><span>03</span><b>{current === "free" ? "FREE" : current.toUpperCase()}</b><small>Gói hiện tại</small></div>
         </div>

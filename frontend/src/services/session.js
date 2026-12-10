@@ -1,7 +1,7 @@
 /** Phiên đăng nhập phía trình duyệt */
 import { useSyncExternalStore } from "react";
 import api, { setUnauthorizedHandler } from "./api";
-import clearUserData from "../utils/clearUserData";
+import clearUserData, { purgeLegacyUserCache } from "../utils/clearUserData";
 
 const USER_CACHE_KEY = "user";
 const CACHED_USER_FIELDS = [
@@ -25,6 +25,7 @@ let inFlight = null;
 let generation = 0;
 
 purgeLegacyTokens();
+purgeLegacyUserCache();
 setUnauthorizedHandler(handleUnauthorized);
 
 function purgeLegacyTokens() {

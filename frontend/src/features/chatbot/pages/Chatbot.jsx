@@ -11,8 +11,6 @@ import { useSearchParams } from "react-router-dom";
 import { useSessionUser } from "../../../services/session";
 import { apiErrorLabel, apiErrorText } from "../../../utils/apiErrors";
 
-const STORAGE_KEY = "lam-luat-ai-chats-v2";
-
 const suggestions = [
   {
     title: "Tra cứu quy định rừng đặc dụng",
@@ -112,13 +110,26 @@ function chatErrorText(error) {
   return `**${label}**\n\n${error?.message || "Không rõ nguyên nhân."}`;
 }
 
-function loadChats() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch {
-    return [];
+/** Danh sách phiên từ GET /chatbot/sessions (chưa kèm tin nhắn) */
+function toRemoteChats(response) {
+  const source = response?.data ?? response;
+  const records = Array.isArray(source)
+    ? source
+    : source?.items || source?.sessions || source?.results || source?.data;
+  if (!Array.isArray(records)) {
+    throw new Error("Máy chủ trả danh sách phiên trò chuyện không đúng định dạng.");
   }
+  return records
+    .map((session) => ({
+      id: String(session.id || session._id || session.sessionId || ""),
+      title: session.title || session.name || "Cuộc trò chuyện mới",
+      updatedAt: new Date(
+        session.updatedAt || session.updated_at || session.createdAt || Date.now()
+      ).getTime(),
+      messages: toChatMessages(session.messages || session.history || []),
+      remote: true,
+    }))
+    .filter((chat) => chat.id);
 }
 
 function renderInline(text, keyPrefix = "inline") {
@@ -264,8 +275,10 @@ export default function Chatbot() {
   const [searchParams, setSearchParams] = useSearchParams();
   const documentContext = searchParams.get("document") || "";
   const sessionUserId = useSessionUser()?.id ?? null;
-  const [chats, setChats] = useState(loadChats);
-  const [activeId, setActiveId] = useState(() => loadChats()[0]?.id || null);
+  // Phiên chat chỉ sống trong bộ nhớ của trang; nguồn duy nhất là cơ sở dữ liệu phía máy chủ
+  const [chats, setChats] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [messagesLoadingId, setMessagesLoadingId] = useState(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [mobileSidebar, setMobileSidebar] = useState(false);
@@ -278,6 +291,8 @@ export default function Chatbot() {
   const [sessionError, setSessionError] = useState(null);
   const endRef = useRef(null);
   const textareaRef = useRef(null);
+  // Tài khoản sở hữu dữ liệu đang hiển thị: phản hồi về muộn của tài khoản cũ sẽ bị bỏ qua
+  const ownerRef = useRef(sessionUserId);
 
   const activeChat = useMemo(
     () => chats.find((c) => c.id === activeId) || null,
@@ -293,9 +308,38 @@ export default function Chatbot() {
     [chats, search]
   );
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-  }, [chats]);
+  const updateChat = (id, updater) =>
+    setChats((prev) => prev.map((c) => (c.id === id ? updater(c) : c)));
+
+  /** Đọc toàn bộ tin nhắn của một phiên từ GET /chatbot/sessions/:id */
+  const loadSessionMessages = async (id) => {
+    const owner = ownerRef.current;
+    setMessagesLoadingId(id);
+    try {
+      const response = await getChatSession(id);
+      if (ownerRef.current !== owner) return;
+      const session = response?.data || response?.session || response;
+      const history = session?.messages || session?.history || session?.chatHistory;
+      if (!Array.isArray(history)) {
+        throw new Error("Máy chủ trả phiên trò chuyện không kèm danh sách tin nhắn.");
+      }
+      updateChat(id, (chat) => ({
+        ...chat,
+        title: session.title || chat.title,
+        messages: toChatMessages(history),
+      }));
+    } catch (error) {
+      if (ownerRef.current !== owner) return;
+      if (error?.status === 403 || error?.status === 404) {
+        // Phiên không thuộc tài khoản này hoặc đã bị xóa: bỏ khỏi danh sách
+        setChats((prev) => prev.filter((chat) => chat.id !== id));
+        setActiveId((current) => (current === id ? null : current));
+      }
+      setSessionError({ action: "Không tải được nội dung phiên trò chuyện từ máy chủ", error });
+    } finally {
+      setMessagesLoadingId((current) => (current === id ? null : current));
+    }
+  };
 
   useEffect(() => {
     if (hasMessages) {
@@ -303,7 +347,14 @@ export default function Chatbot() {
     }
   }, [messages.length, loading, hasMessages]);
 
+  // Mỗi lần tải trang, đổi tài khoản hoặc bấm "Tải lại": bỏ hết dữ liệu đang hiển thị và đọc lại từ máy chủ
   useEffect(() => {
+    ownerRef.current = sessionUserId;
+    setChats([]);
+    setActiveId(null);
+    setMessagesLoadingId(null);
+    setSessionError(null);
+    setInput("");
     if (!sessionUserId) {
       setRemoteList({ status: "idle", error: null });
       return undefined;
@@ -313,34 +364,13 @@ export default function Chatbot() {
     getChatSessions()
       .then((response) => {
         if (!alive) return;
-        const source = response?.data ?? response;
-        const records = Array.isArray(source)
-          ? source
-          : source?.items || source?.sessions || source?.results || source?.data;
-        if (!Array.isArray(records)) {
-          throw new Error("Máy chủ trả danh sách phiên trò chuyện không đúng định dạng.");
-        }
-        const remoteChats = records
-          .map((session) => ({
-            id: String(session.id || session._id || session.sessionId || ""),
-            title: session.title || session.name || "Cuộc trò chuyện mới",
-            updatedAt: new Date(
-              session.updatedAt || session.updated_at || session.createdAt || Date.now()
-            ).getTime(),
-            messages: toChatMessages(session.messages || session.history || []),
-            remote: true,
-          }))
-          .filter((chat) => chat.id);
-        if (remoteChats.length) {
-          setChats((localChats) => {
-            const localOnly = localChats.filter(
-              (chat) => !remoteChats.some((remote) => remote.id === chat.id)
-            );
-            return [...remoteChats, ...localOnly];
-          });
-          setActiveId((current) => current || remoteChats[0].id);
-        }
+        const remoteChats = toRemoteChats(response);
+        setChats(remoteChats);
         setRemoteList({ status: "loaded", error: null });
+        if (remoteChats.length) {
+          setActiveId(remoteChats[0].id);
+          loadSessionMessages(remoteChats[0].id);
+        }
       })
       .catch((error) => {
         if (alive) setRemoteList({ status: "error", error });
@@ -348,6 +378,8 @@ export default function Chatbot() {
     return () => {
       alive = false;
     };
+    // loadSessionMessages chỉ đọc ownerRef nên không cần là phụ thuộc
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionUserId, sessionsReload]);
 
   const createChat = async () => {
@@ -372,29 +404,13 @@ export default function Chatbot() {
     setTimeout(() => textareaRef.current?.focus(), 50);
   };
 
-  const selectChat = async (id) => {
+  const selectChat = (id) => {
     setActiveId(id);
     setMobileSidebar(false);
     setInput("");
     setSessionError(null);
     const selected = chats.find((chat) => chat.id === id);
-    if (selected?.remote) {
-      try {
-        const response = await getChatSession(id);
-        const session = response?.data || response?.session || response;
-        const history = session?.messages || session?.history || session?.chatHistory;
-        if (!Array.isArray(history)) {
-          throw new Error("Máy chủ trả phiên trò chuyện không kèm danh sách tin nhắn.");
-        }
-        updateChat(id, (chat) => ({
-          ...chat,
-          title: session.title || chat.title,
-          messages: toChatMessages(history),
-        }));
-      } catch (error) {
-        setSessionError({ action: "Không tải được nội dung phiên trò chuyện từ máy chủ", error });
-      }
-    }
+    if (selected?.remote) loadSessionMessages(id);
   };
 
   const deleteChat = async (id) => {
@@ -403,24 +419,27 @@ export default function Chatbot() {
       try {
         await deleteChatSession(id);
       } catch (error) {
-        window.alert(`Không thể xóa phiên chat trên máy chủ: ${apiErrorText(error, "Lỗi không rõ.")}`);
-        return;
+        // 404: phiên đã không còn trên máy chủ, chỉ cần bỏ khỏi danh sách
+        if (error?.status !== 404) {
+          window.alert(`Không thể xóa phiên chat trên máy chủ: ${apiErrorText(error, "Lỗi không rõ.")}`);
+          return;
+        }
       }
     }
     setChats((prev) => prev.filter((c) => c.id !== id));
     if (id === activeId) {
-      setActiveId(chats.find((c) => c.id !== id)?.id || null);
+      const next = chats.find((c) => c.id !== id);
+      setActiveId(next?.id || null);
+      if (next?.remote) loadSessionMessages(next.id);
     }
   };
-
-  const updateChat = (id, updater) =>
-    setChats((prev) => prev.map((c) => (c.id === id ? updater(c) : c)));
 
   const submit = async (e, preset) => {
     e?.preventDefault();
     const text = (preset ?? input).trim();
     if (!text || loading) return;
     setSessionError(null);
+    const owner = ownerRef.current;
     let chatId = activeId;
     const existing = chats.find((chat) => chat.id === chatId);
     if (!existing) {
@@ -446,6 +465,7 @@ export default function Chatbot() {
       let remoteSessionId = existing?.remote ? chatId : "";
       if (!remoteSessionId && sessionUserId) {
         const response = await createChatSession({ title: text.slice(0, 60) });
+        if (ownerRef.current !== owner) return;
         const createdId = readSessionId(response);
         if (!createdId) throw new Error("Máy chủ không trả về mã phiên trò chuyện mới.");
         const localId = chatId;
@@ -461,6 +481,7 @@ export default function Chatbot() {
         documentContext,
         sessionId: remoteSessionId || undefined,
       });
+      if (ownerRef.current !== owner) return;
       updateChat(chatId, (c) => ({
         ...c,
         updatedAt: Date.now(),
@@ -479,6 +500,7 @@ export default function Chatbot() {
         );
       }
     } catch (err) {
+      if (ownerRef.current !== owner) return;
       updateChat(chatId, (c) => ({
         ...c,
         updatedAt: Date.now(),
@@ -678,7 +700,10 @@ export default function Chatbot() {
                   <div>{sessionError.error?.message}</div>
                 </div>
               )}
-              {!hasMessages && (
+              {!hasMessages && activeId && messagesLoadingId === activeId && (
+                <div className="chat-empty-hint font-mono">ĐANG TẢI TIN NHẮN TỪ MÁY CHỦ…</div>
+              )}
+              {!hasMessages && !(activeId && messagesLoadingId === activeId) && (
                 <div className="chat-welcome-box">
                   <div className="welcome-doc-tag font-mono">KHÔNG GIAN LÀM VIỆC TƯ VẤN PHÁP LUẬT</div>
                   <h1 className="welcome-title chat-serif-head">Cố vấn Pháp luật Lâm nghiệp</h1>

@@ -25,16 +25,6 @@ function formatDate(date) {
   }
 }
 
-function readLocalHistory() {
-  try {
-    const raw = localStorage.getItem("lamluat_appointment_history");
-    const parsed = JSON.parse(raw || "[]");
-    return Array.isArray(parsed) ? parsed.slice(0, 4) : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function Appointments() {
   const [form, setForm] = useState(emptyForm);
   const [step, setStep] = useState("form");
@@ -44,7 +34,7 @@ export default function Appointments() {
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [recentAppointments, setRecentAppointments] = useState(readLocalHistory);
+  const [recentAppointments, setRecentAppointments] = useState([]);
 
   const minDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -121,22 +111,20 @@ export default function Appointments() {
       const generatedCode = String(code || `LL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
       setRequestCode(generatedCode);
 
-      try {
-        const key = "lamluat_appointment_history";
-        const old = JSON.parse(localStorage.getItem(key) || "[]");
-        const list = Array.isArray(old) ? old : [];
-        const nextItem = {
-          id: generatedCode,
-          requestCode: generatedCode,
-          date: form.date,
-          time: form.time,
-          fullName: form.fullName.trim(),
-          createdAt: new Date().toISOString(),
-        };
-        const updatedList = [nextItem, ...list].slice(0, 20);
-        localStorage.setItem(key, JSON.stringify(updatedList));
-        setRecentAppointments(updatedList.slice(0, 4));
-      } catch { }
+      // Chỉ giữ trong trang (không lưu trình duyệt) để không lộ sang tài khoản khác dùng chung máy
+      setRecentAppointments((list) =>
+        [
+          {
+            id: generatedCode,
+            requestCode: generatedCode,
+            date: form.date,
+            time: form.time,
+            fullName: form.fullName.trim(),
+            createdAt: new Date().toISOString(),
+          },
+          ...list,
+        ].slice(0, 4)
+      );
 
       setSubmittedForm({ ...form });
       setStep("success");
@@ -412,7 +400,7 @@ export default function Appointments() {
 
             {recentAppointments.length > 0 && (
               <div className="aside-recent-card">
-                <h3 className="recent-card-title">Lịch hẹn gần đây trên thiết bị</h3>
+                <h3 className="recent-card-title">Lịch hẹn vừa gửi</h3>
                 <div className="recent-list">
                   {recentAppointments.map((item) => (
                     <div key={item.id} className="recent-item">

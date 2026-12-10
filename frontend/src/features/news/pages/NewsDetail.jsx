@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getNews, getNewsById } from "../api/newsApi";
+import { getSavedNews, saveNews, unsaveNews, recordNewsHistory, unwrapList } from "../../account/api/userDataApi";
+import { useSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
 const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
@@ -47,6 +50,7 @@ export default function NewsDetail() {
   const [shareMessage, setShareMessage] = useState("");
   const [saved, setSaved] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const sessionUserId = useSessionUser()?.id ?? null;
 
   useEffect(() => {
     setLoading(true);
@@ -55,14 +59,6 @@ export default function NewsDetail() {
         const record = detail.value?.data || detail.value;
         if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name) && isPublic(record)) {
           setItem(record);
-          const recordId = String(record.id || record._id || "");
-          try {
-            const savedItems = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
-            setSaved(Array.isArray(savedItems) && savedItems.some((x) => String(x.id || x._id) === recordId));
-            const history = JSON.parse(localStorage.getItem("lamluat_news_history") || "[]");
-            const next = [{ ...record, viewedAt: new Date().toISOString() }, ...(Array.isArray(history) ? history.filter((x) => String(x.id || x._id) !== recordId) : [])].slice(0, 30);
-            localStorage.setItem("lamluat_news_history", JSON.stringify(next));
-          } catch {}
         }
         else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
       } else setError(detail.reason?.message || "Không thể tải bài viết.");
@@ -73,19 +69,44 @@ export default function NewsDetail() {
     }).finally(() => setLoading(false));
   }, [id, reloadKey]);
 
-  const toggleSaved = () => {
-    const recordId = String(item?.id || item?._id || "");
+  const recordId = String(item?.id || item?._id || "");
+
+  // Trạng thái "đã lưu" và lịch sử xem nằm trong database của tài khoản đang đăng nhập
+  useEffect(() => {
+    setSaved(false);
+    if (!sessionUserId || !recordId) return undefined;
+    let alive = true;
+    recordNewsHistory(recordId).catch(() => {});
+    getSavedNews()
+      .then((r) => {
+        if (alive) setSaved(unwrapList(r).some((x) => String(x.id || x._id) === recordId));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sessionUserId, recordId]);
+
+  const flash = (message) => {
+    setShareMessage(message);
+    window.setTimeout(() => setShareMessage(""), 2200);
+  };
+
+  const toggleSaved = async () => {
     if (!recordId) return;
+    if (!sessionUserId) {
+      flash("Vui lòng đăng nhập để lưu bài viết vào tài khoản.");
+      return;
+    }
+    const exists = saved;
     try {
-      const list = JSON.parse(localStorage.getItem("lamluat_saved_news") || "[]");
-      const current = Array.isArray(list) ? list : [];
-      const exists = current.some((x) => String(x.id || x._id) === recordId);
-      const next = exists ? current.filter((x) => String(x.id || x._id) !== recordId) : [{ ...item, savedAt: new Date().toISOString() }, ...current];
-      localStorage.setItem("lamluat_saved_news", JSON.stringify(next));
+      if (exists) await unsaveNews(recordId);
+      else await saveNews(recordId);
       setSaved(!exists);
-      setShareMessage(exists ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào hồ sơ cá nhân.");
-      window.setTimeout(() => setShareMessage(""), 2200);
-    } catch { setShareMessage("Không thể lưu bài viết trên trình duyệt này."); }
+      flash(exists ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào hồ sơ cá nhân.");
+    } catch (error) {
+      flash(`Không cập nhật được bài viết đã lưu: ${apiErrorText(error, "Lỗi không rõ.")}`);
+    }
   };
 
   const printArticle = () => window.print();

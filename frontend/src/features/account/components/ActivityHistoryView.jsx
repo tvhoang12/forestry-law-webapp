@@ -1,17 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
-const NEWS_HISTORY_KEY = "lamluat_news_history";
-const AI_CHATS_KEY = "lam-luat-ai-chats-v2";
-
-const readList = (key) => {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-};
+import { getChatSessions } from "../../chatbot/api/chatbotApi";
+import { getNewsHistory, clearNewsHistory as clearNewsHistoryApi, unwrapList } from "../api/userDataApi";
+import { useSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const dateLabel = (value) => {
   if (!value) return "Chưa cập nhật";
@@ -23,12 +15,51 @@ const newsTitle = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm ng
 const newsId = (x) => String(x?.id ?? x?._id ?? "");
 
 export default function ActivityHistoryView() {
-  const [newsHistory, setNewsHistory] = useState(() => readList(NEWS_HISTORY_KEY));
-  const [aiChats] = useState(() => readList(AI_CHATS_KEY));
-
-  const clearNewsHistory = () => {
+  const sessionUserId = useSessionUser()?.id ?? null;
+  // Lịch sử xem tin tức luôn đọc từ database của tài khoản đang đăng nhập
+  const [newsHistory, setNewsHistory] = useState([]);
+  useEffect(() => {
     setNewsHistory([]);
-    localStorage.removeItem(NEWS_HISTORY_KEY);
+    if (!sessionUserId) return undefined;
+    let alive = true;
+    getNewsHistory()
+      .then((r) => {
+        if (alive) setNewsHistory(unwrapList(r));
+      })
+      .catch(() => {
+        if (alive) setNewsHistory([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUserId]);
+  // Phiên hỏi đáp AI luôn đọc từ máy chủ, không giữ trong trình duyệt
+  const [aiChats, setAiChats] = useState([]);
+  useEffect(() => {
+    setAiChats([]);
+    if (!sessionUserId) return undefined;
+    let alive = true;
+    getChatSessions()
+      .then((response) => {
+        const source = response?.data ?? response;
+        const list = Array.isArray(source) ? source : source?.items || source?.sessions || [];
+        if (alive) setAiChats(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (alive) setAiChats([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUserId]);
+
+  const clearNewsHistory = async () => {
+    try {
+      await clearNewsHistoryApi();
+      setNewsHistory([]);
+    } catch (error) {
+      window.alert(`Không xóa được lịch sử tin tức: ${apiErrorText(error, "Lỗi không rõ.")}`);
+    }
   };
 
   return (
@@ -112,7 +143,7 @@ export default function ActivityHistoryView() {
                   <div className="activity-meta-line font-mono">
                     <span className="activity-item-badge">HỘI THOẠI AI</span>
                     <small className="activity-item-date">
-                      {(chat.messages || []).length} tin nhắn / Cập nhật: {dateLabel(chat.updatedAt)}
+                      {Number(chat.messageCount ?? (chat.messages || []).length) || 0} tin nhắn / Cập nhật: {dateLabel(chat.updatedAt)}
                     </small>
                   </div>
                 </div>
@@ -124,7 +155,7 @@ export default function ActivityHistoryView() {
           </div>
         ) : (
           <div className="activity-empty-state">
-            <p>Chưa có cuộc trò chuyện AI nào được lưu lại trên trình duyệt.</p>
+            <p>Chưa có cuộc trò chuyện AI nào.</p>
           </div>
         )}
       </div>

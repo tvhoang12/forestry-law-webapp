@@ -1,24 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getNews } from "../../news/api/newsApi";
+import {
+  getSavedNews,
+  unsaveNews,
+  getSavedDocuments,
+  unsaveDocument,
+  unwrapList,
+} from "../api/userDataApi";
+import { useSessionUser } from "../../../services/session";
 import { apiErrorText } from "../../../utils/apiErrors";
-
-const SAVED_NEWS_KEY = "lamluat_saved_news";
-const SAVED_DOCS_KEY = "lam-luat-saved-docs";
-
-const readList = (key) => {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-};
-
-const unwrap = (r) => {
-  const d = r?.data ?? r;
-  return Array.isArray(d) ? d : d?.items || d?.results || d?.news || [];
-};
 
 const newsTitle = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
 const newsId = (x) => String(x?.id ?? x?._id ?? "");
@@ -30,45 +20,47 @@ const dateLabel = (value) => {
 };
 
 export default function SavedArticlesView() {
-  const [savedNews, setSavedNews] = useState(() => readList(SAVED_NEWS_KEY));
-  const [savedDocs, setSavedDocs] = useState(() => readList(SAVED_DOCS_KEY));
-  const [newsItems, setNewsItems] = useState([]);
+  const sessionUserId = useSessionUser()?.id ?? null;
+  // Bài viết và văn bản đã lưu luôn đọc từ database của tài khoản đang đăng nhập
+  const [savedWithLinks, setSavedNews] = useState([]);
+  const [savedDocs, setSavedDocs] = useState([]);
   const [newsError, setNewsError] = useState("");
   const [subTab, setSubTab] = useState("news");
 
   useEffect(() => {
+    setSavedNews([]);
+    setSavedDocs([]);
+    setNewsError("");
+    if (!sessionUserId) return undefined;
     let alive = true;
-    getNews()
-      .then((response) => {
-        if (alive) setNewsItems(unwrap(response));
-      })
-      .catch((error) => {
-        if (alive) setNewsError(apiErrorText(error, "Không rõ nguyên nhân."));
-      });
+    Promise.allSettled([getSavedNews(), getSavedDocuments()]).then(([news, docs]) => {
+      if (!alive) return;
+      if (news.status === "fulfilled") setSavedNews(unwrapList(news.value));
+      if (docs.status === "fulfilled") setSavedDocs(unwrapList(docs.value));
+      const failed = [news, docs].find((x) => x.status === "rejected");
+      if (failed) setNewsError(apiErrorText(failed.reason, "Không rõ nguyên nhân."));
+    });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [sessionUserId]);
 
-  const savedWithLinks = useMemo(
-    () =>
-      savedNews.map((saved) => {
-        const found = newsItems.find((item) => newsId(item) === newsId(saved));
-        return found ? { ...saved, ...found } : saved;
-      }),
-    [savedNews, newsItems]
-  );
-
-  const removeSavedNews = (id) => {
-    const next = savedNews.filter((item) => newsId(item) !== String(id));
-    setSavedNews(next);
-    localStorage.setItem(SAVED_NEWS_KEY, JSON.stringify(next));
+  const removeSavedNews = async (id) => {
+    try {
+      await unsaveNews(id);
+      setSavedNews((prev) => prev.filter((item) => newsId(item) !== String(id)));
+    } catch (error) {
+      window.alert(`Không bỏ lưu được bài viết: ${apiErrorText(error, "Lỗi không rõ.")}`);
+    }
   };
 
-  const removeSavedDoc = (docId) => {
-    const next = savedDocs.filter((item) => String(item.id || item) !== String(docId));
-    setSavedDocs(next);
-    localStorage.setItem(SAVED_DOCS_KEY, JSON.stringify(next));
+  const removeSavedDoc = async (docId) => {
+    try {
+      await unsaveDocument(docId);
+      setSavedDocs((prev) => prev.filter((item) => String(item.id || item) !== String(docId)));
+    } catch (error) {
+      window.alert(`Không bỏ lưu được văn bản: ${apiErrorText(error, "Lỗi không rõ.")}`);
+    }
   };
 
   return (
@@ -97,8 +89,8 @@ export default function SavedArticlesView() {
         </button>
       </div>
 
-      {subTab === "news" && newsError && (
-        <div className="alert error">Không tải được dữ liệu tin tức mới nhất để cập nhật danh sách đã lưu: {newsError}</div>
+      {newsError && (
+        <div className="alert error">Không tải được nội dung đã lưu từ máy chủ: {newsError}</div>
       )}
 
       {subTab === "news" && (

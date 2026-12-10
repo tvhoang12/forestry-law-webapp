@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getDocuments } from "../api/documentsApi";
+import { getSavedDocuments, saveDocument, unsaveDocument, unwrapList } from "../../account/api/userDataApi";
+import { useSessionUser } from "../../../services/session";
+import { apiErrorText } from "../../../utils/apiErrors";
 
 const unwrap = (r) => (Array.isArray(r) ? r : r?.data || r?.items || r?.results || []);
 const title = (x) =>
@@ -28,13 +31,25 @@ export default function LegalDocuments() {
   const [reloadKey, setReloadKey] = useState(0);
   const searchInputRef = useRef(null);
 
-  const [saved, setSaved] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("lam-luat-saved-docs") || "[]");
-    } catch {
-      return [];
-    }
-  });
+  const sessionUserId = useSessionUser()?.id ?? null;
+  // Văn bản đã lưu của tài khoản đang đăng nhập, luôn đọc lại từ database khi tải trang hoặc đổi tài khoản
+  const [saved, setSaved] = useState([]);
+
+  useEffect(() => {
+    setSaved([]);
+    if (!sessionUserId) return undefined;
+    let alive = true;
+    getSavedDocuments()
+      .then((r) => {
+        if (alive) setSaved(unwrapList(r));
+      })
+      .catch(() => {
+        if (alive) setSaved([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sessionUserId]);
 
   useEffect(() => {
     let alive = true;
@@ -81,18 +96,24 @@ export default function LegalDocuments() {
   const isDocSaved = (id) =>
     saved.some((x) => String(typeof x === "object" ? x.id : x) === String(id));
 
-  const toggleSaved = (id, doc) => {
-    setSaved((prev) => {
-      const key = String(id);
-      const existing = prev.map((x) =>
-        typeof x === "object" ? x : { id: String(x), title: "Văn bản đã lưu" }
+  const toggleSaved = async (id, doc) => {
+    const key = String(id);
+    if (!sessionUserId) {
+      window.alert("Vui lòng đăng nhập để lưu văn bản vào tài khoản.");
+      return;
+    }
+    const exists = isDocSaved(key);
+    try {
+      if (exists) await unsaveDocument(key);
+      else await saveDocument(key);
+      setSaved((prev) =>
+        exists
+          ? prev.filter((x) => String(x.id) !== key)
+          : [{ ...doc, id: key, savedAt: new Date().toISOString() }, ...prev]
       );
-      const next = existing.some((x) => String(x.id) === key)
-        ? existing.filter((x) => String(x.id) !== key)
-        : [...existing, { ...doc, id: key, savedAt: new Date().toISOString() }];
-      localStorage.setItem("lam-luat-saved-docs", JSON.stringify(next));
-      return next;
-    });
+    } catch (error) {
+      window.alert(`Không cập nhật được văn bản đã lưu: ${apiErrorText(error, "Lỗi không rõ.")}`);
+    }
   };
 
   const counts = useMemo(() => {

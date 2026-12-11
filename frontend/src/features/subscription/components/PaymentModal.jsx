@@ -122,10 +122,6 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
   return (
     <div className="payment-modal-backdrop" onClick={onClose}>
       <div className="payment-modal-card" onClick={(e) => e.stopPropagation()}>
-        <button className="payment-modal-close font-mono" onClick={onClose} aria-label="Đóng">
-          ĐÓNG
-        </button>
-
         {paymentStatus === "completed" ? (
           <div className="payment-modal-success">
             <span className="payment-success-badge font-mono">XÁC THỰC: GIAO DỊCH HOÀN TẤT</span>

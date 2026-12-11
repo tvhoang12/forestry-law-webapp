@@ -47,29 +47,6 @@
   }
 }
 
-.payment-modal-close {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  background: #f1f5f9;
-  border: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #64748b;
-  cursor: pointer;
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-  z-index: 10;
-}
-
-.payment-modal-close:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
 /* Modal Body */
 .payment-modal-body {
   padding: 28px 32px;

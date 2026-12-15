@@ -21,6 +21,7 @@ from src.services.legal_text import (
     parse_article_refs,
     parse_typed_numbers,
     query_terms,
+    syllables,
     unique,
 )
 
@@ -207,6 +208,11 @@ class CorpusIndex:
         for idx, chunk in enumerate(self.chunks):
             self.by_article[(chunk.document_id, chunk.article_no)].append(idx)
         self.registry = DocumentRegistry(self.chunks)
+        self.title_terms: Dict[int, frozenset] = {}
+        for idx, c in enumerate(self.chunks):
+            terms = frozenset(syllables(_TITLE_PREFIX.sub("", c.article_title))) - TITLE_STOPWORDS
+            if len(terms) >= TITLE_MIN_TERMS:
+                self.title_terms[idx] = terms
         self.superseded: Set[int] = {
             idx for idx, c in enumerate(self.chunks)
             if c.legal_status == CONSOLIDATED_STATUS and is_amending_article(c.article_title)
@@ -251,6 +257,7 @@ class Candidate:
     rrf_score: float = 0.0
     evidence: List[str] = field(default_factory=list)
     document_hint_match: bool = False
+    title_match: bool = False
 
     @property
     def passed(self) -> bool:
@@ -372,8 +379,13 @@ def rank_chunks(
         if not _superseded(idx):
             _candidate(idx).citation_level = level
 
+    question_terms = set(syllables(question))
     for idx, cand in candidates.items():
         cand.lexical_coverage = index.bm25.coverage(terms, idx)
+        title = index.title_terms.get(idx)
+        if title and title <= question_terms:
+            cand.rrf_score += 1.0 / (params.rrf_k + 1)
+            cand.title_match = True
         if cand.dense_rank is not None:
             cand.rrf_score += 1.0 / (params.rrf_k + cand.dense_rank)
         if cand.lexical_rank is not None:
@@ -406,6 +418,9 @@ def top_k_for_tier(user_tier: Optional[str], free_top_k: int, paid_top_k: int) -
     return paid_top_k if (user_tier or "free") == "paid" else free_top_k
 
 
+TITLE_MIN_TERMS = 3
+TITLE_STOPWORDS = frozenset({"của", "và", "các", "về", "đối", "với", "trong", "theo", "được", "việc", "những", "một", "số", "này"})
+_TITLE_PREFIX = re.compile(r"^\s*Điều\s+\S+?\.\s*")
 ARTICLE_EXPAND_MAX_CHARS = 6000
 CONTEXT_MAX_CHARS = 18000
 

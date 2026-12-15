@@ -49,9 +49,11 @@ class FusionTest(unittest.TestCase):
         self.assertEqual(ranked[0].chunk.chunk_id, fire)
         self.assertEqual(ranked[0].lexical_rank, 1)
         self.assertEqual(ranked[0].dense_rank, 2)
-        self.assertAlmostEqual(ranked[0].rrf_score, 1 / 62 + 1 / 61)
+        self.assertTrue(ranked[0].title_match)
+        self.assertAlmostEqual(ranked[0].rrf_score, 1 / 62 + 1 / 61 + 1 / 61)
         dense_only = next(c for c in ranked if c.chunk.chunk_id == forest_types)
         self.assertIsNone(dense_only.lexical_rank)
+        self.assertFalse(dense_only.title_match)
         self.assertAlmostEqual(dense_only.rrf_score, 1 / 61)
 
     def test_unknown_chunk_from_milvus_is_an_error(self):

@@ -2,6 +2,7 @@
 // Chạy 20 mẫu kiểm thử chatbot qua dịch vụ AI (POST /api/v1/rag/chat, hạng gói trả phí), sinh file review cho nhóm.
 // AI_URL=http://127.0.0.1:18001 node tools/e2e/chatbot-20-mau/chay.mjs [--ghi-de]
 // --tu-json: chỉ sinh lại file .md từ ket-qua-20-mau.json, không gọi AI.
+// TEN=ket-qua-sau-sua: ghi ra ket-qua-sau-sua.json/.md thay cho ket-qua-20-mau.*
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 const DIR = dirname(fileURLToPath(import.meta.url));
 const AI = process.env.AI_URL || 'http://127.0.0.1:18001';
 const MAU = JSON.parse(readFileSync(join(DIR, 'cau-hoi.json'), 'utf8'));
-const OUT_JSON = join(DIR, 'ket-qua-20-mau.json');
-const OUT_MD = join(DIR, 'ket-qua-20-mau.md');
+const TEN = process.env.TEN || 'ket-qua-20-mau';
+const OUT_JSON = join(DIR, `${TEN}.json`);
+const OUT_MD = join(DIR, `${TEN}.md`);
 const RUN = Date.now().toString(36);
 const LOAI = { trong_pham_vi: 'Trong phạm vi', nhieu_luot: 'Nhiều lượt', ngoai_pham_vi: 'Ngoài phạm vi' };
 

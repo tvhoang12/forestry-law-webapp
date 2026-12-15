@@ -96,6 +96,7 @@ def chunk_row(
         "position": position,
         "citation": make_citation(clause_id, article_title, doc["document_label"]),
         "text": text,
+        "legal_status": doc.get("legal_status", "in_force"),
         "embedding_text": f"{embedding_header(doc['document_label'], article_title, clause_id)}\n{text}",
         "context_text": format_chunk_context(doc["document_label"], chapter, article_title, clause_id, text),
     }

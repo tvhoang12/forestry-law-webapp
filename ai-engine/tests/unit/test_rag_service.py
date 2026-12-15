@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 import _support
-from src.services.hybrid_ranker import CHUNK_FIELDS, EXAMPLE_MARKER, HISTORY_MARKER
+from src.services.hybrid_ranker import CHUNK_FIELDS, EXAMPLE_MARKER, HISTORY_MARKER, OPTIONAL_CHUNK_FIELDS
 from src.services.legal_text import CORPUS_SCHEMA
 
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -37,7 +37,7 @@ class FakeMilvus:
     def __init__(self, rows, hits=(), manifest=None, fields=None):
         self.rows = []
         for row in rows:
-            base = {name: row[name] for name in CHUNK_FIELDS}
+            base = {name: row[name] for name in CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS}
             self.rows.append(dict(base, window_index=0, window_count=2))
             self.rows.append(dict(base, window_index=1, window_count=2))
         self.hits = list(hits)

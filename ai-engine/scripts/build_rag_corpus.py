@@ -24,6 +24,7 @@ from consolidate_amendments import consolidate  # noqa: E402
 from normalize_rag_data import normalize_value as apply_known_text_fixes  # noqa: E402
 from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import (  # noqa: E402
+    CONSOLIDATED_STATUS,
     CORPUS_SCHEMA,
     LEAD_IN_CLAUSE,
     article_key as make_article_key,
@@ -892,6 +893,9 @@ def build_corpus(
     law_fixes = fix_consolidated_titles(chunks, documents, warnings, counts)
     law_fixes["embedded_articles_split"] = embedded_split
     chunks, consolidation = consolidate(chunks, documents, (CONSOLIDATED_LAW_ID,), counts)
+    for doc in documents.values():
+        if doc.get("amends_document_id") == CONSOLIDATED_LAW_ID:
+            doc["legal_status"] = CONSOLIDATED_STATUS
     duplicate_key_warnings(chunks, warnings)
 
     chunks = split_long_chunks(chunks, counts)

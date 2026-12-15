@@ -112,6 +112,12 @@ _ARTICLE_NO = re.compile(r"^\s*Điều\s+(\d+[a-zđ]?)\b", re.IGNORECASE)
 _EMBEDDED_SOURCE = re.compile(r"^\s*Điều\s+\d+[a-zđ]?\s*\((?P<src>[^)]*)\)", re.IGNORECASE)
 _CLAUSE_ID = re.compile(r"^Khoản\s+(\d+[a-zđ]?)(?:\s+Điểm\s+([a-zđ]))?$", re.IGNORECASE)
 LEAD_IN_CLAUSE = "Phần dẫn"
+CONSOLIDATED_STATUS = "amendment_consolidated"
+_AMENDING_TITLE = re.compile(r"^\s*Điều\s+\S+?\.\s*(sửa đổi|bổ sung|bãi bỏ|thay thế|thay cụm từ|bỏ cụm từ)", re.IGNORECASE)
+
+
+def is_amending_article(article_title: str) -> bool:
+    return bool(_AMENDING_TITLE.match(article_title or ""))
 
 
 def article_no_from_title(article_title: str) -> str:

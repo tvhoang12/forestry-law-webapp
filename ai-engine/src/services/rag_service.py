@@ -9,6 +9,7 @@ from src.config import settings
 from src.services.embedding_service import embedding_service
 from src.services.hybrid_ranker import (
     CHUNK_FIELDS,
+    OPTIONAL_CHUNK_FIELDS,
     CorpusIndex,
     CorpusIndexError,
     RankingParams,
@@ -156,7 +157,7 @@ class RAGService:
         rows = self._milvus_client.query(
             collection_name=name,
             filter="window_index == 0",
-            output_fields=list(CHUNK_FIELDS),
+            output_fields=list(CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS),
             limit=MILVUS_QUERY_LIMIT,
         )
         if len(rows) >= MILVUS_QUERY_LIMIT:

@@ -183,6 +183,19 @@ class TopKAndContextTest(unittest.TestCase):
         context, _ = build_context(selected, {}, corpus=self.index)
         self.assertIn("Căn cứ vào mục đích", context)
 
+    def test_consolidated_amending_articles_skipped_unless_document_named(self):
+        amending = dict(_support.DECREE, document_id="nd_42_2026_nd_cp", document_number="42/2026/NĐ-CP",
+                        document_label="Nghị định số 42/2026/NĐ-CP", legal_status="amendment_consolidated")
+        row = _support.chunk_row(amending, "Điều 44. Sửa đổi, bổ sung khoản 3 Điều 19", "Phần dẫn",
+                                 "Mức kinh phí khoán bảo vệ rừng bình quân 1.000.000 đồng/ha/năm.", 1)
+        index = CorpusIndex.from_rows(self.rows + [row])
+        self.assertEqual(index.superseded, {len(self.rows)})
+        params = RankingParams(min_similarity=0.5, min_lexical_coverage=0.5)
+        plain = rank_chunks("mức kinh phí khoán bảo vệ rừng", [(row["chunk_id"], 0.9)], index, params)
+        self.assertNotIn(row["chunk_id"], [c.chunk.chunk_id for c in plain])
+        named = rank_chunks("Nghị định 42/2026 quy định mức kinh phí khoán bảo vệ rừng", [(row["chunk_id"], 0.9)], index, params)
+        self.assertEqual(select_top(named, 1)[0].chunk.chunk_id, row["chunk_id"])
+
     def test_article_ids_include_document(self):
         hits = [(cid(self.rows, "luat_16_2017_qh14", "4", "K1"), 0.9), (cid(self.rows, "nd_156_2018_nd_cp", "4", "K1"), 0.9)]
         selected = select_top(rank_chunks("qqq", hits, self.index, PARAMS), 5)

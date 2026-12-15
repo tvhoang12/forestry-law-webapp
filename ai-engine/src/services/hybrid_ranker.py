@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from src.services.legal_text import (
+    CONSOLIDATED_STATUS,
     LEAD_IN_CLAUSE,
+    is_amending_article,
     article_heading,
     clause_display,
     clause_number,
@@ -44,6 +46,7 @@ CHUNK_FIELDS = (
     "chapter", "article_no", "article_key", "article_title", "article_source_doc",
     "clause_id", "clause_key", "position", "citation", "text",
 )
+OPTIONAL_CHUNK_FIELDS = ("legal_status",)
 
 
 class CorpusIndexError(RuntimeError):
@@ -68,6 +71,7 @@ class ChunkRecord:
     position: int
     citation: str
     text: str
+    legal_status: str = ""
 
     @classmethod
     def from_mapping(cls, row: Mapping) -> "ChunkRecord":
@@ -82,6 +86,7 @@ class ChunkRecord:
             if name != "position":
                 values[name] = str(values[name] or "")
         values["position"] = int(values["position"])
+        values["legal_status"] = str(row.get("legal_status") or "")
         return cls(**values)
 
     @property
@@ -202,6 +207,10 @@ class CorpusIndex:
         for idx, chunk in enumerate(self.chunks):
             self.by_article[(chunk.document_id, chunk.article_no)].append(idx)
         self.registry = DocumentRegistry(self.chunks)
+        self.superseded: Set[int] = {
+            idx for idx, c in enumerate(self.chunks)
+            if c.legal_status == CONSOLIDATED_STATUS and is_amending_article(c.article_title)
+        }
         self.bm25 = BM25Index([lexical_terms(c.lexical_text()) for c in self.chunks])
 
     @classmethod
@@ -327,27 +336,41 @@ def rank_chunks(
             candidates[idx] = Candidate(chunk=index.chunks[idx])
         return candidates[idx]
 
-    for rank, (chunk_id, score) in enumerate(group_dense_hits(dense_hits), start=1):
+    hinted_documents = index.registry.hints(document_hint) if document_hint else set()
+    cited_numbers = set(find_doc_numbers(question))
+
+    def _superseded(idx: int) -> bool:
+        if idx not in index.superseded:
+            return False
+        chunk = index.chunks[idx]
+        return chunk.document_id not in hinted_documents and doc_number_key(chunk.document_number) not in cited_numbers
+
+    dense_rank = 0
+    for chunk_id, score in group_dense_hits(dense_hits):
         idx = index.position_of.get(chunk_id)
         if idx is None:
             index.get(chunk_id)
+        if _superseded(idx):
+            continue
+        dense_rank += 1
+        rank = dense_rank
         cand = _candidate(idx)
         cand.dense_score = score
         cand.dense_rank = rank
 
     terms = query_terms(question)
-    lexical = sorted(index.bm25.scores(terms).items(), key=lambda item: (-item[1], item[0]))
+    lexical = sorted(((i, s) for i, s in index.bm25.scores(terms).items() if not _superseded(i)),
+                     key=lambda item: (-item[1], item[0]))
     for rank, (idx, score) in enumerate(lexical[: params.lexical_candidates], start=1):
         cand = _candidate(idx)
         cand.lexical_score = score
         cand.lexical_rank = rank
 
-    hinted_documents = index.registry.hints(document_hint) if document_hint else set()
-
     for idx, level in cited_targets(
         question, index, params.default_document_id, hinted_documents
     ).items():
-        _candidate(idx).citation_level = level
+        if not _superseded(idx):
+            _candidate(idx).citation_level = level
 
     for idx, cand in candidates.items():
         cand.lexical_coverage = index.bm25.coverage(terms, idx)

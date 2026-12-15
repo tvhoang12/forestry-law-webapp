@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.services import corpus_store
 from src.services.legal_text import (
+    CONSOLIDATED_STATUS,
     LEAD_IN_CLAUSE,
     article_no_from_title,
     clause_key as make_clause_key,
@@ -153,6 +154,8 @@ class Consolidator:
         for amending in self.amending_documents():
             self.apply_document(amending)
         for target, sources in self.amended_docs.items():
+            for source in sources:
+                self.documents[source]["legal_status"] = CONSOLIDATED_STATUS
             doc = self.documents[target]
             labels = ", ".join(self.documents[s]["document_label"] for s in sources)
             if "sửa đổi, bổ sung bởi" not in doc["document_title"]:
@@ -439,7 +442,7 @@ class Consolidator:
             for label in clauses:
                 for c in chunks:
                     if c["clause_id"] == f"Khoản {label.lower()}":
-                        c["text"] = f"{label}. (Khoản này đã bị bãi bỏ.)"
+                        c["text"] = f"{label}. Khoản này đã bị bãi bỏ theo {ref}."
                         self.mark(c, amending, ref, "bãi bỏ", target)
                         self.counts["clauses_repealed"] += 1
                         self.log.append({"ref": ref, "status": "applied", "op": "bãi bỏ khoản", "target": f"{target} Điều {article} khoản {label}"})
@@ -451,7 +454,7 @@ class Consolidator:
                 self.skip(ref, f"{target} không có Điều {article}", head)
                 continue
             c = self.new_chunk(target, article, old[0]["article_title"], old[0].get("chapter", ""), LEAD_IN_CLAUSE,
-                               "Điều này đã bị bãi bỏ.")
+                               f"{old[0]['article_title']} đã bị bãi bỏ theo {ref}.")
             self.mark(c, amending, ref, "bãi bỏ", target, whole=True)
             self.articles[target][article] = [c]
             self.counts["articles_repealed"] += 1

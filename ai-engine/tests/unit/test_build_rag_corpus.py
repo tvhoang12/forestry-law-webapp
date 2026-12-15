@@ -47,7 +47,9 @@ class CommittedCorpusTest(unittest.TestCase):
             self.assertGreater(row["articles"], 0, doc_id)
             numbers = {c["article_no"] for c in self.chunks if c["document_id"] == doc_id}
             self.assertIn("1", numbers, doc_id)
-            self.assertEqual(len(numbers), row["articles"], doc_id)
+            added = sum(1 for log in self.report["consolidation"]["log"]
+                        if log.get("op") == "bổ sung" and log["target"].startswith(f"{doc_id} "))
+            self.assertEqual(len(numbers), row["articles"] + added, doc_id)
 
     def test_stable_unique_chunk_ids(self):
         ids = [c["chunk_id"] for c in self.chunks]
@@ -117,10 +119,22 @@ class CommittedCorpusTest(unittest.TestCase):
 
     def test_amendment_notes_attached(self):
         amended = [c for c in self.chunks if c.get("amendment")]
-        self.assertEqual(len(amended), self.report["counts"]["amended_chunks"])
+        law = [c for c in amended if c["document_id"] == LAW]
+        self.assertEqual(len(law), self.report["counts"]["amended_chunks"])
+        targets = set(self.report["consolidation"]["amended_documents"])
         for chunk in amended:
-            self.assertEqual(chunk["document_id"], LAW)
+            self.assertIn(chunk["document_id"], targets | {LAW})
             self.assertTrue(chunk["amendment"]["note"].strip())
+
+    def test_decrees_consolidated_with_amending_documents(self):
+        text = lambda cid: self.by_id[cid]["text"]
+        self.assertIn("Mẫu số 01", text("nd_102_2020_nd_cp::D7::K1"))
+        self.assertFalse(any("Mẫu số 03" in c["text"] for c in self.chunks
+                             if c["document_id"] == "nd_102_2020_nd_cp" and c["article_key"] == "7"))
+        self.assertIn("1.000.000 đồng/ha/năm", text("nd_58_2024_nd_cp::D19::K3"))
+        self.assertIn("bãi bỏ", text("nd_01_2019_nd_cp::D5::PD"))
+        self.assertIn("nd_42_2026_nd_cp", self.by_id["nd_58_2024_nd_cp::D19::K3"]["amendment"]["amended_by_document_ids"])
+        self.assertIn("nd_156_2018_nd_cp::D34a::K1", self.by_id)
 
     def test_long_clauses_split_into_parts(self):
         self.assertLessEqual(max(len(c["text"]) for c in self.chunks), legal_parser.MAX_CHUNK_CHARS)

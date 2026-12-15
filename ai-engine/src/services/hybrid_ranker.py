@@ -383,6 +383,34 @@ def top_k_for_tier(user_tier: Optional[str], free_top_k: int, paid_top_k: int) -
     return paid_top_k if (user_tier or "free") == "paid" else free_top_k
 
 
+ARTICLE_EXPAND_MAX_CHARS = 6000
+CONTEXT_MAX_CHARS = 18000
+
+
+def expand_articles(
+    selected: Sequence[Candidate],
+    corpus: Optional["CorpusIndex"],
+    article_max_chars: int = ARTICLE_EXPAND_MAX_CHARS,
+    context_max_chars: int = CONTEXT_MAX_CHARS,
+) -> Dict[Tuple[str, str], List[ChunkRecord]]:
+    """Gom đoạn đã chọn theo Điều; Điều đủ ngắn thì lấy đủ mọi Khoản để câu trả lời không thiếu khoản."""
+    groups: Dict[Tuple[str, str], List[ChunkRecord]] = {}
+    for cand in selected:
+        groups.setdefault(cand.chunk.article_group, []).append(cand.chunk)
+    if corpus is None:
+        return groups
+    total = sum(len(c.text) for chunks in groups.values() for c in chunks)
+    for key, chunks in groups.items():
+        chosen = {c.chunk_id for c in chunks}
+        full = [corpus.chunks[i] for i in corpus.by_article.get((chunks[0].document_id, chunks[0].article_no), [])
+                if corpus.chunks[i].article_key == key[1]]
+        extra = sum(len(c.text) for c in full if c.chunk_id not in chosen)
+        if extra and sum(len(c.text) for c in full) <= article_max_chars and total + extra <= context_max_chars:
+            groups[key] = full
+            total += extra
+    return groups
+
+
 def _note_block(note: str) -> str:
     note = note.strip()
     return note if note.startswith(HISTORY_MARKER) else f"{HISTORY_MARKER}:\n{note}"
@@ -392,11 +420,10 @@ def build_context(
     selected: Sequence[Candidate],
     notes: Mapping[str, str],
     examples: Optional[Mapping[str, str]] = None,
+    corpus: Optional["CorpusIndex"] = None,
 ) -> Tuple[str, List[str]]:
-    """Ghép ngữ cảnh cho LLM theo từng Điều: các Khoản được chọn của cùng một Điều đứng chung dưới một tiêu đề, theo thứ tự trong văn bản; Điều xếp theo thứ hạng của Khoản tốt nhất."""
-    groups: Dict[Tuple[str, str], List[ChunkRecord]] = {}
-    for cand in selected:
-        groups.setdefault(cand.chunk.article_group, []).append(cand.chunk)
+    """Ghép ngữ cảnh cho LLM theo từng Điều: các Khoản của cùng một Điều đứng chung dưới một tiêu đề, theo thứ tự trong văn bản; Điều xếp theo thứ hạng của Khoản tốt nhất."""
+    groups = expand_articles(selected, corpus)
 
     blocks: List[str] = []
     references: List[str] = []

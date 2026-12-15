@@ -20,6 +20,7 @@ for _path in (str(BASE_DIR), str(SCRIPTS_DIR)):
         sys.path.insert(0, _path)
 
 import legal_parser  # noqa: E402
+from consolidate_amendments import consolidate  # noqa: E402
 from normalize_rag_data import normalize_value as apply_known_text_fixes  # noqa: E402
 from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import (  # noqa: E402
@@ -890,6 +891,7 @@ def build_corpus(
     embedded_split = split_glued_embedded_articles(chunks, documents, warnings, counts)
     law_fixes = fix_consolidated_titles(chunks, documents, warnings, counts)
     law_fixes["embedded_articles_split"] = embedded_split
+    chunks, consolidation = consolidate(chunks, documents, (CONSOLIDATED_LAW_ID,), counts)
     duplicate_key_warnings(chunks, warnings)
 
     chunks = split_long_chunks(chunks, counts)
@@ -933,6 +935,7 @@ def build_corpus(
         "raw_parse": parse_rows,
         "consolidated_law_coverage": consolidated_coverage(source, chunks, raw_index),
         "consolidated_law_fixes": law_fixes,
+        "consolidation": consolidation,
         "sample_check": samples,
         "warnings": warnings,
         "errors": errors,

@@ -10,6 +10,7 @@ from src.services.hybrid_ranker import (
     article_ids,
     build_context,
     cited_targets,
+    expand_articles,
     group_dense_hits,
     rank_chunks,
     select_top,
@@ -168,6 +169,19 @@ class TopKAndContextTest(unittest.TestCase):
             "Điều 5. Phân loại rừng (Luật Lâm nghiệp số 16/2017/QH14)",
             "Điều 4. Tiêu chí rừng tự nhiên (Nghị định số 156/2018/NĐ-CP)",
         ])
+
+    def test_short_article_expanded_to_all_clauses(self):
+        k3 = cid(self.rows, "luat_16_2017_qh14", "5", "K3")
+        all_ids = [r["chunk_id"] for r in self.rows if r["document_id"] == "luat_16_2017_qh14" and r["article_key"] == "5"]
+        selected = select_top(rank_chunks("rừng sản xuất", [(k3, 0.9)], self.index,
+                                          RankingParams(min_similarity=0.5, min_lexical_coverage=1.0)), 1)
+        groups = expand_articles(selected, self.index)
+        self.assertEqual({c.chunk_id for c in groups[("luat_16_2017_qh14", "5")]}, set(all_ids))
+        kept = expand_articles(selected, self.index, article_max_chars=10)
+        self.assertEqual([c.chunk_id for c in kept[("luat_16_2017_qh14", "5")]], [k3])
+        self.assertEqual([c.chunk_id for c in expand_articles(selected, None)[("luat_16_2017_qh14", "5")]], [k3])
+        context, _ = build_context(selected, {}, corpus=self.index)
+        self.assertIn("Căn cứ vào mục đích", context)
 
     def test_article_ids_include_document(self):
         hits = [(cid(self.rows, "luat_16_2017_qh14", "4", "K1"), 0.9), (cid(self.rows, "nd_156_2018_nd_cp", "4", "K1"), 0.9)]

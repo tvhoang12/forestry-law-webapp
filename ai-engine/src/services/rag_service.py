@@ -296,7 +296,7 @@ class RAGService:
             raise RetrievalUnavailableError(f"Không kết nối được Neo4j tại {settings.NEO4J_URI}.")
         selected = select_top(candidates, top_k)
         notes, examples = self._article_annotations(article_ids(selected))
-        context, references = build_context(selected, notes, examples)
+        context, references = build_context(selected, notes, examples, self._corpus)
         return {
             "context": context,
             "references": references,

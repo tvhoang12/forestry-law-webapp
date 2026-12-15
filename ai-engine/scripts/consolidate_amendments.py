@@ -265,6 +265,9 @@ class Consolidator:
             "note": " ".join(filter(None, [old.get("note"), note])),
         }
         chunk["amendment"] = {k: v for k, v in merged.items() if v not in ("", None, [])}
+        self.touch(target, amending)
+
+    def touch(self, target: str, amending: str) -> None:
         self.amended_docs.setdefault(target, [])
         if amending not in self.amended_docs[target]:
             self.amended_docs[target].append(amending)
@@ -488,7 +491,7 @@ class Consolidator:
                     new = re.sub(r" +([,.;:)])", r"\1", re.sub(r"[ ]{2,}", " ", new))
                     if new != c["text"]:
                         c["text"] = new
-                        self.mark(c, amending, ref, "thay thế cụm từ" if not removing else "bãi bỏ cụm từ", target)
+                        self.touch(target, amending)
                         changed += 1
             self.counts["phrase_replacements"] += changed
             self.log.append({"ref": ref, "status": "applied" if changed else "no_match", "op": "cụm từ",

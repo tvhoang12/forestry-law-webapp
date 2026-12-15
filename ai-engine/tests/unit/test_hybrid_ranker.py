@@ -198,6 +198,15 @@ class TopKAndContextTest(unittest.TestCase):
         named = rank_chunks("Nghị định 42/2026 quy định mức kinh phí khoán bảo vệ rừng", [(row["chunk_id"], 0.9)], index, params)
         self.assertEqual(select_top(named, 1)[0].chunk.chunk_id, row["chunk_id"])
 
+    def test_title_shared_by_many_documents_is_not_a_title_match(self):
+        docs = [_support.LAW, _support.DECREE, _support.PRICE_LAW]
+        extra = [_support.chunk_row(d, "Điều 2. Đối tượng áp dụng", "Khoản 1", "Luật này áp dụng đối với cơ quan, tổ chức.", 90 + i)
+                 for i, d in enumerate(docs)]
+        index = CorpusIndex.from_rows(self.rows + extra)
+        self.assertFalse(any(index.position_of[r["chunk_id"]] in index.title_terms for r in extra))
+        ranked = rank_chunks("Khoanh nuôi áp dụng cho đối tượng nào?", [], index, PARAMS)
+        self.assertFalse(any(c.title_match for c in ranked))
+
     def test_article_ids_include_document(self):
         hits = [(cid(self.rows, "luat_16_2017_qh14", "4", "K1"), 0.9), (cid(self.rows, "nd_156_2018_nd_cp", "4", "K1"), 0.9)]
         selected = select_top(rank_chunks("qqq", hits, self.index, PARAMS), 5)

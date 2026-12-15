@@ -208,11 +208,15 @@ class CorpusIndex:
         for idx, chunk in enumerate(self.chunks):
             self.by_article[(chunk.document_id, chunk.article_no)].append(idx)
         self.registry = DocumentRegistry(self.chunks)
-        self.title_terms: Dict[int, frozenset] = {}
-        for idx, c in enumerate(self.chunks):
-            terms = frozenset(syllables(_TITLE_PREFIX.sub("", c.article_title))) - TITLE_STOPWORDS
-            if len(terms) >= TITLE_MIN_TERMS:
-                self.title_terms[idx] = terms
+        titles = {idx: frozenset(syllables(_TITLE_PREFIX.sub("", c.article_title))) - TITLE_STOPWORDS
+                  for idx, c in enumerate(self.chunks)}
+        title_docs: Dict[frozenset, Set[str]] = defaultdict(set)
+        for idx, terms in titles.items():
+            title_docs[terms].add(self.chunks[idx].document_id)
+        self.title_terms: Dict[int, frozenset] = {
+            idx: terms for idx, terms in titles.items()
+            if len(terms) >= TITLE_MIN_TERMS and len(title_docs[terms]) <= TITLE_MAX_DOCUMENTS
+        }
         self.superseded: Set[int] = {
             idx for idx, c in enumerate(self.chunks)
             if c.legal_status == CONSOLIDATED_STATUS and is_amending_article(c.article_title)
@@ -380,6 +384,10 @@ def rank_chunks(
             _candidate(idx).citation_level = level
 
     question_terms = set(syllables(question))
+    for idx, title in index.title_terms.items():
+        if title <= question_terms and not _superseded(idx):
+            _candidate(idx).evidence.append("title")
+
     for idx, cand in candidates.items():
         cand.lexical_coverage = index.bm25.coverage(terms, idx)
         title = index.title_terms.get(idx)
@@ -419,6 +427,7 @@ def top_k_for_tier(user_tier: Optional[str], free_top_k: int, paid_top_k: int) -
 
 
 TITLE_MIN_TERMS = 3
+TITLE_MAX_DOCUMENTS = 2
 TITLE_STOPWORDS = frozenset({"của", "và", "các", "về", "đối", "với", "trong", "theo", "được", "việc", "những", "một", "số", "này"})
 _TITLE_PREFIX = re.compile(r"^\s*Điều\s+\S+?\.\s*")
 ARTICLE_EXPAND_MAX_CHARS = 6000

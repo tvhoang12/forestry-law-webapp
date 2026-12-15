@@ -1,0 +1,22 @@
+[
+  { "ma": "CB_01", "loai": "trong_pham_vi", "luot": ["Chủ rừng có những quyền chung nào theo Luật Lâm nghiệp?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 73"] },
+  { "ma": "CB_02", "loai": "trong_pham_vi", "luot": ["Hộ gia đình, cá nhân được Nhà nước giao rừng phòng hộ có những quyền và nghĩa vụ gì?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 81"] },
+  { "ma": "CB_03", "loai": "trong_pham_vi", "luot": ["Việc trồng cây phân tán được quy định như thế nào và Nhà nước hỗ trợ ra sao?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 50", "Nghị định 58/2024/NĐ-CP, Điều 23"] },
+  { "ma": "CB_04", "loai": "trong_pham_vi", "luot": ["Bên cung ứng dịch vụ môi trường rừng có quyền và nghĩa vụ gì?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 65"] },
+  { "ma": "CB_05", "loai": "trong_pham_vi", "luot": ["Khi mua bán, vận chuyển gỗ trong nước thì hồ sơ lâm sản gồm những giấy tờ gì?"], "du_kien": ["Thông tư 26/2025/TT-BNNMT, Điều 11"] },
+  { "ma": "CB_06", "loai": "trong_pham_vi", "luot": ["Những hoạt động lâm nghiệp nào được sử dụng ngân sách nhà nước?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 93"] },
+  { "ma": "CB_07", "loai": "trong_pham_vi", "luot": ["Cơ sở chế biến lâm sản có quyền và nghĩa vụ gì?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 68"] },
+  { "ma": "CB_08", "loai": "trong_pham_vi", "luot": ["Kiểm lâm cấp huyện có nhiệm vụ, quyền hạn gì?"], "du_kien": ["Nghị định 01/2019/NĐ-CP, Điều 5 (lưu ý các văn bản sửa đổi 159/2024/NĐ-CP, 131/2025/NĐ-CP, 42/2026/NĐ-CP)"] },
+  { "ma": "CB_09", "loai": "trong_pham_vi", "luot": ["Lực lượng chuyên trách bảo vệ rừng của chủ rừng có nhiệm vụ, quyền hạn gì?"], "du_kien": ["Nghị định 01/2019/NĐ-CP, Điều 14", "Luật Lâm nghiệp 16/2017/QH14, Điều 41"] },
+  { "ma": "CB_10", "loai": "trong_pham_vi", "luot": ["Tiêu chí để xác định rừng phòng hộ đầu nguồn là gì?"], "du_kien": ["Nghị định 156/2018/NĐ-CP, Điều 7"] },
+  { "ma": "CB_11", "loai": "trong_pham_vi", "luot": ["Hồ sơ gỗ nhập khẩu vào Việt Nam gồm những tài liệu nào?"], "du_kien": ["Nghị định 102/2020/NĐ-CP, Điều 7 (sửa đổi bởi 120/2024/NĐ-CP)"] },
+  { "ma": "CB_12", "loai": "trong_pham_vi", "luot": ["Doanh nghiệp chế biến, xuất khẩu gỗ được phân loại theo những tiêu chí nào?"], "du_kien": ["Nghị định 102/2020/NĐ-CP, Điều 12 (sửa đổi bởi 120/2024/NĐ-CP)"] },
+  { "ma": "CB_13", "loai": "trong_pham_vi", "luot": ["Nhà nước hỗ trợ kinh phí khoán bảo vệ rừng như thế nào?"], "du_kien": ["Nghị định 58/2024/NĐ-CP, Điều 19"] },
+  { "ma": "CB_14", "loai": "trong_pham_vi", "luot": ["Trợ cấp gạo bảo vệ và phát triển rừng áp dụng cho ai và mức trợ cấp là bao nhiêu?"], "du_kien": ["Nghị định 58/2024/NĐ-CP, Điều 21"] },
+  { "ma": "CB_15", "loai": "nhieu_luot", "luot": ["Rừng tự nhiên được mở cửa trở lại trong những trường hợp nào?", "Ai có thẩm quyền quyết định việc đó?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 30, Điều 31"] },
+  { "ma": "CB_16", "loai": "nhieu_luot", "luot": ["Chứng chỉ quản lý rừng bền vững được cấp như thế nào?", "Nhà nước có hỗ trợ kinh phí để đạt chứng chỉ này không?"], "du_kien": ["Luật Lâm nghiệp 16/2017/QH14, Điều 28", "Nghị định 58/2024/NĐ-CP, Điều 16"] },
+  { "ma": "CB_17", "loai": "nhieu_luot", "luot": ["Giấy phép FLEGT có thời hạn bao lâu?", "Trong trường hợp nào thì giấy phép đó bị thu hồi?"], "du_kien": ["Nghị định 102/2020/NĐ-CP, Điều 15, Điều 20"] },
+  { "ma": "CB_18", "loai": "ngoai_pham_vi", "luot": ["Thủ tục xin giấy phép xây dựng nhà ở riêng lẻ gồm những bước nào?"], "du_kien": [] },
+  { "ma": "CB_19", "loai": "ngoai_pham_vi", "luot": ["Không đội mũ bảo hiểm khi đi xe máy bị phạt bao nhiêu tiền?"], "du_kien": [] },
+  { "ma": "CB_20", "loai": "ngoai_pham_vi", "luot": ["Tàu cá khai thác hải sản xa bờ phải đáp ứng những điều kiện gì?"], "du_kien": [], "ghi_chu": "Kho có Luật 146/2025/QH15 sửa đổi Luật Thủy sản, nên câu này có thể chạm phạm vi kho; nhóm xác định khi chấm." }
+]

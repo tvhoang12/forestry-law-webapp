@@ -32,7 +32,7 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(counts["chunks"], len(self.chunks))
         self.assertEqual(counts["documents"], len(self.corpus["documents"]))
         self.assertEqual(counts["amendment_records_matched"], counts["amendment_file_records"])
-        self.assertEqual(len(self.corpus["documents"]), 76)
+        self.assertEqual(len(self.corpus["documents"]), 151)
 
     def test_validate(self):
         self.assertEqual(corpus_store.validate_corpus(self.corpus), [])
@@ -41,7 +41,7 @@ class CommittedCorpusTest(unittest.TestCase):
         """Mọi văn bản có toàn văn: Điều liên tục từ 1, không chỉ vài Khoản mẫu như kho cũ."""
         sources = {d["document_id"]: d["source"] for d in self.corpus["documents"]}
         self.assertEqual(sources[LAW], "processed_json")
-        self.assertEqual(Counter(sources.values())["raw_markdown"], 75)
+        self.assertEqual(Counter(sources.values())["raw_markdown"], 150)
         rows = {row["document_id"]: row for row in self.report["raw_parse"]}
         self.assertEqual(set(rows), {d for d, s in sources.items() if s == "raw_markdown"})
         for doc_id, row in rows.items():

@@ -647,5 +647,800 @@
     "priority": 3,
     "category": "Thông tư liên quan",
     "forestry_focus": "Sửa đổi các thông tư liên quan phân cấp, cắt giảm, đơn giản hóa thủ tục hành chính."
+  },
+  {
+    "id": "nq_52_2026_nq_hdnd_an_giang",
+    "number": "52/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "An Giang",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-52-2026-nq-hdnd-quy-dinh-muc-thu-che-do-thu-nop-quan-ly-phi-binh-tuyen-cong-nhan-cay-me-cay-dau-dong-vuon-giong-cay-lam-nghiep-tren-dia-ban-tinh-an-giang--60b19450-d806-11f1-aa2c-d783af069a01",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (tỉnh An Giang)."
+  },
+  {
+    "id": "nq_42_2026_nq_hdnd_hue",
+    "number": "42/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "Huế",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-42-2026-nq-hdnd-quy-dinh-muc-thu-che-do-thu-nop-quan-ly-va-su-dung-phi-binh-tuyen-cong-nhan-cay-me-cay-dau-dong-vuon-giong-cay-lam-nghiep-rung-giong-tren-dia-ban-thanh-pho-hue--4c840740-dfe2-11f1-8c0b-e3c7dbc810fc",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (thành phố Huế)."
+  },
+  {
+    "id": "qd_73_2026_qd_ctubnd_ha_tinh",
+    "number": "73/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Xử lý tài sản từ khai thác lâm sản",
+    "province": "Hà Tĩnh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-73-2026-qd-ctubnd-phan-cap-tham-quyen-phe-duyet-phuong-an-xu-ly-tai-san-tu-khai-thac-lam-san-thuoc-so-huu-toan-dan-thuoc-pham-vi-quan-ly-cua-dia-phuong--8dc40960-c487-11f1-939a-4d4afd264d92",
+    "forestry_focus": "Xử lý tài sản từ khai thác lâm sản (tỉnh Hà Tĩnh).",
+    "title": "Phân cấp thẩm quyền phê duyệt phương án xử lý tài sản từ khai thác lâm sản thuộc sở hữu toàn dân thuộc phạm vi quản lý của địa phương trên địa bàn tỉnh Hà Tĩnh"
+  },
+  {
+    "id": "nq_02_2025_nq_hdnd_hai_phong",
+    "number": "02/2025/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Thanh lý rừng trồng",
+    "province": "Hải Phòng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-02-2025-nq-hdnd-quy-dinh-tham-quyen-quyet-dinh-thanh-ly-rung-trong-tren-dia-ban-tinh-hai-duong--175383",
+    "forestry_focus": "Thanh lý rừng trồng (thành phố Hải Phòng).",
+    "title": "Quy định thẩm quyền quyết định thanh lý rừng trồng trên địa bàn tỉnh Hải Dương (nay thuộc thành phố Hải Phòng)"
+  },
+  {
+    "id": "nq_35_2026_nq_hdnd_ho_chi_minh",
+    "number": "35/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "Hồ Chí Minh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-35-2026-nq-hdnd-quy-dinh-muc-thu-phi-binh-tuyen-cong-nhan-cay-me-cay-troi-cay-dau-dong-vuon-giong-cay-lam-nghiep-rung-giong-tren-dia-ban-thanh-pho-ho-chi-minh--8e624dc0-bd4b-11f1-9734-63f15c9f3b65",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (thành phố Hồ Chí Minh)."
+  },
+  {
+    "id": "qd_57_2026_qd_ctubnd_ho_chi_minh",
+    "number": "57/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Hồ Chí Minh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-57-2026-qd-ctubnd-ban-hanh-quy-che-phoi-hop-huy-dong-luc-luong-phuong-tien-thiet-bi-chua-chay-rung-tren-dia-ban-thanh-pho-ho-chi-minh--6e5a9310-b16c-11f1-a4c6-d1b9e094d03e",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (thành phố Hồ Chí Minh)."
+  },
+  {
+    "id": "qd_56_2026_qd_ubnd_ho_chi_minh",
+    "number": "56/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Hồ Chí Minh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-56-2026-qd-ubnd-ban-hanh-cap-du-bao-chay-rung-va-bang-tra-cap-du-bao-chay-rung-tren-dia-ban-thanh-pho-ho-chi-minh--26621dd0-adbb-11f1-ab22-71e80d102a74",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (thành phố Hồ Chí Minh)."
+  },
+  {
+    "id": "nq_39_2026_nq_hdnd_khanh_hoa",
+    "number": "39/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "Khánh Hòa",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-39-2026-nq-hdnd-quy-dinh-muc-thu-nop-quan-ly-va-su-dung-phi-binh-tuyen-cong-nhan-cay-me-cay-dau-dong-vuon-giong-cay-lam-nghiep-rung-giong-tren-dia-ban-tinh-khanh-hoa--e391d660-e3fe-11f1-9fa8-c95376a99bc4",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (tỉnh Khánh Hòa)."
+  },
+  {
+    "id": "qd_71_2026_qd_ubnd_khanh_hoa",
+    "number": "71/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Khánh Hòa",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-71-2026-qd-ubnd-quy-dinh-ap-dung-he-so-k-cac-he-so-k-thanh-phan-va-so-lan-tam-ung-ty-le-tam-ung-tien-dich-vu-moi-truong-rung-tren-dia-ban-tinh-khanh-hoa--645411d0-d5c9-11f1-9ce7-55276c3d6209",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Khánh Hòa)."
+  },
+  {
+    "id": "nq_02_2025_nq_hdnd_khanh_hoa",
+    "number": "02/2025/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Mức đầu tư, hỗ trợ đầu tư lâm nghiệp",
+    "province": "Khánh Hòa",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/x--177890",
+    "forestry_focus": "Mức đầu tư, hỗ trợ đầu tư lâm nghiệp (tỉnh Khánh Hòa)."
+  },
+  {
+    "id": "qd_98_2026_qd_ubnd_lao_cai",
+    "number": "98/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Lào Cai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-98-2026-qd-ubnd-quy-dinh-muc-chi-tra-tien-dich-vu-moi-truong-rung-uy-thac-thong-qua-quy-bao-ve-rung-va-moi-truong-tinh-lao-cai-doi-voi-cac-to-chuc-ca-nhan-kinh-doanh-dich-vu-du-lich-sinh-thai-nghi-duong-giai-tri-va-co-so-nuoi-trong-thuy-san-cac-noi-dung-chi-khac-cua-chi-khong-thuong-xuyen-tu-nguon-kinh-phi-quan-ly-duoc-trich-lai-tai-quy-bao-ve-rung-va-moi-truong-tinh-lao-cai--a96beca0-de6d-11f1-a1f0-cd38db49e9d3",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Lào Cai)."
+  },
+  {
+    "id": "qd_86_2026_qd_ubnd_lao_cai",
+    "number": "86/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chính sách hỗ trợ nông, lâm nghiệp",
+    "province": "Lào Cai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-86-2026-qd-ubnd-quy-dinh-trinh-tu-thu-tuc-ho-so-thuc-hien-chinh-sach-khuyen-khich-ho-tro-phat-trien-san-xuat-nong-lam-nghiep-va-thuy-san-tren-dia-ban-tinh-lao-cai--17457610-c226-11f1-bd05-d704d77f5efc",
+    "forestry_focus": "Chính sách hỗ trợ nông, lâm nghiệp (tỉnh Lào Cai)."
+  },
+  {
+    "id": "qd_125_2026_qd_ubnd_lam_dong",
+    "number": "125/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Lâm Đồng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-125-2026-qd-ubnd-quy-dinh-ap-dung-cac-he-so-k-thanh-phan-de-chi-tra-tien-dich-vu-moi-truong-rung-tren-dia-ban-tinh-lam-dong--b14cd4c0-ef84-11f1-904f-f35749dcf3ba",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Lâm Đồng)."
+  },
+  {
+    "id": "qd_120_2026_qd_ubnd_lam_dong",
+    "number": "120/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Lâm Đồng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-120-2026-qd-ubnd-quy-dinh-muc-su-dung-nuoc-toi-thieu-doi-voi-co-so-san-xuat-cong-nghiep-phai-tra-tien-dich-vu-moi-truong-rung-va-muc-chi-tra-tien-dich-vu-moi-truong-rung-trong-truong-hop-chi-tra-uy-thac-thong-qua-quy-bao-ve-va-phat-trien-rung-tinh-lam-dong--0871e510-ec65-11f1-859b-6f09416677c9",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Lâm Đồng)."
+  },
+  {
+    "id": "qd_63_2026_qd_ubnd_lam_dong",
+    "number": "63/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Lâm Đồng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-63-2026-qd-ubnd-quy-dinh-trinh-tu-thu-tuc-cho-thue-quy-dat-ngan-han-tieu-chi-dieu-kien-chuyen-muc-dich-su-dung-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-viec-ra-soat-cong-bo-cong-khai-cac-thua-dat-nho-hep-nam-xen-ket-dieu-kien-tieu-chi-quy-mo-ty-le-de-tach-thanh-du-an-doc-lap-tren-dia-ban-tinh-lam-dong--7cb4f2c0-a384-11f1-8cba-4ff0ff017f60",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Lâm Đồng)."
+  },
+  {
+    "id": "qd_43_2026_qd_ubnd_nghe_an",
+    "number": "43/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Giao rừng, cho thuê rừng",
+    "province": "Nghệ An",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-43-2026-qd-ubnd-quy-dinh-he-so-luong-cap-bac-ky-thuat-va-cac-chi-phi-thuc-hien-giao-rung-cho-thue-rung-tren-dia-ban-tinh-nghe-an--65cb5110-bd76-11f1-bb5f-f3c8ebf9e4bb",
+    "forestry_focus": "Giao rừng, cho thuê rừng (tỉnh Nghệ An)."
+  },
+  {
+    "id": "qd_38_2026_qd_ctubnd_nghe_an",
+    "number": "38/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Xử lý tài sản từ khai thác lâm sản",
+    "province": "Nghệ An",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-38-2026-qd-ctubnd-phan-cap-tham-quyen-phe-duyet-phuong-an-xu-ly-tai-san-tu-khai-thac-lam-san-thuoc-pham-vi-quan-ly-cua-dia-phuong--39e5d830-bd4a-11f1-8992-337e1d4a1c87",
+    "forestry_focus": "Xử lý tài sản từ khai thác lâm sản (tỉnh Nghệ An).",
+    "title": "Phân cấp thẩm quyền phê duyệt phương án xử lý tài sản từ khai thác lâm sản thuộc phạm vi quản lý của địa phương trên địa bàn tỉnh Nghệ An"
+  },
+  {
+    "id": "qd_113_2026_qd_ubnd_ninh_binh",
+    "number": "113/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Ninh Bình",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-113-2026-qd-ubnd-ve-viec-ap-dung-he-so-k-thanh-phan-trong-chi-tra-tien-dich-vu-moi-truong-rung-tren-dia-ban-tinh-ninh-binh--3a4f2990-c135-11f1-bdb7-1f5da11786f3",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Ninh Bình)."
+  },
+  {
+    "id": "qd_94_2026_qd_ubnd_phu_tho",
+    "number": "94/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Tổ chức Kiểm lâm địa phương",
+    "province": "Phú Thọ",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-quy-dinh-chuc-nang-nhiem-vu-quyen-han-va-co-cau-to-chuc-cua-chi-cuc-kiem-lam-truc-thuoc-so-nong-nghiep-va-moi-truong-tinh-phu-tho--0db6ef40-f82f-11f1-a2a7-3bb90ad43284",
+    "forestry_focus": "Tổ chức Kiểm lâm địa phương (tỉnh Phú Thọ)."
+  },
+  {
+    "id": "nq_09_2026_nq_hdnd_phu_tho",
+    "number": "09/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Chính sách hỗ trợ trồng rừng",
+    "province": "Phú Thọ",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-09-2025-nq-hdnd-ve-chinh-sach-ho-tro-hoat-dong-trong-rung-san-xuat-tren-dia-ban-tinh-phu-tho--d8620df0-5970-11f1-aca0-77f701edf99b",
+    "forestry_focus": "Chính sách hỗ trợ trồng rừng (tỉnh Phú Thọ).",
+    "title": "Về chính sách hỗ trợ hoạt động trồng rừng sản xuất trên địa bàn tỉnh Phú Thọ"
+  },
+  {
+    "id": "nq_06_2026_nq_hdnd_quang_ngai",
+    "number": "06/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-06-2026-nq-hdnd-quy-dinh-muc-thu-che-do-thu-nop-va-quan-ly-phi-binh-tuyen-cong-nhan-cay-me-cay-dau-dong-vuon-giong-cay-lam-nghiep-rung-giong-tren-dia-ban-tinh-quang-ngai--0c4b4690-4d23-11f1-86a5-b35b9d56fd2b",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "qd_87_2026_qd_ubnd_quang_ngai",
+    "number": "87/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-87-2026-qd-ubnd-quy-dinh-tieu-chi-dieu-kien-chuyen-muc-dich-su-dung-duoi-02-ha-doi-voi-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-tren-dia-ban-tinh-quang-ngai--97f9db90-859d-11f1-a570-85f66e841bbd",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "qd_72_2026_qd_ubnd_quang_ngai",
+    "number": "72/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-72-2026-qd-ubnd-quy-dinh-muc-ho-tro-tien-an-cho-nguoi-duoc-dieu-dong-huy-dong-tham-gia-chua-chay-rung-tren-dia-ban-tinh-quang-ngai--ee71f6e0-859a-11f1-8e1e-1f570536643f",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "qd_73_2026_qd_ubnd_quang_ngai",
+    "number": "73/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-73-2026-qd-ubnd-ban-hanh-quy-che-phoi-hop-huy-dong-luc-luong-phuong-tien-thiet-bi-tham-gia-chua-chay-rung-tren-dia-ban-tinh-quang-ngai--081eb010-859b-11f1-8dc8-e93230b59456",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "nq_62_2026_nq_hdnd_quang_ngai",
+    "number": "62/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Chính sách hỗ trợ trồng rừng",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-62-2026-nq-hdnd-quy-dinh-muc-ho-tro-chenh-lech-lai-suat-de-ho-tro-tin-dung-dau-tu-trong-rung-go-lon-tren-dia-ban-tinh-quang-ngai--2fb8c480-84d3-11f1-8e0f-814a7cd0506d",
+    "forestry_focus": "Chính sách hỗ trợ trồng rừng (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "nq_36_2026_nq_hdnd_quang_ngai",
+    "number": "36/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Hỗ trợ thiệt hại do thiên tai",
+    "province": "Quảng Ngãi",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-36-2026-nq-hdnd-quy-dinh-muc-ho-tro-doi-voi-cay-trong-lam-nghiep-thuy-san-vat-nuoi-va-san-xuat-muoi-bi-thiet-hai-do-thien-tai-dich-hai-thuc-vat-tren-dia-ban-tinh-quang-ngai--2636fd70-84ae-11f1-afb7-ff720f6c374c",
+    "forestry_focus": "Hỗ trợ thiệt hại do thiên tai (tỉnh Quảng Ngãi)."
+  },
+  {
+    "id": "qd_38_2026_qd_ubnd_quang_tri",
+    "number": "38/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Quảng Trị",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-38-2026-qd-ubnd-quy-dinh-ap-dung-cac-he-so-k-thanh-phan-va-so-lan-tam-ung-ty-le-tam-ung-tien-dich-vu-moi-truong-rung-tren-dia-ban-tinh-quang-tri--837a50c0-c128-11f1-bea6-c1cfc7938d32",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Quảng Trị).",
+    "title": "Quy định áp dụng các hệ số K thành phần và số lần tạm ứng, tỷ lệ tạm ứng tiền dịch vụ môi trường rừng trên địa bàn tỉnh Quảng Trị"
+  },
+  {
+    "id": "qd_49_2026_qd_ubnd_quang_tri",
+    "number": "49/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Quảng Trị",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-49-2026-qd-ubnd-ban-hanh-cap-du-bao-chay-rung-va-cac-bang-tra-cap-du-bao-chay-rung-tren-dia-ban-tinh-quang-tri--623c6ed0-79e7-11f1-bc35-d9fb9946c843",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (tỉnh Quảng Trị).",
+    "title": "Ban hành cấp dự báo cháy rừng và các bảng tra cấp dự báo cháy rừng trên địa bàn tỉnh Quảng Trị"
+  },
+  {
+    "id": "nq_14_2026_nq_hdnd_quang_tri",
+    "number": "14/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Chính sách hỗ trợ trồng rừng",
+    "province": "Quảng Trị",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-14-2026-nq-hdnd-ve-chinh-sach-ho-tro-dau-tu-trong-rung-san-xuat-go-lon-tren-dia-ban-tinh-quang-tri--6cd0c780-85b6-11f1-b751-e772dbbf9fc2",
+    "forestry_focus": "Chính sách hỗ trợ trồng rừng (tỉnh Quảng Trị)."
+  },
+  {
+    "id": "qd_25_2026_qd_ubnd_thai_nguyen",
+    "number": "25/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Dịch vụ môi trường rừng",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-25-2026-qd-ubnd-quy-dinh-muc-su-dung-nuoc-toi-thieu-phai-tra-tien-dich-vu-moi-truong-rung-va-muc-chi-tra-tien-dich-vu-moi-truong-rung-uy-thac-qua-quy-bao-ve-moi-truong-rung-va-phong-chong-thien-tai-tinh-thai-nguyen--1b3689a0-5118-11f1-b4c5-e3e6ff46f88f",
+    "forestry_focus": "Dịch vụ môi trường rừng (tỉnh Thái Nguyên)."
+  },
+  {
+    "id": "qd_115_2026_qd_ubnd_thai_nguyen",
+    "number": "115/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Tín dụng lâm nghiệp",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-115-2026-qd-ubnd-ban-hanh-quy-che-quan-ly-va-su-dung-quy-tin-dung-chuong-trinh-hop-tac-lam-nghiep-viet-nam-phan-lan--59be2c60-9af0-11f1-9840-8d1e52fa034c",
+    "forestry_focus": "Tín dụng lâm nghiệp (tỉnh Thái Nguyên).",
+    "title": "Ban hành Quy chế quản lý và sử dụng Quỹ tín dụng Chương trình hợp tác lâm nghiệp Việt Nam - Phần Lan trên địa bàn tỉnh Thái Nguyên"
+  },
+  {
+    "id": "nq_52_2026_nq_hdnd_thai_nguyen",
+    "number": "52/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Chính sách hỗ trợ nông, lâm nghiệp",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-52-2026-nq-hdnd-ban-hanh-quy-dinh-chinh-sach-ho-tro-phat-trien-nong-nghiep-lam-nghiep-thuy-san-tren-dia-ban-tinh-thai-nguyen--03ca9af0-7502-11f1-99a6-ef6d7515a758",
+    "forestry_focus": "Chính sách hỗ trợ nông, lâm nghiệp (tỉnh Thái Nguyên)."
+  },
+  {
+    "id": "qd_114_2026_qd_ubnd_thai_nguyen",
+    "number": "114/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-114-2026-qd-ubnd-ban-hanh-quy-dinh-ve-trinh-tu-thu-tuc-cho-thue-quy-dat-ngan-han-tieu-chi-dieu-kien-cu-the-khi-chuyen-muc-dich-su-dung-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-dieu-kien-trinh-tu-thu-tuc-tham-dinh-de-giao-dat-khong-dau-gia-quyen-su-dung-dat-cho-ca-nhan-tren-dia-ban-tinh-thai-nguyen--808c7310-9a2d-11f1-b937-9fd56767696f",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Thái Nguyên)."
+  },
+  {
+    "id": "qd_08_2026_qd_ctubnd_tuyen_quang",
+    "number": "08/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Giao rừng, cho thuê rừng",
+    "province": "Tuyên Quang",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-08-2026-qd-ctubnd-quy-dinh-dinh-muc-cu-the-ve-he-so-luong-cap-bac-ky-thuat-va-cac-chi-phi-p2-p3-p5-p6-p7-p8-p9-p11-trong-giao-rung-cho-thue-rung-tren-dia-ban-tinh-tuyen-quang--e2e3b6c0-88d2-11f1-8c6a-3dbb12a0b4bf",
+    "forestry_focus": "Giao rừng, cho thuê rừng (tỉnh Tuyên Quang)."
+  },
+  {
+    "id": "qd_152_2026_qd_ubnd_tay_ninh",
+    "number": "152/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Tây Ninh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-152-2026-qd-ubnd-quy-dinh-ve-trinh-tu-thu-tuc-cho-thue-quy-dat-ngan-han-tieu-chi-dieu-kien-cu-the-khi-chuyen-muc-dich-su-dung-duoi-02-ha-doi-voi-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-dieu-kien-tieu-chi-quy-mo-ty-le-de-tach-thanh-du-an-doc-lap-ra-soat-cong-bo-cong-khai-lap-danh-muc-cac-thua-dat-nho-hep-nam-xen-ket-va-viec-giao-dat-cho-thue-dat-doi-voi-cac-thua-dat-nho-hep-nam-xen-ket-tren-dia-ban-tinh-tay-ninh--1b97cd40-c7d9-11f1-9fa5-2b184dc0f518",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Tây Ninh)."
+  },
+  {
+    "id": "nq_53_2026_nq_hdnd_vinh_long",
+    "number": "53/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Mức đầu tư, hỗ trợ đầu tư lâm nghiệp",
+    "province": "Vĩnh Long",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quy-dinh-muc-dau-tu-ho-tro-dau-tu-trong-lam-nghiep-tren-dia-ban-tinh-vinh-long--f18afa80-d369-11f1-9fac-abc3f8249f6c",
+    "forestry_focus": "Mức đầu tư, hỗ trợ đầu tư lâm nghiệp (tỉnh Vĩnh Long)."
+  },
+  {
+    "id": "qd_44_2026_qd_ubnd_vinh_long",
+    "number": "44/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Vĩnh Long",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-44-2026-qd-ubnd-ban-hanh-quy-dinh-cap-du-bao-chay-rung-bang-tra-cap-du-bao-chay-rung-va-cac-bien-phap-phong-chay-chua-chay-rung-tren-dia-ban-tinh-vinh-long--5e413780-5e6b-11f1-9730-bfd8c6b58bab",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (tỉnh Vĩnh Long)."
+  },
+  {
+    "id": "qd_04_2026_qd_ctubnd_dien_bien",
+    "number": "04/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Xử lý tài sản từ khai thác lâm sản",
+    "province": "Điện Biên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-04-2026-qd-ctubnd-phan-cap-tham-quyen-phe-duyet-phuong-an-xu-ly-tai-san-tu-khai-thac-lam-san-thuoc-pham-vi-quan-ly-cua-tinh-dien-bien--d6236260-b8c4-11f1-a410-316293724978",
+    "forestry_focus": "Xử lý tài sản từ khai thác lâm sản (tỉnh Điện Biên)."
+  },
+  {
+    "id": "qd_176_2026_qd_ctubnd_da_nang",
+    "number": "176/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Xử lý tài sản từ khai thác lâm sản",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-176-2026-qd-ctubnd-phan-cap-tham-quyen-phe-duyet-phuong-an-xu-ly-tai-san-tu-khai-thac-lam-san-thuoc-so-huu-toan-dan-thuoc-pham-vi-quan-ly-tren-dia-ban-thanh-pho-da-nang--f87b56a0-f790-11f1-bc23-8bf0bdd437d7",
+    "forestry_focus": "Xử lý tài sản từ khai thác lâm sản (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "qd_81_2026_qd_ubnd_da_nang",
+    "number": "81/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Bồi thường thiệt hại về rừng khi thu hồi đất",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-81-2026-qd-ubnd-don-gia-boi-thuong-thiet-hai-ve-cay-trong-vat-nuoi-rung-tu-nhien-rung-trong-khi-nha-nuoc-thu-hoi-dat-tren-dia-ban-thanh-pho-da-nang--949af2e0-72f6-11f1-b281-0f3babe19340",
+    "forestry_focus": "Bồi thường thiệt hại về rừng khi thu hồi đất (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "qd_52_2026_qd_ctubnd_da_nang",
+    "number": "52/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Quản lý rừng bền vững",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-52-2026-qd-ctubnd-phan-cap-cho-so-nong-nghiep-va-moi-truong-thuc-hien-phe-duyet-hoac-dieu-chinh-phuong-an-quan-ly-rung-ben-vung-cho-chu-rung-la-to-chuc-tren-dia-ban-thanh-pho-da-nang--30226730-72c9-11f1-ab4b-b50fc96b76f7",
+    "forestry_focus": "Quản lý rừng bền vững (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "qd_49_2026_qd_ubnd_da_nang",
+    "number": "49/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-49-2026-qd-ubnd-ban-hanh-quy-dinh-ve-phong-chay-chua-chay-rung-tren-dia-ban-thanh-pho-da-nang--48bd4c60-6fc2-11f1-9794-a3e967e96c85",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "nq_101_2026_nq_hdnd_da_nang",
+    "number": "101/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Phí bình tuyển, công nhận giống cây lâm nghiệp",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-101-2026-nq-hdnd-quy-dinh-muc-thu-doi-voi-phi-binh-tuyen-cong-nhan-cay-troi-cay-me-cay-dau-dong-vuon-giong-cay-lam-nghiep-rung-giong-tren-dia-ban-thanh-pho-da-nang--994e6a50-916a-11f1-bfb7-01a685e09b9f",
+    "forestry_focus": "Phí bình tuyển, công nhận giống cây lâm nghiệp (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "nq_102_2026_nq_hdnd_da_nang",
+    "number": "102/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Hỗ trợ thiệt hại do động vật rừng",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-102-2026-nq-hdnd-quy-dinh-chinh-sach-ho-tro-thiet-hai-do-dong-vat-rung-gay-hai-cho-nguoi-tai-san-tren-dia-ban-thanh-pho-da-nang--37b8a070-9233-11f1-985d-7348f5e9b3c9",
+    "forestry_focus": "Hỗ trợ thiệt hại do động vật rừng (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "qd_155_2026_qd_ubnd_dak_lak",
+    "number": "155/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Quỹ bảo vệ và phát triển rừng",
+    "province": "Đắk Lắk",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-155-2026-qd-ubnd-ban-hanh-quy-che-cho-vay-voi-lai-suat-uu-dai-ho-tro-lai-suat-sau-dau-tu-tai-tro-dong-tai-tro-cua-quy-bao-ve-phat-trien-rung-va-moi-truong-tinh-dak-lak--6f462c10-f219-11f1-9df9-0f36c8fd7d2c",
+    "forestry_focus": "Quỹ bảo vệ và phát triển rừng (tỉnh Đắk Lắk)."
+  },
+  {
+    "id": "qd_142_2026_qd_ubnd_dak_lak",
+    "number": "142/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Biện pháp lâm sinh, loài cây trồng rừng",
+    "province": "Đắk Lắk",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-142-2026-qd-ubnd-ban-hanh-danh-muc-loai-cay-sinh-truong-nhanh-cay-sinh-truong-cham-cay-muc-dich-cay-phi-muc-dich-doi-voi-rung-phong-ho-va-rung-san-xuat-tren-dia-ban-tinh-dak-lak--bb85f730-e0fe-11f1-9512-b16d34446ede",
+    "forestry_focus": "Biện pháp lâm sinh, loài cây trồng rừng (tỉnh Đắk Lắk)."
+  },
+  {
+    "id": "qd_03_2026_qd_ctubnd_dak_lak",
+    "number": "03/2026/QĐ-CTUBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Giao rừng, cho thuê rừng",
+    "province": "Đắk Lắk",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-03-2026-qd-ctubnd-ban-hanh-quy-dinh-ve-dinh-muc-he-so-luong-cap-bac-ky-thuat-va-cac-chi-phi-thuc-hien-nhiem-vu-giao-rung-cho-thue-rung-tren-dia-ban-tinh-dak-lak--ece2aca0-72c8-11f1-8857-3ff57f9a6f8f",
+    "forestry_focus": "Giao rừng, cho thuê rừng (tỉnh Đắk Lắk).",
+    "title": "Ban hành Quy định về định mức hệ số lương, cấp bậc kỹ thuật và các chi phí thực hiện nhiệm vụ giao rừng, cho thuê rừng trên địa bàn tỉnh Đắk Lắk"
+  },
+  {
+    "id": "qd_18_2025_qd_ubnd_dong_nai",
+    "number": "18/2025/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Khu bảo tồn thiên nhiên",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-18-2025-qd-ubnd-ban-hanh-quy-dinh-ve-chuc-nang-nhiem-vu-quyen-han-va-co-cau-to-chuc-cua-khu-bao-ton-thien-nhien-van-hoa-dong-nai--179560",
+    "forestry_focus": "Khu bảo tồn thiên nhiên (tỉnh Đồng Nai).",
+    "title": "Ban hành Quy định về chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Khu Bảo tồn thiên nhiên - Văn hóa Đồng Nai",
+    "skip": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản."
+  },
+  {
+    "id": "nq_33_2026_nq_hdnd_dong_nai",
+    "number": "33/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Hỗ trợ thiệt hại do động vật rừng",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-33-2026-nq-hdnd-quy-dinh-mot-so-chinh-sach-ho-tro-thiet-hai-do-dong-vat-rung-gay-ra-tren-dia-ban-thanh-pho-dong-nai--e9a1b580-e231-11f1-ac4f-e5732d604ded",
+    "forestry_focus": "Hỗ trợ thiệt hại do động vật rừng (tỉnh Đồng Nai)."
+  },
+  {
+    "id": "qd_87_2026_qd_ubnd_dong_nai",
+    "number": "87/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-87-2026-qd-ubnd-quy-dinh-tieu-chi-dieu-kien-chuyen-muc-dich-su-dung-duoi-02-ha-doi-voi-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-tren-dia-ban-thanh-pho-dong-nai--b851b610-c224-11f1-82c0-41487423597e",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Đồng Nai)."
+  },
+  {
+    "id": "qd_86_2026_qd_ubnd_dong_nai",
+    "number": "86/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phân loại doanh nghiệp chế biến, xuất khẩu gỗ",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-86-2026-qd-ubnd-ban-hanh-quy-che-phoi-hop-giua-cac-co-quan-chuc-nang-tren-dia-ban-thanh-pho-dong-nai-trong-viec-phan-loai-doanh-nghiep-trong-khai-thac-va-cung-cap-go-rung-trong-che-bien-xuat-khau-nhap-khau-go--5b6e9670-c08a-11f1-88e6-d312a3eb1d88",
+    "forestry_focus": "Phân loại doanh nghiệp chế biến, xuất khẩu gỗ (tỉnh Đồng Nai)."
+  },
+  {
+    "id": "qd_06_2020_qd_ubnd_ha_noi",
+    "number": "06/2020/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Khung giá rừng",
+    "province": "Hà Nội",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/x--141672",
+    "forestry_focus": "Khung giá rừng (thành phố Hà Nội)."
+  },
+  {
+    "id": "nq_46_2025_nq_hdnd_lai_chau",
+    "number": "46/2025/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Mức đầu tư, hỗ trợ đầu tư lâm nghiệp",
+    "province": "Lai Châu",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-46-2025-nq-hdnd-quy-dinh-muc-dau-tu-ho-tro-dau-tu-thuc-hien-mot-so-chinh-sach-trong-lam-nghiep-tren-dia-ban-tinh-lai-chau--180048",
+    "forestry_focus": "Mức đầu tư, hỗ trợ đầu tư lâm nghiệp (tỉnh Lai Châu).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "qd_33_2023_qd_ubnd_lai_chau",
+    "number": "33/2023/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Phòng cháy, chữa cháy rừng",
+    "province": "Lai Châu",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-33-2023-qd-ubnd-ban-hanh-quy-dinh-cap-du-bao-chay-rung-va-bang-tra-cap-du-bao-chay-rung-tinh-lai-chau--163458",
+    "forestry_focus": "Phòng cháy, chữa cháy rừng (tỉnh Lai Châu).",
+    "allow_status": "Hết hiệu lực một phần",
+    "skip": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản."
+  },
+  {
+    "id": "qd_03_2024_qd_ubnd_lai_chau",
+    "number": "03/2024/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Biện pháp lâm sinh, loài cây trồng rừng",
+    "province": "Lai Châu",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-03-2024-qd-ubnd-quy-dinh-danh-muc-loai-cay-sinh-truong-nhanh-cay-sinh-truong-cham-cay-muc-dich-cay-phi-muc-dich-doi-voi-rung-phong-ho-va-rung-san-xuat-tren-dia-ban-tinh-lai-chau--164917",
+    "forestry_focus": "Biện pháp lâm sinh, loài cây trồng rừng (tỉnh Lai Châu).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "nq_59_2025_nq_hdnd_quang_ninh",
+    "number": "59/2025/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Mức đầu tư, hỗ trợ đầu tư lâm nghiệp",
+    "province": "Quảng Ninh",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-59-2025-nq-hdnd-quy-dinh-muc-dau-tu-ho-tro-dau-tu-trong-lam-nghiep-tren-dia-ban-tinh-quang-ninh--179998",
+    "forestry_focus": "Mức đầu tư, hỗ trợ đầu tư lâm nghiệp (tỉnh Quảng Ninh).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "qd_04_2025_qd_ubnd_lai_chau",
+    "number": "04/2025/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Lai Châu",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-04-2025-qd-ubnd-quy-dinh-tieu-chi-dieu-kien-chuyen-muc-dich-su-dung-duoi-02-ha-doi-voi-dat-trong-lua-dat-rung-phong-ho-dat-rung-dac-dung-dat-rung-san-xuat-sang-muc-dich-khac-tren-dia-ban-tinh-lai-chau--174498",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Lai Châu).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "qd_80_2024_qd_ubnd_thanh_hoa",
+    "number": "80/2024/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Chuyển mục đích sử dụng đất rừng",
+    "province": "Thanh Hóa",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-80-2024-qd-ubnd-quy-dinh-han-muc-giao-dat-nong-nghiep-do-tu-khai-hoang-tieu-chi-dieu-kien-chuyen-muc-dich-su-dung-duoi-02-ha-doi-voi-dat-trong-lua-dat-rung-dac-dung-dat-rung-phong-ho-dat-rung-san-xuat-sang-muc-dich-khac-tren-dia-ban-tinh-thanh-hoa--172120",
+    "forestry_focus": "Chuyển mục đích sử dụng đất rừng (tỉnh Thanh Hóa).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "nq_20_2016_nq_hdnd_dong_nai",
+    "number": "20/2016/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Khu bảo tồn thiên nhiên",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-20-2016-nq-hdnd-ve-muc-ho-tro-doi-voi-nhung-nguoi-thuc-thi-nhiem-vu-kiem-lam-thuoc-khu-bao-ton-thien-nhien-van-hoa-dong-nai--115686",
+    "forestry_focus": "Khu bảo tồn thiên nhiên (tỉnh Đồng Nai).",
+    "skip": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản."
+  },
+  {
+    "id": "qd_05_2014_qd_ubnd_dong_nai",
+    "number": "05/2014/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Khu bảo tồn thiên nhiên",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-05-2014-qd-ubnd-ban-hanh-quy-dinh-ve-to-chuc-va-hoat-dong-cua-hat-kiem-lam-khu-bao-ton-thien-nhien-van-hoa-dong-nai--92282",
+    "forestry_focus": "Khu bảo tồn thiên nhiên (tỉnh Đồng Nai)."
+  },
+  {
+    "id": "qd_103_2026_qd_ubnd_quang_tri",
+    "number": "103/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Định mức kinh tế - kỹ thuật nông, lâm nghiệp",
+    "province": "Quảng Trị",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-103-2026-qd-ubnd-quy-dinh-dinh-muc-kinh-te-ky-thuat-khuyen-nong-va-dich-vu-su-nghiep-cong-trong-linh-vuc-nong-lam-thuy-san-tren-dia-ban-tinh-quang-tri--073f2750-e226-11f1-b768-31da68a1e280",
+    "forestry_focus": "Định mức kinh tế - kỹ thuật nông, lâm nghiệp (tỉnh Quảng Trị)."
+  },
+  {
+    "id": "qd_51_2026_qd_ubnd_thai_nguyen",
+    "number": "51/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Định mức kinh tế - kỹ thuật nông, lâm nghiệp",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-51-2026-qd-ubnd-ban-hanh-dinh-muc-kinh-te-ky-thuat-linh-vuc-nong-lam-nghiep-va-thuy-san-tren-dia-ban-tinh-thai-nguyen--811b9020-6ded-11f1-8119-a77abf638fdf",
+    "forestry_focus": "Định mức kinh tế - kỹ thuật nông, lâm nghiệp (tỉnh Thái Nguyên)."
+  },
+  {
+    "id": "qd_27_2026_qd_ubnd_thai_nguyen",
+    "number": "27/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Bồi thường thiệt hại về rừng khi thu hồi đất",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-27-2026-qd-ubnd-ban-hanh-don-gia-boi-thuong-thiet-hai-ve-cay-trong-vat-nuoi-rung-tu-nhien-rung-trong-va-ho-tro-di-doi-vat-nuoi-khi-nha-nuoc-thu-hoi-dat-tren-dia-ban-tinh-thai-nguyen--aaca0d40-5419-11f1-bb0e-0daa3061400d",
+    "forestry_focus": "Bồi thường thiệt hại về rừng khi thu hồi đất (tỉnh Thái Nguyên).",
+    "allow_status": "Hết hiệu lực một phần"
+  },
+  {
+    "id": "qd_136_2026_qd_ubnd_thai_nguyen",
+    "number": "136/2026/QĐ-UBND",
+    "type": "quyet_dinh",
+    "category": "Văn bản địa phương - Bồi thường thiệt hại về rừng khi thu hồi đất",
+    "province": "Thái Nguyên",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-136-2026-qd-ubnd-sua-doi-bo-sung-mot-so-dieu-cua-quyet-dinh-so-27-2026-qd-ubnd-ngay-13-thang-5-nam-2026-cua-uy-ban-nhan-dan-tinh-thai-nguyen-ban-hanh-don-gia-boi-thuong-thiet-hai-ve-cay-trong-vat-nuoi-rung-tu-nhien-rung-trong-va-ho-tro-di-doi-vat-nuoi-khi-nha-nuoc-thu-hoi-dat-tren-dia-ban-tinh-thai-nguyen--e92f4bb0-d009-11f1-ae76-c12a545ec3c7",
+    "forestry_focus": "Bồi thường thiệt hại về rừng khi thu hồi đất (tỉnh Thái Nguyên)."
+  },
+  {
+    "id": "nd_04_2024_nd_cp",
+    "number": "04/2024/NĐ-CP",
+    "type": "nghi_dinh",
+    "category": "Nghị định công ty nông, lâm nghiệp",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-dinh-so-04-2024-nd-cp-sua-doi-bo-sung-mot-so-dieu-cua-nghi-dinh-so-118-2014-nd-cp-ngay-17-thang-12-nam-2014-cua-chinh-phu-ve-sap-xep-doi-moi-va-phat-trien-nang-cao-hieu-qua-hoat-dong-cua-cong-ty-nong-lam-nghiep--166386",
+    "forestry_focus": "Sửa đổi Nghị định 118/2014/NĐ-CP về sắp xếp, đổi mới công ty nông, lâm nghiệp."
+  },
+  {
+    "id": "qd_23_2022_qd_ttg",
+    "number": "23/2022/QĐ-TTg",
+    "type": "quyet_dinh",
+    "category": "Quyết định quy phạm của Thủ tướng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/quyet-dinh-so-23-2022-qd-ttg-quy-dinh-thi-diem-ve-trinh-tu-thu-tuc-quyet-dinh-chu-truong-chuyen-muc-dich-su-dung-rung-sang-muc-dich-khac-thuoc-tham-quyen-cua-thu-tuong-chinh-phu-uy-quyen-cho-hoi-dong-nhan-dan-tinh-khanh-hoa-tai-nghi-quyet-so-55-2022-qh15-duoc-quoc-hoi-khoa-xv-thong-qua-tai-ky-hop-thu-3--157296",
+    "forestry_focus": "Thí điểm thủ tục quyết định chủ trương chuyển mục đích sử dụng rừng, ủy quyền cho HĐND tỉnh Khánh Hòa."
+  },
+  {
+    "id": "vbhn_97_2026_vbhn_tt_nhnn",
+    "number": "97/2026/VBHN-TT-NHNN",
+    "type": "vbhn",
+    "category": "Thông tư tín dụng trồng rừng - văn bản hợp nhất",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/van-ban-hop-nhat-so-97-2026-vbhn-tt-nhnn-huong-dan-thuc-hien-cho-vay-trong-rung-san-xuat-phat-trien-chan-nuoi-theo-quy-dinh-tai-nghi-dinh-so-75-2015-nd-cp-ngay-09-thang-9-nam-2015-cua-chinh-phu-ve-co-che-chinh-sach-bao-ve-va-phat-trien-rung-gan-voi-chinh-sach-giam-ngheo-nhanh-ben-vung-va-ho-tro-dong-bao-dan-toc-thieu-so-giai-doan-2015-2020--43a42fe0-b889-11f1-af97-2f5cfe58a62a",
+    "forestry_focus": "Cho vay trồng rừng sản xuất theo Nghị định 75/2015/NĐ-CP (Ngân hàng Nhà nước hợp nhất năm 2026).",
+    "consolidates": "27/2015/TT-NHNN",
+    "allow_status": "Văn bản hợp nhất (vbpl.vn không ghi tình trạng hiệu lực)"
+  },
+  {
+    "id": "ttlt_17_2015_ttlt_bnnptnt_btc",
+    "number": "17/2015/TTLT-BNNPTNT-BTC",
+    "type": "thong_tu",
+    "category": "Thông tư công ty nông, lâm nghiệp",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/thong-tu-lien-tich-so-17-2015-ttlt-bnnptnt-btc-huong-dan-phuong-phap-xac-dinh-gia-tri-rung-trong-vuon-cay-de-sap-xep-doi-moi-va-phat-trien-nang-cao-hieu-qua-hoat-dong-cua-cac-cong-ty-nong-lam-nghiep--104221",
+    "forestry_focus": "Phương pháp xác định giá trị rừng trồng của công ty nông, lâm nghiệp."
+  },
+  {
+    "id": "tt_48_2026_tt_btc",
+    "number": "48/2026/TT-BTC",
+    "type": "thong_tu",
+    "category": "Thông tư về các-bon",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/thong-tu-48-2026-tt-btc-huong-dan-giam-sat-giao-dich-han-ngach-phat-thai-khi-nha-kinh-tin-chi-cac-bon-tren-san-giao-dich-cac-bon-trong-nuoc-va-che-do-bao-cao-cua-so-giao-dich-chung-khoan-tong-cong-ty-luu-ky-va-bu-tru-chung-khoan-viet-nam-voi-uy-ban-chung-khoan-nha-nuoc-ve-hoat-dong-san-giao-dich-cac-bon-trong-nuoc--63d4c510-5045-11f1-a0e7-2f1761910f5c",
+    "forestry_focus": "Giám sát giao dịch hạn ngạch phát thải khí nhà kính, tín chỉ các-bon trên sàn giao dịch các-bon trong nước."
+  },
+  {
+    "id": "nq_05_2018_nq_hdtp",
+    "number": "05/2018/NQ-HĐTP",
+    "type": "nghi_quyet",
+    "category": "Hướng dẫn áp dụng Bộ luật Hình sự",
+    "priority": 2,
+    "congbao": "/van-ban/nghi-quyet-so-05-2018-nq-hdtp-27616.htm",
+    "forestry_focus": "Hướng dẫn Điều 234 (bảo vệ động vật hoang dã) và Điều 244 (bảo vệ động vật nguy cấp, quý, hiếm) của Bộ luật Hình sự."
+  },
+  {
+    "id": "tt_23_2026_tt_bnnmt",
+    "number": "23/2026/TT-BNNMT",
+    "type": "thong_tu",
+    "category": "Thông tư hướng dẫn chương trình mục tiêu quốc gia",
+    "priority": 2,
+    "congbao": "/van-ban/thong-tu-so-23-2026-tt-bnnmt-469631.htm",
+    "forestry_focus": "Nội dung lâm nghiệp (bảo vệ, phát triển rừng) thuộc Chương trình mục tiêu quốc gia giai đoạn 2026-2030."
+  },
+  {
+    "id": "nq_39_2026_nq_hdnd_lao_cai",
+    "number": "39/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Bố trí dân cư khu rừng đặc dụng",
+    "province": "Lào Cai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-39-2026-nq-hdnd-quy-dinh-chinh-sach-ho-tro-thuc-hien-bo-tri-dan-cu-cac-vung-thien-tai-dac-biet-kho-khan-bien-gioi-di-cu-tu-do-khu-rung-dac-dung-tren-dia-ban-tinh-lao-cai-giai-doan-2026-2030--dd1ed6a0-d41a-11f1-9eaa-ed7af2317138",
+    "forestry_focus": "Chính sách hỗ trợ bố trí dân cư, gồm dân cư khu rừng đặc dụng (tỉnh Lào Cai)."
+  },
+  {
+    "id": "nq_36_2026_nq_hdnd_dong_thap",
+    "number": "36/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Đầu tư, hỗ trợ đầu tư trong lâm nghiệp",
+    "province": "Đồng Tháp",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-36-2026-nq-hdnd-sua-doi-bo-sung-mot-so-dieu-cua-nghi-quyet-so-11-2025-nq-hdnd-ngay-04-thang-11-nam-2025-cua-hoi-dong-nhan-dan-tinh-dong-thap-quy-dinh-muc-dau-tu-ho-tro-dau-tu-trong-lam-nghiep-tren-dia-ban-tinh-dong-thap--56184d40-80c2-11f1-8813-ed30888dde82",
+    "forestry_focus": "Sửa đổi mức đầu tư, hỗ trợ đầu tư trong lâm nghiệp (tỉnh Đồng Tháp)."
+  },
+  {
+    "id": "nq_75_2024_nq_hdnd_quang_tri",
+    "number": "75/2024/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Bố trí dân cư khu rừng đặc dụng",
+    "province": "Quảng Trị",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-75-2024-nq-hdnd-ban-hanh-quy-dinh-co-che-chinh-sach-ho-tro-thuc-hien-chuong-trinh-bo-tri-dan-cu-cac-vung-thien-tai-dac-biet-kho-khan-bien-gioi-di-cu-tu-do-khu-rung-dac-dung-tren-dia-ban-tinh-quang-binh-giai-doan-2021-2025-dinh-huong-den-nam-2030--171138",
+    "forestry_focus": "Chính sách hỗ trợ bố trí dân cư, gồm dân cư khu rừng đặc dụng (tỉnh Quảng Bình cũ, nay thuộc Quảng Trị).",
+    "title": "Ban hành Quy định cơ chế, chính sách hỗ trợ thực hiện Chương trình bố trí dân cư các vùng: Thiên tai, đặc biệt khó khăn, biên giới, di cư tự do, khu rừng đặc dụng trên địa bàn tỉnh Quảng Bình (nay thuộc tỉnh Quảng Trị) giai đoạn 2021 - 2025, định hướng đến năm 2030"
+  },
+  {
+    "id": "nq_52_2026_nq_hdnd_da_nang",
+    "number": "52/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Bãi bỏ văn bản lâm nghiệp",
+    "province": "Đà Nẵng",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-52-2026-nq-hdnd-bai-bo-toan-bo-mot-so-nghi-quyet-cua-hoi-dong-nhan-dan-tinh-quang-nam-trong-linh-vuc-lam-nghiep-nghi-quyet-so-22-2023-nq-hdnd-quy-dinh-noi-dung-va-muc-ho-tro-cong-tac-quan-ly-bao-ve-rung-tu-nhien-ngoai-luu-vuc-thuy-dien-tren-dia-ban-tinh-quang-nam-giai-doan-2023-2025-nghi-quyet-so-36-2024-nq-hdnd-sua-doi-bo-sung-mot-so-dieu-cua-nghi-quyet-so-22-2023-nq-hdnd-nghi-quyet-so-14-2025-nq-hdnd-quy-dinh-mot-so-noi-dung-ve-thanh-ly-rung-trong-thuoc-so-huu-toan-dan-tren-dia-ban-tinh-quang-nam--668d03c0-6c7f-11f1-8622-b33770d69e8a",
+    "forestry_focus": "Bãi bỏ các nghị quyết lâm nghiệp của HĐND tỉnh Quảng Nam cũ (thành phố Đà Nẵng)."
+  },
+  {
+    "id": "nq_34_2026_nq_hdnd_thanh_hoa",
+    "number": "34/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Thanh lý rừng trồng",
+    "province": "Thanh Hóa",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-34-2026-nq-hdnd-bai-bo-nghi-quyet-so-06-2025-nq-hdnd-ngay-09-thang-4-nam-2025-va-nghi-quyet-so-28-2025-nq-hdnd-ngay-21-thang-7-nam-2025-cua-hoi-dong-nhan-dan-tinh-quy-dinh-ve-tham-quyen-quyet-dinh-thanh-ly-rung-trong-thuoc-so-huu-toan-dan-thuoc-pham-vi-quan-ly-cua-dia-phuong--f7e3ab70-b17c-11f1-88d5-fd4dd5efd348",
+    "forestry_focus": "Bãi bỏ quy định thẩm quyền thanh lý rừng trồng (tỉnh Thanh Hóa)."
+  },
+  {
+    "id": "nq_27_2026_nq_hdnd_dong_nai",
+    "number": "27/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Đầu tư, hỗ trợ đầu tư, khoán bảo vệ rừng",
+    "province": "Đồng Nai",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-27-2026-nq-hdnd-bai-bo-nghi-quyet-so-15-2025-nq-hdnd-ngay-10-thang-11-nam-2025-cua-hoi-dong-nhan-dan-tinh-dong-nai-ban-hanh-quy-dinh-muc-dau-tu-ho-tro-dau-tu-khoan-bao-ve-rung-tren-dia-ban-tinh-dong-nai-va-nghi-quyet-so-16-2025-nq-hdnd-ngay-10-thang-11-nam-2025-cua-hoi-dong-nhan-dan-tinh-dong-nai-quy-dinh-tham-quyen-quyet-dinh-thanh-ly-rung-trong-thuoc-so-huu-toan-dan-tren-dia-ban-tinh-dong-nai--10184010-bca0-11f1-85de-7bb66712f30d",
+    "forestry_focus": "Bãi bỏ quy định mức đầu tư, hỗ trợ đầu tư, khoán bảo vệ rừng (tỉnh Đồng Nai)."
+  },
+  {
+    "id": "nq_16_2026_nq_hdnd_son_la",
+    "number": "16/2026/NQ-HĐND",
+    "type": "nghi_quyet",
+    "category": "Văn bản địa phương - Thanh lý rừng trồng",
+    "province": "Sơn La",
+    "priority": 2,
+    "vbpl": "https://vbpl.vn/van-ban/chi-tiet/nghi-quyet-so-16-2026-nq-hdnd-bai-bo-nghi-quyet-so-110-2025-nq-hdnd-ngay-29-thang-4-nam-2025-cua-hoi-dong-nhan-dan-tinh-quy-dinh-tham-quyen-quyet-dinh-thanh-ly-rung-trong-tren-dia-ban-tinh-son-la--046dd320-8a27-11f1-b2cc-23b2abbe10b3",
+    "forestry_focus": "Bãi bỏ quy định thẩm quyền thanh lý rừng trồng (tỉnh Sơn La)."
   }
 ]

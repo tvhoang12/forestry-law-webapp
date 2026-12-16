@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thu thập văn bản pháp luật lâm nghiệp từ nguồn nhà nước chính thức (Công báo, Hệ thống văn bản Chính phủ) vào data/raw_crawled/official_2026 để duyệt trước khi nạp kho RAG."""
+"""Thu thập văn bản pháp luật lâm nghiệp từ nguồn nhà nước chính thức (Công báo, Hệ thống văn bản Chính phủ, Cơ sở dữ liệu quốc gia về pháp luật) vào data/raw_crawled/official_2026 để duyệt trước khi nạp kho RAG."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import html
 import json
+from html.parser import HTMLParser
 import re
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ ALLOWED_HOSTS = (
     "congbao.chinhphu.vn",
     "congbaocdn.chinhphu.vn",
     "g7.cdnchinhphu.vn",
+    "vbpl.vn",
 )
 
 TYPE_DIRS = {
@@ -48,7 +50,9 @@ TYPE_DIRS = {
     "nghi_dinh": "nghi_dinh",
     "thong_tu": "thong_tu",
     "quyet_dinh": "quyet_dinh",
+    "nghi_quyet": "nghi_quyet",
 }
+LOCAL_DIR = "dia_phuong"
 
 CATALOG_FILE = Path(__file__).resolve().parent / "official_catalog.json"
 CATALOG: List[Dict[str, object]] = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
@@ -139,6 +143,129 @@ def congbao_page(path: str) -> Dict[str, object]:
     info["doc"] = next((u for u in links if u.lower().endswith(".doc")), None)
     info["pdf"] = next((u for u in links if u.lower().endswith(".pdf") or "file_name=" in u and ".pdf" in u.lower()), None)
     return info
+
+
+VBPL_SOURCE = "Cơ sở dữ liệu quốc gia về pháp luật (vbpl.vn)"
+
+
+def _rsc_payload(page: str) -> str:
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)', page, re.S)
+    return "".join(json.loads('"' + c + '"') for c in chunks)
+
+
+def vbpl_document(url: str) -> Tuple[Dict[str, object], str]:
+    payload = _rsc_payload(fetch(url).decode("utf-8", "replace"))
+    i = payload.find('"initialDoc":')
+    if i < 0:
+        raise RuntimeError("Trang vbpl.vn không có dữ liệu văn bản.")
+    doc, _ = json.JSONDecoder().raw_decode(payload, i + len('"initialDoc":'))
+    ref = str((doc.get("documentContent") or {}).get("content") or "")
+    if not doc.get("hasContent") or not ref.startswith("$"):
+        raise RuntimeError("vbpl.vn không có toàn văn dạng văn bản cho văn bản này.")
+    raw = payload.encode("utf-8")
+    m = re.search(rb"(?<![0-9A-Za-z])" + re.escape(ref[1:].encode()) + rb":T([0-9a-f]+),", raw)
+    if not m:
+        raise RuntimeError("Không tìm thấy toàn văn trong dữ liệu trang vbpl.vn.")
+    content = raw[m.end():m.end() + int(m.group(1), 16)].decode("utf-8")
+    return doc, content
+
+
+class _VbplHtml(HTMLParser):
+    BLOCKS = ("p", "h1", "h2", "h3", "h4", "h5", "h6", "li")
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lines: List[str] = []
+        self.buf: List[str] = []
+        self.skip = 0
+        self.table: Optional[List[List[str]]] = None
+        self.row: Optional[List[str]] = None
+        self.cell: Optional[List[str]] = None
+
+    def _flush(self) -> None:
+        text = "".join(self.buf).replace("\xa0", " ")
+        self.buf = []
+        parts = [re.sub(r"[ \t]+", " ", t).strip() for t in text.split("\n")]
+        if self.cell is not None:
+            self.cell.extend(t for t in parts if t)
+        else:
+            self.lines.extend(t for t in parts if t)
+
+    def handle_starttag(self, tag, attrs):
+        cls = dict(attrs).get("class") or ""
+        if self.skip or (tag == "div" and re.search(r"docx-(header|footer)", cls)):
+            self.skip += tag == "div"
+            return
+        if tag == "br":
+            self.buf.append("\n")
+        elif tag == "table":
+            self._flush()
+            self.table = []
+        elif tag == "tr" and self.table is not None:
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            self.skip -= tag == "div"
+            return
+        if tag in self.BLOCKS:
+            self._flush()
+        elif tag in ("td", "th") and self.row is not None and self.cell is not None:
+            self._flush()
+            self.row.append(" ".join(self.cell))
+            self.cell = None
+        elif tag == "tr" and self.table is not None and self.row is not None:
+            if any(self.row):
+                self.table.append(self.row)
+            self.row = None
+        elif tag == "table" and self.table is not None:
+            self.lines.append("")
+            self.lines.extend(" | ".join(r) for r in self.table)
+            self.lines.append("")
+            self.table = None
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.buf.append(data)
+
+
+def vbpl_html_to_text(content: str) -> str:
+    parser = _VbplHtml()
+    parser.feed(content)
+    parser.close()
+    parser._flush()
+    return "\n".join(parser.lines)
+
+
+def vbpl_metadata(doc: Dict[str, object], url: str) -> Dict[str, object]:
+    title = " ".join(str(doc.get("title") or "").split())
+    m = re.match(r"^(?:Luật|Nghị định|Nghị quyết|Thông tư(?: liên tịch)?|Quyết định|Văn bản hợp nhất)\s+(?:số\s*:?\s*)?"
+                 + re.escape(str(doc.get("docNum") or "")) + r"\s*", title, re.IGNORECASE)
+    title = title[m.end():] if m else re.sub(r"^(?:Quyết định|Nghị quyết)\s+(?=[A-ZĐ])", "", title)
+    issues = doc.get("documentIssues") or []
+    authority = str(doc.get("agencyName") or (issues[0].get("agencyName") if issues else "") or "")
+    authority = re.sub(r"^(?:HĐND|Hội đồng nhân dân)\s+", "Hội đồng nhân dân ", authority)
+    authority = re.sub(r"^(?:CT\s*UBND|Chủ tịch UBND|Chủ tịch Ủy ban nhân dân|UBND|Ủy ban nhân dân)\s+", "Ủy ban nhân dân ", authority)
+    suffix = str(doc.get("docNum") or "").rsplit("/", 1)[-1].upper()
+    organ = next((name for key, name in (("CTUBND", "Chủ tịch Ủy ban nhân dân"), ("HĐND", "Hội đồng nhân dân"),
+                                         ("UBND", "Ủy ban nhân dân")) if key in suffix), None)
+    if organ:
+        authority = re.sub(r"^(?:Hội đồng nhân dân|Ủy ban nhân dân)\b", organ, authority)
+    authority = re.sub(r"\b(Tỉnh|Thành phố|Thành Phố)\b", lambda m: m.group(1).lower(), authority)
+    status = doc.get("effStatus") or {}
+    return {
+        "vbcp_url": None, "files": [], "number": doc.get("docNum"),
+        "title": title[:1].upper() + title[1:],
+        "issuing_authority": authority,
+        "signer": ", ".join(str(x.get("personName")) for x in issues if x.get("personName")),
+        "issued_date": str(doc.get("issueDate") or "")[:10],
+        "effective_date": str(doc.get("effFrom") or "")[:10],
+        "validity_on_source": status.get("name"),
+        "province": (doc.get("organization") or {}).get("name") if (doc.get("organization") or {}).get("orgType") == "1" else None,
+        "source_name": VBPL_SOURCE, "source_url": url,
+    }
 
 
 def _para_text(p: ET.Element) -> str:
@@ -473,6 +600,12 @@ def build_markdown(entry: Dict[str, object], meta: Dict[str, object], body: str,
         f"crawled_at: {_yaml(meta.get('crawled_at'))}",
         f"forestry_focus: {_yaml(entry.get('forestry_focus'))}",
     ]
+    if entry.get("province"):
+        lines.append(f"province: {_yaml(entry['province'])}")
+    if meta.get("validity_on_source"):
+        lines.append(f"validity_on_source: {_yaml(meta['validity_on_source'])}")
+    if meta.get("articles_from_attachment"):
+        lines.append("articles_from_attachment: true")
     for fix in entry.get("source_fixes") or []:
         lines.append(f"source_fix: {_yaml(fix['find'] + ' -> ' + fix['replace'] + ' (' + fix['reason'] + ')')}")
     if entry["type"] == "vbhn":
@@ -504,6 +637,8 @@ def build_markdown(entry: Dict[str, object], meta: Dict[str, object], body: str,
 def crawl_entry(entry: Dict[str, object], delay: float) -> Dict[str, object]:
     doc_id = str(entry["id"])
     row: Dict[str, object] = {k: v for k, v in entry.items()}
+    if entry.get("vbpl"):
+        return crawl_vbpl_entry(entry, row)
     if entry.get("vbcp_docid"):
         meta = vbcp_metadata(str(entry["vbcp_docid"]))
     else:
@@ -584,6 +719,40 @@ def crawl_entry(entry: Dict[str, object], delay: float) -> Dict[str, object]:
         issued_date=meta.get("issued_date"), effective_date=meta.get("effective_date"), vbcp_url=meta["vbcp_url"],
         source_name=meta.get("source_name"), url=meta.get("source_url"), source_file_url=meta.get("source_file_url"),
         source_sha256=meta.get("source_sha256"), text_source=text_source, footnotes=len(notes),
+        md_path=str(md_path.relative_to(BASE_DIR)), line_count=len(md.splitlines()),
+        size_kb=round(len(md.encode("utf-8")) / 1024, 2), crawl_status="success", crawl_error=None,
+    )
+    return row
+
+
+def crawl_vbpl_entry(entry: Dict[str, object], row: Dict[str, object]) -> Dict[str, object]:
+    doc_id = str(entry["id"])
+    url = str(entry["vbpl"])
+    doc, content = vbpl_document(url)
+    meta = vbpl_metadata(doc, url)
+    if legal_parser_number(meta.get("number")) != legal_parser_number(entry["number"]):
+        raise RuntimeError(f"Số hiệu trên trang nguồn '{meta.get('number')}' khác danh mục '{entry['number']}'.")
+    if meta.get("validity_on_source") != "Còn hiệu lực" and not entry.get("allow_status"):
+        raise RuntimeError(f"Tình trạng trên vbpl.vn: {meta.get('validity_on_source')}.")
+    meta["crawled_at"] = date.today().isoformat()
+    ORIGINALS_DIR.mkdir(parents=True, exist_ok=True)
+    data = content.encode("utf-8")
+    (ORIGINALS_DIR / f"{doc_id}.vbpl.html").write_bytes(data)
+    meta.update(source_file_url=url, source_sha256=hashlib.sha256(data).hexdigest())
+    body = apply_source_fixes(vbpl_html_to_text(content), entry)
+    wrapper = re.search(r"(?m)^Điều 1\s*[.:]\s*Ban hành kèm theo", body)
+    if wrapper and re.search(r"(?m)^Điều 1\s*[.:]", body[wrapper.end():]):
+        meta["articles_from_attachment"] = True
+    md = build_markdown(entry, meta, body, {})
+    sub = Path(LOCAL_DIR) / TYPE_DIRS[str(entry["type"])] if entry.get("province") else Path(TYPE_DIRS[str(entry["type"])])
+    md_path = OUT_DIR / sub / f"{doc_id}.md"
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    md_path.write_text(md, encoding="utf-8")
+    row.update(
+        title=meta.get("title"), issuing_authority=meta.get("issuing_authority"), signer=meta.get("signer"),
+        issued_date=meta.get("issued_date"), effective_date=meta.get("effective_date"), vbcp_url=None,
+        validity_on_source=meta.get("validity_on_source"), source_name=VBPL_SOURCE, url=url,
+        source_file_url=url, source_sha256=meta["source_sha256"], text_source="vbpl_html", footnotes=0,
         md_path=str(md_path.relative_to(BASE_DIR)), line_count=len(md.splitlines()),
         size_kb=round(len(md.encode("utf-8")) / 1024, 2), crawl_status="success", crawl_error=None,
     )
@@ -798,7 +967,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             time.sleep(args.delay)
         rows = [previous[str(e["id"])] for e in CATALOG if str(e["id"]) in previous]
         index_path.write_text(json.dumps({
-            "source_policy": "Chỉ cổng nhà nước chính thức: congbao.chinhphu.vn, vanban.chinhphu.vn, datafiles.chinhphu.vn.",
+            "source_policy": "Chỉ cổng nhà nước chính thức: congbao.chinhphu.vn, vanban.chinhphu.vn, datafiles.chinhphu.vn, vbpl.vn.",
             "last_updated": time.strftime("%Y-%m-%d %H:%M:%S"),
             "total_documents": len(rows),
             "documents": rows,

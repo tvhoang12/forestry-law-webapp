@@ -250,12 +250,29 @@ def _sequence_ok(prev: Optional[Tuple[int, str]], number: int, suffix: str, allo
     return number == last_number + 1
 
 
+_ATTACHMENT_NOTE = re.compile(r"\((?:Ban hành )?kèm(?: theo)?\b", re.IGNORECASE)
+
+
+def _attachment_paragraphs(paragraphs: List[str]) -> List[str]:
+    """Văn bản chỉ 'Ban hành kèm theo' một Quy định/Quy chế: các Điều lấy từ phần kèm theo sau chữ ký."""
+    firsts = [i for i, p in enumerate(paragraphs) if (m := _ARTICLE.match(p)) and m.group(1) == "1" and not m.group(2)]
+    if len(firsts) < 2 or not re.match(r"Ban hành kèm theo", _ARTICLE.match(paragraphs[firsts[0]]).group(3), re.IGNORECASE):
+        raise LegalParseError("articles_from_attachment: không thấy 'Điều 1. Ban hành kèm theo' và Điều 1 của phần kèm theo.")
+    start = firsts[1]
+    for k in range(start - 1, max(firsts[0], start - 5), -1):
+        if _ATTACHMENT_NOTE.search(paragraphs[k]):
+            return paragraphs[k + 1:]
+    return paragraphs[start:]
+
+
 def parse_document(text: str) -> ParsedDocument:
     meta, body = split_frontmatter(text)
     paragraphs, hard = to_paragraphs(body)
     use_straight = body.count("“") < 3 and body.count('"') >= 6
     allow_gaps = str(meta.get("allow_article_gaps", "")).strip().lower() == "true"
     warnings: List[str] = []
+    if str(meta.get("articles_from_attachment", "")).strip().lower() == "true":
+        paragraphs = _attachment_paragraphs(paragraphs)
 
     articles: List[Article] = []
     chapter: Optional[str] = None

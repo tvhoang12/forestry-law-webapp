@@ -29,6 +29,28 @@ TM. CHÍNH PHỦ
 """
 
 
+LOCAL_DECISION = """---
+articles_from_attachment: true
+---
+QUYẾT ĐỊNH
+Ban hành Quy định về phòng cháy, chữa cháy rừng
+Điều 1. Ban hành kèm theo Quyết định này Quy định về phòng cháy, chữa cháy rừng.
+Điều 2. Quyết định này có hiệu lực từ ngày 01 tháng 7 năm 2026.
+Nơi nhận:
+- Như Điều 2;
+TM. ỦY BAN NHÂN DÂN
+QUY ĐỊNH
+Về phòng cháy, chữa cháy rừng
+(Ban hành kèm theo Quyết định số 49/2026/QĐ-UBND)
+Chương I
+QUY ĐỊNH CHUNG
+Điều 1. Phạm vi điều chỉnh
+Quy định này quy định về phòng cháy, chữa cháy rừng.
+Điều 2. Đối tượng áp dụng
+Chủ rừng trên địa bàn tỉnh.
+"""
+
+
 class ParseDocumentTest(unittest.TestCase):
     def test_quoted_articles_are_not_own_articles(self):
         parsed = parse_document(AMENDING_DECREE)
@@ -40,6 +62,13 @@ class ParseDocumentTest(unittest.TestCase):
         self.assertIn("“Điều 5. Tiêu chí rừng trồng", first.clauses[0].text)
         self.assertIn("2. Diện tích liền vùng từ 0,3 ha trở lên.”.", first.clauses[0].text)
         self.assertTrue(first.clauses[1].text.startswith("2. Bổ sung Điều 7a"))
+
+    def test_articles_from_attachment(self):
+        parsed = parse_document(LOCAL_DECISION)
+        self.assertEqual([a.title for a in parsed.articles], ["Điều 1. Phạm vi điều chỉnh", "Điều 2. Đối tượng áp dụng"])
+        self.assertEqual(parsed.articles[0].chapter, "Chương I. QUY ĐỊNH CHUNG")
+        self.assertEqual(len(parse_document(LOCAL_DECISION.replace("articles_from_attachment: true", "")).articles), 2)
+        self.assertIn("Ban hành kèm theo", parse_document(LOCAL_DECISION.replace("articles_from_attachment: true", "")).articles[0].title)
 
     def test_tail_is_cut(self):
         parsed = parse_document(AMENDING_DECREE)

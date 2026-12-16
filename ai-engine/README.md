@@ -50,7 +50,7 @@ pip install -r requirements.txt
 ### Chu trình dữ liệu RAG
 
 File `corpus/rag_corpus.json` (lược đồ `rag_corpus_v3`, khoảng 12 MB) là nguồn duy nhất cho Milvus và Neo4j.
-Nó chứa toàn văn 76 văn bản tách bằng `legal_parser.py` từ bản thô `raw_crawled/*.md` và
+Nó chứa toàn văn 151 văn bản (68 văn bản địa phương của 27 tỉnh, thành) tách bằng `legal_parser.py` từ bản thô `raw_crawled/*.md` và
 `raw_crawled/official_2026/` (văn bản lấy từ nguồn chính thức, xem mục dưới), cùng Luật Lâm nghiệp 16/2017/QH14
 bản hợp nhất lấy từ `processed/` (kèm ghi chú sửa đổi). Văn bản hợp nhất chính thức (VBHN) thay cho văn bản gốc
 cùng số; chú thích của VBHN được gắn vào Khoản tương ứng. `scripts/corpus_status.json` ghi mốc ngày xét hiệu lực
@@ -93,8 +93,9 @@ embedding); ai-service từ chối collection lệch lược đồ, lệch mô h
 
 ### Thu thập văn bản mới từ nguồn chính thức
 
-`scripts/crawl_official_documents.py` chỉ tải từ Công báo Chính phủ (congbao.chinhphu.vn) và Hệ thống văn bản
-Chính phủ (vanban.chinhphu.vn, datafiles.chinhphu.vn). Kết quả nằm trong `data/raw_crawled/official_2026/` để duyệt,
+`scripts/crawl_official_documents.py` chỉ tải từ Công báo Chính phủ (congbao.chinhphu.vn), Hệ thống văn bản
+Chính phủ (vanban.chinhphu.vn, datafiles.chinhphu.vn) và Cơ sở dữ liệu quốc gia về pháp luật (vbpl.vn, trang chi tiết
+công khai; văn bản chỉ có PDF trên vbpl.vn thì bỏ qua). Kết quả nằm trong `data/raw_crawled/official_2026/` để duyệt,
 không tự ghi vào kho RAG; sau khi duyệt, chép các tệp `.md` và `documents_index.json` vào `data_RAG_new.zip`
 (dưới `data/raw_crawled/official_2026/`) rồi chạy `build`. Cần `pdftotext` (poppler) và `soffice` (đổi .doc sang .docx).
 
@@ -108,6 +109,10 @@ Trong thư mục kết quả: bản `.md` theo loại văn bản, tệp gốc tr
 `parse_report.json` và `REVIEW.md` (hiệu lực, văn bản trong kho bị thay thế, đối chiếu Word với PDF Công báo,
 lỗi in của nguồn đã sửa). Danh mục văn bản nằm trong `scripts/official_catalog.json`: mỗi mục có `vbcp_docid`
 (trang vanban.chinhphu.vn) và/hoặc `congbao` (đường dẫn Công báo); mục chỉ có `congbao` lấy metadata từ trang Công báo.
+Mục có `vbpl` (trang chi tiết vbpl.vn) lấy cả metadata và toàn văn từ trang đó, chỉ nhận văn bản "Còn hiệu lực" trừ khi
+có `allow_status`; mục có `province` là văn bản địa phương, lưu dưới `dia_phuong/`, nhãn kèm cơ quan ban hành và bị
+hybrid_ranker giảm trọng số khi câu hỏi không nêu tỉnh, thành đó. Văn bản chỉ "Ban hành kèm theo" một Quy định/Quy chế
+được ghi `articles_from_attachment: true`: các Điều lấy từ phần kèm theo.
 Mục có `skip` không được tải, lý do ghi trong REVIEW.md.
 
 ### Đánh giá truy hồi

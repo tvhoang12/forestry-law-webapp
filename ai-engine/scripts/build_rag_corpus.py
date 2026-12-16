@@ -283,6 +283,8 @@ def _number_kind(number: str) -> Tuple[str, str]:
         return "Thông tư", "tt"
     if suffix.startswith("QĐ"):
         return "Quyết định", "qd"
+    if suffix.startswith("NQ"):
+        return "Nghị quyết", "nq"
     raise CorpusBuildError(f"Không xác định được loại văn bản của số hiệu '{number}'.")
 
 
@@ -376,6 +378,8 @@ def plan_official_documents(
                          title, re.IGNORECASE)
             if m:
                 meta["target_amended_doc"] = m.group(1)
+            if front.get("province"):
+                meta["province"] = str(front["province"])
         meta["source_file"] = rel
         if doc_id in plan:
             warnings.append(f"Văn bản chính thức {official_id} trùng document_id {doc_id} với {plan[doc_id]['official_id']}; bỏ qua.")
@@ -516,6 +520,9 @@ def build_documents(records: List[Dict[str, Any]], errors: List[str], warnings: 
         if target:
             doc["amends_document_number"] = target
         doc["document_label"] = make_document_label(doc["document_type"], doc["document_number"], doc["document_title"])
+        if meta.get("province"):
+            doc["province"] = normalize_legal_text(meta["province"], stats)
+            doc["document_label"] += f" của {doc['issuing_authority']}"
         doc = {k: v for k, v in doc.items() if v not in ("", None)}
         if doc_id not in documents:
             documents[doc_id] = doc
@@ -533,8 +540,11 @@ def build_documents(records: List[Dict[str, Any]], errors: List[str], warnings: 
         number_index.setdefault(key, []).append(doc_id)
     for key, ids in number_index.items():
         fulls = {full_doc_number(documents[i]["document_number"]) for i in ids}
-        if len(ids) > 1 and len(fulls) < len(ids):
+        issuers = {(full_doc_number(documents[i]["document_number"]), documents[i].get("issuing_authority")) for i in ids}
+        if len(ids) > 1 and len(issuers) < len(ids):
             errors.append(f"Nhiều văn bản cùng số hiệu {key}: {ids}.")
+        elif len(ids) > 1 and len(fulls) < len(ids):
+            warnings.append(f"Cùng số hiệu {key}, khác cơ quan ban hành: {ids}.")
         elif len(ids) > 1:
             warnings.append(f"Cùng số và năm {key}, khác ký hiệu: {ids}; trích dẫn chỉ có số/năm sẽ khớp cả hai.")
 
@@ -545,6 +555,8 @@ def build_documents(records: List[Dict[str, Any]], errors: List[str], warnings: 
         resolved = number_index.get(doc_number_key(target) or (-1, -1), [])
         if len(resolved) > 1:
             resolved = [i for i in resolved if full_doc_number(documents[i]["document_number"]) == full_doc_number(target)]
+        if len(resolved) > 1 and doc.get("province"):
+            resolved = [i for i in resolved if documents[i].get("issuing_authority") == doc.get("issuing_authority")]
         if len(resolved) == 1:
             doc["amends_document_id"] = resolved[0]
         else:

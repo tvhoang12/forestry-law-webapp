@@ -12,6 +12,7 @@ from src.services.hybrid_ranker import (
     cited_targets,
     expand_articles,
     group_dense_hits,
+    local_places,
     rank_chunks,
     select_top,
     top_k_for_tier,
@@ -226,6 +227,16 @@ class TopKAndContextTest(unittest.TestCase):
         hits = [(cid(self.rows, "luat_16_2017_qh14", "4", "K1"), 0.9), (cid(self.rows, "nd_156_2018_nd_cp", "4", "K1"), 0.9)]
         selected = select_top(rank_chunks("qqq", hits, self.index, PARAMS), 5)
         self.assertEqual(set(article_ids(selected)), {"luat_16_2017_qh14::D4", "nd_156_2018_nd_cp::D4"})
+
+
+class LocalPlacesTest(unittest.TestCase):
+    def test_places_from_authority_and_title(self):
+        self.assertEqual(local_places("Nghị quyết số 02/2025/NQ-HĐND của Hội đồng nhân dân tỉnh Hải Dương",
+                                      "Thanh lý rừng trồng trên địa bàn tỉnh Hải Dương (nay thuộc thành phố Hải Phòng)"),
+                         ("hải dương", "hải phòng"))
+        self.assertIn("tp hcm", local_places("Quyết định số 57/2026/QĐ-CTUBND của Chủ tịch Ủy ban nhân dân thành phố Hồ Chí Minh "
+                                             "(hết hiệu lực một phần)", "Phòng cháy rừng"))
+        self.assertEqual(local_places("Nghị định số 156/2018/NĐ-CP", "Quy định chi tiết Luật Lâm nghiệp"), ())
 
 
 if __name__ == "__main__":

@@ -4,7 +4,10 @@
   "official_index": "raw_crawled/official_2026/documents_index.json",
   "official_skip": {
     "vbhn_68_2026_vbhn_vpqh": "Trùng nội dung với luat_16_2017_qh14 trong kho (cùng hợp nhất Luật 16/2023, 31/2024, 146/2025; tiêu đề Điều khớp); bản trong kho đã kèm ghi chú sửa đổi và ví dụ minh hoạ.",
-    "vbhn_29_2024_vbhn_bnnptnt": "Cũ hơn bản trong kho: nd_102_2020_nd_cp đã được hợp nhất với NĐ 120/2024 và NĐ 42/2026, còn văn bản hợp nhất 29/VBHN-BNNPTNT (2024) chưa có NĐ 42/2026."
+    "vbhn_29_2024_vbhn_bnnptnt": "Cũ hơn bản trong kho: nd_102_2020_nd_cp đã được hợp nhất với NĐ 120/2024 và NĐ 42/2026, còn văn bản hợp nhất 29/VBHN-BNNPTNT (2024) chưa có NĐ 42/2026.",
+    "qd_18_2025_qd_ubnd_dong_nai": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản.",
+    "qd_33_2023_qd_ubnd_lai_chau": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản.",
+    "nq_20_2016_nq_hdnd_dong_nai": "vbpl.vn chỉ có bản PDF, không có toàn văn dạng văn bản."
   },
   "drop": {
     "nd_07_2022_nd_cp": "Điều 1 (sửa NĐ 35/2019 về xử phạt trong lĩnh vực lâm nghiệp) hết hiệu lực từ 25/06/2026 theo khoản 2 Điều 40 NĐ 146/2026/NĐ-CP; các Điều còn lại thuộc lĩnh vực bảo vệ thực vật, thú y, chăn nuôi.",
@@ -21,6 +24,12 @@
     "tt_11_2024_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
     "tt_23_2024_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
     "tt_58_2025_tt_bnnmt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
-    "tt_53_2024_tt_btnmt": "hết hiệu lực từ 11/01/2027, thay bằng Thông tư 60/2026/TT-BNNMT"
+    "tt_53_2024_tt_btnmt": "hết hiệu lực từ 11/01/2027, thay bằng Thông tư 60/2026/TT-BNNMT",
+    "nq_46_2025_nq_hdnd_lai_chau": "hết hiệu lực một phần theo vbpl.vn",
+    "qd_03_2024_qd_ubnd_lai_chau": "hết hiệu lực một phần theo vbpl.vn",
+    "qd_04_2025_qd_ubnd_lai_chau": "hết hiệu lực một phần theo vbpl.vn",
+    "nq_59_2025_nq_hdnd_quang_ninh": "hết hiệu lực một phần theo vbpl.vn",
+    "qd_80_2024_qd_ubnd_thanh_hoa": "hết hiệu lực một phần theo vbpl.vn",
+    "qd_27_2026_qd_ubnd_thai_nguyen": "được sửa đổi, bổ sung bởi Quyết định 136/2026/QĐ-UBND"
   }
 }

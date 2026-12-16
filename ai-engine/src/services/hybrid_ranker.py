@@ -224,6 +224,12 @@ class CorpusIndex:
         self.forestry_documents: Set[str] = {
             c.document_id for c in self.chunks if FORESTRY_TITLE.search(f"{c.document_label} {c.document_title}")
         }
+        self.local_places: Dict[str, Tuple[str, ...]] = {}
+        for c in self.chunks:
+            if c.document_id not in self.local_places:
+                places = local_places(c.document_label, c.document_title)
+                if places:
+                    self.local_places[c.document_id] = places
         self.bm25 = BM25Index([lexical_terms(c.lexical_text()) for c in self.chunks])
 
     @classmethod
@@ -247,6 +253,33 @@ NOT_YET_IN_FORCE_STATUS = "not_yet_in_force"
 NOT_YET_IN_FORCE_WEIGHT = 0.5
 RELATED_DOMAIN_WEIGHT = 0.5
 FORESTRY_TITLE = re.compile(r"lâm nghiệp|rừng|lâm sản|lâm sinh|kiểm lâm|gỗ", re.IGNORECASE)
+LOCAL_DOCUMENT_WEIGHT = 0.5
+LOCAL_AUTHORITY = re.compile(r" của (?:Hội đồng nhân dân|Ủy ban nhân dân|Chủ tịch Ủy ban nhân dân) (?:tỉnh|thành phố) ([^()]+?)(?: \(|$)", re.IGNORECASE)
+PLACE_ALIASES = {"hồ chí minh": ("tp hcm", "tphcm", "hcm", "sài gòn")}
+
+
+def local_places(label: str, title: str) -> Tuple[str, ...]:
+    """Tên tỉnh, thành (âm tiết viết thường) của văn bản địa phương: từ cơ quan ban hành trong nhãn và các cụm 'tỉnh X', 'thành phố X' trong tên."""
+    m = LOCAL_AUTHORITY.search(label or "")
+    if not m:
+        return ()
+    names = [m.group(1)]
+    words = (title or "").replace("(", " ").replace(")", " ").replace(",", " ").split()
+    for i, w in enumerate(words):
+        start = i + 1 if w.lower() == "tỉnh" else i + 2 if w.lower() == "thành" and i + 1 < len(words) and words[i + 1].lower() == "phố" else None
+        if start is None:
+            continue
+        name = []
+        for nxt in words[start:start + 4]:
+            if not nxt[:1].isupper():
+                break
+            name.append(nxt)
+        if name:
+            names.append(" ".join(name))
+    places = {" ".join(syllables(n)) for n in names}
+    for name in list(places):
+        places.update(PLACE_ALIASES.get(name, ()))
+    return tuple(sorted(p for p in places if p))
 
 
 @dataclass(frozen=True)
@@ -358,6 +391,7 @@ def rank_chunks(
 
     hinted_documents = index.registry.hints(document_hint) if document_hint else set()
     cited_numbers = set(find_doc_numbers(question))
+    question_text = f" {' '.join(syllables(question))} "
 
     def _superseded(idx: int) -> bool:
         if idx not in index.superseded:
@@ -415,6 +449,9 @@ def rank_chunks(
                 cand.rrf_score *= NOT_YET_IN_FORCE_WEIGHT
             if cand.chunk.document_id not in index.forestry_documents:
                 cand.rrf_score *= RELATED_DOMAIN_WEIGHT
+            places = index.local_places.get(cand.chunk.document_id)
+            if places and not any(f" {p} " in question_text for p in places):
+                cand.rrf_score *= LOCAL_DOCUMENT_WEIGHT
         if cand.citation_level:
             cand.evidence.append("citation")
         if cand.dense_score is not None and cand.dense_score >= params.min_similarity:

@@ -1,0 +1,26 @@
+{
+  "schema": "corpus_status_v1",
+  "as_of": "2026-12-16",
+  "official_index": "raw_crawled/official_2026/documents_index.json",
+  "official_skip": {
+    "vbhn_68_2026_vbhn_vpqh": "Trùng nội dung với luat_16_2017_qh14 trong kho (cùng hợp nhất Luật 16/2023, 31/2024, 146/2025; tiêu đề Điều khớp); bản trong kho đã kèm ghi chú sửa đổi và ví dụ minh hoạ.",
+    "vbhn_29_2024_vbhn_bnnptnt": "Cũ hơn bản trong kho: nd_102_2020_nd_cp đã được hợp nhất với NĐ 120/2024 và NĐ 42/2026, còn văn bản hợp nhất 29/VBHN-BNNPTNT (2024) chưa có NĐ 42/2026."
+  },
+  "drop": {
+    "nd_07_2022_nd_cp": "Điều 1 (sửa NĐ 35/2019 về xử phạt trong lĩnh vực lâm nghiệp) hết hiệu lực từ 25/06/2026 theo khoản 2 Điều 40 NĐ 146/2026/NĐ-CP; các Điều còn lại thuộc lĩnh vực bảo vệ thực vật, thú y, chăn nuôi.",
+    "tt_20_2023_tt_bnnptnt": "Hết hiệu lực từ 15/07/2026 theo điểm a khoản 2 Điều 28 Thông tư 31/2026/TT-BNNMT; văn bản thay thế chưa có trên nguồn chính thức."
+  },
+  "label_notes": {
+    "tt_16_2025_tt_bnnmt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 63/2026/TT-BNNMT",
+    "tt_84_2025_tt_bnnmt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 63/2026/TT-BNNMT",
+    "tt_22_2023_tt_bnnptnt": "hết hiệu lực từ 15/01/2027 theo Thông tư 63/2026/TT-BNNMT",
+    "tt_29_2018_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 64/2026/TT-BNNMT",
+    "tt_17_2022_tt_bnnptnt": "hết hiệu lực từ 15/01/2027 theo Thông tư 64/2026/TT-BNNMT",
+    "tt_26_2025_tt_bnnmt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 65/2026/TT-BNNMT",
+    "tt_21_2023_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
+    "tt_11_2024_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
+    "tt_23_2024_tt_bnnptnt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
+    "tt_58_2025_tt_bnnmt": "hết hiệu lực từ 15/01/2027, thay bằng Thông tư 67/2026/TT-BNNMT",
+    "tt_53_2024_tt_btnmt": "hết hiệu lực từ 11/01/2027, thay bằng Thông tư 60/2026/TT-BNNMT"
+  }
+}

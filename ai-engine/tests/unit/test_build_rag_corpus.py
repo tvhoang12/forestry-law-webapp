@@ -23,6 +23,7 @@ class CommittedCorpusTest(unittest.TestCase):
         cls.report = loaded["report"]
         cls.chunks = cls.corpus["chunks"]
         cls.by_id = {c["chunk_id"]: c for c in cls.chunks}
+        cls.by_id_doc = {d["document_id"]: d for d in cls.corpus["documents"]}
 
     def test_counts_and_no_errors(self):
         self.assertEqual(self.report["errors"], [])
@@ -31,7 +32,7 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(counts["chunks"], len(self.chunks))
         self.assertEqual(counts["documents"], len(self.corpus["documents"]))
         self.assertEqual(counts["amendment_records_matched"], counts["amendment_file_records"])
-        self.assertEqual(len(self.corpus["documents"]), 29)
+        self.assertEqual(len(self.corpus["documents"]), 76)
 
     def test_validate(self):
         self.assertEqual(corpus_store.validate_corpus(self.corpus), [])
@@ -40,7 +41,7 @@ class CommittedCorpusTest(unittest.TestCase):
         """Mọi văn bản có toàn văn: Điều liên tục từ 1, không chỉ vài Khoản mẫu như kho cũ."""
         sources = {d["document_id"]: d["source"] for d in self.corpus["documents"]}
         self.assertEqual(sources[LAW], "processed_json")
-        self.assertEqual(Counter(sources.values())["raw_markdown"], 28)
+        self.assertEqual(Counter(sources.values())["raw_markdown"], 75)
         rows = {row["document_id"]: row for row in self.report["raw_parse"]}
         self.assertEqual(set(rows), {d for d, s in sources.items() if s == "raw_markdown"})
         for doc_id, row in rows.items():
@@ -133,7 +134,9 @@ class CommittedCorpusTest(unittest.TestCase):
                              if c["document_id"] == "nd_102_2020_nd_cp" and c["article_key"] == "7"))
         self.assertIn("1.000.000 đồng/ha/năm", text("nd_58_2024_nd_cp::D19::K3"))
         self.assertIn("bãi bỏ", text("nd_01_2019_nd_cp::D5::PD"))
-        self.assertIn("nd_42_2026_nd_cp", self.by_id["nd_58_2024_nd_cp::D19::K3"]["amendment"]["amended_by_document_ids"])
+        self.assertTrue(any("42/2026/NĐ-CP" in n for n in self.by_id["nd_58_2024_nd_cp::D19::K3"]["vbhn_footnotes"]))
+        self.assertIn("83/2026/NĐ-CP", self.by_id_doc["nd_06_2022_nd_cp"]["document_title"])
+        self.assertNotIn("tt_20_2023_tt_bnnptnt", self.by_id_doc)
         self.assertIn("nd_156_2018_nd_cp::D34a::K1", self.by_id)
 
     def test_long_clauses_split_into_parts(self):
@@ -157,7 +160,7 @@ class CommittedCorpusTest(unittest.TestCase):
 
 
 class RebuildTest(unittest.TestCase):
-    """Dựng lại từ data_RAG_new.zip phải ra đúng nội dung file kho trong repo (chậm: tách toàn văn 28 văn bản)."""
+    """Dựng lại từ data_RAG_new.zip phải ra đúng nội dung file kho trong repo (chậm: tách toàn văn 75 văn bản)."""
 
     def test_rebuild_matches_committed_file(self):
         rebuilt = _support.rebuilt_corpus()

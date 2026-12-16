@@ -35,6 +35,7 @@ from src.services.legal_text import (  # noqa: E402
     embedded_article_source,
     extract_vbhn_footnotes,
     find_doc_numbers,
+    full_doc_number,
     make_chunk_id,
     normalize_legal_text,
 )
@@ -53,6 +54,10 @@ PARTIAL_COVERAGE_RATIO = 0.9
 SAMPLE_EXAMPLES = 3
 
 REQUIRED_META = ("document_id", "document_type", "document_number", "document_title")
+DEFAULT_STATUS = SCRIPTS_DIR / "corpus_status.json"
+STATUS_SCHEMA = "corpus_status_v1"
+NOT_YET_IN_FORCE = "not_yet_in_force"
+YEARLESS_TYPES = ("Quyết định",)
 
 _RAW_ARTICLE_HEADING = re.compile(r"^\s*(?:#{1,6}\s*)?(?:\*\*\s*)?Điều\s+(\d+[a-zđ]?)\s*[.:]", re.IGNORECASE)
 
@@ -258,6 +263,173 @@ def parse_raw_document(
     return records, row
 
 
+def load_status(path: Path) -> Dict[str, Any]:
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema") != STATUS_SCHEMA:
+        raise CorpusBuildError(f"{path.name}: schema phải là '{STATUS_SCHEMA}'.")
+    return data
+
+
+def _number_kind(number: str) -> Tuple[str, str]:
+    """('Luật', 'luat') / ('Nghị định', 'nd') / ('Thông tư', 'tt') / ('Quyết định', 'qd') theo ký hiệu số hiệu."""
+    suffix = number.split("/")[-1].upper()
+    if suffix.startswith("QH"):
+        return "Luật", "luat"
+    if suffix.startswith("NĐ"):
+        return "Nghị định", "nd"
+    if suffix.startswith("TT"):
+        return "Thông tư", "tt"
+    if suffix.startswith("QĐ"):
+        return "Quyết định", "qd"
+    raise CorpusBuildError(f"Không xác định được loại văn bản của số hiệu '{number}'.")
+
+
+def base_document_id(number: str) -> str:
+    """'156/2018/NĐ-CP' -> 'nd_156_2018_nd_cp', cùng quy ước với document_id trong kho."""
+    _, prefix = _number_kind(number)
+    slug = number.lower().replace("đ", "d")
+    return prefix + "_" + "_".join(p for p in re.split(r"[^a-z0-9]+", slug) if p)
+
+
+def _iso_to_vn(value: str) -> str:
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", value or "")
+    return f"{m.group(3)}/{m.group(2)}/{m.group(1)}" if m else value
+
+
+def plan_official_documents(
+    source,
+    status: Dict[str, Any],
+    processed_meta: Dict[str, Dict[str, Any]],
+    warnings: List[str],
+    inputs: Dict[str, Any],
+) -> "OrderedDict[str, Dict[str, Any]]":
+    """document_id trong kho -> {meta, raw_file, official_id}: văn bản thu thập từ nguồn chính thức (đã duyệt).
+    Văn bản hợp nhất mang số hiệu và document_id của văn bản gốc, nên thay bản gốc cùng id đang có trong kho."""
+    rel_index = status.get("official_index")
+    plan: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+    if not rel_index or not source.exists(rel_index):
+        return plan
+    inputs["official_index"] = {"path": rel_index, "sha256": _sha256(source.read_bytes(rel_index))}
+    skipped = status.get("official_skip") or {}
+    for item in _read_json(source, rel_index).get("documents", []):
+        official_id = str(item.get("id") or "")
+        if item.get("crawl_status") != "success" or official_id in skipped:
+            continue
+        rel = str(item.get("md_path") or "")
+        rel = rel[len("data/"):] if rel.startswith("data/") else rel
+        front = legal_parser.parse_document(source.read_bytes(rel).decode("utf-8")).meta
+        title = str(front.get("document_title") or item.get("title") or "").strip()
+        if item.get("type") == "vbhn":
+            number = str(item.get("consolidates") or "")
+            doc_type, _ = _number_kind(number)
+            doc_id = base_document_id(number)
+            note = f"văn bản hợp nhất số {item['number']} ngày {_iso_to_vn(str(front.get('issued_date') or ''))}"
+            base = processed_meta.get(doc_id, {})
+            title = re.sub(r"\s*\(.*\)\s*$", "", title)
+            meta = {
+                "document_id": doc_id,
+                "document_type": doc_type,
+                "document_number": number,
+                "document_title": f"{title} ({note})",
+                "issuing_authority": base.get("issuing_authority") or "",
+                "issued_date": base.get("issued_date") or "",
+                "effective_date": base.get("effective_date") or "",
+                "legal_status": "in_force",
+            }
+        else:
+            number = str(item.get("number") or "")
+            doc_id = official_id
+            meta = {
+                "document_id": doc_id,
+                "document_type": _number_kind(number)[0],
+                "document_number": number,
+                "document_title": title,
+                "issuing_authority": str(front.get("issuing_authority") or ""),
+                "issued_date": str(front.get("issued_date") or ""),
+                "effective_date": str(front.get("effective_date") or ""),
+                "legal_status": "in_force",
+            }
+            m = re.match(r"^sửa đổi, bổ sung một số điều của (?:nghị định|thông tư|luật|quyết định) số (\d{1,4}/\d{4}/[^\s,;]+)",
+                         title, re.IGNORECASE)
+            if m:
+                meta["target_amended_doc"] = m.group(1)
+        meta["source_file"] = rel
+        if doc_id in plan:
+            warnings.append(f"Văn bản chính thức {official_id} trùng document_id {doc_id} với {plan[doc_id]['official_id']}; bỏ qua.")
+            continue
+        plan[doc_id] = {"meta": meta, "raw_file": rel, "official_id": official_id}
+    return plan
+
+
+_FOOTNOTE_REF = re.compile(r"\s?\[(\d{1,3})\]")
+_NOTES_HEADING = re.compile(r"^##\s+CHÚ THÍCH CỦA VĂN BẢN(?: HỢP NHẤT)?\s*$", re.MULTILINE)
+FOOTNOTE_MAX_CHARS = 600
+
+
+def parse_official_document(
+    source, doc_id: str, plan_item: Dict[str, Any], errors: List[str], inputs: Dict[str, Any],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Như parse_raw_document cho bản .md của crawl_official_documents.py: bỏ dấu chú thích [n] khỏi nội dung
+    và gắn lời chú thích (của văn bản hợp nhất) vào bản ghi của Khoản có dấu đó."""
+    rel = plan_item["raw_file"]
+    raw = source.read_bytes(rel)
+    inputs.setdefault("raw_files", {})[rel] = _sha256(raw)
+    row: Dict[str, Any] = {"document_id": doc_id, "raw_file": rel, "official_id": plan_item["official_id"]}
+    text = raw.decode("utf-8")
+    notes: Dict[str, str] = {}
+    m = _NOTES_HEADING.search(text)
+    if m:
+        for line in text[m.end():].splitlines():
+            nm = re.match(r"^\[(\d{1,3})\]\s+(.*)$", line.strip())
+            if nm:
+                body = nm.group(2).strip()
+                notes[nm.group(1)] = body if len(body) <= FOOTNOTE_MAX_CHARS else body[:FOOTNOTE_MAX_CHARS - 1] + "…"
+    try:
+        parsed = legal_parser.parse_document(text)
+    except legal_parser.LegalParseError as exc:
+        errors.append(f"Văn bản {doc_id} ({rel}): {exc}")
+        return [], row
+    records = []
+    for article in parsed.articles:
+        title_refs = _FOOTNOTE_REF.findall(article.title)
+        title = _FOOTNOTE_REF.sub("", article.title).strip()
+        for i, clause in enumerate(article.clauses):
+            refs = (title_refs if i == 0 else []) + _FOOTNOTE_REF.findall(clause.text)
+            record = {
+                "document_metadata": plan_item["meta"],
+                "chapter": _FOOTNOTE_REF.sub("", article.chapter or "").strip(),
+                "article": title,
+                "clause_id": clause.clause_id,
+                "original_text": _FOOTNOTE_REF.sub("", clause.text).strip(),
+            }
+            footnotes = [notes[r] for r in dict.fromkeys(refs) if r in notes]
+            if footnotes:
+                record["vbhn_footnotes"] = footnotes
+            records.append(record)
+    row.update({"articles": len(parsed.articles), "last_article": parsed.articles[-1].number, "clauses": len(records)})
+    if parsed.warnings:
+        row["warnings"] = parsed.warnings
+    return records, row
+
+
+def apply_status(documents: Dict[str, Dict[str, Any]], status: Dict[str, Any], warnings: List[str]) -> None:
+    """Văn bản chưa có hiệu lực và văn bản sắp hết hiệu lực: ghi vào nhãn trích dẫn để LLM thấy trong ngữ cảnh."""
+    as_of = str(status.get("as_of") or "")
+    notes = dict(status.get("label_notes") or {})
+    for doc_id, doc in documents.items():
+        effective = str(doc.get("effective_date") or "")
+        if as_of and re.match(r"^\d{4}-\d{2}-\d{2}$", effective) and effective > as_of:
+            doc["legal_status"] = NOT_YET_IN_FORCE
+            notes.setdefault(doc_id, f"chưa có hiệu lực, áp dụng từ {_iso_to_vn(effective)}")
+    for doc_id, note in notes.items():
+        if doc_id not in documents:
+            warnings.append(f"corpus_status: ghi chú cho văn bản {doc_id} không có trong kho.")
+            continue
+        documents[doc_id]["document_label"] = f"{documents[doc_id]['document_label']} ({note})"
+
+
 def _sample_norm(text: Optional[str]) -> str:
     value = normalize_legal_text(apply_known_text_fixes(text or ""))
     value = re.sub(r"^\d{1,3}\.\s*", "", value.strip())
@@ -333,18 +505,25 @@ def build_documents(records: List[Dict[str, Any]], errors: List[str], warnings: 
     for doc_id, doc in documents.items():
         key = doc_number_key(doc["document_number"])
         if key is None:
+            if doc["document_type"] in YEARLESS_TYPES:
+                continue
             errors.append(f"Văn bản {doc_id}: số hiệu '{doc['document_number']}' không có dạng N/YYYY.")
             continue
         number_index.setdefault(key, []).append(doc_id)
     for key, ids in number_index.items():
-        if len(ids) > 1:
+        fulls = {full_doc_number(documents[i]["document_number"]) for i in ids}
+        if len(ids) > 1 and len(fulls) < len(ids):
             errors.append(f"Nhiều văn bản cùng số hiệu {key}: {ids}.")
+        elif len(ids) > 1:
+            warnings.append(f"Cùng số và năm {key}, khác ký hiệu: {ids}; trích dẫn chỉ có số/năm sẽ khớp cả hai.")
 
     for doc_id, doc in documents.items():
         target = doc.get("amends_document_number")
         if not target:
             continue
         resolved = number_index.get(doc_number_key(target) or (-1, -1), [])
+        if len(resolved) > 1:
+            resolved = [i for i in resolved if full_doc_number(documents[i]["document_number"]) == full_doc_number(target)]
         if len(resolved) == 1:
             doc["amends_document_id"] = resolved[0]
         else:
@@ -420,6 +599,7 @@ def build_chunks(
             errors.append(f"Bản ghi #{i} ({doc_id}, {article_title[:40]}): thiếu 'clause_id'.")
             continue
         text, footnotes = clean_text(record.get("original_text"), stats)
+        footnotes = footnotes + list(record.get("vbhn_footnotes") or [])
         if not text:
             errors.append(f"Bản ghi #{i} ({doc_id}, {article_title[:40]}, {clause_id}): nội dung rỗng.")
             continue
@@ -842,6 +1022,7 @@ def build_corpus(
     amendments_path: Path,
     examples_path: Path = DEFAULT_EXAMPLES,
     include_draft_examples: bool = False,
+    status_path: Path = DEFAULT_STATUS,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """Dựng kho từ nguồn; trả về (kho dạng gọn hoặc None nếu có lỗi, báo cáo)."""
     errors: List[str] = []
@@ -849,6 +1030,9 @@ def build_corpus(
     stats: Counter = Counter()
     counts: Counter = Counter()
     inputs: Dict[str, Any] = {"source": source.describe()}
+    status = load_status(status_path)
+    if status:
+        inputs["status_file"] = {"path": status_path.name, "sha256": _sha256(status_path.read_bytes())}
 
     processed = load_source_records(source, counts, inputs)
     raw_index = load_raw_index(source)
@@ -859,8 +1043,41 @@ def build_corpus(
     parse_rows: List[Dict[str, Any]] = []
     samples: Dict[str, Any] = OrderedDict()
     doc_sources: Dict[str, Dict[str, Any]] = {}
-    for doc_id, group in _group_by_document(processed).items():
+    groups = _group_by_document(processed)
+    dropped = dict(status.get("drop") or {})
+    official = plan_official_documents(
+        source, status, {d: (g[0].get("document_metadata") or {}) for d, g in groups.items()}, warnings, inputs
+    )
+    for doc_id in dropped:
+        if doc_id not in groups:
+            warnings.append(f"corpus_status: văn bản cần bỏ {doc_id} không có trong dữ liệu nguồn.")
+    for doc_id in official:
+        if doc_id in dropped:
+            errors.append(f"Văn bản chính thức {doc_id} nằm trong danh sách bỏ của corpus_status.")
+        if doc_id == CONSOLIDATED_LAW_ID:
+            errors.append(f"Văn bản chính thức trùng {CONSOLIDATED_LAW_ID}; thêm vào official_skip nếu giữ bản processed.")
+    replaced = tuple(d for d in official if d in groups)
+    consolidated = tuple(d for d, item in official.items() if item["official_id"].startswith("vbhn_"))
+
+    def add_official(doc_id: str) -> None:
+        raw_records, row = parse_official_document(source, doc_id, official[doc_id], errors, inputs)
+        if doc_id in groups:
+            row["replaces_existing"] = True
+        parse_rows.append(row)
+        records.extend(raw_records)
+        doc_sources[doc_id] = {"source": "raw_markdown", "raw_file": row.get("raw_file", "")}
+        counts["official_clauses"] += len(raw_records)
+        counts["official_documents"] += 1
+
+    for doc_id, group in groups.items():
         meta = group[0].get("document_metadata") or {}
+        if doc_id in dropped:
+            counts["documents_dropped"] += 1
+            continue
+        if doc_id in official:
+            add_official(doc_id)
+            counts["documents_replaced_by_official"] += 1
+            continue
         if doc_id == CONSOLIDATED_LAW_ID:
             records.extend(group)
             doc_sources[doc_id] = {"source": "processed_json"}
@@ -874,8 +1091,12 @@ def build_corpus(
         counts["processed_samples_not_used"] += len(group)
         if raw_records:
             samples[doc_id] = sample_check(group, raw_records)
+    for doc_id in official:
+        if doc_id not in groups:
+            add_official(doc_id)
 
     documents = build_documents(records, errors, warnings, stats)
+    apply_status(documents, status, warnings)
     for doc_id, doc in documents.items():
         doc.update({k: v for k, v in doc_sources.get(doc_id, {}).items() if v})
     chunks = build_chunks(records, documents, errors, warnings, stats, counts)
@@ -892,9 +1113,9 @@ def build_corpus(
     embedded_split = split_glued_embedded_articles(chunks, documents, warnings, counts)
     law_fixes = fix_consolidated_titles(chunks, documents, warnings, counts)
     law_fixes["embedded_articles_split"] = embedded_split
-    chunks, consolidation = consolidate(chunks, documents, (CONSOLIDATED_LAW_ID,), counts)
+    chunks, consolidation = consolidate(chunks, documents, (CONSOLIDATED_LAW_ID,) + consolidated, counts)
     for doc in documents.values():
-        if doc.get("amends_document_id") == CONSOLIDATED_LAW_ID:
+        if doc.get("amends_document_id") in (CONSOLIDATED_LAW_ID,) + consolidated:
             doc["legal_status"] = CONSOLIDATED_STATUS
     duplicate_key_warnings(chunks, warnings)
 

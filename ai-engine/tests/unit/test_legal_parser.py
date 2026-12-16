@@ -53,6 +53,28 @@ class ParseDocumentTest(unittest.TestCase):
         with self.assertRaises(LegalParseError):
             parse_document(text)
 
+    def test_consolidated_text_allows_repealed_article_gaps(self):
+        text = (
+            "---\nallow_article_gaps: true\n---\n"
+            "Chương I\nNHỮNG QUY ĐỊNH CHUNG\n"
+            "Điều 1. Một\nNội dung.\nĐiều 1a. Một a\nNội dung.\n"
+            "Chương II (được bãi bỏ)\n"
+            "Chương III\nGIAO RỪNG\n"
+            "Điều 4. Bốn\nNội dung.\n"
+            "VĂN PHÒNG QUỐC HỘI Số: 1/VBHN-VPQH | XÁC THỰC VĂN BẢN HỢP NHẤT\n"
+            "CHÚ THÍCH CỦA VĂN BẢN HỢP NHẤT\n[1] Điều này được bổ sung.\n"
+        )
+        parsed = parse_document(text)
+        self.assertEqual([a.number for a in parsed.articles], ["1", "1a", "4"])
+        self.assertEqual(parsed.articles[-1].chapter, "Chương III. GIAO RỪNG")
+        self.assertEqual(parsed.articles[1].clauses[0].text, "Nội dung.")
+        self.assertEqual(parsed.articles[-1].clauses[0].text, "Nội dung.")
+        self.assertTrue(any("Điều 2-3" in w for w in parsed.warnings))
+
+    def test_article_suffix_follows_vietnamese_alphabet(self):
+        text = "Điều 1. Một\nNội dung.\nĐiều 1d. Một d\nNội dung.\nĐiều 1đ. Một đ\nNội dung.\nĐiều 1e. Một e\nNội dung.\n"
+        self.assertEqual([a.number for a in parse_document(text).articles], ["1", "1d", "1đ", "1e"])
+
     def test_no_article_is_an_error(self):
         with self.assertRaises(LegalParseError):
             parse_document("Văn bản không có Điều nào.\n")

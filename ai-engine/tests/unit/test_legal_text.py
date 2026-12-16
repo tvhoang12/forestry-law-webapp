@@ -13,6 +13,8 @@ from src.services.legal_text import (
     embedded_article_source,
     embedding_header,
     extract_vbhn_footnotes,
+    find_full_doc_numbers,
+    full_doc_number,
     make_chunk_id,
     make_citation,
     normalize_legal_text,
@@ -53,6 +55,12 @@ class NormalizeTextTest(unittest.TestCase):
 
 
 class IdentifierTest(unittest.TestCase):
+    def test_full_doc_numbers_keep_suffix(self):
+        text = "Luật số 31/2018/QH14 và Thông tư số 31/2018/TT-BNNPTNT, Nghị định 06/2022/nđ-cp"
+        self.assertEqual(find_full_doc_numbers(text), ["31/2018/QH14", "31/2018/TT-BNNPTNT", "6/2022/ND-CP"])
+        self.assertEqual(full_doc_number("06/2022/NĐ-CP"), "6/2022/ND-CP")
+        self.assertIsNone(full_doc_number("không có số"))
+
     def test_clause_keys(self):
         self.assertEqual(clause_key(LEAD_IN_CLAUSE), "PD")
         self.assertEqual(clause_key("Khoản 2"), "K2")

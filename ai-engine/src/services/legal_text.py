@@ -193,6 +193,20 @@ def find_doc_numbers(text: str) -> List[Tuple[int, int]]:
     return [(int(m.group(1)), int(m.group(2))) for m in _DOC_NUMBER.finditer(text or "")]
 
 
+def full_doc_number(number: str) -> Optional[str]:
+    """'43/2026/NĐ-CP' -> '43/2026/ND-CP'; phân biệt hai văn bản cùng số và năm nhưng khác ký hiệu."""
+    found = find_full_doc_numbers(number)
+    return found[0] if found else None
+
+
+def find_full_doc_numbers(text: str) -> List[str]:
+    out = []
+    for m in _DOC_NUMBER.finditer(text or ""):
+        suffix = (m.group(3) or "").upper().replace("Đ", "D")
+        out.append(f"{int(m.group(1))}/{m.group(2)}/{suffix}" if suffix else f"{int(m.group(1))}/{m.group(2)}")
+    return out
+
+
 def document_short_name(document_type: str, document_title: str) -> Optional[str]:
     """Tên gọi ngắn của một Luật, ví dụ 'Luật Lâm nghiệp' từ 'Luật Lâm nghiệp 2017 (sửa đổi, bổ sung bởi ...)'."""
     if (document_type or "").strip().lower() != "luật":

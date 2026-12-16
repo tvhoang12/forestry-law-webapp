@@ -49,9 +49,14 @@ pip install -r requirements.txt
 
 ### Chu trình dữ liệu RAG
 
-File `corpus/rag_corpus.json` (lược đồ `rag_corpus_v3`, khoảng 5 MB) là nguồn duy nhất cho Milvus và Neo4j.
-Nó chứa toàn văn 29 văn bản: 28 văn bản tách từ bản thô `raw_crawled/*.md` bằng `legal_parser.py`, và
-Luật Lâm nghiệp 16/2017/QH14 bản hợp nhất lấy từ `processed/` (kèm ghi chú sửa đổi). Mỗi đoạn là một Khoản
+File `corpus/rag_corpus.json` (lược đồ `rag_corpus_v3`, khoảng 12 MB) là nguồn duy nhất cho Milvus và Neo4j.
+Nó chứa toàn văn 76 văn bản tách bằng `legal_parser.py` từ bản thô `raw_crawled/*.md` và
+`raw_crawled/official_2026/` (văn bản lấy từ nguồn chính thức, xem mục dưới), cùng Luật Lâm nghiệp 16/2017/QH14
+bản hợp nhất lấy từ `processed/` (kèm ghi chú sửa đổi). Văn bản hợp nhất chính thức (VBHN) thay cho văn bản gốc
+cùng số; chú thích của VBHN được gắn vào Khoản tương ứng. `scripts/corpus_status.json` ghi mốc ngày xét hiệu lực
+(`as_of`), văn bản chính thức không nạp (`official_skip`), văn bản bỏ khỏi kho vì hết hiệu lực (`drop`) và ghi
+chú hiệu lực thêm vào nhãn (`label_notes`); văn bản có ngày hiệu lực sau `as_of` mang `legal_status`
+`not_yet_in_force` và nhãn "chưa có hiệu lực, áp dụng từ …". Mỗi đoạn là một Khoản
 (hoặc phần dẫn của Điều) với `chunk_id` ổn định `{document_id}::D{điều}::{khoản}`; Khoản dài hơn 3.000 ký tự
 được chia phần (`...::K2.p1`, `...::K2.p2`). Mỗi văn bản chỉ ghi một lần; trích dẫn, `embedding_text` và
 `context_text` tính lại khi đọc. Mỗi đoạn nằm trên một dòng nên `git diff` chỉ đúng đoạn đã đổi. `corpus_sha256`
@@ -85,6 +90,25 @@ thuộc tính `vi_du` của nút `Dieu` trong Neo4j và gắn dưới Điều t�
 Collection Milvus phải đặt tên mới (ví dụ `MILVUS_COLLECTION=luat_lam_nghiep_v3`); collection theo lược đồ
 cũ không được nạp. Mô tả collection chứa manifest (lược đồ, sha256 của kho, số đoạn, số cửa sổ, mô hình
 embedding); ai-service từ chối collection lệch lược đồ, lệch mô hình hoặc nạp dở dang.
+
+### Thu thập văn bản mới từ nguồn chính thức
+
+`scripts/crawl_official_documents.py` chỉ tải từ Công báo Chính phủ (congbao.chinhphu.vn) và Hệ thống văn bản
+Chính phủ (vanban.chinhphu.vn, datafiles.chinhphu.vn). Kết quả nằm trong `data/raw_crawled/official_2026/` để duyệt,
+không tự ghi vào kho RAG; sau khi duyệt, chép các tệp `.md` và `documents_index.json` vào `data_RAG_new.zip`
+(dưới `data/raw_crawled/official_2026/`) rồi chạy `build`. Cần `pdftotext` (poppler) và `soffice` (đổi .doc sang .docx).
+
+```bash
+python3 -I -X utf8 scripts/crawl_official_documents.py all            # crawl + tách; hoặc crawl / parse
+python3 -I -X utf8 scripts/crawl_official_documents.py all --only tt_63_2026_tt_bnnmt
+```
+
+Trong thư mục kết quả: bản `.md` theo loại văn bản, tệp gốc trong `originals/`, `documents_index.json`,
+`parsed/*.json` (Khoản theo `legal_parser`, kèm `consolidation_notes` lấy từ chú thích văn bản hợp nhất),
+`parse_report.json` và `REVIEW.md` (hiệu lực, văn bản trong kho bị thay thế, đối chiếu Word với PDF Công báo,
+lỗi in của nguồn đã sửa). Danh mục văn bản nằm trong `scripts/official_catalog.json`: mỗi mục có `vbcp_docid`
+(trang vanban.chinhphu.vn) và/hoặc `congbao` (đường dẫn Công báo); mục chỉ có `congbao` lấy metadata từ trang Công báo.
+Mục có `skip` không được tải, lý do ghi trong REVIEW.md.
 
 ### Đánh giá truy hồi
 

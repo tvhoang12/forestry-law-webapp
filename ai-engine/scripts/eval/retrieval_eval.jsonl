@@ -27,7 +27,7 @@
 {"id": "s27", "kind": "semantic", "question": "Loài nguy cấp, quý, hiếm được chia thành mấy nhóm và tiêu chí xác định thế nào?", "expected": [{"document_id": "tt_85_2025_tt_bnnmt", "article_no": "4"}]}
 {"id": "s28", "kind": "semantic", "question": "Hồ sơ của cá nhân đề nghị chuyển mục đích sử dụng rừng sang mục đích khác gồm những gì?", "expected": [{"document_id": "tt_16_2025_tt_bnnmt", "article_no": "5"}]}
 {"id": "s29", "kind": "semantic", "question": "Khoanh nuôi xúc tiến tái sinh tự nhiên áp dụng cho những đối tượng nào?", "expected": [{"document_id": "tt_29_2018_tt_bnnptnt", "article_no": "4"}]}
-{"id": "s30", "kind": "semantic", "question": "Nguyên tắc định giá rừng và định khung giá rừng là gì?", "expected": [{"document_id": "tt_20_2023_tt_bnnptnt", "article_no": "4"}]}
+{"id": "s30", "kind": "semantic", "question": "Nguyên tắc định giá rừng và định khung giá rừng là gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "90"}]}
 {"id": "s31", "kind": "semantic", "question": "Đối tượng nào được cấp kinh phí bảo vệ rừng đặc dụng?", "expected": [{"document_id": "nd_58_2024_nd_cp", "article_no": "5"}]}
 {"id": "s32", "kind": "semantic", "question": "Đo, tính khối lượng gỗ và đánh số hiệu lâm sản thực hiện theo quy định nào?", "expected": [{"document_id": "tt_26_2025_tt_bnnmt", "article_no": "4"}]}
 {"id": "c01", "kind": "citation", "question": "Điều 19 Luật Lâm nghiệp quy định những gì?", "expected": [{"document_id": "luat_16_2017_qh14", "article_no": "19"}]}

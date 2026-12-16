@@ -1,0 +1,651 @@
+[
+  {
+    "id": "vbhn_68_2026_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "68/VBHN-VPQH",
+    "vbcp_docid": "217341",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-68-vbhn-vpqh-469198.htm",
+    "priority": 1,
+    "category": "Luật Lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Luật Lâm nghiệp 16/2017/QH14 hợp nhất các sửa đổi của Luật 16/2023/QH15, 31/2024/QH15, 146/2025/QH15 (hiệu lực 01/01/2026).",
+    "consolidates": "16/2017/QH14"
+  },
+  {
+    "id": "nd_146_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "146/2026/NĐ-CP",
+    "vbcp_docid": "218024",
+    "congbao": "/van-ban/nghi-dinh-so-146-2026-nd-cp-469484.htm",
+    "priority": 1,
+    "category": "Nghị định xử phạt vi phạm hành chính",
+    "forestry_focus": "Xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp (thay thế Nghị định 35/2019/NĐ-CP)."
+  },
+  {
+    "id": "nd_180_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "180/2026/NĐ-CP",
+    "vbcp_docid": "218227",
+    "congbao": "/van-ban/nghi-dinh-so-180-2026-nd-cp-469621.htm",
+    "priority": 1,
+    "category": "Nghị định hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Dịch vụ hấp thụ và lưu giữ các-bon của rừng."
+  },
+  {
+    "id": "nd_43_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "43/2026/NĐ-CP",
+    "vbcp_docid": "216791",
+    "congbao": "/van-ban/nghi-dinh-so-43-2026-nd-cp-468876.htm",
+    "priority": 2,
+    "source_fixes": [
+      {
+        "find": "Điều 25. Sửa đổi, bổ sung Điều 25 như sau:",
+        "replace": "Điều 30. Sửa đổi, bổ sung Điều 25 như sau:",
+        "reason": "Bản Công báo (cả .docx và PDF) in nhầm số Điều 30 thành Điều 25, nằm giữa Điều 29 và Điều 31."
+      }
+    ],
+    "category": "Nghị định liên quan",
+    "forestry_focus": "Sửa đổi các nghị định về bảo tồn thiên nhiên và đa dạng sinh học (loài nguy cấp, quý, hiếm)."
+  },
+  {
+    "id": "vbhn_13_2026_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "13/VBHN-BNNMT",
+    "vbcp_docid": "217023",
+    "priority": 1,
+    "category": "Nghị định hướng dẫn Luật Lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 156/2018/NĐ-CP hợp nhất các lần sửa đổi.",
+    "consolidates": "156/2018/NĐ-CP"
+  },
+  {
+    "id": "vbhn_16_2026_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "16/VBHN-BNNMT",
+    "vbcp_docid": "217024",
+    "priority": 1,
+    "category": "Nghị định về Kiểm lâm - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 01/2019/NĐ-CP về Kiểm lâm và Lực lượng chuyên trách bảo vệ rừng, hợp nhất.",
+    "consolidates": "01/2019/NĐ-CP"
+  },
+  {
+    "id": "vbhn_15_2026_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "15/VBHN-BNNMT",
+    "vbcp_docid": "216944",
+    "priority": 1,
+    "category": "Nghị định chính sách đầu tư lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 58/2024/NĐ-CP về chính sách đầu tư trong lâm nghiệp, hợp nhất.",
+    "consolidates": "58/2024/NĐ-CP"
+  },
+  {
+    "id": "tt_63_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "63/2026/TT-BNNMT",
+    "vbcp_docid": "220463",
+    "priority": 1,
+    "category": "Thông tư hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Quy định chi tiết Điều 6, 21, 27, 28, 33, 34, 35 Luật Lâm nghiệp; tập huấn kiểm lâm (thay thế TT 84/2025, 16/2025, 22/2023, 08/2017)."
+  },
+  {
+    "id": "tt_64_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "64/2026/TT-BNNMT",
+    "vbcp_docid": "220485",
+    "priority": 1,
+    "category": "Thông tư hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Quản lý giống cây trồng lâm nghiệp và các biện pháp lâm sinh."
+  },
+  {
+    "id": "tt_65_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "65/2026/TT-BNNMT",
+    "vbcp_docid": "220514",
+    "priority": 1,
+    "category": "Thông tư hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Quản lý lâm sản; xử lý lâm sản, thủy sản là tài sản được xác lập quyền sở hữu toàn dân."
+  },
+  {
+    "id": "tt_67_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "67/2026/TT-BNNMT",
+    "vbcp_docid": "220486",
+    "priority": 1,
+    "category": "Thông tư định mức kinh tế - kỹ thuật",
+    "forestry_focus": "Một số định mức kinh tế - kỹ thuật trong lĩnh vực lâm nghiệp."
+  },
+  {
+    "id": "tt_43_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "43/2026/TT-BNNMT",
+    "vbcp_docid": "219743",
+    "congbao": "/van-ban/thong-tu-so-43-2026-tt-bnnmt-470837.htm",
+    "priority": 2,
+    "category": "Thông tư dữ liệu lâm nghiệp",
+    "forestry_focus": "Kiến trúc dữ liệu, khung quản trị và từ điển dữ liệu lĩnh vực lâm nghiệp."
+  },
+  {
+    "id": "tt_47_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "47/2026/TT-BNNMT",
+    "vbcp_docid": "220145",
+    "congbao": "/van-ban/thong-tu-so-47-2026-tt-bnnmt-470913.htm",
+    "priority": 3,
+    "category": "Thông tư liên quan",
+    "forestry_focus": "Quy định chi tiết pháp luật về đa dạng sinh học và bảo vệ môi trường."
+  },
+  {
+    "id": "vbhn_74_2026_vbhn_tt_bnnmt",
+    "type": "vbhn",
+    "number": "74/2026/VBHN-TT-BNNMT",
+    "vbcp_docid": "219106",
+    "priority": 2,
+    "category": "Thông tư hướng dẫn Luật Lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Thông tư 84/2025/TT-BNNMT hợp nhất (hết hiệu lực khi TT 63/2026 có hiệu lực).",
+    "consolidates": "84/2025/TT-BNNMT"
+  },
+  {
+    "id": "vbhn_113_2026_vbhn_tt_bnnmt",
+    "type": "vbhn",
+    "number": "113/2026/VBHN-TT-BNNMT",
+    "vbcp_docid": "220298",
+    "priority": 3,
+    "category": "Thông tư công ty nông, lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Thông tư 02/2015/TT-BNNPTNT về sắp xếp, đổi mới công ty nông, lâm nghiệp, hợp nhất với TT 99/2025.",
+    "consolidates": "02/2015/TT-BNNPTNT"
+  },
+  {
+    "id": "tt_58_2025_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "58/2025/TT-BNNMT",
+    "vbcp_docid": "215349",
+    "congbao": "/van-ban/thong-tu-so-58-2025-tt-bnnmt-46251.htm",
+    "priority": 2,
+    "category": "Thông tư định mức kinh tế - kỹ thuật",
+    "forestry_focus": "Định mức kinh tế - kỹ thuật giao rừng, cho thuê rừng."
+  },
+  {
+    "id": "nd_140_2024_nd_cp",
+    "type": "nghi_dinh",
+    "number": "140/2024/NĐ-CP",
+    "vbcp_docid": "211517",
+    "priority": 2,
+    "skip": "Hết hiệu lực từ 26/01/2026 theo điểm c khoản 2 Điều 69 Nghị định 42/2026/NĐ-CP.",
+    "category": "Nghị định hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Thanh lý rừng trồng."
+  },
+  {
+    "id": "vbhn_14_2025_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "14/VBHN-BNNMT",
+    "vbcp_docid": "214584",
+    "priority": 3,
+    "category": "Thông tư chương trình lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Thông tư 22/2024/TT-BNNPTNT (lâm nghiệp trong Chương trình phát triển lâm nghiệp bền vững), hợp nhất.",
+    "consolidates": "22/2024/TT-BNNPTNT"
+  },
+  {
+    "id": "tt_05_2024_tt_bnnptnt",
+    "type": "thong_tu",
+    "number": "05/2024/TT-BNNPTNT",
+    "vbcp_docid": "210294",
+    "priority": 3,
+    "skip": "Hết hiệu lực từ 15/01/2027 theo Thông tư 67/2026/TT-BNNMT (đã thu thập); bản trên cổng chỉ là ảnh quét.",
+    "category": "Thông tư định mức kinh tế - kỹ thuật",
+    "forestry_focus": "Định mức kinh tế - kỹ thuật điều tra rừng."
+  },
+  {
+    "id": "nd_107_2022_nd_cp",
+    "type": "nghi_dinh",
+    "number": "107/2022/NĐ-CP",
+    "vbcp_docid": "207089",
+    "congbao": "/van-ban/nghi-dinh-so-107-2022-nd-cp-38413.htm",
+    "priority": 3,
+    "category": "Nghị định liên quan",
+    "forestry_focus": "Thí điểm chuyển nhượng kết quả giảm phát thải và quản lý tài chính ERPA vùng Bắc Trung Bộ."
+  },
+  {
+    "id": "nd_27_2021_nd_cp",
+    "type": "nghi_dinh",
+    "number": "27/2021/NĐ-CP",
+    "vbcp_docid": "202933",
+    "priority": 3,
+    "skip": "Hết hiệu lực từ 26/01/2026 theo điểm d khoản 2 Điều 69 Nghị định 42/2026/NĐ-CP; thay bằng Thông tư 64/2026/TT-BNNMT ở cấp hướng dẫn.",
+    "category": "Nghị định hướng dẫn Luật Lâm nghiệp",
+    "forestry_focus": "Quản lý giống cây trồng lâm nghiệp."
+  },
+  {
+    "id": "qd_2018_2026_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "2018/QĐ-TTg",
+    "vbcp_docid": "220062",
+    "congbao": "/van-ban/quyet-dinh-so-2018-qd-ttg-470849.htm",
+    "priority": 3,
+    "category": "Quyết định cá biệt (không phải văn bản quy phạm pháp luật)",
+    "forestry_focus": "Phê duyệt điều chỉnh Quy hoạch lâm nghiệp quốc gia thời kỳ 2021 - 2030, tầm nhìn 2050."
+  },
+  {
+    "id": "vbhn_73_2026_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "73/VBHN-VPQH",
+    "vbcp_docid": "217347",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-73-vbhn-vpqh-469203.htm",
+    "priority": 1,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Đa dạng sinh học hợp nhất (bảo tồn thiên nhiên, khu bảo tồn, loài nguy cấp).",
+    "consolidates": "20/2008/QH12"
+  },
+  {
+    "id": "vbhn_98_2026_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "98/VBHN-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-98-vbhn-vpqh-469382.htm",
+    "priority": 2,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Bảo vệ môi trường hợp nhất (môi trường rừng, ứng phó biến đổi khí hậu, thị trường các-bon).",
+    "consolidates": "72/2020/QH14"
+  },
+  {
+    "id": "vbhn_44_2026_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "44/VBHN-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-44-vbhn-vpqh-469129.htm",
+    "priority": 2,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Đất đai hợp nhất (đất lâm nghiệp, chuyển mục đích sử dụng đất rừng).",
+    "consolidates": "31/2024/QH15"
+  },
+  {
+    "id": "vbhn_171_2026_vbhn_lq_vpqh",
+    "type": "vbhn",
+    "number": "171/2026/VBHN-LQ-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-171-2026-vbhn-lq-vpqh-470668.htm",
+    "priority": 1,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Xử lý vi phạm hành chính hợp nhất (thủ tục xử phạt áp dụng cho NĐ 146/2026).",
+    "consolidates": "15/2012/QH13"
+  },
+  {
+    "id": "vbhn_152_2026_vbhn_lq_vpqh",
+    "type": "vbhn",
+    "number": "152/2026/VBHN-LQ-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-152-2026-vbhn-lq-vpqh-470649.htm",
+    "priority": 3,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Trồng trọt hợp nhất (giống cây trồng, quyền đối với giống).",
+    "consolidates": "31/2018/QH14"
+  },
+  {
+    "id": "vbhn_151_2026_vbhn_lq_vpqh",
+    "type": "vbhn",
+    "number": "151/2026/VBHN-LQ-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-151-2026-vbhn-lq-vpqh-470648.htm",
+    "priority": 3,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Bảo vệ và kiểm dịch thực vật hợp nhất (sinh vật gây hại rừng, kiểm dịch lâm sản).",
+    "consolidates": "41/2013/QH13"
+  },
+  {
+    "id": "vbhn_58_2026_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "58/VBHN-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-58-vbhn-vpqh-469188.htm",
+    "priority": 2,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Luật Phòng cháy, chữa cháy và cứu nạn, cứu hộ hợp nhất (cháy rừng).",
+    "consolidates": "55/2024/QH15"
+  },
+  {
+    "id": "vbhn_135_2025_vbhn_vpqh",
+    "type": "vbhn",
+    "number": "135/VBHN-VPQH",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-135-vbhn-vpqh-46165.htm",
+    "priority": 2,
+    "category": "Luật liên quan - văn bản hợp nhất",
+    "forestry_focus": "Bộ luật Hình sự hợp nhất (Điều 232 vi phạm quy định về khai thác, bảo vệ rừng và lâm sản; Điều 243 hủy hoại rừng; Điều 244 động vật hoang dã nguy cấp).",
+    "consolidates": "100/2015/QH13",
+    "skip": "Công báo đăng bản hợp nhất này thành nhiều số; trang nguồn chỉ có tệp của số 1351+1352 (Điều 1-68, ghi \"Xem tiếp Công báo số 1353 + 1354\"), không đủ toàn văn. Cần bản đầy đủ từ nguồn chính thức trước khi đưa vào."
+  },
+  {
+    "id": "luat_112_2025_qh15",
+    "type": "luat",
+    "number": "112/2025/QH15",
+    "congbao": "/van-ban/luat-so-112-2025-qh15-468674.htm",
+    "priority": 3,
+    "category": "Luật liên quan",
+    "forestry_focus": "Luật Quy hoạch (căn cứ lập, điều chỉnh Quy hoạch lâm nghiệp quốc gia)."
+  },
+  {
+    "id": "vbhn_28_2026_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "28/VBHN-BNNMT",
+    "vbcp_docid": "217078",
+    "priority": 1,
+    "category": "Nghị định hướng dẫn Luật Đa dạng sinh học - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 65/2010/NĐ-CP hướng dẫn Luật Đa dạng sinh học, hợp nhất với NĐ 43/2026.",
+    "consolidates": "65/2010/NĐ-CP"
+  },
+  {
+    "id": "nd_66_2019_nd_cp",
+    "type": "nghi_dinh",
+    "number": "66/2019/NĐ-CP",
+    "vbcp_docid": "197480",
+    "congbao": "/van-ban/nghi-dinh-so-66-2019-nd-cp-29362.htm",
+    "priority": 2,
+    "category": "Nghị định liên quan",
+    "forestry_focus": "Bảo tồn và sử dụng bền vững các vùng đất ngập nước (Điều 12, khoản 2 và 4 Điều 31 hết hiệu lực theo NĐ 43/2026)."
+  },
+  {
+    "id": "nd_412_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "412/2026/NĐ-CP",
+    "vbcp_docid": "220307",
+    "congbao": "/van-ban/nghi-dinh-so-412-2026-nd-cp-471966.htm",
+    "priority": 2,
+    "category": "Nghị định xử phạt vi phạm hành chính",
+    "forestry_focus": "Xử phạt vi phạm hành chính trong lĩnh vực bảo vệ môi trường (bao gồm đa dạng sinh học, khu bảo tồn)."
+  },
+  {
+    "id": "nd_06_2022_nd_cp",
+    "type": "nghi_dinh",
+    "number": "06/2022/NĐ-CP",
+    "vbcp_docid": "205039",
+    "congbao": "/van-ban/nghi-dinh-so-06-2022-nd-cp-36560.htm",
+    "priority": 2,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Giảm nhẹ phát thải khí nhà kính và bảo vệ tầng ô-dôn (văn bản gốc; chưa có văn bản hợp nhất trên nguồn chính thức)."
+  },
+  {
+    "id": "nd_119_2025_nd_cp",
+    "type": "nghi_dinh",
+    "number": "119/2025/NĐ-CP",
+    "vbcp_docid": "213875",
+    "congbao": "/van-ban/nghi-dinh-so-119-2025-nd-cp-45046.htm",
+    "priority": 3,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Sửa đổi NĐ 06/2022/NĐ-CP (lần 1)."
+  },
+  {
+    "id": "nd_83_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "83/2026/NĐ-CP",
+    "vbcp_docid": "217277",
+    "congbao": "/van-ban/nghi-dinh-so-83-2026-nd-cp-469161.htm",
+    "priority": 3,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Sửa đổi NĐ 06/2022/NĐ-CP (lần 2)."
+  },
+  {
+    "id": "nd_396_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "396/2026/NĐ-CP",
+    "vbcp_docid": "220100",
+    "congbao": "/van-ban/nghi-dinh-so-396-2026-nd-cp-470874.htm",
+    "priority": 2,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Sửa đổi NĐ 06/2022/NĐ-CP (lần 3, mới nhất)."
+  },
+  {
+    "id": "nd_29_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "29/2026/NĐ-CP",
+    "vbcp_docid": "216694",
+    "congbao": "/van-ban/nghi-dinh-so-29-2026-nd-cp-468820.htm",
+    "priority": 2,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Sàn giao dịch các-bon trong nước (giao dịch tín chỉ các-bon, gồm tín chỉ từ rừng)."
+  },
+  {
+    "id": "nd_112_2026_nd_cp",
+    "type": "nghi_dinh",
+    "number": "112/2026/NĐ-CP",
+    "vbcp_docid": "217414",
+    "congbao": "/van-ban/nghi-dinh-so-112-2026-nd-cp-469277.htm",
+    "priority": 2,
+    "category": "Nghị định về giảm phát thải khí nhà kính, các-bon",
+    "forestry_focus": "Trao đổi quốc tế kết quả giảm nhẹ phát thải khí nhà kính và tín chỉ các-bon."
+  },
+  {
+    "id": "vbhn_16_2024_vbhn_bnnptnt",
+    "type": "vbhn",
+    "number": "16/VBHN-BNNPTNT",
+    "vbcp_docid": "209799",
+    "priority": 3,
+    "category": "Nghị định công ty nông, lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 118/2014/NĐ-CP về sắp xếp, đổi mới công ty nông, lâm nghiệp, hợp nhất với NĐ 04/2024.",
+    "consolidates": "118/2014/NĐ-CP"
+  },
+  {
+    "id": "vbhn_29_2024_vbhn_bnnptnt",
+    "type": "vbhn",
+    "number": "29/VBHN-BNNPTNT",
+    "vbcp_docid": "211515",
+    "priority": 1,
+    "category": "Nghị định gỗ hợp pháp - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 102/2020/NĐ-CP Hệ thống bảo đảm gỗ hợp pháp Việt Nam, hợp nhất với NĐ 120/2024.",
+    "consolidates": "102/2020/NĐ-CP"
+  },
+  {
+    "id": "vbhn_08_2023_vbhn_bnnptnt",
+    "type": "vbhn",
+    "number": "08/VBHN-BNNPTNT",
+    "vbcp_docid": "208025",
+    "congbao": "/van-ban/van-ban-hop-nhat-so-08-vbhn-bnnptnt-39568.htm",
+    "priority": 2,
+    "category": "Nghị định khoán rừng - văn bản hợp nhất",
+    "forestry_focus": "Nghị định 168/2016/NĐ-CP về khoán rừng, vườn cây và diện tích mặt nước trong ban quản lý rừng đặc dụng, phòng hộ và công ty nông, lâm nghiệp, hợp nhất.",
+    "consolidates": "168/2016/NĐ-CP"
+  },
+  {
+    "id": "qd_523_2021_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "523/QĐ-TTg",
+    "vbcp_docid": "202996",
+    "congbao": "/van-ban/quyet-dinh-so-523-qd-ttg-33602.htm",
+    "priority": 2,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Chiến lược phát triển lâm nghiệp Việt Nam giai đoạn 2021 - 2030, tầm nhìn đến năm 2050."
+  },
+  {
+    "id": "qd_895_2024_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "895/QĐ-TTg",
+    "vbcp_docid": "211000",
+    "congbao": "/van-ban/quyet-dinh-so-895-qd-ttg-42678.htm",
+    "priority": 2,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Quy hoạch lâm nghiệp quốc gia thời kỳ 2021 - 2030 (đã được điều chỉnh bởi QĐ 2018/QĐ-TTg năm 2026)."
+  },
+  {
+    "id": "qd_1352_2024_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "1352/QĐ-TTg",
+    "vbcp_docid": "211645",
+    "congbao": "/van-ban/quyet-dinh-so-1352-qd-ttg-43183.htm",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Quy hoạch bảo tồn đa dạng sinh học quốc gia thời kỳ 2021 - 2030."
+  },
+  {
+    "id": "qd_149_2022_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "149/QĐ-TTg",
+    "vbcp_docid": "205263",
+    "congbao": "/van-ban/quyet-dinh-so-149-qd-ttg-36800.htm",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Chiến lược quốc gia về đa dạng sinh học đến năm 2030, tầm nhìn đến năm 2050."
+  },
+  {
+    "id": "qd_1288_2018_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "1288/QĐ-TTg",
+    "vbcp_docid": "194904",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Đề án Quản lý rừng bền vững và Chứng chỉ rừng."
+  },
+  {
+    "id": "qd_232_2025_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "232/QĐ-TTg",
+    "vbcp_docid": "212592",
+    "congbao": "/van-ban/quyet-dinh-so-232-qd-ttg-44071.htm",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Đề án thành lập và phát triển thị trường các-bon tại Việt Nam."
+  },
+  {
+    "id": "qd_1662_2021_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "1662/QĐ-TTg",
+    "vbcp_docid": "204235",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Đề án bảo vệ và phát triển rừng vùng ven biển ứng phó biến đổi khí hậu giai đoạn 2021 - 2030."
+  },
+  {
+    "id": "qd_1623_2022_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "1623/QĐ-TTg",
+    "vbcp_docid": "207081",
+    "congbao": "/van-ban/quyet-dinh-so-1623-qd-ttg-38405.htm",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Đề án tăng cường phòng, chống tội phạm về đa dạng sinh học đến năm 2030."
+  },
+  {
+    "id": "qd_2058_2026_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "2058/QĐ-TTg",
+    "vbcp_docid": "220117",
+    "congbao": "/van-ban/quyet-dinh-so-2058-qd-ttg-470883.htm",
+    "priority": 3,
+    "category": "Quyết định cá biệt (không phải văn bản quy phạm pháp luật)",
+    "forestry_focus": "Chuyển giao Vườn quốc gia Cát Tiên về địa phương quản lý (2026)."
+  },
+  {
+    "id": "qd_42_2026_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "42/2026/QĐ-TTg",
+    "vbcp_docid": "219154",
+    "congbao": "/van-ban/quyet-dinh-so-42-2026-qd-ttg-470263.htm",
+    "priority": 3,
+    "category": "Quyết định quy phạm của Thủ tướng",
+    "forestry_focus": "Danh mục lĩnh vực, cơ sở phát thải khí nhà kính phải kiểm kê (cập nhật 2026)."
+  },
+  {
+    "id": "qd_1624_2019_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "1624/QĐ-TTg",
+    "vbcp_docid": "198323",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Kế hoạch thực hiện Hiệp định đối tác tự nguyện Việt Nam - EU (VPA/FLEGT) về gỗ hợp pháp."
+  },
+  {
+    "id": "qd_2067_2021_qd_ttg",
+    "type": "quyet_dinh",
+    "number": "2067/QĐ-TTg",
+    "vbcp_docid": "204672",
+    "priority": 3,
+    "category": "Quyết định của Thủ tướng (chiến lược, quy hoạch)",
+    "forestry_focus": "Đề án kiểm kê, quan trắc, lập báo cáo và cơ sở dữ liệu đa dạng sinh học quốc gia."
+  },
+  {
+    "id": "vbhn_15_2025_vbhn_bnnmt",
+    "type": "vbhn",
+    "number": "15/VBHN-BNNMT",
+    "vbcp_docid": "214585",
+    "priority": 2,
+    "category": "Thông tư thống kê lâm nghiệp - văn bản hợp nhất",
+    "forestry_focus": "Thông tư 12/2019/TT-BNNPTNT về thống kê ngành lâm nghiệp, hợp nhất.",
+    "consolidates": "12/2019/TT-BNNPTNT"
+  },
+  {
+    "id": "tt_60_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "60/2026/TT-BNNMT",
+    "vbcp_docid": "220389",
+    "congbao": "/van-ban/thong-tu-so-60-2026-tt-bnnmt-472066.htm",
+    "priority": 3,
+    "category": "Thông tư định mức kinh tế - kỹ thuật",
+    "forestry_focus": "Định mức kinh tế - kỹ thuật lĩnh vực bảo tồn thiên nhiên và đa dạng sinh học."
+  },
+  {
+    "id": "tt_61_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "61/2026/TT-BNNMT",
+    "vbcp_docid": "220393",
+    "priority": 3,
+    "category": "Thông tư dữ liệu",
+    "forestry_focus": "Kiến trúc dữ liệu, từ điển dữ liệu lĩnh vực bảo tồn thiên nhiên và đa dạng sinh học."
+  },
+  {
+    "id": "tt_11_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "11/2026/TT-BNNMT",
+    "vbcp_docid": "217020",
+    "congbao": "/van-ban/thong-tu-so-11-2026-tt-bnnmt-469021.htm",
+    "priority": 2,
+    "category": "Thông tư về các-bon",
+    "forestry_focus": "Hệ thống đăng ký quốc gia về hạn ngạch phát thải khí nhà kính và tín chỉ các-bon."
+  },
+  {
+    "id": "tt_53_2024_tt_btnmt",
+    "type": "thong_tu",
+    "number": "53/2024/TT-BTNMT",
+    "vbcp_docid": "212620",
+    "congbao": "/van-ban/thong-tu-so-53-2024-tt-btnmt-44126.htm",
+    "priority": 3,
+    "category": "Thông tư liên quan",
+    "forestry_focus": "Quy trình kỹ thuật kiểm kê, quan trắc đa dạng sinh học (hết hiệu lực từ 11/01/2027 theo Thông tư 60/2026/TT-BNNMT, đã thu thập)."
+  },
+  {
+    "id": "tt_18_2020_tt_bnnptnt",
+    "type": "thong_tu",
+    "number": "18/2020/TT-BNNPTNT",
+    "vbcp_docid": "202248",
+    "congbao": "/van-ban/thong-tu-so-18-2020-tt-bnnptnt-32850.htm",
+    "priority": 3,
+    "category": "Thông tư liên quan",
+    "forestry_focus": "Mã số, tiêu chuẩn chức danh nghề nghiệp viên chức chuyên ngành quản lý bảo vệ rừng, khuyến nông."
+  },
+  {
+    "id": "tt_21_2023_tt_bct",
+    "type": "thong_tu",
+    "number": "21/2023/TT-BCT",
+    "vbcp_docid": "209006",
+    "congbao": "/van-ban/thong-tu-so-21-2023-tt-bct-40418.htm",
+    "priority": 3,
+    "category": "Thông tư thương mại gỗ",
+    "forestry_focus": "Tạm ngừng kinh doanh tạm nhập, tái xuất gỗ tròn, gỗ xẻ từ rừng tự nhiên từ Lào và Campuchia."
+  },
+  {
+    "id": "vbhn_24_2024_vbhn_bct",
+    "type": "vbhn",
+    "number": "24/VBHN-BCT",
+    "vbcp_docid": "211579",
+    "priority": 3,
+    "category": "Thông tư thương mại gỗ - văn bản hợp nhất",
+    "forestry_focus": "Thông tư 22/2019/TT-BCT tạm ngừng chuyển khẩu, tạm nhập gỗ dán để tái xuất sang Hoa Kỳ, hợp nhất.",
+    "consolidates": "22/2019/TT-BCT"
+  },
+  {
+    "id": "tt_32_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "32/2026/TT-BNNMT",
+    "congbao": "/van-ban/thong-tu-so-32-2026-tt-bnnmt-470122.htm",
+    "priority": 3,
+    "category": "Thông tư liên quan",
+    "forestry_focus": "Bãi bỏ toàn bộ hoặc một phần một số văn bản quy phạm pháp luật của Bộ trưởng Bộ Nông nghiệp và Môi trường."
+  },
+  {
+    "id": "tt_22_2026_tt_bnnmt",
+    "type": "thong_tu",
+    "number": "22/2026/TT-BNNMT",
+    "congbao": "/van-ban/thong-tu-so-22-2026-tt-bnnmt-469587.htm",
+    "priority": 3,
+    "category": "Thông tư liên quan",
+    "forestry_focus": "Sửa đổi các thông tư liên quan phân cấp, cắt giảm, đơn giản hóa thủ tục hành chính."
+  }
+]

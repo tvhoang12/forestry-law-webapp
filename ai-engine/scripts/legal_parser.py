@@ -196,8 +196,11 @@ _TAIL = re.compile(
     r"|Luật này (?:đã )?được Quốc hội"
     r"|PHỤ LỤC\b(?!.*[;,]\s*\S)"
     r"|Phụ lục(?:\s+(?:số\s+)?[IVXLCDM\d]+[a-z]?)?\s*[.:]?\s*$"
-    r"|Mẫu số\s+\S+\s*$)"
+    r"|Mẫu số\s+\S+\s*$"
+    r"|.{0,120}XÁC THỰC VĂN BẢN HỢP NHẤT"
+    r"|CHÚ THÍCH CỦA VĂN BẢN(?: HỢP NHẤT)?\s*$)"
 )
+_REPEALED_HEADING = re.compile(r"^\((?:được |đã )?bãi bỏ\)$", re.IGNORECASE)
 
 
 def _is_upper_title(text: str) -> bool:
@@ -217,12 +220,22 @@ def _looks_like_title(text: str) -> bool:
     )
 
 
-def _sequence_ok(prev: Optional[Tuple[int, str]], number: int, suffix: str) -> bool:
+_SUFFIX_ORDER = "abcdđefghijklmnopqrstuvwxyz"
+
+
+def _suffix_rank(suffix: str) -> int:
+    return _SUFFIX_ORDER.index(suffix) + 1 if suffix and suffix in _SUFFIX_ORDER else 0
+
+
+def _sequence_ok(prev: Optional[Tuple[int, str]], number: int, suffix: str, allow_gaps: bool = False) -> bool:
     if prev is None:
         return number == 1 and not suffix
     last_number, last_suffix = prev
     if suffix:
-        return number == last_number and suffix > last_suffix
+        later = _suffix_rank(suffix) > _suffix_rank(last_suffix)
+        return (number == last_number and later) or (allow_gaps and number > last_number)
+    if allow_gaps:
+        return number > last_number
     return number == last_number + 1
 
 
@@ -230,6 +243,7 @@ def parse_document(text: str) -> ParsedDocument:
     meta, body = split_frontmatter(text)
     paragraphs, hard = to_paragraphs(body)
     use_straight = body.count("“") < 3 and body.count('"') >= 6
+    allow_gaps = str(meta.get("allow_article_gaps", "")).strip().lower() == "true"
     warnings: List[str] = []
 
     articles: List[Article] = []
@@ -257,7 +271,9 @@ def parse_document(text: str) -> ParsedDocument:
             match = _ARTICLE.match(para)
             if match:
                 number, suffix = int(match.group(1)), match.group(2).lower()
-                if _sequence_ok(last, number, suffix):
+                if _sequence_ok(last, number, suffix, allow_gaps):
+                    if allow_gaps and last and not suffix and number > last[0] + 1:
+                        warnings.append(f"Không có Điều {last[0] + 1}-{number - 1} (bãi bỏ trong văn bản hợp nhất).")
                     title_rest = match.group(3).strip()
                     if not title_rest and i + 1 < len(paragraphs) and _looks_like_title(paragraphs[i + 1]):
                         i += 1
@@ -278,7 +294,12 @@ def parse_document(text: str) -> ParsedDocument:
                 )
             for regex, kind in ((_PART, "part"), (_CHAPTER, "chapter"), (_SECTION, "section")):
                 heading = regex.match(para)
-                if heading and heading.group(2).strip(" .:-") and not _is_upper_title(heading.group(2)):
+                if (
+                    heading
+                    and heading.group(2).strip(" .:-")
+                    and not _is_upper_title(heading.group(2))
+                    and not _REPEALED_HEADING.match(heading.group(2).strip(" .:-"))
+                ):
                     heading = None
                 if heading and (current is None or len(para) < 300):
                     label = heading.group(1).strip()

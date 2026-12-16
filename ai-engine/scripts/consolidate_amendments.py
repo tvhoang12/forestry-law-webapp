@@ -12,6 +12,8 @@ from src.services.legal_text import (
     clause_key as make_clause_key,
     doc_number_key,
     find_doc_numbers,
+    find_full_doc_numbers,
+    full_doc_number,
     make_chunk_id,
 )
 
@@ -49,9 +51,11 @@ def _date_key(doc: Dict[str, Any]) -> Tuple[str, Tuple[int, int]]:
     return (date.ljust(10, "0"), doc_number_key(str(doc.get("document_number") or "")) or (0, 0))
 
 
-def _resolve_doc(text: str, by_number: Dict[Tuple[int, int], str]) -> Optional[str]:
-    for key in find_doc_numbers(text or ""):
-        if key in by_number:
+def _resolve_doc(text: str, by_number: Dict[Any, Optional[str]]) -> Optional[str]:
+    for key, full in zip(find_doc_numbers(text or ""), find_full_doc_numbers(text or "")):
+        if by_number.get(full):
+            return by_number[full]
+        if full.count("/") == 1 and by_number.get(key):
             return by_number[key]
     return None
 
@@ -127,11 +131,13 @@ class Consolidator:
     def __init__(self, chunks: List[Dict[str, Any]], documents: Dict[str, Dict[str, Any]], skip_targets: Tuple[str, ...]):
         self.documents = documents
         self.skip_targets = set(skip_targets)
-        self.by_number = {}
+        self.by_number: Dict[Any, Optional[str]] = {}
         for doc_id, doc in documents.items():
-            key = doc_number_key(str(doc.get("document_number") or ""))
+            number = str(doc.get("document_number") or "")
+            key = doc_number_key(number)
             if key:
-                self.by_number[key] = doc_id
+                self.by_number[key] = None if key in self.by_number else doc_id
+                self.by_number[full_doc_number(number)] = doc_id
         self.doc_order: List[str] = []
         self.articles: Dict[str, "OrderedDict[str, List[Dict[str, Any]]]"] = {}
         for chunk in chunks:
@@ -145,9 +151,11 @@ class Consolidator:
         self.amended_docs: Dict[str, List[str]] = OrderedDict()
 
     def amending_documents(self) -> List[str]:
+        def amends(title: str) -> bool:
+            title = title.lower().strip()
+            return title.startswith("sửa đổi") or ("sửa đổi" in title and "sửa đổi, bổ sung bởi" not in title)
         docs = [d for d in self.doc_order if d not in self.skip_targets
-                and "sửa đổi" in str(self.documents[d].get("document_title", "")).lower()
-                and "sửa đổi, bổ sung bởi" not in str(self.documents[d].get("document_title", "")).lower()]
+                and amends(str(self.documents[d].get("document_title", "")))]
         return sorted(docs, key=lambda d: _date_key(self.documents[d]))
 
     def run(self) -> List[Dict[str, Any]]:

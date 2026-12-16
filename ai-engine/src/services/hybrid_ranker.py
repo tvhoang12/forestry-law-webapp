@@ -221,6 +221,9 @@ class CorpusIndex:
             idx for idx, c in enumerate(self.chunks)
             if c.legal_status == CONSOLIDATED_STATUS and is_amending_article(c.article_title)
         }
+        self.forestry_documents: Set[str] = {
+            c.document_id for c in self.chunks if FORESTRY_TITLE.search(f"{c.document_label} {c.document_title}")
+        }
         self.bm25 = BM25Index([lexical_terms(c.lexical_text()) for c in self.chunks])
 
     @classmethod
@@ -238,6 +241,12 @@ class CorpusIndex:
                 "collection đã được nạp lại sau khi dịch vụ khởi động. Hãy khởi động lại ai-service."
             )
         return self.chunks[idx]
+
+
+NOT_YET_IN_FORCE_STATUS = "not_yet_in_force"
+NOT_YET_IN_FORCE_WEIGHT = 0.5
+RELATED_DOMAIN_WEIGHT = 0.5
+FORESTRY_TITLE = re.compile(r"lâm nghiệp|rừng|lâm sản|lâm sinh|kiểm lâm|gỗ", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -401,6 +410,11 @@ def rank_chunks(
         if hinted_documents and cand.chunk.document_id in hinted_documents:
             cand.rrf_score += 1.0 / (params.rrf_k + DOCUMENT_HINT_RANK)
             cand.document_hint_match = True
+        if not cand.document_hint_match and not cand.citation_level:
+            if cand.chunk.legal_status == NOT_YET_IN_FORCE_STATUS:
+                cand.rrf_score *= NOT_YET_IN_FORCE_WEIGHT
+            if cand.chunk.document_id not in index.forestry_documents:
+                cand.rrf_score *= RELATED_DOMAIN_WEIGHT
         if cand.citation_level:
             cand.evidence.append("citation")
         if cand.dense_score is not None and cand.dense_score >= params.min_similarity:

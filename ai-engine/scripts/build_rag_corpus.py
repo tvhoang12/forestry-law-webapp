@@ -286,6 +286,26 @@ def _number_kind(number: str) -> Tuple[str, str]:
     raise CorpusBuildError(f"Không xác định được loại văn bản của số hiệu '{number}'.")
 
 
+_AUTHORITY_BY_SUFFIX = (
+    ("QH", "Quốc hội"), ("NĐ-CP", "Chính phủ"), ("QĐ-TTG", "Thủ tướng Chính phủ"),
+    ("TT-BNNMT", "Bộ Nông nghiệp và Môi trường"), ("TT-BNNPTNT", "Bộ Nông nghiệp và Phát triển nông thôn"),
+    ("TT-BTNMT", "Bộ Tài nguyên và Môi trường"), ("TT-BCT", "Bộ Công Thương"),
+)
+
+
+def authority_from_number(number: str) -> str:
+    suffix = number.split("/")[-1].upper()
+    return next((name for key, name in _AUTHORITY_BY_SUFFIX if suffix.startswith(key)), "")
+
+
+def issued_date_in_text(number: str, text: str) -> str:
+    num, year = number.split("/")[:2]
+    head = rf"0*{int(num)}/{year}/[^\s,;]+\s+ngày\s+"
+    m = re.search(head + r"(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", text) or \
+        re.search(head + r"(\d{1,2})/(\d{1,2})/(\d{4})", text)
+    return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}" if m else ""
+
+
 def base_document_id(number: str) -> str:
     """'156/2018/NĐ-CP' -> 'nd_156_2018_nd_cp', cùng quy ước với document_id trong kho."""
     _, prefix = _number_kind(number)
@@ -319,8 +339,9 @@ def plan_official_documents(
             continue
         rel = str(item.get("md_path") or "")
         rel = rel[len("data/"):] if rel.startswith("data/") else rel
-        front = legal_parser.parse_document(source.read_bytes(rel).decode("utf-8")).meta
-        title = str(front.get("document_title") or item.get("title") or "").strip()
+        raw_text = source.read_bytes(rel).decode("utf-8")
+        front = legal_parser.parse_document(raw_text).meta
+        title = " ".join(str(front.get("document_title") or item.get("title") or "").split())
         if item.get("type") == "vbhn":
             number = str(item.get("consolidates") or "")
             doc_type, _ = _number_kind(number)
@@ -333,8 +354,8 @@ def plan_official_documents(
                 "document_type": doc_type,
                 "document_number": number,
                 "document_title": f"{title} ({note})",
-                "issuing_authority": base.get("issuing_authority") or "",
-                "issued_date": base.get("issued_date") or "",
+                "issuing_authority": base.get("issuing_authority") or authority_from_number(number),
+                "issued_date": base.get("issued_date") or issued_date_in_text(number, raw_text),
                 "effective_date": base.get("effective_date") or "",
                 "legal_status": "in_force",
             }

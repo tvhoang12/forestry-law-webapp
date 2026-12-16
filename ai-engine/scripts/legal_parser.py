@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -39,6 +40,16 @@ class ParsedDocument:
     warnings: List[str]
 
 
+def _frontmatter_value(value: str) -> str:
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        try:
+            return str(json.loads(value))
+        except ValueError:
+            pass
+    return value.strip('"').strip("'")
+
+
 def split_frontmatter(text: str) -> Tuple[Dict[str, object], str]:
     """Frontmatter dạng YAML đơn giản (khóa: giá trị, danh sách '  - mục') ở đầu file giữa hai dòng '---'."""
     text = text.lstrip("﻿")
@@ -57,13 +68,13 @@ def split_frontmatter(text: str) -> Tuple[Dict[str, object], str]:
             value = meta.get(current)
             if not isinstance(value, list):
                 value = []
-            value.append(item.group(1).strip().strip('"').strip("'"))
+            value.append(_frontmatter_value(item.group(1)))
             meta[current] = value
             continue
         if ":" in line:
             key, value = line.split(":", 1)
             current = key.strip()
-            meta[current] = value.strip().strip('"').strip("'")
+            meta[current] = _frontmatter_value(value)
     body = text[end + 4:]
     return meta, body.split("\n", 1)[1] if "\n" in body else ""
 

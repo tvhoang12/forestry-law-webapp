@@ -198,6 +198,21 @@ class TopKAndContextTest(unittest.TestCase):
         named = rank_chunks("Nghị định 42/2026 quy định mức kinh phí khoán bảo vệ rừng", [(row["chunk_id"], 0.9)], index, params)
         self.assertEqual(select_top(named, 1)[0].chunk.chunk_id, row["chunk_id"])
 
+    def test_future_and_related_domain_documents_rank_below_forestry_in_force(self):
+        future = dict(_support.DECREE, document_id="tt_63_2026_tt_bnnmt", document_number="63/2026/TT-BNNMT",
+                      document_label="Thông tư số 63/2026/TT-BNNMT", document_title="Quy định chi tiết Luật Lâm nghiệp",
+                      legal_status="not_yet_in_force")
+        other = dict(_support.DECREE, document_id="luat_72_2020_qh14", document_number="72/2020/QH14",
+                     document_label="Luật Bảo vệ môi trường", document_title="Luật Bảo vệ môi trường")
+        rows = [_support.chunk_row(d, "Điều 9. Khoán bảo vệ", "Khoản 1", "Mức khoán bảo vệ bình quân hằng năm.", 80 + i)
+                for i, d in enumerate([future, other])]
+        index = CorpusIndex.from_rows(self.rows + rows)
+        target = cid(self.rows, "luat_16_2017_qh14", "4", "K1")
+        hits = [(rows[0]["chunk_id"], 0.95), (rows[1]["chunk_id"], 0.94), (target, 0.90)]
+        order = [c.chunk.chunk_id for c in rank_chunks("qqq", hits, index, PARAMS)]
+        self.assertLess(order.index(target), order.index(rows[0]["chunk_id"]))
+        self.assertLess(order.index(target), order.index(rows[1]["chunk_id"]))
+
     def test_title_shared_by_many_documents_is_not_a_title_match(self):
         docs = [_support.LAW, _support.DECREE, _support.PRICE_LAW]
         extra = [_support.chunk_row(d, "Điều 2. Đối tượng áp dụng", "Khoản 1", "Luật này áp dụng đối với cơ quan, tổ chức.", 90 + i)

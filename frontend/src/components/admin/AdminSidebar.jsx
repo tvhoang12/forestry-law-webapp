@@ -1,19 +1,30 @@
 import React from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { logout as endSession, useSessionUser } from "../../services/session";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import ChatIcon from "../../features/chatbot/components/ChatIcon";
+import { workspaceLogo, workspaceName } from "../../features/chatbot/workspaceBrand";
+import { getUserRole, logout as endSession, useSessionUser } from "../../services/session";
 
 const menuItems = [
-  { to: "/admin", label: "Tổng quan", end: true, adminOnly: true },
-  { to: "/admin/news", label: "Quản lý bài báo" },
-  { to: "/admin/accounts", label: "Quản lý tài khoản", adminOnly: true },
-  { to: "/admin/documents", label: "Quản lý tài liệu", adminOnly: true },
+  { to: "/admin", label: "Tổng quan", icon: "layers", end: true, adminOnly: true },
+  { to: "/admin/news", label: "Bài báo", icon: "news" },
+  { to: "/admin/accounts", label: "Tài khoản nội bộ", icon: "user", adminOnly: true },
+  { to: "/admin/documents", label: "Tài liệu", icon: "file", adminOnly: true },
 ];
 
-export default function AdminSidebar() {
+export function AdminBrand({ to = "/admin" }) {
+  return (
+    <Link className="lva-brand" to={to}>
+      <span className="lva-brand-mark"><img src={workspaceLogo} width="34" height="34" alt="" /></span>
+      <span className="lva-brand-text"><strong>{workspaceName}</strong><span>Quản trị hệ thống</span></span>
+    </Link>
+  );
+}
+
+export default function AdminSidebar({ id }) {
   const navigate = useNavigate();
   const me = useSessionUser();
-  const role = String(me?.role || me?.roleName || me?.userRole || "").toLowerCase();
-  const isAdmin = role === "admin";
+  const isAdmin = getUserRole(me) === "admin";
+  const name = me?.username || me?.email || "Admin";
 
   const logout = async () => {
     try {
@@ -26,49 +37,41 @@ export default function AdminSidebar() {
   };
 
   return (
-    <aside className="admin-sidebar">
-      <div className="admin-side-brand">
-        <span>
-          <b>LÂM LUẬT</b>
-          <small>HỆ THỐNG QUẢN TRỊ</small>
-        </span>
-      </div>
+    <aside className="lva-sidebar" id={id}>
+      <AdminBrand to={isAdmin ? "/admin" : "/admin/news"} />
 
-      <div className="admin-side-user admin-side-user-top">
-        <span className="admin-avatar">
-          {(me?.username || "A").slice(0, 2).toUpperCase()}
-        </span>
-        <div>
-          <small>Tài khoản</small>
-          <b>{me?.username || me?.email || "Admin"}</b>
-          <em>{isAdmin ? "Quản trị viên" : "Luật sư"}</em>
+      <div className="lva-nav-label">Quản lý</div>
+      <nav className="lva-nav" aria-label="Quản trị">
+        {menuItems
+          .filter((item) => !item.adminOnly || isAdmin)
+          .map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end}
+              className={({ isActive }) => `lva-nav-link${isActive ? " active" : ""}`}>
+              <ChatIcon name={item.icon} size={20} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+      </nav>
+
+      <div className="lva-sidebar-spacer" />
+
+      <div className="lva-sidebar-footer">
+        <Link className="lva-nav-link" to="/chatbot">
+          <ChatIcon name="message" size={20} />
+          <span>Mở trang tra cứu</span>
+        </Link>
+        <div className="lva-account">
+          <span className="lva-avatar" aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
+          <div>
+            <strong>{name}</strong>
+            <small>{isAdmin ? "Quản trị viên" : "Luật sư"}</small>
+          </div>
         </div>
+        <button type="button" className="lva-nav-link lva-logout" onClick={logout}>
+          <ChatIcon name="arrowLeft" size={20} />
+          <span>Đăng xuất</span>
+        </button>
       </div>
-
-      <div className="admin-side-label">QUẢN LÝ</div>
-      {menuItems
-        .filter((item) => !item.adminOnly || isAdmin)
-        .map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              `admin-side-link${isActive ? " active" : ""}`
-            }
-          >
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-
-      <div className="admin-sidebar-spacer" />
-      <button
-        type="button"
-        className="admin-side-link admin-logout"
-        onClick={logout}
-      >
-        <span>Đăng xuất hệ thống →</span>
-      </button>
     </aside>
   );
 }

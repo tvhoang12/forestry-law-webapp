@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
-import AdminSidebar from "../components/admin/AdminSidebar";
+import AdminLayout, { AdminAlert } from "../components/admin/AdminLayout";
 import { createDocument, deleteDocument, getDocuments, unwrapDocuments, updateDocument } from "../features/documents/api/documentsApi";
-import { useSessionUser } from "../services/session";
 
 const emptyDocument = { title: "", description: "", fileUrl: "", fileType: "pdf" };
 
@@ -11,7 +10,6 @@ export default function AdminDocuments() {
   const [editing, setEditing] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const me = useSessionUser();
 
   const load = async () => {
     try { setDocuments(unwrapDocuments(await getDocuments())); } catch (requestError) { setError(requestError.message); }
@@ -37,21 +35,45 @@ export default function AdminDocuments() {
     try { await deleteDocument(document.id); setMessage("Đã xóa văn bản."); await load(); } catch (requestError) { setError(requestError.message); }
   };
 
-  return <div className="admin-portal">
-    <AdminSidebar />
-    <main className="admin-main">
-      <div className="admin-topbar"><div><span className="eyebrow dark">LEGAL DOCUMENTS</span><h1>Quản lý tài liệu</h1><p>Thêm, chỉnh sửa hoặc xóa tài liệu pháp luật trong kho dữ liệu.</p></div><div className="admin-profile">{me?.username || "Admin"}</div></div>
-      {(message || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || message}</div>}
-      <div className="admin-management-grid">
-        <form className="form-card" onSubmit={submit}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa văn bản" : "Thêm văn bản"}</h2>
-          <label>Tên văn bản<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
-          <label>Mô tả<textarea required rows="10" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-          <label>URL tệp<input type="url" value={form.fileUrl} onChange={(event) => setForm({ ...form, fileUrl: event.target.value })} placeholder="https://..." /></label>
-          <label>Loại tệp<input value={form.fileType} onChange={(event) => setForm({ ...form, fileType: event.target.value })} /></label>
-          <div className="form-actions"><button className="btn btn-primary">{editing ? "Lưu thay đổi" : "Thêm văn bản"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={reset}>Hủy</button>}</div>
+  return (
+    <AdminLayout icon="file" title="Tài liệu" description="Thêm, chỉnh sửa hoặc xóa tài liệu pháp luật trong kho dữ liệu.">
+      <AdminAlert tone={error ? "error" : "success"}>{error || message}</AdminAlert>
+      <div className="lva-split">
+        <form className="lva-card lva-form" onSubmit={submit}>
+          <div className="lva-card-head"><div><h2>{editing ? "Chỉnh sửa văn bản" : "Thêm văn bản"}</h2></div></div>
+          <label className="lva-field">Tên văn bản<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
+          <label className="lva-field">Mô tả<textarea required rows="8" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+          <div className="lva-form-grid lva-form-grid-wide">
+            <label className="lva-field">URL tệp<input type="url" value={form.fileUrl} onChange={(event) => setForm({ ...form, fileUrl: event.target.value })} placeholder="https://…" /></label>
+            <label className="lva-field">Loại tệp<input value={form.fileType} onChange={(event) => setForm({ ...form, fileType: event.target.value })} /></label>
+          </div>
+          <div className="lva-actions">
+            <button className="lva-btn">{editing ? "Lưu thay đổi" : "Thêm văn bản"}</button>
+            {editing && <button type="button" className="lva-btn lva-btn-secondary" onClick={reset}>Hủy</button>}
+          </div>
         </form>
-        <div className="admin-list">{documents.map((document, index) => <div className="admin-item" key={document.id || index}><div><b>{document.title || "Không có tiêu đề"}</b><small>{document.description || "Không có mô tả"}</small></div><div className="admin-actions"><button className="edit" onClick={() => edit(document)}>Sửa</button><button onClick={() => remove(document)}>Xóa</button></div></div>)}{!documents.length && <div className="empty">Chưa có văn bản.</div>}</div>
+
+        <section className="lva-card">
+          <div className="lva-card-head"><div><h2>Văn bản trong kho<span className="lva-count">{documents.length}</span></h2></div></div>
+          {documents.length ? (
+            <ul className="lva-list">
+              {documents.map((document, index) => (
+                <li className={`lva-row${editing === document.id ? " is-editing" : ""}`} key={document.id || index}>
+                  <div className="lva-row-main">
+                    <div className="lva-row-title">{document.title || "Không có tiêu đề"}{document.fileType && <span className="lva-badge">{String(document.fileType).toUpperCase()}</span>}</div>
+                    <div className="lva-row-meta">{document.description || "Không có mô tả"}</div>
+                  </div>
+                  <div className="lva-row-actions">
+                    {document.fileUrl && <a className="lva-btn lva-btn-secondary lva-btn-sm" href={document.fileUrl} target="_blank" rel="noopener noreferrer">Mở tệp</a>}
+                    <button type="button" className="lva-btn lva-btn-secondary lva-btn-sm" onClick={() => edit(document)}>Sửa</button>
+                    <button type="button" className="lva-btn lva-btn-soft lva-btn-sm" onClick={() => remove(document)}>Xóa</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="lva-empty"><b>Chưa có văn bản</b><span>Văn bản bạn thêm sẽ hiện ở đây.</span></div>}
+        </section>
       </div>
-    </main>
-  </div>;
+    </AdminLayout>
+  );
 }

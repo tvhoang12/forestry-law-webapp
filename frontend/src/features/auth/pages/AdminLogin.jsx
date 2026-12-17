@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import ChatIcon from "../../chatbot/components/ChatIcon";
+import { AdminBrand } from "../../../components/admin/AdminSidebar";
+import { AdminAlert } from "../../../components/admin/AdminLayout";
+import "../../../components/admin/Admin.css";
 import { signin } from "../api/authApi";
 import { confirmLoginSession, getUserRole, logout, useSession } from "../../../services/session";
 import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
@@ -49,72 +53,37 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="admin-login-page">
-      <div className="admin-login-shell">
-        <div className="admin-login-card forestry-archival-pass">
-          <div className="admin-login-card-head font-mono">
-            <span className="doc-type">CỔNG ĐIỀU HÀNH NỘI BỘ</span>
-            <span className="doc-id">MẪU: LL-ADM-AUTH/2026</span>
-          </div>
-
-          <h1 className="admin-login-title">Đăng nhập quản trị</h1>
-          <p className="admin-login-desc">
-            Phân hệ dành riêng cho cán bộ quản trị hệ thống và luật sư cố vấn Cổng Pháp Luật Lâm Nghiệp.
-          </p>
+    <div className="lva">
+      <div className="lva-login">
+        <div className="lva-login-card">
+          <AdminBrand to="/admin/login" />
+          <h1>Đăng nhập quản trị</h1>
+          <p>Dành cho quản trị viên và luật sư cố vấn của hệ thống.</p>
 
           {error && (
-            <div className="forestry-alert-admin error font-mono">
-              <span className="alert-code">{apiErrorLabel(error, "TRUY CẬP GIỚI HẠN")}</span>
-              <span className="alert-text">{error.message}</span>
-              {cooldown > 0 && (
-                <span className="alert-text">Có thể đăng nhập lại sau {formatWait(cooldown)}.</span>
-              )}
-            </div>
+            <AdminAlert>
+              <b>{apiErrorLabel(error, "Truy cập bị giới hạn")}</b> · {error.message}
+              {cooldown > 0 && <> Có thể đăng nhập lại sau {formatWait(cooldown)}.</>}
+            </AdminAlert>
           )}
 
-          <form onSubmit={submit} className="forestry-login-form">
-            <div className="forestry-field-box">
-              <label htmlFor="admin-username" className="forestry-field-tag font-mono">
-                TÊN ĐĂNG NHẬP NỘI BỘ
-              </label>
-              <input
-                id="admin-username"
-                autoFocus
-                required
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
-                placeholder="Nhập tên đăng nhập quản trị..."
-                className="forestry-field-input"
-              />
-            </div>
-
-            <div className="forestry-field-box">
-              <label htmlFor="admin-password" className="forestry-field-tag font-mono">
-                MẬT MÃ TRUY CẬP
-              </label>
-              <input
-                id="admin-password"
-                required
-                type="password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Nhập mật khẩu..."
-                className="forestry-field-input"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="forestry-login-btn font-mono"
-              disabled={loading || cooldown > 0}
-            >
-              {loading
-                ? "ĐANG XÁC THỰC QUYỀN HẠN..."
-                : cooldown > 0
-                  ? `TẠM KHÓA · THỬ LẠI SAU ${formatWait(cooldown).toUpperCase()}`
-                  : "XÁC THỰC ĐĂNG NHẬP NỘI BỘ"}
+          <form onSubmit={submit} className="lva-form">
+            <label className="lva-field">
+              Tên đăng nhập
+              <input id="admin-username" autoFocus required autoComplete="username" value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })} />
+            </label>
+            <label className="lva-field">
+              Mật khẩu
+              <input id="admin-password" required type="password" autoComplete="current-password" value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            </label>
+            <button type="submit" className="lva-btn" disabled={loading || cooldown > 0}>
+              {loading ? "Đang xác thực…" : cooldown > 0 ? `Thử lại sau ${formatWait(cooldown)}` : "Đăng nhập"}
             </button>
           </form>
+
+          <Link className="lva-login-back" to="/chatbot"><ChatIcon name="arrowLeft" size={16} /> Về trang tra cứu</Link>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import AdminSidebar from "../components/admin/AdminSidebar";
+import AdminLayout, { AdminAlert } from "../components/admin/AdminLayout";
 import TipTapEditor from "../components/TipTapEditor";
 import { getNews, createNews, createNewsWithFiles, updateNews, deleteNews, uploadNewsImage } from "../features/news/api/newsApi";
 import { getUsers, createUser, updateUser, deleteUser } from "../features/user/api/userApi";
@@ -145,81 +145,146 @@ export default function AdminDashboard({ mode = "news" }) {
   const removeNews = async (x) => { if (!window.confirm(`Xóa bài báo "${x.title || "này"}"?`)) return; try { await deleteNews(x.id); setMsg("Đã xóa bài báo."); await load(); } catch (e) { setError(e.message); } };
   const removeUser = async (x) => { if (x.id === me?.id) { setError("Không thể xóa tài khoản đang đăng nhập."); return; } if (!window.confirm(`Xóa tài khoản "${x.username || x.email || "này"}"?`)) return; try { await deleteUser(x.id); setMsg("Đã xóa tài khoản."); await load(); } catch (e) { setError(e.message); } };
 
-  return (
-    <div className="admin-portal">
-      <AdminSidebar />
+  const internalUsers = users.filter((x) => ["admin", "lawyer"].includes(String(x.role || "").toLowerCase()));
+  const plainText = (html) => String(html || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const categoryOf = (x) => x.categoryName || x.category?.name || x.category || "Chưa phân loại";
+  const alerts = (
+    <>
+      {loadErrors.map((text) => <AdminAlert key={text}>{text}</AdminAlert>)}
+      <AdminAlert tone={error ? "error" : "success"}>{error || msg}</AdminAlert>
+    </>
+  );
 
-      <main className="admin-main">
-        <div className="admin-topbar">
-          <div><span className="eyebrow dark">{isAccounts ? "ACCOUNT MANAGEMENT" : "NEWS MANAGEMENT"}</span><h1>{isAccounts ? "Quản lý tài khoản" : "Quản lý bài báo"}</h1><p>{isAccounts ? "Tạo và quản lý các tài khoản nội bộ của hệ thống." : "Thêm, chỉnh sửa hoặc xóa các bài báo trên cổng thông tin."}</p></div>
-          <div className="admin-profile">{me?.username}</div>
-        </div>
-        {loadErrors.map((text) => <div key={text} className="alert error">{text}</div>)}
-        {(msg || error) && <div className={`alert ${error ? "error" : "success"}`}>{error || msg}</div>}
-
-        {isAccounts ? (
-          <div className="admin-management-grid">
-            <form className="form-card" onSubmit={submitUser}>
-              <span className="eyebrow dark">TÀI KHOẢN NỘI BỘ</span><h2>{editingUser ? "Chỉnh sửa tài khoản" : "Tạo tài khoản mới"}</h2>
-              <p className="muted admin-form-note">Chỉ Admin có quyền tạo tài khoản. Có đúng 2 loại: Admin toàn quyền và Luật sư quản lý bài báo.</p>
-              <div className="form-grid">
-                <label>Tên đăng nhập<input required disabled={Boolean(editingUser)} value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} /></label>
-                <label>Số điện thoại<input required value={userForm.phoneNumber} onChange={(e) => setUserForm({ ...userForm, phoneNumber: e.target.value })} /></label>
-                <label>Họ<input required value={userForm.firstName} onChange={(e) => setUserForm({ ...userForm, firstName: e.target.value })} /></label>
-                <label>Tên<input required value={userForm.lastName} onChange={(e) => setUserForm({ ...userForm, lastName: e.target.value })} /></label>
-              </div>
-              <label>Email<input required type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></label>
-              <label>{editingUser ? "Mật khẩu mới (để trống nếu không đổi)" : "Mật khẩu"}<input required={!editingUser} type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></label>
-              <label>Loại tài khoản<select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}><option value="admin">Admin — Toàn quyền</option><option value="lawyer">Luật sư — Quản lý bài báo</option></select></label>
-              <div className="admin-role-box"><b>{userForm.role === "admin" ? "Admin" : "Luật sư"}</b><span>{userForm.role === "admin" ? "Có toàn bộ quyền quản trị hệ thống." : "Được thêm, sửa và xóa bài báo; không quản lý tài khoản."}</span></div>
-              <div className="form-actions"><button className="btn btn-primary">{editingUser ? "Lưu thay đổi" : "Tạo tài khoản"}</button>{editingUser && <button type="button" className="btn btn-secondary" onClick={resetUser}>Hủy</button>}</div>
-            </form>
-            <div className="admin-list">
-              {users.filter((x) => ["admin", "lawyer"].includes(String(x.role || "").toLowerCase())).map((x, i) => <div className="admin-item" key={x.id || i}><div><b>{x.firstName || ""} {x.lastName || ""} <span className="role-pill">{String(x.role).toLowerCase() === "admin" ? "Admin" : "Luật sư"}</span></b><small>{x.username || "—"} · {x.email || "—"}</small></div><div className="admin-actions"><button className="edit" onClick={() => editUser(x)}>Sửa</button><button onClick={() => removeUser(x)}>Xóa</button></div></div>)}
-              {!users.filter((x) => ["admin", "lawyer"].includes(String(x.role || "").toLowerCase())).length && <div className="empty">Chưa có tài khoản nội bộ từ BE.</div>}
+  if (isAccounts) {
+    return (
+      <AdminLayout icon="user" title="Tài khoản nội bộ" description="Tạo và quản lý tài khoản Admin và Luật sư của hệ thống.">
+        {alerts}
+        <div className="lva-split">
+          <form className="lva-card lva-form" onSubmit={submitUser}>
+            <div className="lva-card-head">
+              <div><h2>{editingUser ? "Chỉnh sửa tài khoản" : "Tạo tài khoản mới"}</h2><p>Chỉ Admin được tạo tài khoản nội bộ.</p></div>
             </div>
+            <div className="lva-form-grid">
+              <label className="lva-field">Tên đăng nhập<input required disabled={Boolean(editingUser)} value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} /></label>
+              <label className="lva-field">Số điện thoại<input required value={userForm.phoneNumber} onChange={(e) => setUserForm({ ...userForm, phoneNumber: e.target.value })} /></label>
+              <label className="lva-field">Họ<input required value={userForm.firstName} onChange={(e) => setUserForm({ ...userForm, firstName: e.target.value })} /></label>
+              <label className="lva-field">Tên<input required value={userForm.lastName} onChange={(e) => setUserForm({ ...userForm, lastName: e.target.value })} /></label>
+            </div>
+            <label className="lva-field">Email<input required type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></label>
+            <label className="lva-field">{editingUser ? "Mật khẩu mới" : "Mật khẩu"}{editingUser && <small>Để trống nếu không đổi.</small>}<input required={!editingUser} type="password" autoComplete="new-password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></label>
+            <label className="lva-field">Loại tài khoản<select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}><option value="admin">Admin — Toàn quyền</option><option value="lawyer">Luật sư — Quản lý bài báo</option></select></label>
+            <div className="lva-callout"><b>{userForm.role === "admin" ? "Admin" : "Luật sư"}</b><span>{userForm.role === "admin" ? "Có toàn bộ quyền quản trị hệ thống." : "Được thêm, sửa và xóa bài báo; không quản lý tài khoản."}</span></div>
+            <div className="lva-actions">
+              <button className="lva-btn">{editingUser ? "Lưu thay đổi" : "Tạo tài khoản"}</button>
+              {editingUser && <button type="button" className="lva-btn lva-btn-secondary" onClick={resetUser}>Hủy</button>}
+            </div>
+          </form>
+
+          <section className="lva-card">
+            <div className="lva-card-head"><div><h2>Danh sách tài khoản<span className="lva-count">{internalUsers.length}</span></h2></div></div>
+            {internalUsers.length ? (
+              <ul className="lva-list">
+                {internalUsers.map((x, i) => {
+                  const isAdminRow = String(x.role).toLowerCase() === "admin";
+                  return (
+                    <li className={`lva-row${editingUser === x.id ? " is-editing" : ""}`} key={x.id || i}>
+                      <span className="lva-avatar" aria-hidden="true">{(x.username || x.email || "?").slice(0, 2).toUpperCase()}</span>
+                      <div className="lva-row-main">
+                        <div className="lva-row-title">{`${x.firstName || ""} ${x.lastName || ""}`.trim() || x.username || "—"}<span className={`lva-badge ${isAdminRow ? "lva-badge-rose" : "lva-badge-info"}`}>{isAdminRow ? "Admin" : "Luật sư"}</span></div>
+                        <div className="lva-row-meta">{x.username || "—"} · {x.email || "—"}</div>
+                      </div>
+                      <div className="lva-row-actions">
+                        <button type="button" className="lva-btn lva-btn-secondary lva-btn-sm" onClick={() => editUser(x)}>Sửa</button>
+                        <button type="button" className="lva-btn lva-btn-soft lva-btn-sm" onClick={() => removeUser(x)}>Xóa</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <div className="lva-empty"><b>Chưa có tài khoản nội bộ</b><span>Danh sách trống hoặc chưa tải được từ máy chủ.</span></div>}
+          </section>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout icon="news" title="Bài báo" description="Soạn, chỉnh sửa hoặc gỡ các bài báo hiển thị trên trang Tin tức."
+      actions={editing && <button type="button" className="lva-btn lva-btn-secondary" onClick={resetNews}>Thoát chỉnh sửa</button>}>
+      {alerts}
+      <div className="lva-stack">
+        <form className="lva-card lva-form" onSubmit={submitNews}>
+          <div className="lva-card-head">
+            <div><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2><p>{editing ? "Bạn đang sửa một bài đã đăng." : "Bài đăng xong sẽ hiện ngay trên trang Tin tức."}</p></div>
           </div>
-        ) : (
-          <>
-          <div className="admin-news-management-grid">
-            <form className="form-card admin-news-editor-card" onSubmit={submitNews}><span className="eyebrow dark">NỘI DUNG</span><h2>{editing ? "Chỉnh sửa bài báo" : "Thêm bài báo"}</h2>
-              <label>Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-              <div className="admin-editor-field">
-                <label>Nội dung bài báo</label>
-                <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />
-                <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
+          <div className="lva-form-grid lva-form-grid-wide">
+            <label className="lva-field">Tiêu đề<input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+            <label className="lva-field">Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
+          </div>
+          <div className="lva-editor-field">
+            <span>Nội dung bài báo</span>
+            <TipTapEditor value={form.content} onChange={(content) => setForm((current) => ({ ...current, content }))} disabled={pdfBusy} />
+            <input className="rte-required-proxy" aria-hidden="true" tabIndex={-1} value={(form.content.replace(/<[^>]*>/g, "").trim() || form.content.includes("<img")) ? "ok" : ""} required onChange={() => {}} />
+          </div>
+          <div className="lva-field">
+            <label htmlFor="news-thumbnail-input">Ảnh thumbnail</label>
+            <small>Hiện ở thẻ tin và bài tiêu điểm. Để trống thì dùng ảnh đầu tiên trong bài. PNG, JPG, WEBP hoặc GIF, tối đa 10 MB.</small>
+            {form.thumbnailUrl ? (
+              <div className="lva-thumb">
+                <img src={form.thumbnailUrl} alt="Ảnh thumbnail bài báo" />
+                <div className="lva-actions">
+                  <label className="lva-btn lva-btn-secondary lva-btn-sm" htmlFor="news-thumbnail-input">{thumbnailBusy ? "Đang tải ảnh…" : "Đổi ảnh"}</label>
+                  <button type="button" className="lva-btn lva-btn-soft lva-btn-sm" onClick={removeThumbnail} disabled={thumbnailBusy}>Gỡ ảnh</button>
+                </div>
               </div>
-              <div className="admin-pdf-upload admin-thumbnail-upload">
-                <label htmlFor="news-thumbnail-input">Ảnh thumbnail</label>
-                <small className="muted">Ảnh hiển thị ở thẻ tin tức và bài tiêu điểm trên trang Tin tức. Để trống thì trang dùng ảnh đầu tiên trong bài.</small>
-                {form.thumbnailUrl ? (
-                  <div className="admin-thumbnail-preview">
-                    <img src={form.thumbnailUrl} alt="Ảnh thumbnail bài báo" />
-                    <div className="admin-thumbnail-actions">
-                      <label className="btn btn-secondary" htmlFor="news-thumbnail-input">{thumbnailBusy ? "Đang tải ảnh..." : "Đổi ảnh"}</label>
-                      <button type="button" className="btn btn-secondary" onClick={removeThumbnail} disabled={thumbnailBusy}>Gỡ ảnh</button>
-                    </div>
+            ) : thumbnailBusy ? <div className="lva-callout"><b>Đang tải ảnh thumbnail lên…</b></div> : null}
+            <input key={thumbnailInputKey} id="news-thumbnail-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={pickThumbnail} disabled={thumbnailBusy || pdfBusy} className={form.thumbnailUrl ? "lva-visually-hidden" : undefined} />
+            {thumbnailError && <AdminAlert>{thumbnailError}</AdminAlert>}
+          </div>
+          <div className="lva-actions">
+            <button className="lva-btn" disabled={pdfBusy || thumbnailBusy}>{pdfBusy ? "Đang tải file…" : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>
+            {editing && <button type="button" className="lva-btn lva-btn-secondary" onClick={resetNews}>Hủy</button>}
+          </div>
+        </form>
+
+        <section className="lva-card">
+          <div className="lva-card-head"><div><h2>Bài báo đã đăng<span className="lva-count">{news.length}</span></h2></div></div>
+          {news.length ? (
+            <ul className="lva-list">
+              {news.map((x, i) => (
+                <li className={`lva-row${editing === x.id ? " is-editing" : ""}`} key={x.id || i}>
+                  <div className="lva-row-main">
+                    <div className="lva-row-title">{x.title || "Không có tiêu đề"}<span className="lva-badge">{categoryOf(x)}</span></div>
+                    <div className="lva-row-meta">{plainText(x.content).slice(0, 220) || "Không có nội dung"}</div>
                   </div>
-                ) : thumbnailBusy ? <div className="admin-pdf-selected"><div><b>Đang tải ảnh thumbnail lên...</b></div></div> : null}
-                <input key={thumbnailInputKey} id="news-thumbnail-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={pickThumbnail} disabled={thumbnailBusy || pdfBusy} className={form.thumbnailUrl ? "admin-thumbnail-input-hidden" : undefined} />
-                {thumbnailError && <div className="alert error">{thumbnailError}</div>}
-              </div>
-              <label>Danh mục<select value={form.categoryName} onChange={(e) => setForm({ ...form, categoryName: e.target.value })}>{categories.filter((c) => c.visible !== false).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
-              <div className="form-actions"><button className="btn btn-primary" disabled={pdfBusy || thumbnailBusy}>{pdfBusy ? "Đang tải file..." : editing ? "Lưu thay đổi" : (pdfFile || imageFiles.length) ? "Đăng bài kèm file" : "Đăng bài"}</button>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Hủy</button>}</div>
+                  <div className="lva-row-actions">
+                    <button type="button" className="lva-btn lva-btn-secondary lva-btn-sm" onClick={() => editNews(x)}>Sửa</button>
+                    <button type="button" className="lva-btn lva-btn-soft lva-btn-sm" onClick={() => removeNews(x)}>Xóa</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="lva-empty"><b>Chưa có bài báo</b><span>Bài bạn đăng sẽ hiện ở đây.</span></div>}
+        </section>
+
+        <section className="lva-card">
+          <div className="lva-card-head"><div><h2>Danh mục tin tức</h2><p>Lưu trong trình duyệt này. Khi có API danh mục, cần chuyển sang backend để đồng bộ cho mọi người.</p></div></div>
+          {me?.role === "admin" && (
+            <form className="lva-inline-form" onSubmit={addCategory}>
+              <input className="lva-input" value={categoryInput} onChange={(e) => setCategoryInput(e.target.value)} placeholder="Tên danh mục mới" aria-label="Tên danh mục mới" required />
+              <button className="lva-btn">Thêm</button>
             </form>
+          )}
+          <div className="lva-chips">
+            {categories.map((c) => (
+              <div className={`lva-chip${c.visible === false ? " is-hidden" : ""}${me?.role === "admin" ? "" : " is-static"}`} key={c.name}>
+                <span>{c.name}{c.visible === false && " · đang ẩn"}</span>
+                {me?.role === "admin" && <button type="button" onClick={() => toggleCategory(c.name)}>{c.visible === false ? "Hiện lại" : "Ẩn"}</button>}
+              </div>
+            ))}
           </div>
-          <section className="admin-news-list-section">
-            <div className="admin-news-list-heading"><div><span className="eyebrow dark">DANH SÁCH NỘI DUNG</span><h2>Bài báo đã thêm <span>{news.length}</span></h2><p>Các bài báo hiện có được hiển thị bên dưới khu vực soạn thảo.</p></div>{editing && <button type="button" className="btn btn-secondary" onClick={resetNews}>Thoát chỉnh sửa</button>}</div>
-            <div className="admin-list">{news.map((x, i) => <div className="admin-item" key={x.id || i}><div><b>{x.title || "Không có tiêu đề"}</b><small>{x.categoryName || x.category?.name || x.category || "Chưa phân loại"} · {String(x.content || "Không có nội dung").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 220)}</small></div><div className="admin-actions"><button className="edit" onClick={() => editNews(x)}>Sửa</button><button type="button" onClick={() => removeNews(x)}>Xóa</button></div></div>)}{!news.length && <div className="empty">Chưa có bài báo.</div>}</div>
-          </section>
-          <section className="admin-category-manager">
-            <div><span className="eyebrow dark">PHÂN LOẠI NỘI DUNG</span><h2>Danh mục tin tức</h2><p>Danh mục được lưu trong trình duyệt hiện tại. Khi có API quản lý danh mục, cần chuyển phần lưu trữ này sang backend để đồng bộ cho mọi người dùng.</p></div>
-            {me?.role === "admin" && <form className="admin-category-add" onSubmit={addCategory}><input value={categoryInput} onChange={(e) => setCategoryInput(e.target.value)} placeholder="Tên danh mục mới" aria-label="Tên danh mục mới" required/><button className="btn btn-primary">Thêm danh mục</button></form>}
-            <div className="admin-category-list">{categories.map((c) => <div className="admin-category-item" key={c.name}><span>{c.name}</span><small>{c.visible === false ? "Đang ẩn" : "Đang sử dụng"}</small>{me?.role === "admin" && <button type="button" className="btn btn-secondary" onClick={() => toggleCategory(c.name)}>{c.visible === false ? "Hiện lại" : "Ẩn danh mục"}</button>}</div>)}</div>
-          </section>
-          </>
-        )}
-      </main>
-    </div>
+        </section>
+      </div>
+    </AdminLayout>
   );
 }

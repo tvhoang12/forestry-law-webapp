@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { isDemoWorkspace } from "../../chatbot/workspaceBrand";
 import { getGoogleAuthUrl, getGithubAuthUrl } from "../api/authApi";
 
 const GoogleIcon = () => (
@@ -32,15 +33,16 @@ const GithubIcon = () => (
   </svg>
 );
 
-export default function SocialLoginButtons({ actionText = "Đăng nhập", disabled = false, variant = "forestry" }) {
+export default function SocialLoginButtons({ actionText = "Đăng nhập", disabled = false, variant = "forestry", returnTo = "/" }) {
   const [redirecting, setRedirecting] = useState("");
+  if (isDemoWorkspace) return null;
 
   const handleOAuthLogin = (provider) => {
     if (disabled || redirecting) return;
     setRedirecting(provider);
 
     try {
-      localStorage.setItem("oauth_redirect_intended", "/");
+      localStorage.setItem("oauth_redirect_intended", returnTo);
     } catch { }
 
     if (provider === "google") {

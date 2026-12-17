@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    optimizeDeps: { include: ["tesseract.js", "fflate"] },
     server: {
       port: 5173,
       proxy: {

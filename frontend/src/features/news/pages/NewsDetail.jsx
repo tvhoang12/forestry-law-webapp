@@ -4,24 +4,25 @@ import { getNews, getNewsById } from "../api/newsApi";
 import { getSavedNews, saveNews, unsaveNews, recordNewsHistory, unwrapList } from "../../account/api/userDataApi";
 import { useSessionUser } from "../../../services/session";
 import { apiErrorText } from "../../../utils/apiErrors";
+import ChatIcon from "../../chatbot/components/ChatIcon";
+import { workspaceName } from "../../chatbot/workspaceBrand";
+import { categoryOf, coverOf, dateOf, htmlToText, idOf, isPublic, readingTimeOf, titleOf, unwrapNews } from "../newsModel";
+import { NewsThumb } from "./News";
+import "./News.css";
 
-const title = (x) => x?.title || x?.name || x?.subject || "Tin tức lâm nghiệp";
-const content = (x) => x?.content || x?.description || x?.summary || "Nội dung bài viết đang được cập nhật.";
-const dateOf = (x) => x?.createdAt ? new Date(x.createdAt).toLocaleDateString("vi-VN") : "Mới cập nhật";
-const imageOf = (x) => x?.mediaUrl || x?.imageUrl || x?.image || "";
-/** Ảnh của thẻ tin tức: ưu tiên thumbnail quản trị viên tải lên, sau đó mới tới ảnh bìa */
-const cardImageOf = (x) => x?.thumbnailUrl || imageOf(x);
+const contentOf = (item) => item?.content || item?.description || item?.summary || "Nội dung bài viết đang được cập nhật.";
+const allowedTags = new Set([
+  "P", "BR", "H1", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S",
+  "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "DIV", "SPAN",
+  "IMG", "VIDEO", "SOURCE", "FIGURE", "FIGCAPTION",
+  "TABLE", "THEAD", "TBODY", "TR", "TH", "TD",
+]);
+
 const sanitizeArticleHtml = (html) => {
   if (typeof window === "undefined") return "";
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
-  const allowed = new Set([
-    "P", "BR", "H1", "H2", "H3", "H4", "STRONG", "B", "EM", "I", "U", "S",
-    "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "DIV", "SPAN",
-    "IMG", "VIDEO", "SOURCE", "FIGURE", "FIGCAPTION",
-    "TABLE", "THEAD", "TBODY", "TR", "TH", "TD",
-  ]);
   doc.body.querySelectorAll("*").forEach((node) => {
-    if (!allowed.has(node.tagName)) { node.replaceWith(...node.childNodes); return; }
+    if (!allowedTags.has(node.tagName)) { node.replaceWith(...node.childNodes); return; }
     [...node.attributes].forEach((attr) => {
       if (node.tagName === "A" && attr.name === "href" && /^https?:\/\//i.test(attr.value)) return;
       if (node.tagName === "IMG" && ["src", "alt", "title", "class", "width", "height"].includes(attr.name)) return;
@@ -34,158 +35,152 @@ const sanitizeArticleHtml = (html) => {
   });
   return doc.body.innerHTML;
 };
-const plainText = (value) => String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const isPublic = (x) => {
-  const raw = x?.status ?? x?.publicationStatus ?? x?.publishStatus ?? x?.state;
-  if (x?.published === false || x?.isPublished === false) return false;
-  if (raw == null || raw === "") return true;
-  return ["published", "public", "approved", "đã duyệt", "đã công khai", "active"].includes(String(raw).toLowerCase()) || x?.published === true || x?.isPublished === true;
-};
+
 export default function NewsDetail() {
   const { id } = useParams();
   const [item, setItem] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [shareMessage, setShareMessage] = useState("");
+  const [notice, setNotice] = useState("");
   const [saved, setSaved] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const sessionUserId = useSessionUser()?.id ?? null;
+  const [reload, setReload] = useState(0);
+  const userId = useSessionUser()?.id ?? null;
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
+    setError("");
+    setItem(null);
     Promise.allSettled([getNewsById(id), getNews()]).then(([detail, all]) => {
+      if (!active) return;
       if (detail.status === "fulfilled") {
         const record = detail.value?.data || detail.value;
-        if (record && typeof record === "object" && Object.keys(record).length && (record.id || record._id || record.title || record.name) && isPublic(record)) {
-          setItem(record);
-        }
+        if (record && typeof record === "object" && (record.id || record._id || record.title || record.name) && isPublic(record)) setItem(record);
         else setError("Bài viết chưa có dữ liệu hoặc không còn được công khai.");
       } else setError(detail.reason?.message || "Không thể tải bài viết.");
       if (all.status === "fulfilled") {
-        const list = Array.isArray(all.value) ? all.value : all.value?.data || all.value?.items || all.value?.results || [];
-        setRelated(list.filter((x) => isPublic(x) && String(x.id || x._id) !== String(id)).slice(0, 3));
+        setRelated(unwrapNews(all.value).filter((entry) => isPublic(entry) && idOf(entry) !== String(id)).slice(0, 3));
       }
-    }).finally(() => setLoading(false));
-  }, [id, reloadKey]);
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, reload]);
 
-  const recordId = String(item?.id || item?._id || "");
+  const recordId = idOf(item);
 
-  // Trạng thái "đã lưu" và lịch sử xem nằm trong database của tài khoản đang đăng nhập
   useEffect(() => {
     setSaved(false);
-    if (!sessionUserId || !recordId) return undefined;
-    let alive = true;
+    if (!userId || !recordId) return undefined;
+    let active = true;
     recordNewsHistory(recordId).catch(() => {});
-    getSavedNews()
-      .then((r) => {
-        if (alive) setSaved(unwrapList(r).some((x) => String(x.id || x._id) === recordId));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [sessionUserId, recordId]);
+    getSavedNews().then((response) => {
+      if (active) setSaved(unwrapList(response).some((entry) => idOf(entry) === recordId));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [userId, recordId]);
 
-  const flash = (message) => {
-    setShareMessage(message);
-    window.setTimeout(() => setShareMessage(""), 2200);
-  };
+  const article = useMemo(() => {
+    const raw = contentOf(item);
+    const isHtml = /<\/?(p|h[1-4]|ul|ol|li|strong|b|em|i|blockquote|div|br|img|table|video)\b/i.test(raw);
+    return isHtml ? { html: sanitizeArticleHtml(raw), paragraphs: [] } : { html: "", paragraphs: raw.split(/\n+/).map((line) => line.trim()).filter(Boolean) };
+  }, [item]);
 
   const toggleSaved = async () => {
     if (!recordId) return;
-    if (!sessionUserId) {
-      flash("Vui lòng đăng nhập để lưu bài viết vào tài khoản.");
-      return;
-    }
-    const exists = saved;
+    if (!userId) { setNotice("login"); return; }
     try {
-      if (exists) await unsaveNews(recordId);
+      if (saved) await unsaveNews(recordId);
       else await saveNews(recordId);
-      setSaved(!exists);
-      flash(exists ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào hồ sơ cá nhân.");
-    } catch (error) {
-      flash(`Không cập nhật được bài viết đã lưu: ${apiErrorText(error, "Lỗi không rõ.")}`);
+      setNotice(saved ? "Đã bỏ lưu bài viết." : "Đã lưu bài viết vào tài khoản.");
+      setSaved(!saved);
+    } catch (reason) {
+      setNotice(`Không cập nhật được bài viết đã lưu: ${apiErrorText(reason, "Lỗi không rõ.")}`);
     }
   };
 
-  const printArticle = () => window.print();
-
-  const downloadArticle = () => {
-    document.title = `${title(item)} - Lam Luat`;
+  const printArticle = () => {
+    const previous = document.title;
+    document.title = `${titleOf(item)} - ${workspaceName}`;
     window.print();
+    document.title = previous;
   };
 
   const shareArticle = async () => {
-    const shareData = { title: title(item), text: plainText(content(item)).slice(0, 160), url: window.location.href };
     try {
       if (navigator.share) {
-        await navigator.share(shareData);
+        await navigator.share({ title: titleOf(item), text: htmlToText(contentOf(item)).slice(0, 160), url: window.location.href });
         return;
       }
       await navigator.clipboard.writeText(window.location.href);
-      setShareMessage("Đã sao chép liên kết bài viết.");
-      window.setTimeout(() => setShareMessage(""), 2200);
-    } catch {
-    }
+      setNotice("Đã sao chép liên kết bài viết.");
+    } catch { /* Người dùng đóng hộp thoại chia sẻ. */ }
   };
 
-  const articleContent = useMemo(() => {
-    const raw = content(item);
-    const isHtml = /<\/?(p|h[1-4]|ul|ol|li|strong|b|em|i|blockquote|div|br|img|table|video)\b/i.test(raw);
-    return isHtml ? { html: sanitizeArticleHtml(raw), paragraphs: [] } : { html: "", paragraphs: raw.split(/\n+/).map((p) => p.trim()).filter(Boolean) };
-  }, [item]);
+  const back = <Link className="moc-back-link" to="/news"><ChatIcon name="arrowLeft" size={16} /> Tin tức</Link>;
 
-  if (loading) return <div className="page"><div className="container"><div className="loading-box font-mono">ĐANG TẢI BÀI VIẾT…</div></div></div>;
-  if (error || !item) return <div className="page"><div className="container"><div className="empty font-mono"><b>KHÔNG THỂ TẢI BÀI VIẾT</b><p>{error}</p><div className="inline-actions"><button className="btn btn-primary font-mono" onClick={() => setReloadKey((v) => v + 1)}>THỬ LẠI</button> <Link className="text-link font-mono" to="/news">TRỞ LẠI: TIN TỨC</Link></div></div></div></div>;
-
-  const image = imageOf(item);
-  return (
-    <div className="page article-page">
-      <div className="container article-wrap">
-        <Link to="/news" className="back-link print-hide font-mono">TRỞ LẠI: TẤT CẢ TIN TỨC</Link>
-        <article className="article" id="printable-article">
-          <div className="article-kicker font-mono">
-            <span className="article-date">{dateOf(item)}</span>
-          </div>
-          <h1>{title(item)}</h1>
-          <div className="article-actions print-hide font-mono">
-            <button type="button" className="article-action primary font-mono" onClick={downloadArticle} title="Mở hộp thoại in để lưu bài viết thành PDF">
-              TẢI BÀI VIẾT PDF
-            </button>
-            <button type="button" className="article-action font-mono" onClick={printArticle}>
-              IN BÀI VIẾT
-            </button>
-            <button type="button" className="article-action font-mono" onClick={toggleSaved}>
-              {saved ? "ĐÃ LƯU BÀI VIẾT" : "LƯU BÀI VIẾT"}
-            </button>
-            <button type="button" className="article-action font-mono" onClick={shareArticle}>
-              CHIA SẺ LIÊN KẾT
-            </button>
-            {shareMessage && <span className="share-feedback font-mono">{shareMessage}</span>}
-          </div>
-          <div className="pdf-hint print-hide">Khi chọn “Tải PDF”, hãy chọn <b>Save as PDF / Lưu dưới dạng PDF</b> trong hộp thoại in.</div>
-          {image && <img className="article-cover" src={image} alt={title(item)} />}
-          <div className="article-content">
-            {articleContent.html ? <div className="article-rich-content" dangerouslySetInnerHTML={{ __html: articleContent.html }} /> : articleContent.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
-          </div>
-          <div className="article-source font-mono"><span>NGUỒN:</span> CỔNG THÔNG TIN PHÁP LUẬT LÂM NGHIỆP</div>
-        </article>
-
-        {related.length > 0 && (
-          <section className="related-news print-hide">
-            <div className="section-head"><div><h2>Tin tức liên quan</h2></div></div>
-            <div className="news-grid">
-              {related.map((n, i) => (
-                <Link className="news-card related-card" to={`/news/${n.id || n._id}`} key={n.id || n._id || i}>
-                  {cardImageOf(n) && <div className="news-image" style={{ backgroundImage: `url(${cardImageOf(n)})` }} />}
-                  <div className="news-body"><small className="font-mono">{dateOf(n)}</small><h3>{title(n)}</h3><span className="font-mono">ĐỌC BÀI VIẾT</span></div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
+  if (loading) return <div className="moc-library">{back}<div className="moc-skeleton" role="status" aria-label="Đang tải bài viết"><i /><i /><i /></div></div>;
+  if (error || !item) return (
+    <div className="moc-library">{back}
+      <div className="moc-library-empty">
+        <ChatIcon name="news" size={24} />
+        <h1>Không mở được bài viết</h1>
+        <p>{error || "Bài viết không tồn tại."}</p>
+        <button type="button" className="moc-secondary-action" onClick={() => setReload((value) => value + 1)}>Thử lại</button>
       </div>
     </div>
+  );
+
+  const cover = coverOf(item);
+  return (
+    <section className="moc-library moc-news-article" aria-labelledby="moc-news-article-title">
+      <div className="moc-reader-nav moc-print-hide">{back}
+        <button type="button" className="moc-secondary-action" aria-pressed={saved} onClick={toggleSaved}>
+          <ChatIcon name="bookmark" size={16} /> {saved ? "Đã lưu" : "Lưu bài viết"}
+        </button>
+      </div>
+
+      <header className="moc-page-heading moc-document-heading">
+        <div className="moc-doc-meta"><span>{categoryOf(item)}</span><b>{dateOf(item)}</b><b>{readingTimeOf(item)}</b></div>
+        <h1 id="moc-news-article-title">{titleOf(item)}</h1>
+      </header>
+
+      <div className="moc-news-actions moc-print-hide">
+        <button type="button" className="moc-secondary-action" onClick={printArticle} title="Chọn Lưu dưới dạng PDF trong hộp thoại in để tải bài viết">
+          <ChatIcon name="print" size={16} /> In hoặc lưu PDF
+        </button>
+        <button type="button" className="moc-secondary-action" onClick={shareArticle}>
+          <ChatIcon name="share" size={16} /> Chia sẻ
+        </button>
+      </div>
+      {notice === "login" ? (
+        <p className="moc-library-notice moc-print-hide" role="status">
+          <ChatIcon name="user" size={20} />
+          <span><Link to="/login?next=chatbot" state={{ workspaceReturn: `/news/${recordId}` }}>Đăng nhập</Link> để lưu bài viết vào tài khoản.</span>
+        </p>
+      ) : notice && <p className="moc-library-notice moc-print-hide" role="status"><ChatIcon name="check" size={20} /><span>{notice}</span></p>}
+
+      <article className="moc-news-body">
+        {cover && <img className="moc-news-cover" src={cover} alt="" />}
+        {article.html
+          ? <div className="moc-news-rich" dangerouslySetInnerHTML={{ __html: article.html }} />
+          : <div className="moc-news-rich">{article.paragraphs.map((text, index) => <p key={index}>{text}</p>)}</div>}
+      </article>
+
+      {related.length > 0 && (
+        <section className="moc-news-related moc-print-hide" aria-labelledby="moc-news-related-title">
+          <h2 id="moc-news-related-title">Tin liên quan</h2>
+          <ul>
+            {related.map((entry) => (
+              <li key={idOf(entry)}>
+                <Link to={`/news/${encodeURIComponent(idOf(entry))}`}>
+                  <NewsThumb item={entry} />
+                  <span><small>{dateOf(entry)}</small><strong>{titleOf(entry)}</strong></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
   );
 }

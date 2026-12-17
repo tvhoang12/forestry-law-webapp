@@ -2,7 +2,6 @@ import React from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
-import Home from "./pages/Home";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminDocuments from "./pages/AdminDocuments";
@@ -17,6 +16,7 @@ import VerifyCode from "./features/auth/pages/VerifyCode";
 import SetPassword from "./features/auth/pages/SetPassword";
 import AuthCallback from "./features/auth/pages/AuthCallback";
 import Chatbot from "./features/chatbot/pages/Chatbot";
+import WorkspaceAccount from "./features/chatbot/components/WorkspaceAccount";
 import News from "./features/news/pages/News";
 import NewsDetail from "./features/news/pages/NewsDetail";
 import LegalDocuments from "./features/documents/pages/LegalDocuments";
@@ -90,10 +90,10 @@ export default function App() {
 function AppShell() {
   const { pathname } = useLocation();
   const isAdminArea = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isChatbot = pathname === "/chatbot";
+  const isWorkspace = /^\/(chatbot|documents|news|pricing|subscription|payment|login|register|forgot-password|verify-code|reset-password|set-password|auth\/callback)(\/|$)/.test(pathname);
 
   React.useEffect(() => {
-    if (isChatbot) {
+    if (isWorkspace) {
       document.body.classList.add("chatbot-body-lock");
     } else {
       document.body.classList.remove("chatbot-body-lock");
@@ -101,33 +101,36 @@ function AppShell() {
     return () => {
       document.body.classList.remove("chatbot-body-lock");
     };
-  }, [isChatbot]);
+  }, [isWorkspace]);
 
   return (
-    <div className={`app-container ${isChatbot ? "app-chatbot-mode" : ""}`}>
-      {!isAdminArea && <Navbar />}
-      <main className={isChatbot ? "main-chatbot-viewport" : ""}>
+    <div className={`app-container ${isWorkspace ? "app-chatbot-mode" : ""}`}>
+      {!isAdminArea && !isWorkspace && <Navbar />}
+      <main className={isWorkspace ? "main-chatbot-viewport" : ""}>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/verify-code" element={<VerifyCode />} />
-          <Route path="/reset-password" element={<SetPassword />} />
-          <Route path="/set-password" element={<SetPassword />} />
-          <Route path="/auth/callback" element={<AuthCallback />} />
-          <Route path="/news" element={<News />} />
-          <Route path="/news/:id" element={<NewsDetail />} />
-          <Route path="/documents" element={<LegalDocuments />} />
-          <Route path="/documents/:id" element={<DocumentDetail />} />
-          <Route path="/chatbot" element={<Chatbot />} />
+          <Route path="/" element={<Navigate to="/chatbot" replace />} />
+          <Route element={<Chatbot />}>
+            <Route path="/chatbot" element={<></>} />
+            <Route path="/chatbot/tai-khoan" element={<WorkspaceAccount />} />
+            <Route path="/documents" element={<LegalDocuments />} />
+            <Route path="/documents/:id" element={<DocumentDetail />} />
+            <Route path="/news" element={<News />} />
+            <Route path="/news/:id" element={<NewsDetail />} />
+            <Route path="/pricing" element={<PricingPlans />} />
+            <Route path="/subscription" element={<PricingPlans />} />
+            <Route path="/payment/result" element={<PaymentResult />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/verify-code" element={<VerifyCode />} />
+            <Route path="/reset-password" element={<SetPassword />} />
+            <Route path="/set-password" element={<SetPassword />} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
+          </Route>
           <Route path="/library" element={<Navigate to="/documents" replace />} />
-          <Route path="/guide" element={<Navigate to="/" replace />} />
-          <Route path="/quiz" element={<Navigate to="/" replace />} />
-          <Route path="/pricing" element={<PricingPlans />} />
-          <Route path="/subscription" element={<PricingPlans />} />
+          <Route path="/guide" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/quiz" element={<Navigate to="/chatbot" replace />} />
           <Route path="/payment" element={<Navigate to="/pricing" replace />} />
-          <Route path="/payment/result" element={<PaymentResult />} />
           <Route path="/account" element={<Guard><Account /></Guard>} />
           <Route path="/user-info" element={<Guard><UserInfo /></Guard>} />
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -140,10 +143,10 @@ function AppShell() {
           <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/chatbot" replace />} />
         </Routes>
       </main>
-      {!isAdminArea && !isChatbot && <Footer />}
+      {!isAdminArea && !isWorkspace && <Footer />}
     </div>
   );
 }

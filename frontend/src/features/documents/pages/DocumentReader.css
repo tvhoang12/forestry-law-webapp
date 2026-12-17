@@ -1,0 +1,139 @@
+.moc-secondary-view:has(.moc-document-reader) {
+  padding-top: 24px;
+}
+
+.moc-document-reader {
+  max-width: 1280px;
+}
+
+.moc-document-reader .moc-back-link {
+  margin-bottom: 8px;
+}
+
+.moc-document-reader .moc-document-heading {
+  margin-bottom: 20px;
+}
+
+.moc-document-reader .moc-document-heading h1 {
+  max-width: 900px;
+  margin-bottom: 0;
+  font-size: clamp(1.6rem, 2.8vw, 2.375rem);
+}
+
+.moc-reader-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  align-items: start;
+}
+
+.moc-reader-aside {
+  display: grid;
+  gap: 12px;
+}
+
+.moc-reader-card {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--moc-line);
+  background: var(--moc-surface);
+}
+
+.moc-reader-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--moc-heading);
+  font: 700 1rem/1.4 var(--moc-font);
+}
+
+.moc-reader-card dl {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.moc-reader-card dt {
+  color: var(--moc-muted);
+  font-size: .8125rem;
+}
+
+.moc-reader-card dd {
+  margin: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.moc-reader-card p {
+  margin: 0 0 8px;
+  color: var(--moc-muted);
+  font-size: .875rem;
+}
+
+.moc-reader-card > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: #a71b30;
+  font-size: .875rem;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.moc-reader-chat {
+  background: #fff8f9;
+  border-color: #f0d4db;
+}
+
+.moc-reader-chat .moc-document-prompts {
+  display: grid;
+  margin-top: 0;
+}
+
+.moc-reader-chat .moc-secondary-action {
+  justify-content: space-between;
+}
+
+.moc-pdf-placeholder {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 248px;
+  padding: 24px;
+  text-align: center;
+  color: var(--moc-ink);
+  background: #edf1f5;
+  border: 1px solid var(--moc-line);
+  border-radius: 12px;
+}
+
+.moc-pdf-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (max-width: 1180px) {
+  .moc-reader-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moc-reader-aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .moc-secondary-view:has(.moc-document-reader) {
+    padding-inline: 12px;
+    padding-top: 12px;
+  }
+
+  .moc-reader-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

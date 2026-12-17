@@ -1,0 +1,68 @@
+[
+  {
+    "id": "eu-2023-1115",
+    "code": "EU 2023/1115",
+    "documentType": "Quy định EU",
+    "title": "EUDR · Quy định EU về sản phẩm không gây mất rừng",
+    "description": "Quy định gốc năm 2023. Mở nguồn công bố để tra bản hợp nhất, các sửa đổi và Phụ lục I đang áp dụng.",
+    "issueDate": "2023-05-31",
+    "issuer": "Nghị viện và Hội đồng Liên minh châu Âu",
+    "scope": "Quốc tế",
+    "jurisdiction": "Liên minh châu Âu",
+    "language": "Tiếng Anh",
+    "topic": "Gỗ hợp pháp và thương mại",
+    "officialUrl": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02023R1115-20251226",
+    "files": [
+      {"id":"van-ban","label":"Văn bản gốc năm 2023","filename":"eu-2023-1115-original.pdf","sourceUrl":"https://publications.europa.eu/resource/celex/32023R1115"}
+    ]
+  },
+  {
+    "id": "cites-convention",
+    "code": "CITES · UNTS 14537",
+    "documentType": "Điều ước quốc tế",
+    "title": "Công ước CITES về thương mại quốc tế các loài hoang dã nguy cấp",
+    "description": "Văn bản Công ước lưu tại Liên Hợp Quốc. Tra phụ lục và chú giải mới nhất theo loài trên danh mục CITES.",
+    "issueDate": "1973-03-03",
+    "issuer": "Liên Hợp Quốc · United Nations Treaty Series",
+    "scope": "Quốc tế",
+    "jurisdiction": "Các bên tham gia CITES",
+    "language": "Tiếng Anh",
+    "topic": "Gỗ hợp pháp và thương mại",
+    "officialUrl": "https://cites.org/eng/disc/text.php",
+    "files": [
+      {"id":"van-ban","label":"Bản tiếng Anh trong Tuyển tập Điều ước LHQ","filename":"cites-convention.pdf","sourceUrl":"https://treaties.un.org/doc/publication/unts/volume%20993/volume-993-i-14537-english.pdf"}
+    ]
+  },
+  {
+    "id": "lacey-act-usc",
+    "code": "16 U.S.C. ch. 53",
+    "documentType": "Pháp luật Hoa Kỳ",
+    "title": "Lacey Act · Quy định Hoa Kỳ về thương mại động, thực vật",
+    "description": "Bộ luật Hoa Kỳ, ấn bản 2024. Đối chiếu hướng dẫn và lịch triển khai khai báo hàng thực vật của USDA APHIS.",
+    "issuer": "Office of the Law Revision Counsel · Hạ viện Hoa Kỳ",
+    "scope": "Quốc tế",
+    "jurisdiction": "Hoa Kỳ",
+    "language": "Tiếng Anh",
+    "topic": "Gỗ hợp pháp và thương mại",
+    "officialUrl": "https://www.govinfo.gov/app/details/USCODE-2024-title16/USCODE-2024-title16-chap53",
+    "files": [
+      {"id":"van-ban","label":"U.S. Code · Ấn bản 2024","filename":"lacey-act-usc.pdf","sourceUrl":"https://www.govinfo.gov/content/pkg/USCODE-2024-title16/pdf/USCODE-2024-title16-chap53.pdf"}
+    ]
+  },
+  {
+    "id": "fao-fra-2025-definitions",
+    "code": "FAO FRA 2025",
+    "documentType": "Tài liệu kỹ thuật",
+    "title": "FAO FRA 2025 · Thuật ngữ và định nghĩa về tài nguyên rừng",
+    "description": "Định nghĩa dùng trong báo cáo đánh giá tài nguyên rừng toàn cầu, gồm rừng, rừng tái sinh tự nhiên và rừng trồng.",
+    "issuer": "Tổ chức Lương thực và Nông nghiệp Liên Hợp Quốc",
+    "scope": "Quốc tế",
+    "jurisdiction": "Báo cáo tài nguyên rừng toàn cầu",
+    "language": "Tiếng Anh",
+    "topic": "Hiện trạng rừng",
+    "officialUrl": "https://fra-data.fao.org/definitions/fra/2025/en/tad",
+    "files": [
+      {"id":"van-ban","label":"FRA 2025 · Terms and Definitions","filename":"fao-fra-2025-definitions.pdf","searchIndexFilename":"fao-fra-2025-definitions.search.json","sourceUrl":"https://www.fao.org/4/cc4691en/cc4691en.pdf"}
+    ]
+  }
+]

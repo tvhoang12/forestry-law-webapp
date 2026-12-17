@@ -1,5 +1,7 @@
+import { isDemoWorkspace, workspaceName } from "../../chatbot/workspaceBrand";
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useWorkspaceAuthRoute } from "../workspaceAuthRoute";
 import { forgotPassword } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
 import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
@@ -13,6 +15,8 @@ export default function ForgotPassword() {
   const [info, setInfo] = useState("");
   const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
+  const { state } = useLocation();
+  const authRoute = useWorkspaceAuthRoute();
 
   const submit = async (e) => {
     e.preventDefault();
@@ -34,10 +38,11 @@ export default function ForgotPassword() {
         sessionStorage.setItem("auth_flow_email", email.trim());
         sessionStorage.setItem("auth_flow_type", "forgot");
         if (devCode) sessionStorage.setItem("auth_dev_code", devCode);
+        else sessionStorage.removeItem("auth_dev_code");
       } catch {}
 
       // Navigate to verify code page
-      nav(`/verify-code?email=${encodeURIComponent(email.trim())}&flow=forgot`);
+      nav(authRoute(`/verify-code?email=${encodeURIComponent(email.trim())}&flow=forgot`), { state });
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Không thể gửi mã xác thực. Vui lòng kiểm tra lại email."));
       startCooldown(cooldownSecondsOf(err));
@@ -52,19 +57,19 @@ export default function ForgotPassword() {
         <div className="forestry-form-column">
           <div className="forestry-brand-header">
             <Link
-              to="/"
+              to="/chatbot"
               className="forestry-brand-logo"
-              title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
+              title={`Về ${workspaceName}`}
             >
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
             <div className="forestry-doc-badge font-mono">MẪU: LL-PWD-REC/2026</div>
           </div>
 
-          <Link to="/login" className="forestry-back-link font-mono">
+          <Link to={authRoute("/login")} state={state} className="forestry-back-link font-mono">
             <span>TRỞ LẠI: QUAY LẠI ĐĂNG NHẬP</span>
           </Link>
 
@@ -72,7 +77,9 @@ export default function ForgotPassword() {
             <span className="forestry-pass-kicker font-mono">PHIẾU YÊU CẦU KHÔI PHỤC MÃ TRUY CẬP</span>
             <h1 className="forestry-page-title">Quên mật mã?</h1>
             <p className="forestry-page-subtitle">
-              Nhập địa chỉ hộp thư điện tử đã đăng ký để nhận mã số bảo mật xác thực (OTP) đặt lại mật mã.
+              {isDemoWorkspace
+                ? "Nhập email thử nghiệm của tài khoản. Mã đặt lại sẽ hiện ở bước tiếp theo."
+                : "Nhập email đã đăng ký để nhận mã đặt lại mật khẩu."}
             </p>
           </div>
 

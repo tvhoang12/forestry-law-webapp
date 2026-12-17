@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import { getOrderDetails } from "../api/subscriptionApi";
 import { ORDER_STATUS, isFinalOrderStatus, normalizeOrderStatus, orderStatusLabel } from "../orderStatus";
 import { apiErrorText } from "../../../utils/apiErrors";
+import ChatIcon from "../../chatbot/components/ChatIcon";
 import "./PaymentResult.css";
 
 export default function PaymentResult() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   const orderCode = searchParams.get("orderCode") || searchParams.get("order_invoice_number") || "";
   const initialStatus = searchParams.get("status") || searchParams.get("payment") || "success";
@@ -64,142 +64,43 @@ export default function PaymentResult() {
   const isVoided = status === ORDER_STATUS.VOIDED;
   const isCancelled = status === ORDER_STATUS.CANCELLED || (!order && initialStatus === "cancel");
 
+  const state = isCompleted
+    ? { tone: "success", icon: "check", title: "Thanh toán thành công", text: "Giao dịch qua SePay đã hoàn tất. Gói dịch vụ đã được kích hoạt và token đã được cộng vào tài khoản." }
+    : isVoided
+      ? { tone: "error", icon: "info", title: "Giao dịch bị hủy sau khi thanh toán", text: "SePay đã hủy giao dịch của đơn này sau khi gói được kích hoạt. Đơn không còn được tính là đã thanh toán; vui lòng liên hệ ban quản trị để được hỗ trợ." }
+      : isCancelled
+        ? { tone: "error", icon: "close", title: "Giao dịch đã hủy", text: "Bạn đã hủy phiên thanh toán hoặc phiên đã hết hạn. Giao dịch chưa bị trừ tiền, bạn có thể thử lại bất cứ lúc nào." }
+        : { tone: "pending", icon: "clock", title: "Đang xác nhận thanh toán…", text: "Hệ thống đang đồng bộ dữ liệu giao dịch từ SePay. Vui lòng chờ trong giây lát hoặc xem lại lịch sử giao dịch." };
+
+  const rows = [
+    ["Mã đơn hàng", order?.orderCode || orderCode || "Không có"],
+    ["Gói dịch vụ", order?.planName || "Gói dịch vụ AI"],
+    ["Số tiền", order?.amount ? `${Number(order.amount).toLocaleString("vi-VN")} đ` : "Theo hóa đơn"],
+    ["Token cộng vào tài khoản", `+${order?.tokensGranted ? Number(order.tokensGranted).toLocaleString("vi-VN") : "0"}`],
+    ["Phương thức", "Chuyển khoản SePay VietQR"],
+    ["Trạng thái", isCompleted ? "Thành công · Đã kích hoạt" : order ? orderStatusLabel(order.paymentStatus) : isCancelled ? "Đã hủy" : "Chưa xác định"],
+    ...(order?.createdAt ? [["Thời gian", `${new Date(order.createdAt).toLocaleDateString("vi-VN")} ${new Date(order.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`]] : []),
+  ];
+
   return (
-    <div className="payment-result-page">
-      <div className="payment-result-container">
-        <div className="payment-bill-card">
-          <div className="bill-header">
-            {isCompleted ? (
-              <>
-                <div className="bill-status-badge success font-mono">
-                  XÁC THỰC GIAO DỊCH THÀNH CÔNG
-                </div>
-                <p>Giao dịch qua Cổng thanh toán SePay PG đã hoàn tất thành công.</p>
-                <div className="bill-success-banner success font-mono">
-                  <span>
-                    GÓI CƯỚC ĐÃ ĐƯỢC KÍCH HOẠT VÀ TOKEN ĐÃ CỘNG VÀO TÀI KHOẢN
-                  </span>
-                </div>
-              </>
-            ) : isVoided ? (
-              <>
-                <h1>Giao dịch bị hủy sau khi thanh toán</h1>
-                <div className="bill-status-badge cancel font-mono">
-                  GIAO DỊCH BỊ HỦY SAU THANH TOÁN
-                </div>
-                <p>
-                  SePay đã hủy giao dịch thanh toán của đơn này sau khi gói được kích hoạt. Đơn không còn được
-                  tính là đã thanh toán; quản trị viên sẽ xử lý gói cước liên quan.
-                </p>
-                <div className="bill-success-banner error font-mono">
-                  <span>VUI LÒNG LIÊN HỆ BAN QUẢN TRỊ ĐỂ ĐƯỢC HỖ TRỢ VỀ GÓI CƯỚC CỦA ĐƠN NÀY</span>
-                </div>
-              </>
-            ) : isCancelled ? (
-              <>
-                <h1>Giao dịch đã hủy</h1>
-                <div className="bill-status-badge cancel font-mono">
-                  GIAO DỊCH ĐÃ HỦY
-                </div>
-                <p>Bạn đã hủy phiên thanh toán hoặc phiên thanh toán đã hết hạn.</p>
-                <div className="bill-success-banner error font-mono">
-                  <span>GIAO DỊCH CHƯA ĐƯỢC TRỪ TIỀN. BẠN CÓ THỂ THỬ LẠI BẤT CỨ LÚC NÀO</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <h1>Đang xác nhận thanh toán…</h1>
-                <div className="bill-status-badge pending font-mono">
-                  ĐANG ĐỐI SOÁT THANH TOÁN
-                </div>
-                <p>Hệ thống đang đồng bộ dữ liệu giao dịch từ SePay.</p>
-                <div className="bill-success-banner pending font-mono">
-                  <span>VUI LÒNG CHỜ TRONG GIÂY LÁT HOẶC KIỂM TRA LỊCH SỬ GÓI CƯỚC</span>
-                </div>
-              </>
-            )}
-          </div>
+    <section className="moc-library moc-pay-result" aria-labelledby="moc-pay-result-title">
+      <Link className="moc-back-link" to="/pricing"><ChatIcon name="arrowLeft" size={16} /> Gói dịch vụ</Link>
+      <div className={`moc-pay-result-card is-${state.tone}`}>
+        <span className="moc-page-icon"><ChatIcon name={state.icon} size={24} /></span>
+        <h1 id="moc-pay-result-title">{state.title}</h1>
+        <p>{state.text}</p>
+        {loading && <p className="moc-pay-result-loading" role="status">Đang tải thông tin đơn hàng…</p>}
+        {errorMsg && <p className="moc-alert" role="alert">{errorMsg}</p>}
 
-          {errorMsg && (
-            <div className="bill-success-banner error font-mono" role="alert">
-              <span>{errorMsg}</span>
-            </div>
-          )}
+        <dl className="moc-pay-result-rows">
+          {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
 
-          <div className="bill-details">
-            <div style={{ marginBottom: "14px", fontWeight: "700", color: "var(--color-ink)", fontSize: "15px" }}>
-              Chi tiết hóa đơn thanh toán
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Mã đơn hàng</span>
-              <span className="bill-value font-mono">
-                {order?.orderCode || orderCode || "N/A"}
-              </span>
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Gói cước AI</span>
-              <span className="bill-value">{order?.planName || "Gói dịch vụ AI"}</span>
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Số tiền thanh toán</span>
-              <span className="bill-value highlight-price font-mono">
-                {order?.amount ? `${Number(order.amount).toLocaleString("vi-VN")} đ` : "Theo hóa đơn"}
-              </span>
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Token cấp vào tài khoản</span>
-              <span className="bill-value highlight-token font-mono">
-                +{order?.tokensGranted ? Number(order.tokensGranted).toLocaleString("vi-VN") : "0"} Token
-              </span>
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Phương thức thanh toán</span>
-              <span className="bill-value">Chuyển khoản SePay VietQR</span>
-            </div>
-
-            <div className="bill-row">
-              <span className="bill-label">Trạng thái đơn hàng</span>
-              <span className="bill-value">
-                <span className={`bill-badge ${isCompleted ? "success" : "pending"} font-mono`}>
-                  {isCompleted
-                    ? "THÀNH CÔNG · ĐÃ KÍCH HOẠT"
-                    : order
-                      ? orderStatusLabel(order.paymentStatus)
-                      : isCancelled
-                        ? "ĐÃ HỦY"
-                        : "CHƯA XÁC ĐỊNH"}
-                </span>
-              </span>
-            </div>
-
-            {order?.createdAt && (
-              <div className="bill-row font-mono">
-                <span className="bill-label">Thời gian giao dịch</span>
-                <span className="bill-value">
-                  {new Date(order.createdAt).toLocaleDateString("vi-VN")}{" "}
-                  {new Date(order.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="bill-footer-actions font-mono">
-            <button className="btn-bill-primary font-mono whitespace-nowrap" onClick={() => navigate("/pricing")}>
-              <span>TRANG GÓI CƯỚC</span>
-            </button>
-
-            <button className="btn-bill-secondary font-mono whitespace-nowrap" onClick={() => navigate("/chatbot")}>
-              <span>HỎI ĐÁP TRỢ LÝ AI</span>
-            </button>
-          </div>
+        <div className="moc-pay-result-actions">
+          <Link className="moc-secondary-action" to="/pricing">Về gói dịch vụ</Link>
+          <Link className="moc-primary-action" to="/chatbot"><ChatIcon name="message" size={16} /> Hỏi Mộc</Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
-

@@ -7,10 +7,10 @@ export const ORDER_STATUS = {
 };
 
 const LABELS = {
-  pending: "CHỜ THANH TOÁN",
-  completed: "THÀNH CÔNG",
-  cancelled: "ĐÃ HỦY",
-  voided: "GIAO DỊCH BỊ HỦY SAU THANH TOÁN",
+  pending: "Chờ thanh toán",
+  completed: "Thành công",
+  cancelled: "Đã hủy",
+  voided: "Bị hủy sau thanh toán",
 };
 
 export function normalizeOrderStatus(status) {
@@ -20,7 +20,7 @@ export function normalizeOrderStatus(status) {
 /** Nhãn tiếng Việt; trạng thái chưa biết thì hiện nguyên giá trị máy chủ trả về */
 export function orderStatusLabel(status) {
   const key = normalizeOrderStatus(status);
-  return LABELS[key] || (key ? key.toUpperCase() : "KHÔNG RÕ TRẠNG THÁI");
+  return LABELS[key] || (key || "Không rõ trạng thái");
 }
 
 /** Đơn đã kết thúc, không còn thay đổi nên dừng hỏi lại máy chủ */

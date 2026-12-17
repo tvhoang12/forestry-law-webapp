@@ -1,8 +1,10 @@
+import { workspaceName } from "../../chatbot/workspaceBrand";
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useWorkspaceAuthRoute, workspaceAfterAuth } from "../workspaceAuthRoute";
 import { verifyRegisterCode, verifyForgotCode, resendCode, verifyChangeEmailCode } from "../api/authApi";
 import { resendChangeEmailCode } from "../../account/api/userInfoApi";
-import { updateSessionUser } from "../../../services/session";
+import { confirmLoginSession, updateSessionUser } from "../../../services/session";
 import { apiErrorLabel, cooldownSecondsOf, formatWait } from "../../../utils/apiErrors";
 
 const FLOW_STORAGE_KEYS = [
@@ -23,10 +25,12 @@ const HALLMARK_FOREST_PHOTO_4 = "https://upload.wikimedia.org/wikipedia/commons/
 export default function VerifyCode() {
   const [params] = useSearchParams();
   const nav = useNavigate();
+  const { state } = useLocation();
+  const authRoute = useWorkspaceAuthRoute();
 
   const queryEmail = params.get("email") || "";
   const queryNewEmail = params.get("newEmail") || "";
-  const queryFlow = params.get("flow") || "forgot";
+  const queryFlow = params.get("flow") || "";
 
   const [email, setEmail] = useState(() => {
     return queryEmail || sessionStorage.getItem("auth_flow_email") || "";
@@ -54,7 +58,7 @@ export default function VerifyCode() {
     setLocked(true);
     clearFlowStorage();
     const target = flow === "change-email" ? "/user-info?otpLocked=1" : "/login?otpLocked=1";
-    window.location.replace(target);
+    nav(authRoute(target), { replace: true, state });
   };
 
   // Countdown timer for resend button
@@ -121,13 +125,21 @@ export default function VerifyCode() {
 
     try {
       if (flow === "register") {
-        await verifyRegisterCode({ email, code: cleanCode });
-        try {
-          sessionStorage.removeItem("auth_flow_email");
-          sessionStorage.removeItem("auth_flow_type");
-          sessionStorage.removeItem("auth_dev_code");
-        } catch {}
-        nav("/login?registered=1");
+        const verified = await verifyRegisterCode({ email, code: cleanCode });
+        clearFlowStorage();
+        if (verified?.sessionStarted && verified.user?.id) {
+          try {
+            const user = await confirmLoginSession();
+            if (String(user.id) === String(verified.user.id)) {
+              const destination = workspaceAfterAuth(state);
+              nav(destination.to, { replace: true, state: destination.state });
+              return;
+            }
+          } catch {
+            // Activation has succeeded. Continue through sign-in if the cookie is unavailable.
+          }
+        }
+        nav("/login?next=chatbot&registered=1", { replace: true, state: { ...state, loginIdentity: email } });
       } else if (flow === "change-email") {
         const res = await verifyChangeEmailCode({
           code: cleanCode,
@@ -145,7 +157,7 @@ export default function VerifyCode() {
       } else {
         const res = await verifyForgotCode({ email, code: cleanCode });
         const resetCode = res?.token || cleanCode;
-        nav(`/set-password?email=${encodeURIComponent(email)}`, { state: { resetCode } });
+        nav(authRoute(`/set-password?email=${encodeURIComponent(email)}`), { state: { ...state, resetCode } });
       }
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Mã xác thực không hợp lệ hoặc đã hết hạn."));
@@ -164,25 +176,25 @@ export default function VerifyCode() {
         <div className="forestry-form-column">
           <div className="forestry-brand-header">
             <Link
-              to="/"
+              to="/chatbot"
               className="forestry-brand-logo"
-              title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
+              title={`Về ${workspaceName}`}
             >
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
             <div className="forestry-doc-badge font-mono">MẪU: LL-OTP/2026</div>
           </div>
 
-          <Link to={flow === "change-email" ? "/user-info" : "/login"} className="forestry-back-link font-mono">
+          <Link to={flow === "change-email" ? "/user-info" : authRoute("/login")} state={state} className="forestry-back-link font-mono">
             <span>TRỞ LẠI: {flow === "change-email" ? "THÔNG TIN CÁ NHÂN" : "ĐĂNG NHẬP"}</span>
           </Link>
 
           <div className="forestry-pass-banner">
             <h1 className="forestry-page-title">
-              {flow === "change-email" ? "Xác nhận đổi email" : "Xác thực mã bảo mật"}
+              {flow === "change-email" ? "Xác nhận đổi email" : "Xác minh email"}
             </h1>
             <p className="forestry-page-subtitle">
               {flow === "change-email" ? (
@@ -196,6 +208,8 @@ export default function VerifyCode() {
                   Nếu địa chỉ <strong>{email || "này"}</strong> đã đăng ký tài khoản, mã xác thực một lần
                   đã được gửi tới hộp thư đó.
                 </>
+              ) : devCode ? (
+                <>Xác minh tài khoản <strong>{email}</strong> bằng mã thử nghiệm bên dưới.</>
               ) : (
                 <>
                   Mã xác thực một lần đã phát hành đến địa chỉ:{" "}
@@ -225,14 +239,14 @@ export default function VerifyCode() {
           {devCode && (
             <div className="forestry-devcode-box font-mono">
               <span>
-                MÃ KIỂM TRA MÔI TRƯỜNG DEV/HỘP THƯ: <strong>{devCode}</strong>
+                Mã xác minh thử nghiệm <strong>{devCode}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => setCode(devCode)}
                 className="forestry-btn-text-toggle font-mono"
               >
-                TỰ ĐỘNG ĐIỀN
+                Điền mã
               </button>
             </div>
           )}
@@ -241,7 +255,7 @@ export default function VerifyCode() {
             <div className="forestry-field-box">
               <div className="forestry-field-label-row">
                 <label htmlFor="verify-code-input" className="forestry-field-tag font-mono">
-                  NHẬP MÃ XÁC THỰC 6 KÝ TỰ
+                  Mã xác thực 6 chữ số
                 </label>
                 <button
                   type="button"
@@ -257,13 +271,13 @@ export default function VerifyCode() {
                   id="verify-code-input"
                   type={showCode ? "text" : "password"}
                   required
-                  autoFocus
                   autoComplete="one-time-code"
-                  maxLength={12}
-                  placeholder="778966"
+                  maxLength={6}
+                  inputMode="numeric"
+                  placeholder="Nhập 6 chữ số"
                   value={code}
                   disabled={locked}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                   className="forestry-field-input forestry-password-input font-mono"
                   style={{ letterSpacing: "4px", fontWeight: "700", fontSize: "17px" }}
                 />
@@ -271,7 +285,7 @@ export default function VerifyCode() {
             </div>
 
             <div className="forestry-resend-row font-mono">
-              <span>CHƯA NHẬN ĐƯỢC MÃ BẢO MẬT?</span>
+              <span>Chưa nhận được mã?</span>
               <button
                 type="button"
                 className="forestry-resend-btn font-mono"
@@ -281,8 +295,8 @@ export default function VerifyCode() {
                 {resending
                   ? "ĐANG GỬI..."
                   : countdown > 0
-                  ? `GỬI LẠI SAU ${formatWait(countdown).toUpperCase()}`
-                  : "GỬI LẠI MÃ MỚI"}
+                  ? `Gửi lại sau ${formatWait(countdown)}`
+                  : "Gửi lại mã"}
               </button>
             </div>
 
@@ -291,7 +305,7 @@ export default function VerifyCode() {
               className="forestry-login-btn font-mono"
               disabled={loading || locked}
             >
-              {loading ? "ĐANG ĐỐI SOÁT MÃ..." : "XÁC NHẬN MÃ VÀ KÍCH HOẠT"}
+              {loading ? "Đang xác minh…" : flow === "register" ? "Xác minh và vào Lâm Việt AI" : "Xác minh mã"}
             </button>
           </form>
         </div>

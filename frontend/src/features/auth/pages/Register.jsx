@@ -1,5 +1,7 @@
+import { isDemoWorkspace, workspaceName } from "../../chatbot/workspaceBrand";
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useWorkspaceAuthRoute } from "../workspaceAuthRoute";
 import { requestRegisterCode } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
 import { apiErrorLabel, cooldownSecondsOf, formatWait, useCooldown } from "../../../utils/apiErrors";
@@ -25,6 +27,8 @@ export default function Register() {
   const [error, setError] = useState(null);
   const [cooldown, startCooldown] = useCooldown();
   const nav = useNavigate();
+  const { state } = useLocation();
+  const authRoute = useWorkspaceAuthRoute();
 
   const update = (key) => (e) =>
     setForm((v) => ({ ...v, [key]: e.target.value }));
@@ -104,9 +108,10 @@ export default function Register() {
         sessionStorage.setItem("auth_flow_email", form.email.trim());
         sessionStorage.setItem("auth_flow_type", "register");
         if (res?.devCode) sessionStorage.setItem("auth_dev_code", res.devCode);
+        else sessionStorage.removeItem("auth_dev_code");
       } catch {}
 
-      nav(`/verify-code?email=${encodeURIComponent(form.email.trim())}&flow=register`);
+      nav(authRoute(`/verify-code?email=${encodeURIComponent(form.email.trim())}&flow=register`), { state });
     } catch (e) {
       setError(e);
       startCooldown(cooldownSecondsOf(e));
@@ -121,12 +126,12 @@ export default function Register() {
         <div className="forestry-form-column">
           <div className="forestry-brand-header">
             <Link
-              to="/"
+              to="/chatbot"
               className="forestry-brand-logo"
-              title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
+              title={`Về ${workspaceName}`}
             >
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
@@ -135,9 +140,11 @@ export default function Register() {
 
           <div className="forestry-pass-banner">
             <span className="forestry-pass-kicker font-mono">HỒ SƠ ĐĂNG KÝ HỘI VIÊN TRA CỨU PHÁP LUẬT</span>
-            <h1 className="forestry-page-title">Đăng ký hồ sơ</h1>
+            <h1 className="forestry-page-title">Tạo tài khoản</h1>
             <p className="forestry-page-subtitle">
-              Định danh thành viên cá nhân hoặc đại diện doanh nghiệp lâm nghiệp để mở khóa toàn bộ quyền tra cứu chuyên sâu.
+              {isDemoWorkspace
+                ? "Dùng tên, email và số điện thoại giả định. Mã xác minh sẽ hiện ngay trong hệ thống."
+                : "Xác minh email để vào Lâm Việt AI và lưu lịch sử tra cứu của bạn."}
             </p>
           </div>
 
@@ -155,7 +162,7 @@ export default function Register() {
             <div className="forestry-field-row">
               <div className="forestry-field-box">
                 <label htmlFor="reg-firstName" className="forestry-field-tag font-mono">
-                  HỌ VÀ TÊN ĐỆM
+                  Họ và tên đệm
                 </label>
                 <input
                   id="reg-firstName"
@@ -168,7 +175,7 @@ export default function Register() {
               </div>
               <div className="forestry-field-box">
                 <label htmlFor="reg-lastName" className="forestry-field-tag font-mono">
-                  TÊN GỌI
+                  Tên
                 </label>
                 <input
                   id="reg-lastName"
@@ -184,13 +191,13 @@ export default function Register() {
             <div className="forestry-field-row">
               <div className="forestry-field-box">
                 <label htmlFor="reg-email" className="forestry-field-tag font-mono">
-                  ĐỊA CHỈ HỘP THƯ EMAIL
+                  Email
                 </label>
                 <input
                   id="reg-email"
                   required
                   type="email"
-                  placeholder="vanan@gmail.com"
+                  placeholder={isDemoWorkspace ? "vanan@example.test" : "vanan@gmail.com"}
                   value={form.email}
                   onChange={onEmailChange}
                   className="forestry-field-input"
@@ -198,7 +205,7 @@ export default function Register() {
               </div>
               <div className="forestry-field-box">
                 <label htmlFor="reg-phone" className="forestry-field-tag font-mono">
-                  SỐ ĐIỆN THOẠI LIÊN HỆ
+                  Số điện thoại
                 </label>
                 <input
                   id="reg-phone"
@@ -213,7 +220,7 @@ export default function Register() {
 
             <div className="forestry-field-box">
               <label htmlFor="reg-username" className="forestry-field-tag font-mono">
-                TÊN ĐỊNH DANH HỒ SƠ (USERNAME)
+                Tên đăng nhập
               </label>
               <input
                 id="reg-username"
@@ -234,7 +241,7 @@ export default function Register() {
                   id="reg-password"
                   required
                   type={showPassword ? "text" : "password"}
-                  placeholder="Tối thiểu 8 ký tự (hoa, thường, số, ký tự đặc biệt)"
+                  placeholder="Ít nhất 8 ký tự"
                   value={form.password}
                   onChange={update("password")}
                   className="forestry-field-input forestry-password-input"
@@ -319,13 +326,13 @@ export default function Register() {
                 ? "ĐANG XỬ LÝ HỒ SƠ..."
                 : cooldown > 0
                   ? `CHỜ ${formatWait(cooldown).toUpperCase()} ĐỂ GỬI MÃ MỚI`
-                  : "ĐĂNG KÝ HỒ SƠ THÀNH VIÊN"}
+                  : "Tiếp tục xác minh"}
             </button>
           </form>
 
           <div className="forestry-signup-row font-mono">
             <span>ĐÃ CÓ HỒ SƠ XÁC THỰC?</span>{" "}
-            <Link to="/login" className="forestry-signup-link">
+            <Link to={authRoute("/login")} state={state} className="forestry-signup-link">
               ĐĂNG NHẬP HỆ THỐNG
             </Link>
           </div>

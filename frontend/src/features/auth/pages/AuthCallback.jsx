@@ -1,3 +1,4 @@
+import { workspaceName } from "../../chatbot/workspaceBrand";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { restoreSession } from "../../../services/session";
@@ -54,9 +55,9 @@ export default function AuthCallback() {
       <div className="forestry-auth-container forestry-archival-pass" style={{ maxWidth: "600px", margin: "40px auto" }}>
         <div className="forestry-form-column" style={{ width: "100%", maxWidth: "100%" }}>
           <div className="forestry-brand-header">
-            <Link to="/" className="forestry-brand-logo" title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp">
+            <Link to="/chatbot" className="forestry-brand-logo" title={`Về ${workspaceName}`}>
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>

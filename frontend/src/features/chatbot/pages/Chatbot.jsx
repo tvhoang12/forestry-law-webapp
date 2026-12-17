@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   sendMessage,
   getChatSessions,
@@ -7,38 +7,38 @@ import {
   deleteChatSession,
   updateChatSession,
 } from "../api/chatbotApi";
-import { useSearchParams } from "react-router-dom";
+import { buildChatMessage, CHAT_MESSAGE_LIMIT, parseChatMessage } from "../api/chatbotMessage";
+import { Link, useLocation, useNavigate, useOutlet, useSearchParams } from "react-router-dom";
 import { useSessionUser } from "../../../services/session";
-import { apiErrorLabel, apiErrorText } from "../../../utils/apiErrors";
+import { apiErrorLabel } from "../../../utils/apiErrors";
+import ChatIcon from "../components/ChatIcon";
+import ChatWelcome, { ChatSuggestions } from "../components/ChatWelcome";
+import ChatSources, { ChatSourceButtons } from "../components/ChatSources";
+import QuestionGuide from "../components/QuestionGuide";
+import ChatProcedure from "../components/ChatProcedure";
+import ChatAttachment, { AttachmentDetails } from "../components/ChatAttachment";
+import { MAX_ATTACHMENT_SIZE, readAttachment } from "../readAttachment";
+import { attachedDocumentLookup, isDemoAcknowledgment, noReferenceAnswer, procedureMode, verifiedAnswer } from "../forestryGuides";
+import { dateInVietnam, getValidityIndex, needsValidity, validityAnswer } from "../documentValidity";
+import { isDemoWorkspace, workspaceLogo, workspaceName } from "../workspaceBrand";
+import { SavedDocumentsProvider } from "../../documents/components/SavedDocuments";
+import avatar from "../assets/moc-scout-avatar.webp";
+import "./Chatbot.css";
+import "./Workspace.css";
 
-const suggestions = [
-  {
-    title: "Tra cứu quy định rừng đặc dụng",
-    text: "Quy định về bảo vệ và các hoạt động được phép trong rừng đặc dụng là gì?",
-  },
-  {
-    title: "Tóm tắt Luật Lâm nghiệp",
-    text: "Hãy tóm tắt những điểm cốt lõi và thẩm quyền quản lý trong Luật Lâm nghiệp 2017.",
-  },
-  {
-    title: "Điều kiện khai thác lâm sản",
-    text: "Hồ sơ và điều kiện để hộ gia đình khai thác gỗ rừng trồng được quy định như thế nào?",
-  },
-  {
-    title: "Thủ tục chuyển đổi mục đích sử dụng",
-    text: "Nghị định 91/2024 sửa đổi quy định gì về chuyển mục đích sử dụng rừng sang mục đích khác?",
-  },
-];
+const modes = ["Tra cứu pháp luật", procedureMode, "Phân tích điều khoản", "Tóm tắt văn bản", "Giải thích dễ hiểu"];
+const defaultTitle = "Cuộc trò chuyện mới";
+const attachmentQuestion = "Đối chiếu tài liệu này với quy định lâm nghiệp và dẫn căn cứ áp dụng.";
 
 const followups = [
-  "Giải thích nội dung này một cách đơn giản, dễ hiểu",
-  "Cho tôi một ví dụ tình huống áp dụng thực tế",
-  "Có điều khoản hoặc thông tư nào hướng dẫn chi tiết không?",
+  ["Giải thích đơn giản hơn", "Giải thích nội dung này một cách đơn giản, dễ hiểu"],
+  ["Cho ví dụ thực tế", "Cho tôi một ví dụ tình huống áp dụng thực tế"],
+  ["Tìm văn bản hướng dẫn", "Có điều khoản hoặc thông tư nào hướng dẫn chi tiết không?"],
 ];
 
 const makeChat = () => ({
   id: Date.now().toString(),
-  title: "Cuộc trò chuyện mới",
+  title: defaultTitle,
   messages: [],
   updatedAt: Date.now(),
 });
@@ -84,18 +84,60 @@ function extractSources(r) {
   return [];
 }
 
-function toChatMessages(history) {
-  return history.map((message) => ({
-    role:
-      String(message.role || message.sender || "user")
-        .toLowerCase()
-        .includes("assistant") ||
-        String(message.role || message.sender || "").toLowerCase().includes("bot")
-        ? "assistant"
-        : "user",
-    text: message.text || message.content || message.message || "",
-    sources: extractSources(message),
-  }));
+function demoAnswer(question, context, attachment, validity, evaluatedAt, previous) {
+  const status = validityAnswer(validity, question, context, attachment?.text, evaluatedAt ? dateInVietnam(evaluatedAt) : undefined, previous);
+  if (status) return status;
+  const answer = verifiedAnswer(question, context);
+  if (!attachment) return answer || noReferenceAnswer;
+  const draft = attachment.text;
+  const evidence = attachedDocumentLookup(question, draft) || answer || verifiedAnswer(question, draft) || verifiedAnswer(draft);
+  return {
+    ...(evidence || { limited: true }),
+    text: evidence
+      ? `### Đối chiếu tài liệu\n\nMộc tìm được các căn cứ sau từ nội dung tài liệu và câu hỏi.\n\n${evidence.text}`
+      : "### Chưa tìm thấy căn cứ cho tài liệu này\n\nMộc đã đọc tệp. Bạn có thể hỏi cụ thể về số hiệu, điều khoản, yêu cầu hồ sơ hoặc thời hạn cần kiểm tra.",
+  };
+}
+
+function displayAnswer(text, sources, question, context, preview, attachment, validity, evaluatedAt, previous) {
+  if (preview || isDemoAcknowledgment(text)) return demoAnswer(question, context, attachment, validity, evaluatedAt, previous);
+  return { text, sources };
+}
+
+function answerForClipboard({ text, procedure, sources = [] }) {
+  const parts = [text];
+  if (procedure) {
+    const steps = procedure.steps.map(([title, description], index) => `${index + 1}. ${title} — ${description}`);
+    parts.push(procedure.title, steps.join("\n"), procedure.note, procedure.question);
+  }
+  if (sources.length) {
+    const references = sources.map((source, index) => {
+      const name = typeof source === "string" ? source : [source?.title, source?.documentTitle].filter(Boolean).join(" · ");
+      return `[${index + 1}] ${name}${source?.url ? ` · ${source.url}` : ""}`;
+    });
+    parts.push(references.join("\n"));
+  }
+  return parts.filter(Boolean).join("\n\n");
+}
+
+function toChatMessages(history, validity) {
+  let question = "";
+  let context = "";
+  let previous = "";
+  let attachment;
+  return history.map((message) => {
+    const assistant = /assistant|bot/i.test(message.role || message.sender || "");
+    const text = message.text || message.content || message.message || "";
+    if (assistant) {
+      return { role: "assistant", ...displayAnswer(text, extractSources(message), question, context, message.preview === true, attachment, validity, message.createdAt, previous) };
+    }
+    const parsed = parseChatMessage(text);
+    previous = [question, context, attachment?.text].filter(Boolean).join(" ");
+    question = parsed.question;
+    context = parsed.documentContext;
+    attachment = parsed.attachment;
+    return { role: "user", text: question, attachment };
+  });
 }
 
 function readSessionId(response) {
@@ -111,7 +153,7 @@ function chatErrorText(error) {
 }
 
 /** Danh sách phiên từ GET /chatbot/sessions (chưa kèm tin nhắn) */
-function toRemoteChats(response) {
+function toRemoteChats(response, validity) {
   const source = response?.data ?? response;
   const records = Array.isArray(source)
     ? source
@@ -122,19 +164,19 @@ function toRemoteChats(response) {
   return records
     .map((session) => ({
       id: String(session.id || session._id || session.sessionId || ""),
-      title: session.title || session.name || "Cuộc trò chuyện mới",
+      title: session.title || session.name || defaultTitle,
       updatedAt: new Date(
         session.updatedAt || session.updated_at || session.createdAt || Date.now()
       ).getTime(),
-      messages: toChatMessages(session.messages || session.history || []),
+      messages: toChatMessages(session.messages || session.history || [], validity),
       remote: true,
     }))
     .filter((chat) => chat.id);
 }
 
-function renderInline(text, keyPrefix = "inline") {
+function renderInline(text, keyPrefix, onCitation) {
   const parts = String(text || "").split(
-    /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^\)]+\))/g
+    /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^\)]+\)|\[\d+\])/g
   );
   return parts.map((part, i) => {
     if (!part) return null;
@@ -161,11 +203,17 @@ function renderInline(text, keyPrefix = "inline") {
           {link[1]}
         </a>
       );
+    const citation = part.match(/^\[(\d+)\]$/);
+    const open = citation && onCitation?.(Number(citation[1]) - 1);
+    if (open) return (
+      <button key={key} type="button" className="moc-inline-citation" aria-label={`Mở căn cứ ${citation[1]}`}
+        onClick={(event) => open(event.currentTarget)}>{citation[1]}</button>
+    );
     return <React.Fragment key={key}>{part}</React.Fragment>;
   });
 }
 
-function MarkdownMessage({ text }) {
+function MarkdownMessage({ text, onCitation }) {
   const source = String(text || "")
     .replace(/\r\n/g, "\n")
     .trim();
@@ -175,12 +223,13 @@ function MarkdownMessage({ text }) {
   let paragraph = [],
     list = null,
     code = null;
+  const inline = (value, key) => renderInline(value, key, onCitation);
   const flushParagraph = () => {
     if (!paragraph.length) return;
     const content = paragraph.join(" ").trim();
     if (content)
       blocks.push(
-        <p key={`p-${blocks.length}`}>{renderInline(content, `p-${blocks.length}`)}</p>
+        <p key={`p-${blocks.length}`}>{inline(content, `p-${blocks.length}`)}</p>
       );
     paragraph = [];
   };
@@ -190,7 +239,7 @@ function MarkdownMessage({ text }) {
     blocks.push(
       <Tag key={`list-${blocks.length}`} className="md-list">
         {list.items.map((item, i) => (
-          <li key={i}>{renderInline(item, `li-${i}`)}</li>
+          <li key={i}>{inline(item, `li-${i}`)}</li>
         ))}
       </Tag>
     );
@@ -230,7 +279,7 @@ function MarkdownMessage({ text }) {
       flushList();
       const Tag = `h${Math.min(heading[1].length, 4)}`;
       blocks.push(
-        <Tag key={`h-${blocks.length}`}>{renderInline(heading[2], `h-${blocks.length}`)}</Tag>
+        <Tag key={`h-${blocks.length}`}>{inline(heading[2], `h-${blocks.length}`)}</Tag>
       );
       return;
     }
@@ -258,7 +307,7 @@ function MarkdownMessage({ text }) {
       flushList();
       blocks.push(
         <blockquote key={`q-${blocks.length}`}>
-          {renderInline(quote[1], `q-${blocks.length}`)}
+          {inline(quote[1], `q-${blocks.length}`)}
         </blockquote>
       );
       return;
@@ -271,39 +320,150 @@ function MarkdownMessage({ text }) {
   return <div className="markdown-message">{blocks}</div>;
 }
 
+function SessionDialog({ action, onClose, onSave }) {
+  const dialog = useRef(null);
+  const [title, setTitle] = useState(action.chat.title);
+  const [saving, setSaving] = useState(false);
+  const rename = action.type === "edit";
+
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+
+  async function confirm(event) {
+    event.preventDefault();
+    if (saving || (rename && !title.trim())) return;
+    setSaving(true);
+    await onSave(action, title.trim());
+    dialog.current?.close();
+  }
+
+  return (
+    <dialog className="moc-session-dialog" ref={dialog} onClose={onClose}
+      onCancel={(event) => { if (saving) event.preventDefault(); }} aria-labelledby="moc-dialog-title">
+      <form onSubmit={confirm}>
+        <h2 id="moc-dialog-title">{rename ? "Đổi tên cuộc trò chuyện" : "Xóa cuộc trò chuyện?"}</h2>
+        {rename ? (
+          <label className="moc-dialog-field">
+            Tên cuộc trò chuyện
+            <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} disabled={saving} autoFocus required />
+          </label>
+        ) : (
+          <p>Toàn bộ tin nhắn trong «{action.chat.title}» sẽ bị xóa.</p>
+        )}
+        <div className="moc-dialog-actions">
+          <button type="button" onClick={() => dialog.current.close()} disabled={saving} autoFocus={!rename}>Hủy</button>
+          <button type="submit" className={rename ? "moc-dialog-save" : "moc-dialog-delete"} disabled={saving || (rename && !title.trim())}>
+            {saving ? "Đang xử lý…" : rename ? "Lưu tên" : "Xóa cuộc trò chuyện"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 export default function Chatbot() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const path = location.pathname.replace(/\/+$/, "");
+  const isChatView = path === "/chatbot";
+  const isLibraryView = /^\/documents(?:\/|$)/.test(path);
+  const isAccountView = path === "/chatbot/tai-khoan";
+  const isNewsView = /^\/news(?:\/|$)/.test(path);
+  const isPlansView = /^\/(?:pricing|subscription|payment)(?:\/|$)/.test(path);
+  const isPageView = isLibraryView || isAccountView || isNewsView || isPlansView;
+  const secondaryTitle = isLibraryView ? "Kho văn bản" : isNewsView ? "Tin tức" : isPlansView ? "Gói dịch vụ" : ({
+    "/register": "Đăng ký",
+    "/verify-code": "Xác minh",
+    "/login": "Đăng nhập",
+    "/forgot-password": "Khôi phục tài khoản",
+    "/reset-password": "Đặt mật khẩu",
+    "/set-password": "Đặt mật khẩu",
+  })[path] || "Tài khoản";
   const [searchParams, setSearchParams] = useSearchParams();
-  const documentContext = searchParams.get("document") || "";
-  const sessionUserId = useSessionUser()?.id ?? null;
+  const lastChatSearch = useRef(isChatView ? location.search : "");
+  const chatPath = `/chatbot${isChatView ? location.search : lastChatSearch.current}`;
+  const outlet = useOutlet({ chatPath });
+  const documentContext = isChatView ? searchParams.get("document") || "" : new URLSearchParams(lastChatSearch.current).get("document") || "";
+  const sessionUser = useSessionUser();
+  const sessionUserId = sessionUser?.id ?? null;
   // Phiên chat chỉ sống trong bộ nhớ của trang; nguồn duy nhất là cơ sở dữ liệu phía máy chủ
   const [chats, setChats] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messagesLoadingId, setMessagesLoadingId] = useState(null);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => location.state?.chatDraft || "");
+  const [attachment, setAttachment] = useState(null);
+  const [validity, setValidity] = useState(null);
+  const [attachmentDialog, setAttachmentDialog] = useState(false);
+  const [readingFile, setReadingFile] = useState(null);
+  const [composerError, setComposerError] = useState("");
   const [loading, setLoading] = useState(false);
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mode, setMode] = useState("Tra cứu pháp luật");
+  const [mode, setMode] = useState(() => modes.includes(location.state?.chatMode) ? location.state.chatMode : modes[0]);
+  const [sourceView, setSourceView] = useState(null);
+  const [questionGuide, setQuestionGuide] = useState(false);
+  const [sourceSheet, setSourceSheet] = useState(() => window.matchMedia("(max-width: 1100px)").matches);
+  const [creating, setCreating] = useState(false);
+  const [sessionAction, setSessionAction] = useState(null);
+  const [loginRequired, setLoginRequired] = useState(false);
   const [copied, setCopied] = useState(null);
   const [search, setSearch] = useState("");
   const [remoteList, setRemoteList] = useState({ status: "idle", error: null });
   const [sessionsReload, setSessionsReload] = useState(0);
   const [sessionError, setSessionError] = useState(null);
-  const endRef = useRef(null);
+  const workspaceRef = useRef(null);
+  const scrollRef = useRef(null);
+  const secondaryScrollRef = useRef(null);
+  const guideTriggerRef = useRef(null);
+  const attachmentTriggerRef = useRef(null);
+  const attachmentReadRef = useRef(null);
+  const currentChatRef = useRef(null);
   const textareaRef = useRef(null);
+  const sidebarTriggerRef = useRef(null);
+  const sidebarCloseRef = useRef(null);
+  const sidebarCollapseRef = useRef(null);
+  const sidebarExpandRef = useRef(null);
+  const sourceTriggerRef = useRef(null);
+  const returningWithDraft = useRef(Boolean(location.state?.chatDraft || documentContext));
   // Tài khoản sở hữu dữ liệu đang hiển thị: phản hồi về muộn của tài khoản cũ sẽ bị bỏ qua
   const ownerRef = useRef(sessionUserId);
+
+  useEffect(() => {
+    if (isDemoWorkspace) getValidityIndex().then(setValidity);
+  }, []);
+
+  useEffect(() => () => attachmentReadRef.current?.abort(), []);
+
+  const stopReadingAttachment = () => {
+    attachmentReadRef.current?.abort();
+    attachmentReadRef.current = null;
+    setReadingFile(null);
+  };
+
+  const clearAttachment = () => {
+    stopReadingAttachment();
+    setAttachment(null);
+    setAttachmentDialog(false);
+    setComposerError("");
+  };
+
+  useLayoutEffect(() => {
+    currentChatRef.current = activeId;
+  }, [activeId]);
 
   const activeChat = useMemo(
     () => chats.find((c) => c.id === activeId) || null,
     [chats, activeId]
   );
   const messages = activeChat?.messages || [];
+  const visibleSources = sourceView && messages[sourceView.turn]?.sources;
   const hasMessages = messages.length > 0;
+  const isLoadingHistory = Boolean(activeId && messagesLoadingId === activeId);
   const visibleChats = useMemo(
     () =>
       chats
-        .filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
+        .filter((c) => c.title.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")))
         .slice(0, 30),
     [chats, search]
   );
@@ -316,7 +476,7 @@ export default function Chatbot() {
     const owner = ownerRef.current;
     setMessagesLoadingId(id);
     try {
-      const response = await getChatSession(id);
+      const [response, index] = await Promise.all([getChatSession(id), isDemoWorkspace ? getValidityIndex() : null]);
       if (ownerRef.current !== owner) return;
       const session = response?.data || response?.session || response;
       const history = session?.messages || session?.history || session?.chatHistory;
@@ -326,7 +486,7 @@ export default function Chatbot() {
       updateChat(id, (chat) => ({
         ...chat,
         title: session.title || chat.title,
-        messages: toChatMessages(history),
+        messages: toChatMessages(history, index || undefined),
       }));
     } catch (error) {
       if (ownerRef.current !== owner) return;
@@ -341,36 +501,144 @@ export default function Chatbot() {
     }
   };
 
+  const hasReadingFile = Boolean(readingFile);
   useEffect(() => {
-    if (hasMessages) {
-      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    if (!hasMessages) {
+      if (hasReadingFile) scroll.querySelector(".moc-composer .moc-file-card")?.scrollIntoView({ block: "nearest" });
+      else scroll.scrollTop = 0;
+      return;
     }
-  }, [messages.length, loading, hasMessages]);
+    const lastAnswer = scroll.querySelector(".moc-turn:last-of-type.moc-turn-assistant");
+    const prior = lastAnswer?.previousElementSibling;
+    const fileTurn = prior?.matches(".moc-turn.has-attachment")
+      ? prior : scroll.querySelector(".moc-turn-user.has-attachment:last-of-type");
+    const target = fileTurn || (!loading && lastAnswer);
+    scroll.scrollTop = target
+      ? scroll.scrollTop + target.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 16
+      : scroll.scrollHeight;
+  }, [activeId, messages.length, loading, hasMessages, hasReadingFile, isChatView]);
+
+  useEffect(() => {
+    if (secondaryScrollRef.current) secondaryScrollRef.current.scrollTop = 0;
+    setMobileSidebar(false);
+  }, [path]);
+
+  useLayoutEffect(() => {
+    if (!isChatView) {
+      stopReadingAttachment();
+      setAttachmentDialog(false);
+      return;
+    }
+    lastChatSearch.current = location.search;
+    const documentPrompt = location.state?.documentPrompt;
+    const restoredDraft = documentPrompt || location.state?.chatDraft;
+    if (!restoredDraft) return;
+    setInput(restoredDraft);
+    setLoginRequired(false);
+    setSourceView(null);
+    returningWithDraft.current = true;
+    if (documentPrompt) {
+      setActiveId(null);
+      clearAttachment();
+    }
+    if (modes.includes(location.state?.chatMode)) setMode(location.state.chatMode);
+  }, [isChatView, location.key, location.search, location.state]);
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = `${workspaceName} | ${isChatView ? "Tra cứu pháp luật lâm nghiệp" : secondaryTitle}`;
+    return () => { document.title = previousTitle; };
+  }, [isChatView, secondaryTitle]);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1100px)");
+    const update = (event) => setSourceSheet(event.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const workspace = workspaceRef.current;
+    if (!viewport || !workspace) return undefined;
+    const resize = () => {
+      const height = viewport.scale === 1 ? `${Math.floor(viewport.height)}px` : "100%";
+      workspace.style.setProperty("--moc-visible-height", height);
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => viewport.removeEventListener("resize", resize);
+  }, []);
+
+  const openSources = (turn, selected, trigger) => {
+    sourceTriggerRef.current = trigger;
+    setSourceView({ turn, selected });
+  };
+
+  const closeSources = () => {
+    setSourceView(null);
+    requestAnimationFrame(() => sourceTriggerRef.current?.focus());
+  };
+
+  const closeSidebar = () => {
+    setMobileSidebar(false);
+    requestAnimationFrame(() => sidebarTriggerRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!mobileSidebar) return undefined;
+    const desktopLayout = window.matchMedia("(min-width: 901px)");
+    const closeOnDesktop = (event) => {
+      if (event.matches) setMobileSidebar(false);
+    };
+    desktopLayout.addEventListener("change", closeOnDesktop);
+    const focus = requestAnimationFrame(() => sidebarCloseRef.current?.focus());
+    const handleEscape = (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !sessionAction) closeSidebar();
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      cancelAnimationFrame(focus);
+      desktopLayout.removeEventListener("change", closeOnDesktop);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [mobileSidebar, sessionAction]);
 
   // Mỗi lần tải trang, đổi tài khoản hoặc bấm "Tải lại": bỏ hết dữ liệu đang hiển thị và đọc lại từ máy chủ
   useEffect(() => {
+    const previousOwner = ownerRef.current;
     ownerRef.current = sessionUserId;
     setChats([]);
     setActiveId(null);
     setMessagesLoadingId(null);
     setSessionError(null);
-    setInput("");
+    setSessionAction(null);
+    setLoginRequired(false);
+    setSearch("");
+    setSourceView(null);
+    if (previousOwner && previousOwner !== sessionUserId) {
+      setInput("");
+      clearAttachment();
+    }
     if (!sessionUserId) {
       setRemoteList({ status: "idle", error: null });
       return undefined;
     }
     let alive = true;
     setRemoteList({ status: "loading", error: null });
-    getChatSessions()
-      .then((response) => {
+    Promise.all([getChatSessions(), isDemoWorkspace ? getValidityIndex() : null])
+      .then(([response, index]) => {
         if (!alive) return;
-        const remoteChats = toRemoteChats(response);
+        const remoteChats = toRemoteChats(response, index || undefined);
         setChats(remoteChats);
         setRemoteList({ status: "loaded", error: null });
-        if (remoteChats.length) {
+        if (remoteChats.length && !returningWithDraft.current && !input.trim() && !documentContext && !attachment) {
           setActiveId(remoteChats[0].id);
           loadSessionMessages(remoteChats[0].id);
         }
+        returningWithDraft.current = false;
       })
       .catch((error) => {
         if (alive) setRemoteList({ status: "error", error });
@@ -383,70 +651,132 @@ export default function Chatbot() {
   }, [sessionUserId, sessionsReload]);
 
   const createChat = async () => {
+    if (creating) return;
+    stopReadingAttachment();
+    const owner = ownerRef.current;
     setSessionError(null);
-    let chat = makeChat();
+    setLoginRequired(false);
+    setSourceView(null);
+    let chat = null;
     if (sessionUserId) {
+      setCreating(true);
       try {
-        const response = await createChatSession({ title: chat.title });
+        const response = await createChatSession({ title: defaultTitle });
+        if (ownerRef.current !== owner) return;
         const remoteId = readSessionId(response);
         if (!remoteId) throw new Error("Máy chủ không trả về mã phiên trò chuyện mới.");
         const session = response?.data || response?.session || response;
-        chat = { ...chat, id: remoteId, title: session?.title || chat.title, remote: true };
+        chat = { ...makeChat(), id: remoteId, title: session?.title || defaultTitle, remote: true };
       } catch (error) {
-        setSessionError({ action: "Không tạo được cuộc trò chuyện mới", error });
+        if (ownerRef.current === owner) {
+          setSessionError({ action: "Không tạo được cuộc trò chuyện mới", error });
+          setMobileSidebar(false);
+        }
         return;
+      } finally {
+        setCreating(false);
       }
     }
-    setChats((prev) => [chat, ...prev]);
-    setActiveId(chat.id);
+    if (chat) setChats((prev) => [chat, ...prev]);
+    setActiveId(chat?.id ?? null);
     setInput("");
+    clearAttachment();
+    setSearch("");
     setMobileSidebar(false);
+    if (!isChatView) navigate("/chatbot");
     setTimeout(() => textareaRef.current?.focus(), 50);
   };
 
   const selectChat = (id) => {
+    setSourceView(null);
     setActiveId(id);
-    setMobileSidebar(false);
+    if (mobileSidebar) closeSidebar();
     setInput("");
+    clearAttachment();
+    setLoginRequired(false);
     setSessionError(null);
+    if (!isChatView) navigate("/chatbot");
     const selected = chats.find((chat) => chat.id === id);
     if (selected?.remote) loadSessionMessages(id);
   };
 
-  const deleteChat = async (id) => {
-    const chat = chats.find((item) => item.id === id);
-    if (chat?.remote) {
-      try {
-        await deleteChatSession(id);
-      } catch (error) {
-        // 404: phiên đã không còn trên máy chủ, chỉ cần bỏ khỏi danh sách
-        if (error?.status !== 404) {
-          window.alert(`Không thể xóa phiên chat trên máy chủ: ${apiErrorText(error, "Lỗi không rõ.")}`);
-          return;
-        }
+  const saveSessionAction = async ({ chat, type }, title) => {
+    const { id, remote } = chat;
+    const rename = type === "edit";
+    const owner = ownerRef.current;
+    setSessionError(null);
+    try {
+      if (remote) {
+        if (rename) await updateChatSession(id, { title });
+        else await deleteChatSession(id);
       }
+    } catch (error) {
+      if (ownerRef.current !== owner) return;
+      if (rename || error?.status !== 404) {
+        setSessionError({ action: rename ? "Không đổi được tên cuộc trò chuyện" : "Không xóa được cuộc trò chuyện", error });
+        setMobileSidebar(false);
+        return;
+      }
+    }
+    if (ownerRef.current !== owner) return;
+    if (rename) {
+      updateChat(id, (item) => ({ ...item, title }));
+      return;
     }
     setChats((prev) => prev.filter((c) => c.id !== id));
     if (id === activeId) {
+      clearAttachment();
       const next = chats.find((c) => c.id !== id);
       setActiveId(next?.id || null);
       if (next?.remote) loadSessionMessages(next.id);
     }
   };
 
-  const submit = async (e, preset) => {
+  const submit = async (e, preset, attached = attachment) => {
     e?.preventDefault();
     const text = (preset ?? input).trim();
-    if (!text || loading) return;
-    setSessionError(null);
-    const owner = ownerRef.current;
+    if (!text || loading || attachmentReadRef.current || isLoadingHistory || creating || remoteList.status === "loading" || (isDemoWorkspace && !validity)) return;
+    const automatic = Boolean(attached && text === attachmentQuestion);
+    const lookupContext = automatic ? "" : documentContext;
+    if (attached) {
+      const excess = buildChatMessage(text, { mode, documentContext: lookupContext, attachment: attached }).length - CHAT_MESSAGE_LIMIT;
+      if (excess > 0) {
+        const excerpt = attached.text.slice(0, Math.max(0, attached.text.length - excess - 32)).trimEnd();
+        if (!excerpt) {
+          setInput(text);
+          setAttachment(attached);
+          setComposerError("Câu hỏi quá dài để gửi cùng tài liệu. Hãy rút ngắn câu hỏi rồi gửi lại.");
+          return;
+        }
+        attached = { ...attached, text: excerpt, partial: true };
+      }
+    }
     let chatId = activeId;
     const existing = chats.find((chat) => chat.id === chatId);
+    const lastUser = existing?.messages.findLast((message) => message.role === "user");
+    const priorQuestion = [lastUser?.text, lastUser?.attachment?.text].filter(Boolean).join(" ");
+    let local;
+    if (isDemoWorkspace && !sessionUserId) local = demoAnswer(text, lookupContext, attached, validity, undefined, priorQuestion);
+    else if (!attached && !needsValidity(`${text} ${documentContext}`) && (!sessionUserId || (mode === procedureMode && !existing?.remote && !isDemoWorkspace))) {
+      local = verifiedAnswer(text, documentContext);
+    }
+    if (!sessionUserId && !local) {
+      setInput(text);
+      setAttachment(attached);
+      setLoginRequired(true);
+      return;
+    }
+    setLoginRequired(false);
+    setSessionError(null);
+    const owner = ownerRef.current;
+    const shouldName = !existing || existing.title === defaultTitle;
+    const questionTitle = (automatic ? `Đối chiếu ${attached.name}` : text).slice(0, 60).trim();
+    const turn = { role: "user", text, attachment: attached };
     if (!existing) {
       const chat = {
         ...makeChat(),
-        title: text.slice(0, 42),
-        messages: [{ role: "user", text }],
+        title: questionTitle,
+        messages: [turn],
       };
       setChats((prev) => [chat, ...prev]);
       setActiveId(chat.id);
@@ -454,17 +784,22 @@ export default function Chatbot() {
     } else {
       updateChat(chatId, (c) => ({
         ...c,
-        title: c.messages.length ? c.title : text.slice(0, 42),
         updatedAt: Date.now(),
-        messages: [...c.messages, { role: "user", text }],
+        messages: [...c.messages, turn],
       }));
     }
     setInput("");
+    clearAttachment();
+    if (local) {
+      updateChat(chatId, (chat) => ({ ...chat, messages: [...chat.messages, { role: "assistant", ...local, local: true }] }));
+      return;
+    }
+
     setLoading(true);
     try {
       let remoteSessionId = existing?.remote ? chatId : "";
-      if (!remoteSessionId && sessionUserId) {
-        const response = await createChatSession({ title: text.slice(0, 60) });
+      if (!remoteSessionId) {
+        const response = await createChatSession({ title: shouldName ? questionTitle : existing.title });
         if (ownerRef.current !== owner) return;
         const createdId = readSessionId(response);
         if (!createdId) throw new Error("Máy chủ không trả về mã phiên trò chuyện mới.");
@@ -478,7 +813,8 @@ export default function Chatbot() {
       }
       const r = await sendMessage(text, {
         mode,
-        documentContext,
+        documentContext: lookupContext,
+        attachment: attached,
         sessionId: remoteSessionId || undefined,
       });
       if (ownerRef.current !== owner) return;
@@ -487,20 +823,23 @@ export default function Chatbot() {
         updatedAt: Date.now(),
         messages: [
           ...c.messages,
-          {
-            role: "assistant",
-            text: extractResponse(r),
-            sources: extractSources(r),
-          },
+          { role: "assistant", ...displayAnswer(r?.preview ? "" : extractResponse(r), extractSources(r), text, lookupContext, r?.preview === true, attached, validity, undefined, priorQuestion) },
         ],
       }));
-      if (existing?.remote && !existing.messages.length && existing.title === "Cuộc trò chuyện mới") {
-        updateChatSession(chatId, { title: text.slice(0, 60) }).catch((error) =>
-          setSessionError({ action: "Không đổi được tên phiên trò chuyện trên máy chủ", error })
-        );
+      if (existing?.remote && shouldName) {
+        try {
+          await updateChatSession(chatId, { title: questionTitle });
+          if (ownerRef.current === owner) updateChat(chatId, (chat) => ({ ...chat, title: questionTitle }));
+        } catch (error) {
+          if (ownerRef.current === owner) setSessionError({ action: "Không đổi được tên phiên trò chuyện trên máy chủ", error });
+        }
       }
     } catch (err) {
       if (ownerRef.current !== owner) return;
+      if (currentChatRef.current === chatId) {
+        setInput(text);
+        setAttachment(attached);
+      }
       updateChat(chatId, (c) => ({
         ...c,
         updatedAt: Date.now(),
@@ -509,7 +848,6 @@ export default function Chatbot() {
           {
             role: "assistant",
             error: true,
-            retryText: text,
             text: chatErrorText(err),
           },
         ],
@@ -519,11 +857,48 @@ export default function Chatbot() {
     }
   };
 
+  const selectAttachment = async (file) => {
+    stopReadingAttachment();
+    const controller = new AbortController();
+    attachmentReadRef.current = controller;
+    const { signal } = controller;
+    const selected = {
+      name: file.name.slice(0, 180) || "Tài liệu đính kèm",
+      size: file.size,
+      originalFile: file.size <= MAX_ATTACHMENT_SIZE ? file : undefined,
+    };
+    setAttachmentDialog(false);
+    setAttachment(null);
+    setComposerError("");
+    setReadingFile({ ...selected, progress: "Đang đọc tệp…" });
+    let result;
+    try {
+      result = await readAttachment(file, signal, (progress) => {
+        if (!signal.aborted) setReadingFile({ ...selected, progress });
+      });
+    } catch (problem) {
+      if (!signal.aborted) {
+        const message = problem.message || "";
+        attachmentReadRef.current = null;
+        setReadingFile({
+          ...selected,
+          error: /^(Chọn tệp|Không tìm thấy chữ)/.test(message)
+            ? message : "Chưa đọc được tệp này. Hãy thử lại với tệp khác hoặc ảnh rõ hơn.",
+        });
+      }
+      return;
+    }
+    if (signal.aborted) return;
+    attachmentReadRef.current = null;
+    setReadingFile(null);
+    submit(null, input.trim() || attachmentQuestion, { ...selected, ...result });
+  };
+
   const retry = (index) => {
     const previousUser = [...messages.slice(0, index)]
       .reverse()
       .find((m) => m.role === "user");
-    if (previousUser) submit(null, previousUser.text);
+    if (previousUser) submit(null, previousUser.text, previousUser.attachment ?? null);
   };
 
   const copyMessage = async (text, index) => {
@@ -535,383 +910,369 @@ export default function Chatbot() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       submit(e);
     }
   };
 
-  const modes = [
-    "Tra cứu pháp luật",
-    "Phân tích điều khoản",
-    "Tóm tắt văn bản",
-    "Giải thích dễ hiểu",
-  ];
+  const selectSuggestion = (text, asProcedure = false) => {
+    if (asProcedure) setMode(procedureMode);
+    setInput(text);
+    setLoginRequired(false);
+    textareaRef.current?.focus();
+  };
+
+  const applyQuestionGuide = (text) => {
+    setQuestionGuide(false);
+    if (text) {
+      selectSuggestion(text);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    } else {
+      requestAnimationFrame(() => guideTriggerRef.current?.focus());
+    }
+  };
+
+  const askAboutCitation = (title, document) => {
+    setSourceView(null);
+    if (document) setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("document", document);
+      return next;
+    }, { replace: true });
+    selectSuggestion(`Hãy giải thích căn cứ ${title}${document ? ` (${document})` : ""} và nêu rõ trường hợp áp dụng. Dẫn điều, khoản cụ thể.`);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const empty = !hasMessages && !isLoadingHistory;
+  const latest = messages.at(-1);
+  const nextQuestions = latest?.followups || (latest?.procedure || latest?.local || latest?.limited ? [] : followups);
+  const composerDisabled = loading || Boolean(readingFile?.progress) || isLoadingHistory || creating || remoteList.status === "loading" || (isDemoWorkspace && !validity);
+  const loginState = { chatDraft: input, chatDocument: documentContext, chatMode: mode };
+  const loginAddress = "/login?next=chatbot";
+  const accountName = [sessionUser?.firstName, sessionUser?.lastName].filter(Boolean).join(" ") ||
+    sessionUser?.fullName || sessionUser?.username || "Tài khoản";
+  const composer = (
+    <div className="moc-composer">
+      {documentContext && (
+        <div className="moc-context">
+          <ChatIcon name="file" size={16} />
+          <span>Văn bản đang hỏi <strong>{documentContext}</strong></span>
+          <button type="button" className="moc-icon-button" aria-label="Bỏ văn bản khỏi ngữ cảnh"
+            onClick={() => setSearchParams((current) => {
+              const next = new URLSearchParams(current);
+              next.delete("document");
+              return next;
+            })}
+          ><ChatIcon name="close" size={16} /></button>
+        </div>
+      )}
+      <form className="moc-composer-form" onSubmit={submit}>
+        <div className="moc-composer-head">
+          <label className="moc-composer-label" htmlFor="moc-question">Câu hỏi cho Mộc</label>
+          <div className="moc-composer-tools">
+            <button type="button" className="moc-guide-trigger moc-attachment-trigger" ref={attachmentTriggerRef} disabled={composerDisabled}
+              onClick={() => setAttachmentDialog(true)} aria-haspopup="dialog"><ChatIcon name="paperclip" size={16} /> Đính kèm</button>
+            <button type="button" className="moc-guide-trigger" ref={guideTriggerRef} disabled={composerDisabled}
+              onClick={() => setQuestionGuide(true)} aria-haspopup="dialog"><ChatIcon name="sliders" size={16} /> Thêm tình huống</button>
+          </div>
+        </div>
+        {(readingFile || attachment) && (
+          <AttachmentDetails attachment={readingFile || attachment} progress={readingFile?.progress} error={readingFile?.error}
+            onRemove={() => {
+              clearAttachment();
+              requestAnimationFrame(() => textareaRef.current?.focus());
+            }} />
+        )}
+        <textarea id="moc-question" ref={textareaRef} rows={2} value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setComposerError("");
+          }}
+          onPaste={(event) => {
+            if (event.clipboardData.getData("text/plain")) return;
+            const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/"));
+            if (image) {
+              event.preventDefault();
+              selectAttachment(image);
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={attachment ? "Ví dụ: Hồ sơ trong tài liệu này còn thiếu gì?" : "Ví dụ: Khai thác rừng trồng cần hồ sơ gì?"}
+          aria-describedby={loginRequired ? "moc-login-notice" : undefined}
+          disabled={composerDisabled}
+        />
+        {composerError && <p className="moc-attachment-warning" role="alert">{composerError}</p>}
+        <div className="moc-composer-actions">
+          <label className="moc-mode">
+            <ChatIcon name="search" size={16} />
+            <select value={mode} onChange={(event) => setMode(event.target.value)} disabled={composerDisabled} aria-label="Chế độ trả lời">
+              {modes.map((item) => <option key={item}>{item}</option>)}
+            </select>
+            <ChatIcon name="down" size={16} />
+          </label>
+          <div className="moc-submit-group">
+            <span className="moc-shortcut"><kbd>Enter</kbd> để gửi</span>
+            <button type="submit" className="moc-send" disabled={!input.trim() || composerDisabled}>
+              <span>{loading ? "Đang tra cứu…" : "Gửi câu hỏi"}</span>
+              <ChatIcon name="send" size={16} />
+            </button>
+          </div>
+        </div>
+        {loginRequired && (
+          <p id="moc-login-notice" className="moc-login-notice" role="status">
+            <ChatIcon name="info" size={16} />
+            <span><Link to={loginAddress} state={loginState}>Đăng nhập</Link> để gửi câu hỏi này.</span>
+          </p>
+        )}
+      </form>
+    </div>
+  );
 
   return (
-    <div className="chat-workbench">
-      <div className="chat-layout">
-        {mobileSidebar && (
-          <button
-            className="chat-backdrop"
-            aria-label="Đóng danh sách cuộc trò chuyện"
-            onClick={() => setMobileSidebar(false)}
-          />
-        )}
+    <div className="moc-workspace" ref={workspaceRef}>
+      {mobileSidebar && (
+        <button type="button" className="moc-backdrop" aria-label="Đóng lịch sử trò chuyện" onClick={closeSidebar} tabIndex={-1} />
+      )}
+      <aside id="moc-history" aria-label="Cuộc trò chuyện"
+        className={["moc-sidebar", mobileSidebar && "is-drawer-open", sidebarCollapsed && "is-collapsed"].filter(Boolean).join(" ")}
+      >
+        <div className="moc-sidebar-top">
+          <Link className="moc-brand" to={chatPath}>
+            <span className="moc-brand-mark"><img src={workspaceLogo} width="34" height="34" alt="" /></span>
+            <div className="moc-sidebar-brand"><strong>{workspaceName}</strong><span>Luật lâm nghiệp</span></div>
+          </Link>
+          <button type="button" ref={sidebarCollapseRef} className="moc-icon-button moc-collapse-button"
+            onClick={() => {
+              setSidebarCollapsed(true);
+              requestAnimationFrame(() => sidebarExpandRef.current?.focus());
+            }}
+            title="Thu gọn thanh bên" aria-label="Thu gọn thanh bên"
+          ><ChatIcon name="panel" size={20} /></button>
+          <button type="button" ref={sidebarCloseRef} className="moc-icon-button moc-drawer-close"
+            onClick={closeSidebar} aria-label="Đóng lịch sử"
+          ><ChatIcon name="close" size={20} /></button>
+        </div>
 
-        <aside
-          className={`chat-sidebar ${mobileSidebar ? "open" : ""} ${sidebarCollapsed ? "collapsed" : ""
-            }`}
-        >
-          <div className="chat-sidebar-head">
-            <div className="chat-brand-info">
-              <span className="brand-badge">LÂM LUẬT AI</span>
-              <span className="brand-sub">Trợ lý Pháp lý</span>
+        <button type="button" className="moc-new-session" onClick={createChat} disabled={creating || loading || remoteList.status === "loading"}>
+          <ChatIcon name="plus" size={20} /> {creating ? "Đang tạo cuộc trò chuyện…" : "Cuộc trò chuyện mới"}
+        </button>
+        <nav className="moc-nav" aria-label={`Không gian ${workspaceName}`}>
+          <Link className="moc-library-link" to={chatPath} aria-current={isChatView ? "page" : undefined}>
+            <ChatIcon name="message" size={20} /> Hỏi Mộc
+          </Link>
+          <Link className="moc-library-link" to="/documents" aria-current={isLibraryView ? "page" : undefined}>
+            <ChatIcon name="book" size={20} /> Kho văn bản
+          </Link>
+          <Link className="moc-library-link" to="/news" aria-current={isNewsView ? "page" : undefined}>
+            <ChatIcon name="news" size={20} /> Tin tức
+          </Link>
+          <Link className="moc-library-link" to="/pricing" aria-current={isPlansView ? "page" : undefined}>
+            <ChatIcon name="card" size={20} /> Gói dịch vụ
+          </Link>
+        </nav>
+
+        <div className="moc-history">
+          <h2>Lịch sử trò chuyện</h2>
+          <label className="moc-history-search">
+            <ChatIcon name="search" size={16} />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+              placeholder="Tìm cuộc trò chuyện" aria-label="Tìm cuộc trò chuyện" />
+          </label>
+          {remoteList.status === "loading" && <p className="moc-history-hint" role="status">Đang tải lịch sử…</p>}
+          {remoteList.status === "error" && (
+            <div className="moc-alert" role="alert">
+              <strong>{apiErrorLabel(remoteList.error, "Không tải được lịch sử")}</strong>
+              <p>{remoteList.error?.message}</p>
+              <button type="button" onClick={() => setSessionsReload((value) => value + 1)}>Tải lại</button>
             </div>
-            <div className="chat-sidebar-actions">
-              <button
-                type="button"
-                className="chat-btn-ghost"
-                onClick={() => setSidebarCollapsed((v) => !v)}
-                title={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-                aria-label="Thu gọn hoặc mở rộng"
-              >
-                {sidebarCollapsed ? "→" : "←"}
-              </button>
-              <button
-                type="button"
-                className="chat-btn-ghost mobile-only"
-                onClick={() => setMobileSidebar(false)}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-
-          <div className="chat-sidebar-new">
-            <button type="button" className="new-session-btn" onClick={createChat}>
-              <span>+ Cuộc trò chuyện mới</span>
-            </button>
-          </div>
-
-          <div className="chat-sidebar-filter">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm kiếm phiên trò chuyện..."
-              aria-label="Tìm kiếm lịch sử"
-              className="font-mono"
-            />
-          </div>
-
-          <div className="chat-history-container">
-            <div className="chat-history-header-row font-mono">
-              <span className="chat-history-header">LỊCH SỬ  TƯ VẤN</span>
-              {visibleChats.length > 0 && (
-                <span className="chat-history-count num font-mono">({visibleChats.length})</span>
-              )}
-            </div>
-            <div className="chat-sessions-list">
-              {remoteList.status === "loading" && (
-                <div className="chat-empty-hint font-mono">ĐANG TẢI LỊCH SỬ TỪ MÁY CHỦ…</div>
-              )}
-              {remoteList.status === "error" && (
-                <div className="alert error font-mono" role="alert">
-                  <strong>{apiErrorLabel(remoteList.error, "KHÔNG TẢI ĐƯỢC LỊCH SỬ TRÒ CHUYỆN")}</strong>
-                  <div>{remoteList.error?.message}</div>
-                  <button
-                    type="button"
-                    className="alert-retry-btn font-mono"
-                    onClick={() => setSessionsReload((value) => value + 1)}
-                  >
-                    TẢI LẠI
-                  </button>
-                </div>
-              )}
-              {visibleChats.length ? (
-                visibleChats.map((chat) => (
-                  <div
-                    key={chat.id}
-                    className={`session-item ${chat.id === activeId ? "active" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      className="session-select-btn"
-                      onClick={() => selectChat(chat.id)}
-                      title={chat.title}
-                    >
-                      <span className="session-title">{chat.title}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="session-del-btn font-mono"
-                      onClick={() => deleteChat(chat.id)}
-                      title="Xóa phiên này"
-                      aria-label="Xóa phiên"
-                    >
-                      XÓA
-                    </button>
-                  </div>
-                ))
-              ) : remoteList.status === "loading" || remoteList.status === "error" ? null : (
-                <div className="chat-empty-hint font-mono">CHƯA CÓ LỊCH SỬ THAM VẤN</div>
-              )}
-            </div>
-          </div>
-
-          <div className="chat-sidebar-footnote font-mono">
-            <p>
-              CƠ SỞ DỮ LIỆU ĐỐI CHIẾU: LUẬT LÂM NGHIỆP 16/2017/QH14 VÀ HỆ THỐNG VĂN BẢN QUY PHẠM HIỆN HÀNH
-            </p>
-          </div>
-        </aside>
-
-        <section className="chat-canvas">
-          {sidebarCollapsed && (
-            <button
-              type="button"
-              className="expand-sidebar-pill font-mono"
-              onClick={() => setSidebarCollapsed(false)}
-              title="Mở thanh bên"
-              aria-label="Mở thanh bên"
-            >
-              LỊCH SỬ PHIÊN
-            </button>
           )}
-
-          <button
-            type="button"
-            className="mobile-sidebar-toggle-btn mobile-only font-mono"
-            onClick={() => setMobileSidebar(true)}
-            aria-label="Mở danh sách trò chuyện"
-          >
-            LỊCH SỬ PHIÊN
-          </button>
-
-          <div className="chat-scroll-space">
-            <div className="chat-thread-container">
-              {sessionError && (
-                <div className="alert error font-mono" role="alert">
-                  <strong>
-                    {sessionError.action} · {apiErrorLabel(sessionError.error, "LỖI")}
-                  </strong>
-                  <div>{sessionError.error?.message}</div>
-                </div>
-              )}
-              {!hasMessages && activeId && messagesLoadingId === activeId && (
-                <div className="chat-empty-hint font-mono">ĐANG TẢI TIN NHẮN TỪ MÁY CHỦ…</div>
-              )}
-              {!hasMessages && !(activeId && messagesLoadingId === activeId) && (
-                <div className="chat-welcome-box">
-                  <div className="welcome-doc-tag font-mono">KHÔNG GIAN LÀM VIỆC TƯ VẤN PHÁP LUẬT</div>
-                  <h1 className="welcome-title chat-serif-head">Cố vấn Pháp luật Lâm nghiệp</h1>
-                  <p className="welcome-subtitle">
-                    Tra cứu và đối soát căn cứ pháp luật lâm nghiệp.
-                  </p>
-
-                  <div className="welcome-pillars">
-                    <div className="pillar-cell">
-                      <b className="chat-serif-head">Dẫn chiếu điều khoản</b>
-                      <span>Trích dẫn chính xác số hiệu văn bản (16/2017/QH14) và điều luật áp dụng</span>
-                    </div>
-                    <div className="pillar-cell">
-                      <b className="chat-serif-head">Ngôn ngữ tự nhiên</b>
-                      <span>Giải thích dễ hiểu, tường minh theo ngữ cảnh thực tiễn thực hiện</span>
-                    </div>
-                    <div className="pillar-cell">
-                      <b className="chat-serif-head">Cập nhật liên tục</b>
-                      <span>Đối chiếu quy định, nghị định và thông tư hướng dẫn mới nhất</span>
-                    </div>
-                  </div>
-
-                  <div className="suggestions-headline font-mono">GỢI Ý CHUYÊN ĐỀ PHÁP LÝ THƯỜNG GẶP</div>
-                  <div className="suggestions-grid">
-                    {suggestions.map((s) => (
-                      <button
-                        key={s.title}
-                        className="suggestion-tile"
-                        onClick={() => submit(null, s.text)}
-                      >
-                        <strong className="tile-title chat-serif-head">{s.title}</strong>
-                        <span className="tile-desc">{s.text}</span>
-                        <span className="tile-action font-mono whitespace-nowrap">CHỌN CHUYÊN ĐỀ</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={`chat-bubble-row ${m.role} ${m.error ? "has-error" : ""}`}
-                >
-                  <div className="bubble-card">
-                    <div className="bubble-header font-mono">
-                      <span className="bubble-author font-mono">
-                        {m.role === "assistant" ? "LÂM LUẬT AI · CỐ VẤN PHÁP LÝ" : "NGƯỜI DÙNG TRA CỨU"}
-                      </span>
-                      {m.role === "assistant" && (
-                        <span className="bubble-role font-mono">HỒ SƠ TƯ VẤN</span>
-                      )}
-                    </div>
-
-                    <div className="bubble-body">
-                      <MarkdownMessage text={m.text} />
-                    </div>
-
-                    {m.sources?.length > 0 && (
-                      <div className="legal-sources-box">
-                        <div className="sources-head font-mono">
-                          <span>CĂN CỨ PHÁP LÝ &amp; TRÍCH LỤC VĂN BẢN QUY PHẠM ({m.sources.length}):</span>
-                        </div>
-                        <ol className="sources-list">
-                          {m.sources.slice(0, 5).map((s, j) => {
-                            const raw = typeof s === "string" ? s : s.title || s.name || s.article || JSON.stringify(s);
-                            return (
-                              <li key={j} className="source-row">
-                                <span className="source-text chat-serif-head">{raw}</span>
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      </div>
-                    )}
-
-                    {m.role === "assistant" && !loading && !m.error && (
-                      <div className="bubble-footer font-mono">
-                        <div className="bubble-actions font-mono">
-                          <button
-                            className="bubble-action-btn font-mono"
-                            onClick={() => copyMessage(m.text, i)}
-                          >
-                            {copied === i ? "ĐÃ SAO CHÉP" : "SAO CHÉP CÂU TRẢ LỜI"}
-                          </button>
-                          <button
-                            className="bubble-action-btn font-mono"
-                            onClick={() => retry(i)}
-                          >
-                            THỬ LẠI TRUY VẤN
-                          </button>
-                        </div>
-
-                        {i === messages.length - 1 && (
-                          <div className="followup-strip font-mono">
-                            <span className="followup-label font-mono">CÂU HỎI TIẾP THEO:</span>
-                            <div className="followup-buttons">
-                              {followups.map((f) => (
-                                <button
-                                  key={f}
-                                  className="followup-pill font-mono"
-                                  onClick={() => submit(null, f)}
-                                >
-                                  {f}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {m.role === "assistant" && m.error && !loading && (
-                      <div className="bubble-footer font-mono">
-                        <button
-                          className="bubble-action-btn retry-btn font-mono"
-                          onClick={() =>
-                            submit(
-                              null,
-                              m.retryText ||
-                              [...messages.slice(0, i)]
-                                .reverse()
-                                .find((x) => x.role === "user")?.text ||
-                              ""
-                            )
-                          }
-                        >
-                          THỬ GỬI LẠI CÂU HỎI
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+          {visibleChats.length > 0 ? (
+            <ul className="moc-history-list">
+              {visibleChats.map((chat) => (
+                <li key={chat.id} className={chat.id === activeId ? "is-active" : ""}>
+                  <button type="button" className="moc-session" onClick={() => selectChat(chat.id)} title={chat.title}
+                    aria-current={chat.id === activeId || undefined} disabled={loading || isLoadingHistory}>
+                    <ChatIcon name="message" size={16} /><span>{chat.title}</span>
+                  </button>
+                  <button type="button" className="moc-icon-button moc-session-action"
+                    onClick={() => setSessionAction({ type: "edit", chat })} aria-label={`Đổi tên: ${chat.title}`} title="Đổi tên"
+                    disabled={loading || messagesLoadingId === chat.id}><ChatIcon name="edit" size={16} /></button>
+                  <button type="button" className="moc-icon-button moc-session-action"
+                    onClick={() => setSessionAction({ type: "delete", chat })} aria-label={`Xóa: ${chat.title}`} title="Xóa cuộc trò chuyện"
+                    disabled={loading || messagesLoadingId === chat.id}><ChatIcon name="trash" size={16} /></button>
+                </li>
               ))}
+            </ul>
+          ) : remoteList.status === "loading" || remoteList.status === "error" ? null : (
+            <p className="moc-history-hint">
+              {search.trim() ? "Không tìm thấy cuộc trò chuyện." : "Các cuộc trò chuyện đã lưu sẽ hiện ở đây."}
+            </p>
+          )}
+        </div>
 
-              {loading && (
-                <div className="chat-bubble-row assistant loading-row">
-                  <div className="bubble-card">
-                    <div className="bubble-header font-mono">
-                      <span className="bubble-author font-mono">LÂM LUẬT AI</span>
-                      <span className="bubble-role font-mono">ĐANG XỬ LÝ</span>
-                    </div>
-                    <div className="ai-analysing-notice font-mono">
-                      <span>ĐANG TRA CỨU DỮ LIỆU VĂN BẢN PHÁP LUẬT VÀ PHÂN TÍCH…</span>
-                    </div>
-                  </div>
-                </div>
-              )}
+        <div className="moc-sidebar-footer">
+          <Link className="moc-account" to={sessionUserId ? "/chatbot/tai-khoan" : loginAddress}
+            state={sessionUserId ? undefined : loginState} aria-current={isAccountView ? "page" : undefined}>
+            <span className="moc-account-icon"><ChatIcon name="user" size={20} /></span>
+            <span><strong>{sessionUserId ? accountName : "Đăng nhập"}</strong>
+              <small>{sessionUserId ? "Tài khoản của bạn" : "Để lưu lịch sử trò chuyện"}</small></span>
+            <ChatIcon name="arrowUpRight" size={16} />
+          </Link>
+        </div>
+      </aside>
 
-              <div ref={endRef} />
-            </div>
+      <section className={isChatView && empty ? "moc-canvas is-welcome" : "moc-canvas"} aria-label={isChatView ? "Hỏi đáp pháp luật lâm nghiệp" : secondaryTitle}
+        inert={mobileSidebar ? "" : undefined}
+      >
+        <header className="moc-toolbar">
+          <div className="moc-toolbar-title">
+            <button type="button" ref={sidebarTriggerRef} className="moc-icon-button moc-history-toggle"
+              aria-label="Mở lịch sử trò chuyện" aria-controls="moc-history" aria-expanded={mobileSidebar}
+              title="Lịch sử trò chuyện" onClick={() => setMobileSidebar(true)}
+            ><ChatIcon name="panel" size={24} /></button>
+            {sidebarCollapsed && (
+              <button type="button" ref={sidebarExpandRef} className="moc-icon-button moc-desktop-expand"
+                aria-label="Mở lịch sử trò chuyện" aria-controls="moc-history" aria-expanded={false} title="Lịch sử trò chuyện"
+                onClick={() => {
+                  setSidebarCollapsed(false);
+                  requestAnimationFrame(() => sidebarCollapseRef.current?.focus());
+                }}
+              ><ChatIcon name="panel" size={24} /></button>
+            )}
+            <span className="moc-mobile-title"><img src={workspaceLogo} width="22" height="22" alt="" /><span>{isChatView ? workspaceName : secondaryTitle}</span></span>
+            <span className="moc-desktop-title">{isChatView ? "Tra cứu pháp luật" : secondaryTitle}</span>
           </div>
+          <div className="moc-toolbar-actions">
+            {isChatView ? (
+              <Link className="moc-toolbar-link" to={sessionUserId ? "/documents" : loginAddress}
+                state={sessionUserId ? undefined : loginState}>
+                <ChatIcon name={sessionUserId ? "book" : "user"} size={16} />
+                <span>{sessionUserId ? "Kho văn bản" : "Đăng nhập"}</span>
+              </Link>
+            ) : <Link className="moc-toolbar-link" to={chatPath}><ChatIcon name="arrowLeft" size={16} /> <span>Về hỏi Mộc</span></Link>}
+          </div>
+        </header>
 
-          <div className="chat-composer-box">
-            {documentContext && (
-              <div className="composer-context-bar">
-                <span>
-                  Ngữ cảnh văn bản đang mở: <b>{documentContext}</b>
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSearchParams((current) => {
-                      const next = new URLSearchParams(current);
-                      next.delete("document");
-                      return next;
-                    })
-                  }
-                  aria-label="Xóa ngữ cảnh"
-                  className="font-mono"
-                >
-                  BỎ NGỮ CẢNH
-                </button>
+        {isChatView ? <>
+        <div className="moc-scroll" ref={scrollRef}>
+          <div className="moc-thread">
+            {sessionError && (
+              <div className="moc-alert" role="alert">
+                <strong>{sessionError.action}</strong>
+                <p>{sessionError.error?.message}</p>
               </div>
             )}
-
-            <form className="composer-form" onSubmit={submit}>
-              <textarea
-                ref={textareaRef}
-                rows={2}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={`Nhập câu hỏi pháp luật lâm nghiệp (chế độ: ${mode})…`}
-                disabled={loading}
-              />
-              <div className="composer-bar-bottom font-mono">
-                <span className="composer-hint font-mono">
-                  ENTER: GỬI TRUY VẤN · SHIFT + ENTER: XUỐNG DÒNG
-                </span>
-                <button
-                  type="submit"
-                  className="send-query-btn font-mono"
-                  disabled={!input.trim() || loading}
-                >
-                  {loading ? "ĐANG PHẢN HỒI…" : "GỬI YÊU CẦU TRA CỨU"}
-                </button>
+            {empty && (
+              <>
+                <ChatWelcome />
+                {composer}
+                <ChatSuggestions onSuggest={selectSuggestion} disabled={composerDisabled} />
+              </>
+            )}
+            {isLoadingHistory && !hasMessages && (
+              <div className="moc-pending" role="status">
+                <span>Đang tải cuộc trò chuyện…</span>
+                <div className="moc-skeleton" aria-hidden="true"><i /><i /><i /></div>
               </div>
-            </form>
-
-            <div className="composer-disclaimer font-mono">
-              <span>
-                *CĂN CỨ PHÁP LÝ DO AI CUNG CẤP NHẰM MỤC ĐÍCH HỖ TRỢ TRA CỨU VÀ ĐỐI CHIẾU VĂN BẢN. VUI LÒNG ĐỐI CHIẾU VỚI CÔNG BÁO VÀ VĂN BẢN CHÍNH THỨC TRƯỚC KHI ÁP DỤNG THỰC TẾ.
-              </span>
-            </div>
+            )}
+            {messages.map((message, index) => {
+              const onCitation = (sourceIndex) => message.sources?.[sourceIndex]
+                ? (trigger) => openSources(index, sourceIndex, trigger)
+                : undefined;
+              return (
+                <article key={index} className={[
+                  "moc-turn", `moc-turn-${message.role}`, message.error && "has-error",
+                  message.attachment && "has-attachment", message.attachment && message.text === attachmentQuestion && "attachment-only",
+                ].filter(Boolean).join(" ")}>
+                  <header className="moc-turn-header">
+                    {message.role === "assistant" && <span className="moc-avatar"><img src={avatar} alt="" width="36" height="36" /></span>}
+                    <strong>{message.role === "assistant" ? "Mộc" : "Bạn"}</strong>
+                  </header>
+                  <div className="moc-turn-body">
+                    {message.role === "assistant" ? (
+                      <div className="moc-answer-text">
+                        <MarkdownMessage text={message.text} onCitation={onCitation} />
+                        {message.procedure && (
+                          <ChatProcedure procedure={message.procedure} renderInline={(value, key) => renderInline(value, key, onCitation)} />
+                        )}
+                      </div>
+                    ) : <>
+                      {message.attachment && <AttachmentDetails attachment={message.attachment} />}
+                      {(!message.attachment || message.text !== attachmentQuestion) && <p>{message.text}</p>}
+                    </>}
+                    {message.sources?.length > 0 && (
+                      <ChatSourceButtons sources={message.sources} onSelect={(sourceIndex, trigger) => openSources(index, sourceIndex, trigger)} />
+                    )}
+                    {message.role === "assistant" && !loading && (
+                      <div className="moc-turn-actions">
+                        {!message.error && (
+                          <button type="button" onClick={() => copyMessage(answerForClipboard(message), index)}>
+                            <ChatIcon name={copied === index ? "check" : "copy"} size={16} />
+                            <span aria-live="polite">{copied === index ? "Đã sao chép" : "Sao chép"}</span>
+                          </button>
+                        )}
+                        {message.error && <button type="button" onClick={() => retry(index)}>
+                          <ChatIcon name="retry" size={16} /> Gửi lại câu hỏi
+                        </button>}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+            {loading && (
+              <div className="moc-pending" role="status">
+                <div className="moc-turn-header">
+                  <span className="moc-avatar"><img src={avatar} alt="" width="36" height="36" /></span>
+                  <span>Mộc đang tra cứu văn bản…</span>
+                </div>
+                <div className="moc-skeleton" aria-hidden="true"><i /><i /><i /></div>
+              </div>
+            )}
+            {!loading && latest?.role === "assistant" && !latest.error && nextQuestions.length > 0 && (
+              <div className="moc-followups" aria-label="Câu hỏi tiếp theo">
+                {nextQuestions.map(([label, text]) => (
+                  <button type="button" key={text} onClick={() => selectSuggestion(text, Boolean(latest.followups))}>
+                    {label} <ChatIcon name="arrowUpRight" size={16} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        </section>
-      </div>
+        </div>
+        {!empty && <div className="moc-composer-dock">{composer}</div>}
+        <footer className="moc-footnote">
+          <ChatIcon name="info" size={16} />
+          <span>{isDemoWorkspace ? "Môi trường thử nghiệm · Dùng thông tin giả định." : "Đối chiếu câu trả lời với văn bản chính thức trước khi áp dụng."}</span>
+        </footer>
+        </> : (
+          <div ref={secondaryScrollRef} className={`moc-scroll moc-secondary-view${isPageView ? "" : " moc-auth-view"}`}>
+            {isLibraryView ? (
+              <SavedDocumentsProvider key={sessionUserId ?? "guest"} userId={sessionUserId}>
+                {outlet}
+              </SavedDocumentsProvider>
+            ) : outlet}
+          </div>
+        )}
+      </section>
+
+      {isChatView && visibleSources?.length > 0 && (
+        <ChatSources sources={visibleSources} selected={sourceView.selected}
+          onSelect={(selected) => setSourceView({ ...sourceView, selected })}
+          onNavigate={() => setSourceView(null)} onAsk={askAboutCitation}
+          onClose={closeSources} asSheet={sourceSheet} />
+      )}
+      {isChatView && questionGuide && <QuestionGuide draft={input} onApply={applyQuestionGuide} />}
+      {isChatView && attachmentDialog && (
+        <ChatAttachment onClose={() => {
+          setAttachmentDialog(false);
+          requestAnimationFrame(() => attachmentTriggerRef.current?.focus());
+        }} onSelect={selectAttachment} />
+      )}
+      {sessionAction && (
+        <SessionDialog action={sessionAction} onClose={() => setSessionAction(null)} onSave={saveSessionAction} />
+      )}
     </div>
   );
 }

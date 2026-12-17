@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { useWorkspaceAuthRoute, workspaceAfterAuth } from "../workspaceAuthRoute";
+import { workspaceLogo, workspaceName } from "../../chatbot/workspaceBrand";
 import { signin } from "../api/authApi";
 import SocialLoginButtons from "../components/SocialLoginButtons";
 import { confirmLoginSession } from "../../../services/session";
@@ -16,17 +18,24 @@ export default function Login() {
   const [cooldown, startCooldown] = useCooldown();
   const [forgotModal, setForgotModal] = useState(false);
   const [params] = useSearchParams();
+  const location = useLocation();
+  const workspace = useOutletContext();
   const nav = useNavigate();
+  const authRoute = useWorkspaceAuthRoute();
+  const returnToChat = params.get("next") === "chatbot";
+  const destination = workspaceAfterAuth(location.state, workspace?.chatPath, returnToChat);
+  const loginIdentity = location.state?.loginIdentity;
 
   useEffect(() => {
     try {
       const savedUser = localStorage.getItem("remembered_username");
-      if (savedUser) {
-        setForm((prev) => ({ ...prev, username: savedUser }));
-        setRememberMe(true);
-      }
-    } catch { }
-  }, []);
+      const username = loginIdentity || savedUser;
+      if (username) setForm((prev) => ({ ...prev, username }));
+      setRememberMe(Boolean(savedUser && (!loginIdentity || loginIdentity === savedUser)));
+    } catch {
+      if (loginIdentity) setForm((prev) => ({ ...prev, username: loginIdentity }));
+    }
+  }, [loginIdentity]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -37,13 +46,12 @@ export default function Login() {
       await signin(form);
       await confirmLoginSession();
 
-      if (rememberMe) {
-        localStorage.setItem("remembered_username", form.username);
-      } else {
-        localStorage.removeItem("remembered_username");
-      }
+      try {
+        if (rememberMe) localStorage.setItem("remembered_username", form.username);
+        else localStorage.removeItem("remembered_username");
+      } catch {}
 
-      nav("/");
+      nav(destination.to, { replace: returnToChat, state: destination.state });
     } catch (e) {
       setError(e);
       startCooldown(cooldownSecondsOf(e));
@@ -58,12 +66,12 @@ export default function Login() {
         <div className="forestry-form-column">
           <div className="forestry-brand-header">
             <Link
-              to="/"
+              to="/chatbot"
               className="forestry-brand-logo"
-              title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
+              title={`Về ${workspaceName}`}
             >
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
@@ -72,9 +80,12 @@ export default function Login() {
 
           <div className="forestry-pass-banner">
             <span className="forestry-pass-kicker font-mono">THẺ CẤP QUYỀN TRUY CẬP HỆ THỐNG LƯU TRỮ PHÁP LÝ</span>
-            <h1 className="forestry-page-title">Xác thực đăng nhập</h1>
+            <h1 className="forestry-page-title">
+              {workspace && <img className="moc-auth-logo" src={workspaceLogo} width="40" height="40" alt="" />}
+              Đăng nhập {workspaceName}
+            </h1>
             <p className="forestry-page-subtitle">
-              Định danh thành viên để truy cập hồ sơ pháp luật, văn bản quy phạm và không gian trợ lý AI.
+              Tiếp tục hỏi đáp và xem lại cuộc trò chuyện, văn bản đã lưu.
             </p>
           </div>
 
@@ -115,13 +126,13 @@ export default function Login() {
           <form onSubmit={submit} className="forestry-login-form">
             <div className="forestry-field-box">
               <label htmlFor="login-identity" className="forestry-field-tag font-mono">
-                TÊN ĐĂNG NHẬP HOẶC EMAIL
+                Tên đăng nhập hoặc email
               </label>
               <input
                 id="login-identity"
                 required
                 autoComplete="username"
-                placeholder="forestrylawadmin hoặc email cán bộ..."
+                placeholder="Nhập tên đăng nhập hoặc email"
                 value={form.username}
                 onChange={(e) =>
                   setForm({ ...form, username: e.target.value })
@@ -132,7 +143,7 @@ export default function Login() {
 
             <div className="forestry-field-box">
               <label htmlFor="login-password" className="forestry-field-tag font-mono">
-                MẬT MÃ TRUY CẬP
+                Mật khẩu
               </label>
               <div className="forestry-password-wrapper">
                 <input
@@ -166,14 +177,15 @@ export default function Login() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="forestry-checkbox-input"
                 />
-                <span>GHI NHỚ PHIÊN ĐĂNG NHẬP</span>
+                <span>Ghi nhớ tên đăng nhập</span>
               </label>
               <Link
-                to="/forgot-password"
+                to={authRoute("/forgot-password")}
+                state={location.state}
                 className="forestry-forgot-password-link"
                 title="Khôi phục mật khẩu tài khoản"
               >
-                QUÊN MẬT MÃ?
+                Quên mật khẩu?
               </Link>
             </div>
 
@@ -186,14 +198,14 @@ export default function Login() {
                 ? "ĐANG XÁC THỰC PHIÊN..."
                 : cooldown > 0
                   ? `TẠM KHÓA · THỬ LẠI SAU ${formatWait(cooldown).toUpperCase()}`
-                  : "XÁC THỰC VÀ TRUY CẬP CỔNG"}
+                  : "Đăng nhập"}
             </button>
           </form>
 
           <div className="forestry-signup-row font-mono">
-            <span>CHƯA CÓ HỒ SƠ ĐỊNH DANH?</span>{" "}
-            <Link to="/register" className="forestry-signup-link">
-              ĐĂNG KÝ HỒ SƠ MỚI
+            <span>Chưa có tài khoản?</span>{" "}
+            <Link to={authRoute("/register")} state={location.state} className="forestry-signup-link">
+              Đăng ký
             </Link>
           </div>
 
@@ -201,6 +213,7 @@ export default function Login() {
             actionText="Đăng nhập"
             disabled={loading}
             variant="forestry"
+            returnTo={destination.to}
           />
         </div>
 

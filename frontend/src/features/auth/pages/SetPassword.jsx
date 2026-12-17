@@ -1,5 +1,7 @@
+import { workspaceName } from "../../chatbot/workspaceBrand";
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useWorkspaceAuthRoute } from "../workspaceAuthRoute";
 import { resetPassword } from "../api/authApi";
 
 const HALLMARK_FOREST_PHOTO_5 = "https://upload.wikimedia.org/wikipedia/commons/9/91/Slezsk%C3%A9_Beskydy_-_Ryt%C3%AD%C5%99sk%C3%A1_stezka_%28cesta_N%C3%BDdek_-_Velk%C3%A1_%C4%8Cantoryje%29.JPG";
@@ -8,6 +10,7 @@ export default function SetPassword() {
   const [params] = useSearchParams();
   const location = useLocation();
   const nav = useNavigate();
+  const authRoute = useWorkspaceAuthRoute();
 
   const queryEmail = params.get("email") || "";
 
@@ -82,7 +85,8 @@ export default function SetPassword() {
         sessionStorage.removeItem("auth_dev_code");
       } catch {}
 
-      nav("/login?reset=1");
+      const { resetCode: _resetCode, ...state } = location.state || {};
+      nav(authRoute("/login?reset=1"), { replace: true, state: { ...state, loginIdentity: email } });
     } catch (err) {
       setError(err.message || "Đặt lại mật khẩu thất bại. Vui lòng thử lại.");
     } finally {
@@ -96,19 +100,19 @@ export default function SetPassword() {
         <div className="forestry-form-column">
           <div className="forestry-brand-header">
             <Link
-              to="/"
+              to="/chatbot"
               className="forestry-brand-logo"
-              title="Về trang chủ Cổng Pháp Luật Lâm Nghiệp"
+              title={`Về ${workspaceName}`}
             >
               <div className="forestry-brand-info">
-                <span className="forestry-brand-name">LÂM LUẬT</span>
+                <span className="forestry-brand-name">{workspaceName}</span>
                 <span className="forestry-brand-sub font-mono">CỔNG TRA CỨU &amp; TƯ VẤN PHÁP LUẬT LÂM NGHIỆP</span>
               </div>
             </Link>
             <div className="forestry-doc-badge font-mono">MẪU: LL-PWD-SET/2026</div>
           </div>
 
-          <Link to="/login" className="forestry-back-link font-mono">
+          <Link to={authRoute("/login")} className="forestry-back-link font-mono">
             <span>TRỞ LẠI: QUAY LẠI ĐĂNG NHẬP</span>
           </Link>
 

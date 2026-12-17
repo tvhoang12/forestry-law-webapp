@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { getOrderDetails } from "../api/subscriptionApi";
 import { ORDER_STATUS, isFinalOrderStatus, normalizeOrderStatus, orderStatusLabel } from "../orderStatus";
 import { apiErrorText } from "../../../utils/apiErrors";
+import ChatIcon from "../../chatbot/components/ChatIcon";
 import "./PaymentModal.css";
 
 export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) {
@@ -119,212 +120,107 @@ export default function PaymentModal({ orderData, isOpen, onClose, onSuccess }) 
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const transferContent = bankInfo?.transferContent || orderCode;
+  const copyButton = (field, value) => (
+    <button type="button" className="moc-icon-button" onClick={() => copyField(field, value)}
+      aria-label={copiedField === field ? "Đã sao chép" : "Sao chép"} title={copiedField === field ? "Đã sao chép" : "Sao chép"}>
+      <ChatIcon name={copiedField === field ? "check" : "copy"} size={16} />
+    </button>
+  );
+
   return (
-    <div className="payment-modal-backdrop" onClick={onClose}>
-      <div className="payment-modal-card" onClick={(e) => e.stopPropagation()}>
-        {paymentStatus === "completed" ? (
-          <div className="payment-modal-success">
-            <span className="payment-success-badge font-mono">XÁC THỰC: GIAO DỊCH HOÀN TẤT</span>
-            <p className="payment-success-sub">
-              Hệ thống SePay đã xác nhận thanh toán. Gói cước của bạn đã được kích hoạt và cộng token tức thì.
-            </p>
-
-            <div className="payment-receipt-box">
-              <div className="receipt-row">
-                <span>Gói cước đã mua:</span>
-                <strong>{orderData.planName}</strong>
-              </div>
-              <div className="receipt-row">
-                <span>Hạn mức Token nhận được:</span>
-                <strong className="receipt-token font-mono">
-                  +{Number(orderData.tokensGranted).toLocaleString("vi-VN")} Tokens
-                </strong>
-              </div>
-              <div className="receipt-row">
-                <span>Số tiền thanh toán:</span>
-                <strong className="receipt-val font-mono">
-                  {Number(orderData.amount).toLocaleString("vi-VN")} VNĐ
-                </strong>
-              </div>
-              <div className="receipt-row">
-                <span>Mã giao dịch:</span>
-                <span className="receipt-code">{orderCode}</span>
-              </div>
-            </div>
-
-            <div className="payment-success-actions">
-              <button
-                className="btn-modal-primary font-mono whitespace-nowrap"
-                onClick={() => {
-                  onClose();
-                  navigate(`/payment/result?orderCode=${orderCode}&status=success`);
-                }}
-              >
-                XEM HÓA ĐƠN & BIÊN NHẬN
-              </button>
-              <button className="btn-modal-secondary font-mono whitespace-nowrap" onClick={onClose}>
-                HOÀN TẤT & BẮT ĐẦU SỬ DỤNG
-              </button>
+    <div className="moc-pay-backdrop" onClick={onClose}>
+      <div className="moc-pay-card" role="dialog" aria-modal="true" aria-labelledby="moc-pay-title" onClick={(e) => e.stopPropagation()}>
+        {paymentStatus === ORDER_STATUS.COMPLETED ? (
+          <div className="moc-pay-done">
+            <span className="moc-page-icon"><ChatIcon name="check" size={24} /></span>
+            <h2 id="moc-pay-title">Thanh toán thành công</h2>
+            <p>SePay đã xác nhận giao dịch. Gói dịch vụ đã được kích hoạt và token đã được cộng vào tài khoản.</p>
+            <dl className="moc-pay-receipt">
+              <div><dt>Gói đã mua</dt><dd>{orderData.planName}</dd></div>
+              <div><dt>Token nhận được</dt><dd>+{Number(orderData.tokensGranted).toLocaleString("vi-VN")}</dd></div>
+              <div><dt>Số tiền</dt><dd>{Number(orderData.amount).toLocaleString("vi-VN")} đ</dd></div>
+              <div><dt>Mã giao dịch</dt><dd>{orderCode}</dd></div>
+            </dl>
+            <div className="moc-pay-actions">
+              <button type="button" className="moc-secondary-action" onClick={() => {
+                onClose();
+                navigate(`/payment/result?orderCode=${encodeURIComponent(orderCode)}&status=success`);
+              }}>Xem hóa đơn</button>
+              <button type="button" className="moc-primary-action" onClick={onClose}>Hoàn tất</button>
             </div>
           </div>
         ) : (
-          <div className="payment-modal-body">
-            <div className="payment-modal-header">
-              <div className="payment-header-top">
-                <span className="payment-status-pill">
-                  <span className="pulsing-radar-dot"></span>
-                  ĐANG CHỜ THANH TOÁN
-                </span>
-                <span className="payment-countdown">
-                  Hết hạn trong: <strong>{formatMinutes(timeLeft)}</strong>
-                </span>
+          <>
+            <header className="moc-pay-header">
+              <div className="moc-pay-status">
+                <span className="moc-pay-dot" aria-hidden="true" />
+                <span>Đang chờ thanh toán</span>
+                <span className="moc-pay-timer"><ChatIcon name="clock" size={14} /> {formatMinutes(timeLeft)}</span>
               </div>
-              <h3>Thanh toán {orderData.planName}</h3>
-              <p className="payment-modal-desc">
-                Mở ứng dụng ngân hàng, quét mã <strong>VietQR</strong> bên dưới rồi chuyển khoản.
-                Số tiền và nội dung chuyển khoản đã được điền sẵn trong mã; gói cước kích hoạt
-                ngay khi SePay xác nhận tiền vào đúng mã đơn này.
-              </p>
-            </div>
+              <h2 id="moc-pay-title">Thanh toán {orderData.planName}</h2>
+              <p>Mở ứng dụng ngân hàng và quét mã VietQR. Số tiền và nội dung chuyển khoản đã có sẵn trong mã; gói được kích hoạt ngay khi SePay xác nhận.</p>
+            </header>
 
             {!transferReady ? (
-              <div className="alert error">
-                Máy chủ chưa cấu hình tài khoản nhận tiền SePay nên không tạo được mã QR cho đơn này.
-                Vui lòng đóng và liên hệ quản trị viên.
-              </div>
+              <p className="moc-alert" role="alert">
+                Máy chủ chưa cấu hình tài khoản nhận tiền SePay nên không tạo được mã QR cho đơn này. Vui lòng đóng và liên hệ quản trị viên.
+              </p>
             ) : (
-              <div className="payment-transfer-grid">
-                <div className="payment-qr-col">
+              <div className="moc-pay-grid">
+                <figure className="moc-pay-qr">
                   {isFinal ? null : qrReady ? (
-                    <div className="payment-qr-frame">
-                      <img
-                        className="payment-qr-img"
-                        src={qrCodeUrl}
-                        alt={`Mã VietQR chuyển khoản ${Number(orderData.amount).toLocaleString("vi-VN")} VNĐ cho đơn ${orderCode}`}
-                        onError={() => setQrFailed(true)}
-                      />
-                    </div>
+                    <img src={qrCodeUrl} onError={() => setQrFailed(true)}
+                      alt={`Mã VietQR chuyển khoản ${Number(orderData.amount).toLocaleString("vi-VN")} đồng cho đơn ${orderCode}`} />
                   ) : (
-                    <div className="payment-qr-frame payment-qr-fallback">
-                      <span className="font-mono">KHÔNG TẢI ĐƯỢC MÃ QR</span>
-                      <p>Vui lòng chuyển khoản thủ công theo thông tin bên cạnh.</p>
+                    <div className="moc-pay-qr-missing">
+                      <ChatIcon name="info" size={20} />
+                      <span>Không tải được mã QR. Hãy chuyển khoản theo thông tin bên cạnh.</span>
                     </div>
                   )}
-                  <span className="payment-qr-caption font-mono">QUÉT BẰNG ỨNG DỤNG NGÂN HÀNG</span>
-                </div>
+                  <figcaption>Quét bằng ứng dụng ngân hàng</figcaption>
+                </figure>
 
-                <div className="payment-details-col">
-                  <div className="payment-field-group">
-                    <label>Ngân hàng:</label>
-                    <div className="payment-field-val">
-                      <strong className="font-mono">{bankInfo.bankName}</strong>
-                    </div>
-                  </div>
-
-                  <div className="payment-field-group">
-                    <label>Số tài khoản:</label>
-                    <div className="payment-field-val">
-                      <strong className="font-mono">{bankInfo.accountNumber}</strong>
-                      <button
-                        type="button"
-                        className="btn-copy-field font-mono"
-                        onClick={() => copyField("account", bankInfo.accountNumber)}
-                      >
-                        {copiedField === "account" ? "ĐÃ COPY" : "COPY"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {bankInfo.accountHolder ? (
-                    <div className="payment-field-group">
-                      <label>Chủ tài khoản:</label>
-                      <div className="payment-field-val">
-                        <span className="field-data">{bankInfo.accountHolder}</span>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="payment-field-group">
-                    <label>Số tiền thanh toán:</label>
-                    <div className="payment-field-val">
-                      <span className="field-data amount-val">
-                        {Number(orderData.amount).toLocaleString("vi-VN")} VNĐ
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-copy-field font-mono"
-                        onClick={() => copyField("amount", bankInfo.amount ?? orderData.amount)}
-                      >
-                        {copiedField === "amount" ? "ĐÃ COPY" : "COPY"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="payment-field-group">
-                    <label>Nội dung chuyển khoản:</label>
-                    <div className="payment-field-val">
-                      <strong className="font-mono">{bankInfo.transferContent || orderCode}</strong>
-                      <button
-                        type="button"
-                        className="btn-copy-field font-mono"
-                        onClick={() => copyField("content", bankInfo.transferContent || orderCode)}
-                      >
-                        {copiedField === "content" ? "ĐÃ COPY" : "COPY"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <p className="payment-transfer-warning">
-                    Giữ nguyên nội dung chuyển khoản <strong>{bankInfo.transferContent || orderCode}</strong>.
-                    Sai nội dung thì hệ thống không khớp được giao dịch với đơn hàng.
-                  </p>
-                </div>
+                <dl className="moc-pay-fields">
+                  <div><dt>Ngân hàng</dt><dd><strong>{bankInfo.bankName}</strong></dd></div>
+                  <div><dt>Số tài khoản</dt><dd><strong>{bankInfo.accountNumber}</strong>{copyButton("account", bankInfo.accountNumber)}</dd></div>
+                  {bankInfo.accountHolder ? <div><dt>Chủ tài khoản</dt><dd>{bankInfo.accountHolder}</dd></div> : null}
+                  <div><dt>Số tiền</dt><dd><strong className="moc-pay-amount">{Number(orderData.amount).toLocaleString("vi-VN")} đ</strong>{copyButton("amount", bankInfo.amount ?? orderData.amount)}</dd></div>
+                  <div><dt>Nội dung chuyển khoản</dt><dd><strong>{transferContent}</strong>{copyButton("content", transferContent)}</dd></div>
+                </dl>
               </div>
+            )}
+
+            {transferReady && (
+              <p className="moc-pay-warning">Giữ nguyên nội dung <strong>{transferContent}</strong>. Sai nội dung thì hệ thống không khớp được giao dịch với đơn hàng.</p>
             )}
 
             {paymentStatus === ORDER_STATUS.CANCELLED || paymentStatus === ORDER_STATUS.VOIDED ? (
-              <div className="alert error" role="alert">
+              <div className="moc-alert" role="alert">
                 <strong>{orderStatusLabel(paymentStatus)}</strong>
-                <div>
+                <p>
                   {paymentStatus === ORDER_STATUS.VOIDED
-                    ? "SePay đã hủy giao dịch thanh toán của đơn này sau khi gói được kích hoạt. Đơn không còn được tính là đã thanh toán; quản trị viên sẽ xử lý gói cước liên quan."
+                    ? "SePay đã hủy giao dịch thanh toán của đơn này sau khi gói được kích hoạt. Đơn không còn được tính là đã thanh toán; quản trị viên sẽ xử lý gói liên quan."
                     : "Giao dịch của đơn này đã bị hủy trước khi gói được kích hoạt. Vui lòng tạo đơn mới nếu muốn thanh toán lại."}
-                </div>
+                </p>
               </div>
             ) : (
-              <div className="payment-listening-bar">
-                <div className="listening-spinner"></div>
-                <span>
-                  Hệ thống đang tự động lắng nghe phản hồi từ SePay. Gói cước sẽ được kích hoạt ngay khi nhận được tiền.
-                </span>
-              </div>
+              <p className="moc-library-notice moc-pay-listening" role="status">
+                <span className="moc-pay-spinner" aria-hidden="true" />
+                <span>Hệ thống đang tự kiểm tra phản hồi từ SePay.</span>
+              </p>
             )}
-            {checkError && (
-              <div className="alert error" role="alert">
-                {checkError}
-              </div>
-            )}
+            {checkError && <p className="moc-alert" role="alert">{checkError}</p>}
 
-            <div className="payment-modal-footer">
-              <button
-                className="btn-modal-recheck font-mono whitespace-nowrap"
-                onClick={handleManualCheck}
-                disabled={checking}
-              >
-                {checking ? "ĐANG KIỂM TRA…" : "KIỂM TRA LẠI"}
-              </button>
-
-              <button
-                className="btn-modal-cancel font-mono whitespace-nowrap"
-                onClick={onClose}
-              >
-                ĐÓNG GIAO DỊCH
+            <div className="moc-pay-actions">
+              <button type="button" className="moc-secondary-action" onClick={onClose}>Đóng</button>
+              <button type="button" className="moc-primary-action" onClick={handleManualCheck} disabled={checking}>
+                <ChatIcon name="retry" size={16} /> {checking ? "Đang kiểm tra…" : "Kiểm tra lại"}
               </button>
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>
   );
 }
-

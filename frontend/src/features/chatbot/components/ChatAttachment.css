@@ -1,0 +1,193 @@
+.moc-composer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.moc-composer-tools .moc-attachment-trigger {
+  background: var(--moc-surface);
+  border-color: var(--moc-edge);
+  color: var(--moc-heading);
+}
+
+.moc-composer-tools .moc-attachment-trigger:hover:not(:disabled) {
+  background: var(--moc-rose);
+  color: var(--moc-action);
+}
+
+.moc-attachment-dialog {
+  width: min(540px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.moc-attachment-content { display: grid; gap: 14px; }
+.moc-attachment-content p { margin: 0; }
+
+.moc-attachment-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.moc-attachment-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px;
+  border: 1px solid var(--moc-edge);
+  border-radius: 10px;
+  color: var(--moc-heading);
+  background: var(--moc-surface);
+  text-align: start;
+  cursor: pointer;
+}
+
+.moc-attachment-options button:hover { background: var(--moc-rose); }
+.moc-attachment-options svg { flex: none; color: var(--moc-action); }
+.moc-attachment-options strong, .moc-attachment-options small { display: block; }
+.moc-attachment-options small { margin-top: 3px; }
+
+.moc-attachment-meta, .moc-attachment-options small {
+  color: var(--moc-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.moc-attachment-warning { color: var(--moc-action); font-size: .875rem; }
+
+.moc-file-card {
+  width: min(100%, 360px);
+  min-width: 0;
+  margin-block: 6px;
+  border: 1px solid var(--moc-edge);
+  border-radius: 10px;
+  background: var(--moc-surface);
+  box-sizing: border-box;
+}
+
+.moc-file-card-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+
+.moc-file-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--moc-rose);
+  color: var(--moc-action);
+}
+
+.moc-file-card-icon img { width: 100%; height: 100%; object-fit: cover; }
+.moc-file-card-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  color: var(--moc-heading);
+}
+
+.moc-file-card-info strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  line-height: 1.35;
+}
+
+.moc-file-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--moc-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.moc-file-card-progress i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--moc-edge);
+  border-top-color: var(--moc-action);
+  border-radius: 50%;
+  animation: moc-attachment-spin .8s linear infinite;
+}
+
+@keyframes moc-attachment-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .moc-file-card-progress i { animation: none; } }
+
+.moc-file-card-action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--moc-action);
+  cursor: pointer;
+}
+
+.moc-file-card-action:hover { background: var(--moc-rose); }
+.moc-file-card-note {
+  display: block;
+  padding: 0 10px 8px;
+  overflow-wrap: anywhere;
+}
+
+.moc-turn-user.attachment-only .moc-turn-body {
+  width: min(100%, 360px);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.attachment-only .moc-file-card { margin: 0; }
+.moc-composer .moc-file-card { margin-block: 8px; }
+.moc-sent-attachment { border-top: 1px solid var(--moc-edge); font-size: .8125rem; }
+.moc-sent-attachment summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 10px;
+  color: var(--moc-action);
+  cursor: pointer;
+  list-style: none;
+}
+
+.moc-sent-attachment summary::-webkit-details-marker { display: none; }
+.moc-sent-attachment summary svg { flex: none; }
+.moc-sent-attachment[open] summary svg:last-child { transform: rotate(180deg); }
+.moc-sent-attachment pre {
+  margin: 0 10px 10px;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-inline-start: 2px solid var(--moc-edge);
+  font: inherit;
+  color: var(--moc-ink);
+}
+
+@media (max-width: 480px) {
+  .moc-composer-tools { margin-inline-start: 0; }
+  .moc-composer-tools .moc-guide-trigger { gap: 5px; }
+  .moc-attachment-options { grid-template-columns: 1fr; }
+  .moc-file-card-icon { width: 36px; height: 36px; }
+}

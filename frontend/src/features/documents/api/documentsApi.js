@@ -13,7 +13,7 @@ export const getDocuments = (params = {}) => {
 export const unwrapDocuments = (response) => {
   const payload = response?.data ?? response;
   if (Array.isArray(payload)) return payload;
-  const nested = payload?.data ?? payload?.items ?? payload?.documents;
+  const nested = payload?.data ?? payload?.items ?? payload?.documents ?? payload?.results;
   return Array.isArray(nested) ? nested : [];
 };
 

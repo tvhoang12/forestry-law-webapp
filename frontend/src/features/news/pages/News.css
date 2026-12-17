@@ -1,0 +1,238 @@
+.moc-news-card {
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+}
+
+.moc-news-card h2,
+.moc-news-related strong {
+  text-wrap: pretty;
+}
+
+.moc-news-card > a {
+  display: block;
+  text-decoration: none;
+}
+
+.moc-news-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  color: #a71b30;
+  background: var(--moc-rose);
+}
+
+.moc-news-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.moc-news-card .moc-doc-meta b,
+.moc-news-article .moc-doc-meta b {
+  font-weight: 600;
+}
+
+.moc-news-card .moc-doc-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.moc-news-article {
+  max-width: 800px;
+}
+
+.moc-news-article .moc-document-heading h1 {
+  font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+}
+
+.moc-news-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.moc-news-article .moc-reader-nav [aria-pressed="true"] {
+  color: #a71b30;
+  background: var(--moc-rose);
+  border-color: #e5bdc5;
+}
+
+.moc-news-body {
+  margin-top: 16px;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--moc-line);
+  border-radius: 14px;
+  background: var(--moc-surface);
+}
+
+.moc-news-cover {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  margin-bottom: 24px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.moc-news-rich {
+  color: var(--moc-ink);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.moc-news-rich > :first-child {
+  margin-top: 0;
+}
+
+.moc-news-rich :is(h1, h2, h3, h4) {
+  margin: 1.5em 0 .5em;
+  color: var(--moc-heading);
+  font-family: var(--moc-font);
+  line-height: 1.35;
+}
+
+.moc-news-rich h1 { font-size: 1.5rem; }
+.moc-news-rich h2 { font-size: 1.3rem; }
+.moc-news-rich :is(h3, h4) { font-size: 1.1rem; }
+
+.moc-news-rich :is(p, ul, ol, blockquote, table, figure) {
+  margin: 0 0 1em;
+}
+
+.moc-news-rich a {
+  color: var(--moc-action);
+  text-underline-offset: 3px;
+}
+
+.moc-news-rich blockquote {
+  padding: 8px 16px;
+  color: var(--moc-muted);
+  border-left: 3px solid #e5bdc5;
+  background: #fff8f9;
+  border-radius: 0 8px 8px 0;
+}
+
+.moc-news-rich :is(img, video) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.moc-news-rich figcaption {
+  color: var(--moc-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+.moc-news-rich table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: .9375rem;
+}
+
+.moc-news-rich :is(th, td) {
+  padding: 6px 10px;
+  border: 1px solid var(--moc-line);
+  text-align: left;
+}
+
+.moc-news-rich th {
+  background: var(--moc-soft);
+}
+
+.moc-news-related {
+  margin-top: 32px;
+}
+
+.moc-news-related h2 {
+  margin: 0 0 12px;
+  color: var(--moc-heading);
+  font: 700 1.125rem/1.4 var(--moc-font);
+}
+
+.moc-news-related ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moc-news-related a {
+  display: grid;
+  gap: 8px;
+  height: 100%;
+  padding: 10px;
+  color: var(--moc-ink);
+  text-decoration: none;
+  border: 1px solid var(--moc-line);
+  border-radius: 12px;
+  background: var(--moc-surface);
+}
+
+.moc-news-related a:hover {
+  border-color: var(--moc-edge);
+}
+
+.moc-news-related a > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.moc-news-related small {
+  color: var(--moc-muted);
+  font-size: .75rem;
+}
+
+.moc-news-related strong {
+  color: var(--moc-heading);
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  .moc-news-related ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .moc-news-related a {
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .moc-news-card {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+}
+
+@media print {
+  .moc-sidebar,
+  .moc-toolbar,
+  .moc-print-hide {
+    display: none !important;
+  }
+
+  html, body, #root, .app-container, .main-chatbot-viewport,
+  .moc-workspace, .moc-canvas, .moc-scroll {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  .moc-news-body {
+    border: 0;
+    padding: 0;
+  }
+}

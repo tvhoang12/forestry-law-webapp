@@ -9,3 +9,5 @@ export const createSepayCheckout = (planCode) => api.post("/payment/checkout", {
 /** Lấy thông tin hóa đơn / chi tiết đơn hàng (Bill) */
 export const getOrderDetails = (orderCode) =>
   api.get(`/payment/order/${encodeURIComponent(orderCode)}`);
+
+export const getAdminOrders = () => api.get("/subscription/admin/orders");

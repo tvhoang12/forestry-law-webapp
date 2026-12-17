@@ -35,7 +35,7 @@ export default function AdminDashboard({ mode = "news" }) {
   const [thumbnailInputKey, setThumbnailInputKey] = useState(0);
 
   const load = async () => {
-    const results = await Promise.allSettled([getNews(), getUsers()]);
+    const results = await Promise.allSettled([getNews({ limit: 100 }), getUsers()]);
     const errors = [];
     if (results[0].status === "fulfilled") setNews(arr(results[0].value));
     else errors.push(`Không tải được danh sách bài báo: ${apiErrorText(results[0].reason, "Không rõ nguyên nhân.")}`);

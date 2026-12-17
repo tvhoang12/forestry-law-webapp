@@ -9,6 +9,7 @@ const menuItems = [
   { to: "/admin/news", label: "Bài báo", icon: "news" },
   { to: "/admin/accounts", label: "Tài khoản nội bộ", icon: "user", adminOnly: true },
   { to: "/admin/documents", label: "Tài liệu", icon: "file", adminOnly: true },
+  { to: "/admin/orders", label: "Đơn hàng", icon: "card", adminOnly: true },
 ];
 
 export function AdminBrand({ to = "/admin" }) {

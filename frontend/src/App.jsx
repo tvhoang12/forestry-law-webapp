@@ -6,6 +6,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminPortal from "./pages/AdminPortal";
 import AdminDocuments from "./pages/AdminDocuments";
 import AdminReviews from "./pages/AdminReviews";
+import AdminOrders from "./pages/AdminOrders";
 import PricingPlans from "./features/subscription/pages/PricingPlans";
 import PaymentResult from "./features/subscription/pages/PaymentResult";
 import Login from "./features/auth/pages/Login";
@@ -138,8 +139,7 @@ function AppShell() {
           <Route path="/admin/news" element={<AdminGuard><AdminDashboard mode="news" /></AdminGuard>} />
           <Route path="/admin/accounts" element={<AdminGuard roles={["admin"]}><AdminDashboard mode="accounts" /></AdminGuard>} />
           <Route path="/admin/documents" element={<AdminGuard roles={["admin"]}><AdminDocuments /></AdminGuard>} />
-          <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
-          <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
+          <Route path="/admin/orders" element={<AdminGuard roles={["admin"]}><AdminOrders /></AdminGuard>} />
           <Route path="/admin/reviews" element={<AdminGuard roles={["admin"]}><AdminReviews /></AdminGuard>} />
           <Route path="/admin/proposals" element={<Navigate to="/admin/reviews" replace />} />
           <Route path="/admin/manage" element={<Navigate to="/admin/news" replace />} />

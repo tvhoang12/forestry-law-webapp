@@ -1,149 +1,56 @@
-import localDocumentCatalog from "./localDocumentCatalog.json";
-import decisions from "./decisionCatalog.json";
-import internationalDocuments from "./internationalDocumentCatalog.json";
+import { useEffect, useState } from "react";
+import { getDocuments, unwrapDocuments } from "./api/documentsApi";
 
-const governmentDocument = (id) => `https://vanban.chinhphu.vn/?docid=${id}&pageid=27160`;
+export const toLibraryDocument = (row) => ({
+  ...row,
+  id: row.slug || String(row.id),
+  dbId: row.id,
+  code: row.documentNumber || row.code,
+  files: Array.isArray(row.files) ? row.files : [],
+});
 
-export const referenceDocuments = [
-  {
-    id: "luat-lam-nghiep-hop-nhat",
-    code: "68/VBHN-VPQH",
-    documentType: "Văn bản hợp nhất",
-    title: "Luật Lâm nghiệp",
-    description: "Văn bản hợp nhất Luật Lâm nghiệp do Văn phòng Quốc hội công bố.",
-    issueDate: "2026-03-24",
-    issuer: "Văn phòng Quốc hội",
-    officialUrl: governmentDocument(217341),
-  },
-  {
-    id: "luat-lam-nghiep-2017",
-    code: "16/2017/QH14",
-    documentType: "Luật",
-    title: "Luật Lâm nghiệp năm 2017",
-    description: "Bản ban hành của Luật Lâm nghiệp. Xem thêm văn bản hợp nhất để đối chiếu các sửa đổi.",
-    issueDate: "2017-11-15",
-    issuer: "Quốc hội",
-    officialUrl: governmentDocument(192329),
-  },
-  {
-    id: "nghi-dinh-156-2018",
-    code: "156/2018/NĐ-CP",
-    documentType: "Nghị định",
-    title: "Quy định chi tiết thi hành một số điều của Luật Lâm nghiệp",
-    description: "Nghị định của Chính phủ. Mở văn bản gốc để xem bản ban hành và kiểm tra các sửa đổi liên quan.",
-    issueDate: "2018-11-16",
-    issuer: "Chính phủ",
-    officialUrl: governmentDocument(195435),
-  },
-  {
-    id: "thong-tu-63-2026",
-    code: "63/2026/TT-BNNMT",
-    documentType: "Thông tư",
-    title: "Quy định chi tiết một số điều và biện pháp tổ chức thi hành Luật Lâm nghiệp",
-    description: "Thông tư của Bộ Nông nghiệp và Môi trường, có các phụ lục hướng dẫn kèm theo.",
-    issueDate: "2026-11-28",
-    effectiveDate: "2027-01-15",
-    issuer: "Bộ Nông nghiệp và Môi trường",
-    officialUrl: governmentDocument(220463),
-  },
-].map((doc) => ({
-  ...localDocumentCatalog.originalRoutes.find((entry) => entry.id === doc.id),
-  ...doc,
-  files: localDocumentCatalog.official[doc.id],
-}));
+let libraryDocuments = [];
+let libraryRequest = null;
+const listeners = new Set();
 
-const carbonDecree = {
-  id: "nghi-dinh-180-2026",
-  code: "180/2026/NĐ-CP",
-  documentType: "Nghị định",
-  title: "Quy định về dịch vụ hấp thụ và lưu giữ các-bon của rừng",
-  issueDate: "2026-05-21",
-  effectiveDate: "2026-07-15",
-  issuer: "Chính phủ",
-  scope: "Trung ương",
-  topic: "Dịch vụ môi trường rừng",
-  officialUrl: governmentDocument(218227),
-  files: [{
-    id: "van-ban",
-    label: "Văn bản và mẫu biểu",
-    filename: "nghi-dinh-180-2026.pdf",
-    searchIndexFilename: "nghi-dinh-180-2026.search.json",
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/5/180-ndcp.signed.pdf",
-  }],
-};
+export const getLibraryDocuments = () => libraryDocuments;
 
-const forestProductsConsolidation = {
-  id: "vbhn-04-quan-ly-lam-san",
-  code: "04/VBHN-BNNMT",
-  documentType: "Văn bản hợp nhất",
-  title: "Quản lý lâm sản và xử lý lâm sản, thủy sản là tài sản được xác lập quyền sở hữu toàn dân",
-  description: "Bản hợp nhất quy định đang áp dụng trước ngày 15/01/2027. Đối chiếu Thông tư 65/2026/TT-BNNMT cho hồ sơ thuộc thời điểm sau đó.",
-  issueDate: "2026-01-27",
-  issuer: "Bộ Nông nghiệp và Môi trường",
-  scope: "Trung ương",
-  topic: "Gỗ hợp pháp và thương mại",
-  officialUrl: governmentDocument(216819),
-  files: [{
-    id: "van-ban",
-    label: "Văn bản và mẫu biểu",
-    filename: "vbhn-04-quan-ly-lam-san.pdf",
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/01/04-vbhn-bnnmt.pdf",
-  }],
-};
+export function loadLibraryDocuments({ force = false } = {}) {
+  if (libraryRequest && !force) return libraryRequest;
+  libraryRequest = getDocuments()
+    .then((response) => {
+      libraryDocuments = unwrapDocuments(response).filter((doc) => doc?.id != null).map(toLibraryDocument);
+      listeners.forEach((listener) => listener());
+      return libraryDocuments;
+    })
+    .catch((error) => {
+      libraryRequest = null;
+      throw error;
+    });
+  return libraryRequest;
+}
 
-const validityDocuments = [
-  {
-    id: "thong-tu-26-2022", code: "26/2022/TT-BNNPTNT", documentType: "Thông tư",
-    title: "Quản lý, truy xuất nguồn gốc lâm sản",
-    issueDate: "2022-12-30", effectiveDate: "2023-02-15",
-    officialUrl: governmentDocument(207247),
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2023/01/26-bnnptnt.signed.pdf",
-  },
-  {
-    id: "thong-tu-65-2026", code: "65/2026/TT-BNNMT", documentType: "Thông tư",
-    title: "Quản lý lâm sản và xử lý lâm sản, thủy sản là tài sản được xác lập quyền sở hữu toàn dân",
-    issueDate: "2026-11-28", effectiveDate: "2027-01-15",
-    officialUrl: governmentDocument(220514),
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/65-bnnmt.signed.pdf",
-  },
-  {
-    id: "thong-tu-64-2026", code: "64/2026/TT-BNNMT", documentType: "Thông tư",
-    title: "Quản lý giống cây trồng lâm nghiệp và các biện pháp lâm sinh",
-    issueDate: "2026-11-28", effectiveDate: "2027-01-15",
-    officialUrl: governmentDocument(220485),
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/64-bnnmt.signed.pdf",
-  },
-  {
-    id: "thong-tu-67-2026", code: "67/2026/TT-BNNMT", documentType: "Thông tư",
-    title: "Một số định mức kinh tế - kỹ thuật trong lĩnh vực lâm nghiệp",
-    issueDate: "2026-11-28", effectiveDate: "2027-01-15",
-    officialUrl: governmentDocument(220486),
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/67-bnnmt.signed.pdf",
-  },
-  {
-    id: "nghi-dinh-146-2026", code: "146/2026/NĐ-CP", documentType: "Nghị định",
-    title: "Xử phạt vi phạm hành chính trong lĩnh vực lâm nghiệp",
-    issueDate: "2026-05-06", effectiveDate: "2026-06-25",
-    officialUrl: governmentDocument(218024),
-    sourceUrl: "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/4/146-ndcp.signed.pdf",
-  },
-  {
-    id: "thong-tu-31-2026", code: "31/2026/TT-BNNMT", documentType: "Thông tư",
-    title: "Phương pháp định giá rừng, khung giá rừng và mức chi trả dịch vụ hấp thụ, lưu giữ các-bon của rừng",
-    issueDate: "2026-07-15", effectiveDate: "2026-07-15",
-    officialUrl: "https://tnr.vnforest.gov.vn/document/view/197",
-    sourceUrl: "https://xuanloc.dongnai.gov.vn/vi/van-ban/detail/Thong-tu-so-31-2026-TT-BNNMT-ngay-15-7-2026-cua-Bo-truong-Bo-Nong-nghiep-va-Moi-truong-quy-dinh-phuong-phap-dinh-gia-rung-huong-dan-dinh-khung-gia-rung-va-phuong-phap-xac-dinh-muc-chi-tra-dich-vu-hap-thu-va-luu-giu-cac-bon-cua-rung-59/?download=1&id=0",
-  },
-].map(({ sourceUrl, ...doc }) => ({
-  ...doc, scope: "Trung ương", files: [{ id: "van-ban", label: "Văn bản chính", filename: `${doc.id}.pdf`, sourceUrl }],
-}));
-
-export const localDocuments = [...referenceDocuments, carbonDecree, forestProductsConsolidation, ...validityDocuments, ...localDocumentCatalog.archived, ...decisions, ...internationalDocuments];
+export function useLibraryDocuments() {
+  const [state, setState] = useState(() => ({ documents: libraryDocuments, status: libraryDocuments.length ? "ready" : "loading" }));
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const sync = () => { if (active) setState({ documents: libraryDocuments, status: "ready" }); };
+    listeners.add(sync);
+    loadLibraryDocuments({ force: attempt > 0 })
+      .then(sync)
+      .catch(() => { if (active) setState((current) => ({ ...current, status: "unavailable" })); });
+    return () => {
+      active = false;
+      listeners.delete(sync);
+    };
+  }, [attempt]);
+  return { ...state, reload: () => { setState((current) => ({ ...current, status: "loading" })); setAttempt((value) => value + 1); } };
+}
 
 export function documentFiles(doc) {
   const rawUrl = doc.fileUrl || doc.pdfUrl || doc.url;
-  const mirror = rawUrl && localDocuments.find((entry) => entry.fileUrl === rawUrl);
-  const files = doc.files || mirror?.files;
+  const files = doc.files;
   if (files?.length) {
     const base = `${import.meta.env.BASE_URL}legal-pdfs/`;
     return files.map((file) => ({

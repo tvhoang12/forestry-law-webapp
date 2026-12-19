@@ -1,7 +1,8 @@
+import asyncio
 import json
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional
 
 from typing_extensions import TypedDict
 
@@ -88,6 +89,13 @@ class MultiAgentState(TypedDict, total=False):
     final_answer: str
     model: str
     usage: Dict[str, int]
+    emit: Optional[Callable[[str, Dict[str, Any]], None]]
+
+
+def _emit(state: MultiAgentState, event: str, data: Optional[Dict[str, Any]] = None) -> None:
+    emit = state.get("emit")
+    if emit:
+        emit(event, data or {})
 
 
 def _add_usage(usage: Optional[Dict[str, int]], result: LLMResult) -> Dict[str, int]:
@@ -231,6 +239,7 @@ class MultiAgentGraphService:
         logger.info("Multi-agent LangGraph compiled.")
 
     def _node_supervisor_router(self, state: MultiAgentState) -> Dict[str, Any]:
+        _emit(state, "status", {"stage": "routing"})
         directives = parse_directives(state.get("question", ""))
         question = directives["question"]
         parsed = {
@@ -314,6 +323,7 @@ class MultiAgentGraphService:
         return {"rewritten_query": rewritten, "usage": _add_usage(state.get("usage"), result)}
 
     def _node_hybrid_retriever(self, state: MultiAgentState) -> Dict[str, Any]:
+        _emit(state, "status", {"stage": "retrieving"})
         original_query = _retrieval_query(state.get("clean_question") or state.get("question", ""))
         query = _retrieval_query(state.get("rewritten_query") or "") or original_query
         top_k = top_k_for_tier(state.get("user_tier"), settings.RAG_TOP_K_FREE, settings.RAG_TOP_K_PAID)
@@ -356,7 +366,11 @@ class MultiAgentGraphService:
         critique_feedback = state.get("critique_feedback", "")
         iteration_count = state.get("iteration_count", 0) + 1
 
+        _emit(state, "status", {"stage": "drafting"})
+        if critique_feedback:
+            _emit(state, "replace")
         if not context:
+            _emit(state, "token", {"text": NO_CONTEXT_ANSWER})
             return {
                 "draft_answer": NO_CONTEXT_ANSWER,
                 "final_answer": NO_CONTEXT_ANSWER,
@@ -384,7 +398,8 @@ class MultiAgentGraphService:
                 "Hãy hoàn thiện lại câu trả lời và khắc phục triệt để các góp ý trên.\n"
             )
 
-        result = llm_service.generate(
+        result = self._generate(
+            state,
             prompt,
             system_instruction=system_instruction,
             history=_recent_history(state.get("history", []), raw_question, SYNTHESIS_HISTORY_TURNS),
@@ -413,6 +428,7 @@ class MultiAgentGraphService:
         if state.get("user_tier", "free") != "paid" or iteration_count >= 2 or not context:
             return {"critique_passed": True, "final_answer": draft_answer}
 
+        _emit(state, "status", {"stage": "auditing"})
         system_instruction = """Bạn là Kiểm toán viên Pháp lý & Đánh giá Trích dẫn (Legal Compliance & Citation Auditor Critic).
 Nhiệm vụ: Thẩm định bản thảo câu trả lời về bốn mặt: đúng căn cứ, đủ ý, không bịa và không có nội dung nhiễu.
 
@@ -471,7 +487,9 @@ Hãy trả về định dạng JSON duy nhất:
             "hỏi về một lĩnh vực pháp luật khác (hôn nhân, đất đai, hình sự, lao động...), chỉ nói rằng bạn "
             "chỉ tra cứu được pháp luật lâm nghiệp và mời họ hỏi về lĩnh vực đó."
         )
-        result = llm_service.generate(
+        _emit(state, "status", {"stage": "drafting"})
+        result = self._generate(
+            state,
             question,
             system_instruction=system_instruction,
             max_tokens=AUX_MAX_TOKENS,
@@ -489,19 +507,19 @@ Hãy trả về định dạng JSON duy nhất:
             "usage": _add_usage(state.get("usage"), result),
         }
 
-    async def chat(
-        self,
-        question: str,
-        session_id: str = "default_session",
-        user_tier: str = "free",
-        history: Optional[List[Dict[str, str]]] = None,
-    ) -> Dict[str, Any]:
-        """Runs one conversational turn through the LangGraph workflow."""
-        if self._graph is None:
-            raise RuntimeError("Multi-agent graph is not initialized.")
+    def _generate(self, state: MultiAgentState, prompt: str, **kwargs: Any) -> LLMResult:
+        if not state.get("emit"):
+            return llm_service.generate(prompt, **kwargs)
+        return llm_service.generate_stream(
+            prompt,
+            lambda text: _emit(state, "token", {"text": text}),
+            on_reset=lambda: _emit(state, "replace"),
+            **kwargs,
+        )
 
+    def _initial_state(self, question: str, session_id: str, user_tier: str, history) -> MultiAgentState:
         directives = parse_directives(question)
-        initial_state: MultiAgentState = {
+        return {
             "session_id": session_id,
             "user_tier": user_tier,
             "question": question,
@@ -521,13 +539,14 @@ Hãy trả về định dạng JSON duy nhất:
             "usage": {},
         }
 
-        final_state = await self._graph.ainvoke(initial_state)
+    @staticmethod
+    def _result(final_state: MultiAgentState, session_id: str, user_tier: str) -> Dict[str, Any]:
         usage = final_state.get("usage") or {}
         return {
             "answer": final_state.get("final_answer", ""),
             "context": final_state.get("analyzed_context") or final_state.get("retrieved_context", ""),
             "references": final_state.get("references", []),
-            "rewritten_query": final_state.get("rewritten_query") or directives["question"],
+            "rewritten_query": final_state.get("rewritten_query") or final_state.get("clean_question", ""),
             "model": final_state.get("model", settings.ACTIVE_MODEL_NAME),
             "session_id": session_id,
             "user_tier": user_tier,
@@ -540,5 +559,49 @@ Hãy trả về định dạng JSON duy nhất:
             },
         }
 
+    async def chat(
+        self,
+        question: str,
+        session_id: str = "default_session",
+        user_tier: str = "free",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> Dict[str, Any]:
+        """Runs one conversational turn through the LangGraph workflow."""
+        if self._graph is None:
+            raise RuntimeError("Multi-agent graph is not initialized.")
+        final_state = await self._graph.ainvoke(self._initial_state(question, session_id, user_tier, history))
+        return self._result(final_state, session_id, user_tier)
+
+    async def chat_stream(
+        self,
+        question: str,
+        session_id: str = "default_session",
+        user_tier: str = "free",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> AsyncIterator[tuple]:
+        """Như chat nhưng yield (event, data): status, token, replace rồi done."""
+        if self._graph is None:
+            raise RuntimeError("Multi-agent graph is not initialized.")
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue = asyncio.Queue()
+
+        def emit(event: str, data: Dict[str, Any]) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, (event, data))
+
+        state = self._initial_state(question, session_id, user_tier, history)
+        state["emit"] = emit
+        task = asyncio.create_task(self._graph.ainvoke(state))
+        task.add_done_callback(lambda _: loop.call_soon_threadsafe(queue.put_nowait, None))
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield item
+            final_state = task.result()
+            yield "done", self._result(final_state, session_id, user_tier)
+        finally:
+            if not task.done():
+                task.cancel()
 
 multi_agent_service = MultiAgentGraphService()

@@ -11,7 +11,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from src.config import settings
 
@@ -60,6 +60,71 @@ def strip_reasoning(text: str) -> str:
     if "<think>" in cleaned:
         cleaned = cleaned.split("<think>", 1)[0]
     return cleaned.strip()
+
+
+class ReasoningFilter:
+    """Lọc khối <think>…</think> khỏi luồng token theo trạng thái."""
+
+    def __init__(self) -> None:
+        self._buffer = ""
+        self._inside = False
+        self._started = False
+
+    def feed(self, chunk: str) -> str:
+        self._buffer += chunk
+        out = []
+        while self._buffer:
+            if self._inside:
+                end = self._buffer.find("</think>")
+                if end < 0:
+                    self._buffer = self._buffer[-len("</think>"):]
+                    break
+                self._buffer = self._buffer[end + len("</think>"):]
+                self._inside = False
+                continue
+            start = self._buffer.find("<think>")
+            if start >= 0:
+                out.append(self._buffer[:start])
+                self._buffer = self._buffer[start + len("<think>"):]
+                self._inside = True
+                continue
+            keep = _partial_tag_suffix(self._buffer, "<think>")
+            out.append(self._buffer[: len(self._buffer) - keep])
+            self._buffer = self._buffer[len(self._buffer) - keep:]
+            break
+        text = "".join(out)
+        if not self._started:
+            text = text.lstrip()
+            self._started = bool(text)
+        return text
+
+    def flush(self) -> str:
+        rest = "" if self._inside else self._buffer
+        self._buffer = ""
+        return rest if self._started else rest.lstrip()
+
+
+def _partial_tag_suffix(text: str, tag: str) -> int:
+    for size in range(min(len(tag) - 1, len(text)), 0, -1):
+        if text.endswith(tag[:size]):
+            return size
+    return 0
+
+
+def iter_sse_data(lines) -> Any:
+    """Duyệt các payload `data:` của luồng SSE kiểu OpenAI, dừng ở [DONE]."""
+    for raw in lines:
+        line = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            return
+        try:
+            yield json.loads(data)
+        except ValueError:
+            logger.warning("Bỏ qua dòng SSE không phải JSON: %r", data[:200])
 
 
 def looks_like_leaked_reasoning(text: str) -> bool:
@@ -272,6 +337,117 @@ class LLMService:
             result.finish_reason or "-", len(result.text),
         )
         return result
+
+    def generate_stream(
+        self,
+        prompt: str,
+        on_token: Callable[[str], None],
+        system_instruction: str = "",
+        *,
+        on_reset: Optional[Callable[[], None]] = None,
+        history: Optional[List[Dict[str, str]]] = None,
+        enable_thinking: bool = False,
+        temperature: float = 0.2,
+        max_tokens: Optional[int] = None,
+        role: str = "synthesis",
+    ) -> LLMResult:
+        """Như generate nhưng đẩy từng đoạn câu trả lời qua on_token."""
+        if settings.LLM_PROVIDER != "tunnel":
+            result = self.generate(
+                prompt, system_instruction, history=history, enable_thinking=enable_thinking,
+                temperature=temperature, max_tokens=max_tokens, role=role,
+            )
+            if result.text:
+                on_token(result.text)
+            return result
+
+        messages = _build_messages(prompt, system_instruction, history)
+        limit = max_tokens or settings.LLM_MAX_TOKENS
+        thinking = bool(enable_thinking) and settings.LLM_ENABLE_THINKING
+        started = time.time()
+        try:
+            result = self._stream_remote(messages, thinking, temperature, limit, on_token)
+            if thinking and looks_like_leaked_reasoning(result.text):
+                logger.warning("LLM %s stream trả về suy luận thô; sinh lại với suy luận tắt.", role)
+                if on_reset:
+                    on_reset()
+                result = self._stream_remote(messages, False, temperature, limit, on_token)
+        except LLMServiceError as e:
+            self._last_error = str(e)
+            logger.error("LLM %s stream failed: %s", role, e)
+            raise
+
+        self._last_success_at = datetime.now(timezone.utc).isoformat()
+        self._last_error = None
+        logger.info(
+            "LLM %s (stream): %.2fs, %d prompt + %d completion tokens, finish_reason=%s, %d chars",
+            role, time.time() - started, result.prompt_tokens, result.completion_tokens,
+            result.finish_reason or "-", len(result.text),
+        )
+        return result
+
+    def _stream_remote(
+        self,
+        messages: List[Dict[str, str]],
+        enable_thinking: bool,
+        temperature: float,
+        max_tokens: int,
+        on_token: Callable[[str], None],
+    ) -> LLMResult:
+        url = self._chat_completions_url()
+        payload: Dict[str, Any] = {
+            "model": settings.TUNNEL_MODEL_NAME,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+        }
+        if settings.TUNNEL_SEND_THINKING_FLAG:
+            payload["chat_template_kwargs"] = {"enable_thinking": bool(enable_thinking)}
+        headers = {**self._headers(), "Accept": "text/event-stream"}
+        req = urllib.request.Request(
+            url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST",
+        )
+
+        raw_parts: List[str] = []
+        visible = ReasoningFilter()
+        model, finish_reason = settings.TUNNEL_MODEL_NAME, ""
+        prompt_tokens = completion_tokens = 0
+        try:
+            with urllib.request.urlopen(req, timeout=settings.TUNNEL_TIMEOUT) as response:
+                for chunk in iter_sse_data(response):
+                    model = str(chunk.get("model") or model)
+                    usage = chunk.get("usage") or {}
+                    if usage:
+                        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+                        completion_tokens = int(usage.get("completion_tokens") or 0)
+                    for choice in chunk.get("choices") or []:
+                        delta = (choice.get("delta") or {}).get("content") or ""
+                        if delta:
+                            raw_parts.append(delta)
+                            text = visible.feed(delta)
+                            if text:
+                                on_token(text)
+                        finish_reason = str(choice.get("finish_reason") or finish_reason)
+        except urllib.error.HTTPError as he:
+            body = he.read().decode("utf-8", errors="replace")[:500]
+            raise LLMServiceError(f"Máy chủ LLM trả về HTTP {he.code}: {body}") from he
+        except urllib.error.URLError as ue:
+            raise LLMServiceError(f"Không kết nối được máy chủ LLM tại {url}: {ue.reason}") from ue
+        except TimeoutError as te:
+            raise LLMServiceError(f"Máy chủ LLM không phản hồi trong {settings.TUNNEL_TIMEOUT} giây.") from te
+
+        tail = visible.flush()
+        if tail:
+            on_token(tail)
+        return LLMResult(
+            text=strip_reasoning("".join(raw_parts)),
+            model=model,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            finish_reason=finish_reason,
+        )
 
     def _complete(
         self,

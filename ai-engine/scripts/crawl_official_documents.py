@@ -966,6 +966,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"    {row.get('crawl_status')} {row.get('text_source') or row.get('crawl_error') or ''}", flush=True)
             time.sleep(args.delay)
         rows = [previous[str(e["id"])] for e in CATALOG if str(e["id"]) in previous]
+        rows += [r for k, r in previous.items() if k not in {str(e["id"]) for e in CATALOG}]
         index_path.write_text(json.dumps({
             "source_policy": "Chỉ cổng nhà nước chính thức: congbao.chinhphu.vn, vanban.chinhphu.vn, datafiles.chinhphu.vn, vbpl.vn.",
             "last_updated": time.strftime("%Y-%m-%d %H:%M:%S"),

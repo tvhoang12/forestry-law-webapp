@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   sendMessage,
+  streamMessage,
   getChatSessions,
   createChatSession,
   getChatSession,
@@ -22,6 +23,7 @@ import { attachedDocumentLookup, isDemoAcknowledgment, noReferenceAnswer, proced
 import { dateInVietnam, getValidityIndex, needsValidity, validityAnswer } from "../documentValidity";
 import { isDemoWorkspace, workspaceLogo, workspaceName } from "../workspaceBrand";
 import { SavedDocumentsProvider } from "../../documents/components/SavedDocuments";
+import { loadLibraryDocuments } from "../../documents/documentsModel";
 import avatar from "../assets/moc-scout-avatar.webp";
 import "./Chatbot.css";
 import "./Workspace.css";
@@ -147,6 +149,13 @@ function readSessionId(response) {
 }
 
 /** Lỗi của lượt hỏi đáp, hiện trong bong bóng trả lời */
+const streamStages = {
+  routing: "Mộc đang đọc câu hỏi…",
+  retrieving: "Mộc đang tìm điều luật liên quan…",
+  drafting: "Mộc đang soạn câu trả lời…",
+  auditing: "Mộc đang kiểm tra lại trích dẫn…",
+};
+
 function chatErrorText(error) {
   const label = apiErrorLabel(error, "LỖI KHI GỬI CÂU HỎI");
   return `**${label}**\n\n${error?.message || "Không rõ nguyên nhân."}`;
@@ -398,6 +407,8 @@ export default function Chatbot() {
   const [readingFile, setReadingFile] = useState(null);
   const [composerError, setComposerError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState(null);
+  const streamRef = useRef({ text: "", frame: 0, controller: null });
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mode, setMode] = useState(() => modes.includes(location.state?.chatMode) ? location.state.chatMode : modes[0]);
@@ -434,6 +445,7 @@ export default function Chatbot() {
   }, []);
 
   useEffect(() => () => attachmentReadRef.current?.abort(), []);
+  useEffect(() => { loadLibraryDocuments().catch(() => {}); }, []);
 
   const stopReadingAttachment = () => {
     attachmentReadRef.current?.abort();
@@ -811,12 +823,35 @@ export default function Chatbot() {
         chatId = createdId;
         remoteSessionId = createdId;
       }
-      const r = await sendMessage(text, {
-        mode,
-        documentContext: lookupContext,
-        attachment: attached,
-        sessionId: remoteSessionId || undefined,
-      });
+      const payload = { mode, documentContext: lookupContext, attachment: attached, sessionId: remoteSessionId || undefined };
+      const live = streamRef.current;
+      const controller = new AbortController();
+      live.controller = controller;
+      live.text = "";
+      let gotEvent = false;
+      const flush = () => {
+        live.frame = 0;
+        if (ownerRef.current === owner) setStreaming((current) => current && { ...current, text: live.text });
+      };
+      setStreaming({ chatId, text: "", stage: "routing" });
+      let r;
+      try {
+        r = await streamMessage(text, payload, {
+          signal: controller.signal,
+          onEvent: (event, data) => {
+            gotEvent = true;
+            if (event === "status") setStreaming((current) => current && { ...current, stage: data?.stage || current.stage });
+            else if (event === "replace") live.text = "";
+            else if (event === "token") live.text += data?.text || "";
+            else return;
+            if (!live.frame) live.frame = requestAnimationFrame(flush);
+          },
+        });
+      } catch (streamError) {
+        const unsupported = !gotEvent && streamError?.name !== "AbortError" && (!streamError?.status || [404, 405].includes(streamError.status));
+        if (!unsupported) throw streamError;
+        r = await sendMessage(text, payload);
+      }
       if (ownerRef.current !== owner) return;
       updateChat(chatId, (c) => ({
         ...c,
@@ -834,8 +869,9 @@ export default function Chatbot() {
           if (ownerRef.current === owner) setSessionError({ action: "Không đổi được tên phiên trò chuyện trên máy chủ", error });
         }
       }
-    } catch (err) {
+    } catch (caught) {
       if (ownerRef.current !== owner) return;
+      const err = caught?.name === "AbortError" ? new Error("Bạn đã dừng câu trả lời này.") : caught;
       if (currentChatRef.current === chatId) {
         setInput(text);
         setAttachment(attached);
@@ -853,9 +889,16 @@ export default function Chatbot() {
         ],
       }));
     } finally {
+      const live = streamRef.current;
+      if (live.frame) cancelAnimationFrame(live.frame);
+      live.frame = 0;
+      live.controller = null;
+      setStreaming(null);
       setLoading(false);
     }
   };
+
+  const stopStreaming = () => streamRef.current.controller?.abort();
 
   const selectAttachment = async (file) => {
     stopReadingAttachment();
@@ -1221,11 +1264,26 @@ export default function Chatbot() {
                 </article>
               );
             })}
-            {loading && (
+            {loading && streaming?.chatId === activeId && streaming.text ? (
+              <article className="moc-turn moc-turn-assistant is-streaming" aria-busy="true">
+                <header className="moc-turn-header">
+                  <span className="moc-avatar"><img src={avatar} alt="" width="36" height="36" /></span>
+                  <strong>Mộc</strong>
+                </header>
+                <div className="moc-turn-body">
+                  <div className="moc-answer-text"><MarkdownMessage text={streaming.text} /></div>
+                  <div className="moc-turn-actions">
+                    <span role="status">{streamStages[streaming.stage] || streamStages.drafting}</span>
+                    <button type="button" onClick={stopStreaming}>Dừng</button>
+                  </div>
+                </div>
+              </article>
+            ) : loading && (
               <div className="moc-pending" role="status">
                 <div className="moc-turn-header">
                   <span className="moc-avatar"><img src={avatar} alt="" width="36" height="36" /></span>
-                  <span>Mộc đang tra cứu văn bản…</span>
+                  <span>{(streaming && streamStages[streaming.stage]) || "Mộc đang tra cứu văn bản…"}</span>
+                  {streaming && <button type="button" className="moc-stop" onClick={stopStreaming}>Dừng</button>}
                 </div>
                 <div className="moc-skeleton" aria-hidden="true"><i /><i /><i /></div>
               </div>

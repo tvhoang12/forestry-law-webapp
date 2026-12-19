@@ -46,8 +46,12 @@ export function SavedDocumentsProvider({ userId, children }) {
     return () => { active = false; };
   }, [userId]);
 
-  const isSaved = (id) => local.includes(String(id)) || remote.includes(String(id));
-  const isPending = (doc) => !doc.files?.length && (remoteStatus === "loading" || pending !== null);
+  const remoteId = (doc) => {
+    const value = String(doc.dbId ?? doc.id ?? "");
+    return /^\d+$/.test(value) ? value : null;
+  };
+  const isSaved = (doc) => local.includes(String(doc.id)) || remote.includes(remoteId(doc));
+  const isPending = (doc) => Boolean(remoteId(doc)) && (remoteStatus === "loading" || pending !== null);
 
   function updateLocal(id, remove) {
     const previous = localRef.current;
@@ -63,11 +67,12 @@ export function SavedDocumentsProvider({ userId, children }) {
 
   async function toggle(doc) {
     if (isPending(doc)) return;
-    const id = String(doc.id);
-    const remove = isSaved(id);
+    const localId = String(doc.id);
+    const id = remoteId(doc);
+    const remove = isSaved(doc);
     setNotice("");
-    if (doc.files?.length || remoteStatus !== "ready" || (remove && !remote.includes(id))) {
-      updateLocal(id, remove);
+    if (!id || remoteStatus !== "ready" || (remove && !remote.includes(id))) {
+      updateLocal(localId, remove);
       return;
     }
 
@@ -76,7 +81,7 @@ export function SavedDocumentsProvider({ userId, children }) {
       if (remove) {
         await unsaveDocument(id);
         setRemote((previous) => previous.filter((entry) => entry !== id));
-        if (localRef.current.includes(id)) updateLocal(id, true);
+        if (localRef.current.includes(localId)) updateLocal(localId, true);
       } else {
         await saveDocument(id);
         setRemote((previous) => [...previous, id]);
@@ -89,7 +94,7 @@ export function SavedDocumentsProvider({ userId, children }) {
   }
 
   return (
-    <SavedDocumentsContext.Provider value={{ isSaved, isPending, toggle, notice }}>
+    <SavedDocumentsContext.Provider value={{ isSaved, isPending, toggle, notice, savesOnDevice: remoteStatus !== "ready" }}>
       {children}
     </SavedDocumentsContext.Provider>
   );
@@ -101,7 +106,7 @@ export function useSavedDocuments() {
 
 export function SaveDocumentButton({ doc }) {
   const { isSaved, isPending, toggle } = useSavedDocuments();
-  const saved = isSaved(doc.id);
+  const saved = isSaved(doc);
   return (
     <button type="button" className="moc-secondary-action moc-save-document"
       aria-label="Lưu văn bản" aria-pressed={saved} disabled={isPending(doc)} onClick={() => toggle(doc)}>

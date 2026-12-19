@@ -83,7 +83,7 @@ class Settings:
     LLM_ENABLE_THINKING: bool = _env_bool("LLM_ENABLE_THINKING", "false")
 
     TUNNEL_API_URL: str = os.getenv("TUNNEL_API_URL", "").strip()
-    TUNNEL_MODEL_NAME: str = os.getenv("TUNNEL_MODEL_NAME", "Qwen/Qwen3.5-4B").strip()
+    TUNNEL_MODEL_NAME: str = os.getenv("TUNNEL_MODEL_NAME", "google/gemma-4-26B-A4B-it").strip()
     TUNNEL_TIMEOUT: int = int(os.getenv("TUNNEL_TIMEOUT", "120"))
     TUNNEL_API_KEY: str = os.getenv("TUNNEL_API_KEY", "").strip()
     TUNNEL_SEND_THINKING_FLAG: bool = _env_bool("TUNNEL_SEND_THINKING_FLAG", "true")

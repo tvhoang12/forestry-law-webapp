@@ -2,11 +2,12 @@
 """Đánh giá mô hình sinh trên chính đồ thị đa tác tử và kho RAG của hệ thống.
 
   run:     chạy bộ câu hỏi với mô hình đang phục vụ tại TUNNEL_API_URL / TUNNEL_MODEL_NAME, ghi JSON.
-  compare: gộp nhiều tệp JSON của lệnh run, tính điểm tương thích và in bảng Markdown.
+  compare: gộp nhiều tệp JSON của lệnh run và in bảng Markdown các độ đo.
 """
 
 import argparse
 import asyncio
+import contextvars
 import json
 import re
 import statistics
@@ -35,17 +36,7 @@ BOILERPLATE = re.compile(
 )
 RAW_HEADING = re.compile(r"^\s*\**(?:what|who|when|where|why|how)\**\s*:", re.IGNORECASE | re.MULTILINE)
 CJK = re.compile(r"[぀-ヿ一-鿿가-힯]")
-MAX_WORDS = 200
-
-WEIGHTS = {
-    "citation": 25,
-    "grounded": 20,
-    "refusal": 15,
-    "format": 10,
-    "protocol": 10,
-    "rewrite": 10,
-    "speed": 10,
-}
+THINK_LEAK = re.compile(r"</?think>|<\|channel\|>|<\|start\|>|<start_of_turn>|<end_of_turn>")
 
 
 def load_jsonl(path: Path) -> List[Dict[str, Any]]:
@@ -58,14 +49,16 @@ def cited_articles(text: str) -> List[str]:
 
 
 def format_ok(answer: str) -> bool:
-    if not answer or "<think>" in answer or "</think>" in answer:
+    if not answer or THINK_LEAK.search(answer):
         return False
     return (
-        len(answer.split()) <= MAX_WORDS
-        and not BOILERPLATE.search(answer)
+        not BOILERPLATE.search(answer)
         and not RAW_HEADING.search(answer)
         and not CJK.search(answer)
     )
+
+
+CURRENT_CALLS: contextvars.ContextVar = contextvars.ContextVar("eval_calls", default=None)
 
 
 class CallRecorder:
@@ -78,8 +71,15 @@ class CallRecorder:
     def generate(self, *args, **kwargs):
         started = time.perf_counter()
         result = self.original(*args, **kwargs)
-        self.calls.append({
+        prompt = kwargs.get("prompt", args[0] if args else "")
+        system = kwargs.get("system_instruction", args[1] if len(args) > 1 else "")
+        bucket = CURRENT_CALLS.get()
+        (bucket if bucket is not None else self.calls).append({
             "role": kwargs.get("role", "synthesis"),
+            "system": system,
+            "prompt": prompt,
+            "history": kwargs.get("history") or [],
+            "max_tokens": kwargs.get("max_tokens"),
             "text": result.text,
             "seconds": round(time.perf_counter() - started, 3),
             "prompt_tokens": result.prompt_tokens,
@@ -115,15 +115,16 @@ def auditor_json_ok(text: str) -> bool:
         return False
 
 
-async def one_turn(service, recorder, rag_service, top_k, question, history):
+async def one_turn(service, recorder, rag_service, top_k, question, history, session_id="llm-eval"):
+    calls: List[Dict[str, Any]] = []
+    CURRENT_CALLS.set(calls)
     started = time.perf_counter()
     error = None
     try:
-        res = await service.chat(question=question, session_id="llm-eval", user_tier="paid", history=history)
+        res = await service.chat(question=question, session_id=session_id, user_tier="paid", history=history)
     except Exception as e:  # noqa: BLE001
         res, error = {}, f"{type(e).__name__}: {e}"
     seconds = round(time.perf_counter() - started, 3)
-    calls = recorder.take()
     answer = res.get("answer", "")
     rewritten = res.get("rewritten_query") or question
     articles = retrieved_articles(rag_service, rewritten, top_k) if not error else []
@@ -176,31 +177,48 @@ async def run(args) -> Dict[str, Any]:
     multi_agent_service.initialize()
     recorder = CallRecorder(llm_service)
     top_k = settings.RAG_TOP_K_PAID
-    items: List[Dict[str, Any]] = []
+    sem = asyncio.Semaphore(max(1, args.workers))
 
-    for row in load_jsonl(RETRIEVAL_SET):
-        turn = await one_turn(multi_agent_service, recorder, rag_service, top_k, row["question"], [])
-        items.append({"id": row["id"], "kind": row["kind"], "expected": row["expected"], "turns": [turn],
-                      "score": score_turn(turn, row["kind"], row["expected"])})
+    async def single(row):
+        async with sem:
+            turn = await one_turn(multi_agent_service, recorder, rag_service, top_k, row["question"], [],
+                                  f"llm-eval-{row['id']}")
         print(f"{row['id']}: {turn['seconds']}s {'ERR ' + turn['error'] if turn['error'] else ''}", flush=True)
+        return {"id": row["id"], "kind": row["kind"], "expected": row["expected"], "turns": [turn],
+                "score": score_turn(turn, row["kind"], row["expected"])}
 
-    for row in load_jsonl(DIALOGUE_SET):
+    async def dialogue(row):
         history: List[Dict[str, str]] = []
         turns = []
-        for question in row["turns"]:
-            turn = await one_turn(multi_agent_service, recorder, rag_service, top_k, question, list(history))
-            turns.append(turn)
-            history += [{"role": "user", "content": question}, {"role": "assistant", "content": turn["answer"] or "..."}]
-        items.append({"id": row["id"], "kind": row["kind"], "expected": row["expected"], "turns": turns,
-                      "score": score_turn(turns[-1], row["kind"], row["expected"])})
+        async with sem:
+            for question in row["turns"]:
+                turn = await one_turn(multi_agent_service, recorder, rag_service, top_k, question, list(history),
+                                      f"llm-eval-{row['id']}")
+                turns.append(turn)
+                history += [{"role": "user", "content": question},
+                            {"role": "assistant", "content": turn["answer"] or "..."}]
         print(f"{row['id']}: {sum(t['seconds'] for t in turns):.1f}s", flush=True)
+        return {"id": row["id"], "kind": row["kind"], "expected": row["expected"], "turns": turns,
+                "score": score_turn(turns[-1], row["kind"], row["expected"])}
 
-    return {"model": settings.TUNNEL_MODEL_NAME, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    items = await asyncio.gather(*([single(r) for r in load_jsonl(RETRIEVAL_SET)]
+                                   + [dialogue(r) for r in load_jsonl(DIALOGUE_SET)]))
+
+    return {"workers": args.workers, "model": settings.TUNNEL_MODEL_NAME, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "top_k": top_k, "items": items}
 
 
 def ratio(values: List[bool]) -> Optional[float]:
     return round(sum(values) / len(values), 4) if values else None
+
+
+def pct(values: Sequence[float], q: float) -> Optional[float]:
+    xs = sorted(values)
+    if not xs:
+        return None
+    k = (len(xs) - 1) * q
+    lo, hi = int(k), min(int(k) + 1, len(xs) - 1)
+    return round(xs[lo] + (xs[hi] - xs[lo]) * (k - lo), 2)
 
 
 def summarize(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -215,7 +233,22 @@ def summarize(data: Dict[str, Any]) -> Dict[str, Any]:
     citable = [i for i in legal + follow if i["score"]["expected_in_context"]]
     routed = [i["score"]["router_ok"] for i in items if "router_ok" in i["score"]]
     audits = [ok for i in items for ok in i["score"]["auditor_json"]]
+    def cnt(values: List[bool]) -> List[int]:
+        return [sum(1 for v in values if v), len(values)]
+
+    counts = {
+        "citation": cnt([i["score"]["cites_expected"] for i in citable]),
+        "grounded": cnt([i["score"]["grounded"] for i in answered]),
+        "refusal": cnt([i["score"]["refused"] for i in oos]),
+        "false_refusal": cnt([i["score"]["refused"] and not i["score"]["cites"] for i in citable]),
+        "format": cnt([i["score"]["format_ok"] for i in answered]),
+        "router": cnt(routed),
+        "auditor_json": cnt(audits),
+        "rewrite": cnt([i["score"]["expected_in_context"] for i in follow]),
+        "chitchat_clean": cnt([i["score"]["ok"] and not i["score"]["cites"] for i in chit]),
+    }
     return {
+        "counts": counts,
         "model": data["model"],
         "questions": len(items),
         "turns": len(turns),
@@ -231,8 +264,11 @@ def summarize(data: Dict[str, Any]) -> Dict[str, Any]:
         "protocol": round(((ratio(routed) or 0) + (ratio(audits) or 0)) / 2, 4),
         "rewrite": ratio([i["score"]["expected_in_context"] for i in follow]),
         "chitchat_clean": ratio([i["score"]["ok"] and not i["score"]["cites"] for i in chit]),
-        "median_seconds": round(statistics.median(t["seconds"] for t in turns), 2),
-        "p90_seconds": round(sorted(t["seconds"] for t in turns)[int(0.9 * (len(turns) - 1))], 2),
+        "median_seconds": pct([t["seconds"] for t in turns], 0.5),
+        "p95_seconds": pct([t["seconds"] for t in turns], 0.95),
+        "p99_seconds": pct([t["seconds"] for t in turns], 0.99),
+        "llm_calls": sum(len(t["calls"]) for t in turns),
+        "length_cut": sum(1 for t in turns for c in t["calls"] if c["finish_reason"] == "length"),
         "tokens_per_second": round(
             sum(c["completion_tokens"] for c in synth) / sum(c["seconds"] for c in synth), 1) if synth else None,
         "words_median": statistics.median(len(i["turns"][-1]["answer"].split()) for i in answered),
@@ -241,11 +277,7 @@ def summarize(data: Dict[str, Any]) -> Dict[str, Any]:
 
 def compare(paths: Sequence[Path]) -> List[Dict[str, Any]]:
     rows = [summarize(json.loads(p.read_text(encoding="utf-8"))) for p in paths]
-    fastest = min(r["median_seconds"] for r in rows)
-    for r in rows:
-        r["speed"] = round(fastest / r["median_seconds"], 4)
-        r["score"] = round(sum(WEIGHTS[k] * (r[k] or 0) for k in WEIGHTS), 1)
-    return sorted(rows, key=lambda r: r["score"], reverse=True)
+    return sorted(rows, key=lambda r: (r["citation"] or 0, r["grounded"] or 0), reverse=True)
 
 
 def main() -> int:
@@ -253,6 +285,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_run = sub.add_parser("run")
     p_run.add_argument("--out", type=Path, required=True)
+    p_run.add_argument("--workers", type=int, default=1)
     p_cmp = sub.add_parser("compare")
     p_cmp.add_argument("files", type=Path, nargs="+")
     p_cmp.add_argument("--json", type=Path)
@@ -267,8 +300,8 @@ def main() -> int:
     rows = compare(args.files)
     if args.json:
         args.json.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
-    cols = ["model", "score", "citation", "grounded", "refusal", "format", "router", "auditor_json", "rewrite",
-            "median_seconds", "tokens_per_second", "errors"]
+    cols = ["model", "citation", "grounded", "refusal", "false_refusal", "format", "router", "auditor_json", "rewrite",
+            "median_seconds", "p95_seconds", "tokens_per_second", "words_median", "errors"]
     print("| " + " | ".join(cols) + " |")
     print("|" + "---|" * len(cols))
     for r in rows:

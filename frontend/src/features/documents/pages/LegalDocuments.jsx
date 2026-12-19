@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { getDocuments, unwrapDocuments } from "../api/documentsApi";
 import ChatIcon from "../../chatbot/components/ChatIcon";
 import { SaveDocumentButton, useSavedDocuments } from "../components/SavedDocuments";
 import {
   documentCode, documentDate, documentDescription, documentIssuer, documentTitle, documentType,
-  localDocuments, normalizeSearch, searchDocuments,
+  searchDocuments, useLibraryDocuments,
 } from "../documentsModel";
 
 const types = ["Luật", "Văn bản hợp nhất", "Nghị định", "Thông tư", "Quyết định", "Quốc tế", "Đã lưu"];
@@ -36,26 +35,11 @@ export default function LegalDocuments() {
   const hasQuery = Boolean(q.trim());
   const filters = useMemo(() => Object.fromEntries(advancedKeys.map((key) => [key, params.get(key) || ""])), [params]);
   const hasAdvancedFilters = Object.values(filters).some(Boolean);
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState("loading");
-  const [refresh, setRefresh] = useState(0);
+  const { documents: records, status, reload } = useLibraryDocuments();
   const [indexResult, setIndexResult] = useState(null);
   const [limit, setLimit] = useState({ search, count: pageSize });
-  const { isSaved, notice } = useSavedDocuments();
+  const { isSaved, notice, savesOnDevice } = useSavedDocuments();
   const searchRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    setStatus("loading");
-    getDocuments()
-      .then((response) => {
-        if (!active) return;
-        setItems(unwrapDocuments(response).filter((doc) => doc?.id != null));
-        setStatus("ready");
-      })
-      .catch(() => { if (active) setStatus("unavailable"); });
-    return () => { active = false; };
-  }, [refresh]);
 
   useEffect(() => {
     if (!filters.text || !hasQuery || indexResult) return undefined;
@@ -81,12 +65,7 @@ export default function LegalDocuments() {
     return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
-  const records = useMemo(() => {
-    const existing = new Set(items.map((doc) => normalizeSearch(documentCode(doc))).filter(Boolean));
-    return [...localDocuments.filter((doc) => doc.scope || !existing.has(normalizeSearch(documentCode(doc)))), ...items];
-  }, [items]);
-
-  const candidates = type === "Đã lưu" ? [...localDocuments, ...items].filter((doc) => isSaved(doc.id)) : records;
+  const candidates = type === "Đã lưu" ? records.filter(isSaved) : records;
   const filtered = searchDocuments(candidates, q, type, filters, filters.text ? indexResult?.pages : undefined);
   const options = useMemo(() => ({
     scopes: optionValues(records, (doc) => doc.scope),
@@ -160,8 +139,8 @@ export default function LegalDocuments() {
       {status === "unavailable" && (
         <div className="moc-library-notice" role="status">
           <ChatIcon name="info" size={20} />
-          <span>Đang hiển thị bộ văn bản tích hợp sẵn trong hệ thống.</span>
-          <button type="button" onClick={() => setRefresh((value) => value + 1)}>Kết nối lại</button>
+          <span>Chưa tải được kho văn bản.</span>
+          <button type="button" onClick={reload}>Kết nối lại</button>
         </div>
       )}
       {notice && <p className="moc-alert" role="alert">{notice}</p>}
@@ -171,7 +150,7 @@ export default function LegalDocuments() {
 
       <div className="moc-library-meta">
         <span role="status">{loadingPages ? "Đang tìm trong bản gốc…" : `${filtered.length} văn bản`}</span>
-        {type === "Đã lưu" && <small>Văn bản tích hợp được lưu trên thiết bị này.</small>}
+        {type === "Đã lưu" && savesOnDevice && <small>Văn bản đã lưu được giữ trên thiết bị này.</small>}
         {(q || type || hasAdvancedFilters) && <button type="button" onClick={clearFilters}>Xóa bộ lọc</button>}
       </div>
 

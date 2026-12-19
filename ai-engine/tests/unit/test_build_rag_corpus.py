@@ -1,7 +1,9 @@
 import copy
+import json
 import re
 import unittest
 from collections import Counter
+from pathlib import Path
 
 import _support
 import build_rag_corpus
@@ -32,7 +34,15 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(counts["chunks"], len(self.chunks))
         self.assertEqual(counts["documents"], len(self.corpus["documents"]))
         self.assertEqual(counts["amendment_records_matched"], counts["amendment_file_records"])
-        self.assertEqual(len(self.corpus["documents"]), 151)
+        self.assertEqual(len(self.corpus["documents"]), 265)
+
+    def test_web_library_matches_corpus(self):
+        seed = Path(__file__).resolve().parents[3] / "backend" / "src" / "data" / "legal-documents.json"
+        if not seed.is_file():
+            self.skipTest("Không có backend/src/data/legal-documents.json")
+        web = [doc["corpusId"] for doc in json.loads(seed.read_text(encoding="utf-8"))]
+        self.assertEqual(len(web), len(set(web)))
+        self.assertEqual(set(web), set(self.by_id_doc))
 
     def test_validate(self):
         self.assertEqual(corpus_store.validate_corpus(self.corpus), [])
@@ -41,7 +51,7 @@ class CommittedCorpusTest(unittest.TestCase):
         """Mọi văn bản có toàn văn: Điều liên tục từ 1, không chỉ vài Khoản mẫu như kho cũ."""
         sources = {d["document_id"]: d["source"] for d in self.corpus["documents"]}
         self.assertEqual(sources[LAW], "processed_json")
-        self.assertEqual(Counter(sources.values())["raw_markdown"], 150)
+        self.assertEqual(Counter(sources.values())["raw_markdown"], 264)
         rows = {row["document_id"]: row for row in self.report["raw_parse"]}
         self.assertEqual(set(rows), {d for d, s in sources.items() if s == "raw_markdown"})
         for doc_id, row in rows.items():
@@ -136,7 +146,7 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertIn("bãi bỏ", text("nd_01_2019_nd_cp::D5::PD"))
         self.assertTrue(any("42/2026/NĐ-CP" in n for n in self.by_id["nd_58_2024_nd_cp::D19::K3"]["vbhn_footnotes"]))
         self.assertIn("83/2026/NĐ-CP", self.by_id_doc["nd_06_2022_nd_cp"]["document_title"])
-        self.assertNotIn("tt_20_2023_tt_bnnptnt", self.by_id_doc)
+        self.assertEqual(self.by_id_doc["tt_20_2023_tt_bnnptnt"]["legal_status"], "expired")
         self.assertIn("nd_156_2018_nd_cp::D34a::K1", self.by_id)
 
     def test_long_clauses_split_into_parts(self):

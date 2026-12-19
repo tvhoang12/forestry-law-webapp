@@ -1,5 +1,8 @@
 from typing import List, Optional, Dict, Any, Literal
+import json
+import logging
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 from starlette.concurrency import run_in_threadpool
 from src.config import settings
@@ -9,6 +12,7 @@ from src.services.multi_agent_graph import multi_agent_service
 from src.services.rag_service import RetrievalUnavailableError, rag_service
 
 router = APIRouter(prefix="/api/v1", tags=["AI Engine"])
+logger = logging.getLogger("ai_service.api")
 
 
 def _to_http_error(e: Exception) -> HTTPException:
@@ -154,3 +158,35 @@ async def chat_multi_agent_session(payload: ChatRequest):
         )
     except Exception as e:
         raise _to_http_error(e)
+
+
+def _sse(event: str, data: Dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@router.post("/rag/chat/stream")
+async def chat_multi_agent_stream(payload: ChatRequest):
+    """Như /rag/chat nhưng trả text/event-stream: status, token, replace, done hoặc error."""
+    raw_history = [{"role": h.role, "content": h.content} for h in (payload.history or [])]
+
+    async def events():
+        try:
+            async for event, data in multi_agent_service.chat_stream(
+                question=payload.message,
+                session_id=payload.session_id or "default_session",
+                user_tier=payload.user_tier or "free",
+                history=raw_history,
+            ):
+                if event == "done":
+                    data = {"success": True, **data}
+                yield _sse(event, data)
+        except Exception as e:
+            logger.exception("Streaming chat failed")
+            err = _to_http_error(e)
+            yield _sse("error", {"status": err.status_code, "detail": err.detail})
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

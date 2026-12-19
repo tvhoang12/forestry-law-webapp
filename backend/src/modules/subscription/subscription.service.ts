@@ -159,7 +159,7 @@ export class SubscriptionService {
       description: 'Dành cho cá nhân với 100.000 tokens mỗi ngày (reset lúc 00:00:00 UTC)',
       features: [
         '100.000 Token AI mỗi ngày (reset lúc 00:00:00 UTC)',
-        'Trợ lý chuyên gia Qwen 3.5-4B tốc độ cao',
+        'Trợ lý chuyên gia Gemma 4 tốc độ cao',
         'Tra cứu căn cứ pháp lý & trích dẫn văn bản',
         'Lưu trữ lịch sử chat & văn bản không giới hạn',
         'Chặn dưới câu hỏi: 50 token/lượt',

@@ -88,7 +88,46 @@ async function request(path, options = {}) {
   return data;
 }
 
+async function stream(path, body, { onEvent, signal } = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(body),
+    credentials: "include",
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    const data = parseBody(await response.text());
+    if (response.status === 401 && unauthorizedHandler) unauthorizedHandler();
+    throw buildApiError(response, data);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const dispatch = (block) => {
+    let event = "message";
+    const data = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (data.length) onEvent?.(event, parseBody(data.join("\n")));
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    let idx;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      dispatch(buffer.slice(0, idx));
+      buffer = buffer.slice(idx + 2);
+    }
+  }
+  if (buffer.trim()) dispatch(buffer);
+}
+
 const api = {
+  stream,
   get: (path, options = {}) => request(path, { ...options, method: "GET" }),
   post: (path, body, options = {}) =>
     request(path, { ...options, method: "POST", body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }),

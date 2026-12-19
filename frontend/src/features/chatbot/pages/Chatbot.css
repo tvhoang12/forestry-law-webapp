@@ -1706,3 +1706,19 @@ html:has(.chatbot-body-lock) {
     padding-block: 4px max(4px, env(safe-area-inset-bottom));
   }
 }
+
+.moc-stop {
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--moc-line);
+  border-radius: 999px;
+  background: var(--moc-surface);
+  color: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+
+.moc-turn.is-streaming .moc-turn-actions span {
+  color: var(--moc-muted);
+  font-size: .8125rem;
+}

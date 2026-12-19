@@ -22,12 +22,37 @@ import { RedisService } from '../../core/redis/redis.service';
 import { AiQuotaException } from '../../common/exceptions/ai-quota.exception';
 import { isAdminUser, resolveUserTier } from '../../common/utils/admin.util';
 import { readRequiredEnv } from '../../common/utils/env.util';
+import { createSseParser } from '../../common/utils/sse.util';
 import { MilvusClient } from '@zilliz/milvus2-sdk-node';
 import * as neo4j from 'neo4j-driver';
 
 import { sql, poolPromise, IDbPool, IDbTransaction } from '../../core/database/database.provider';
 
 /** Một lượt hội thoại gửi kèm cho dịch vụ AI làm ngữ cảnh */
+interface AiChatResult {
+  answer: string;
+  context: string;
+  references: string[];
+  rewrittenQuery?: string;
+  model: string;
+  agentOrchestrator: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export type ChatStreamEvent = { event: 'status' | 'token' | 'replace'; data: any };
+
+export interface PreparedTurn {
+  message: string;
+  userId: number;
+  isAdmin: boolean;
+  allowance: any;
+  sessionId: string;
+  userTier: 'free' | 'paid';
+  conversationHistory: ChatTurn[];
+}
+
 interface ChatTurn {
   role: string;
   content: string;
@@ -93,17 +118,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     sessionId = 'default_session',
     userTier: 'free' | 'paid' = 'free',
     history: ChatTurn[] = [],
-  ): Promise<{
-    answer: string;
-    context: string;
-    references: string[];
-    rewrittenQuery?: string;
-    model: string;
-    agentOrchestrator: string;
-    promptTokens: number;
-    completionTokens: number;
-    totalTokens: number;
-  }> {
+  ): Promise<AiChatResult> {
     const url = `${this.getAiServiceUrl()}/api/v1/rag/chat`;
     const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
 
@@ -131,7 +146,82 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     }
 
     const data: any = await response.json().catch(() => null);
+    return this.parseAiChatResponse(response, data, message);
+  }
 
+  private async callAiServiceChatStream(
+    turn: PreparedTurn,
+    onEvent: (evt: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<AiChatResult> {
+    const url = `${this.getAiServiceUrl()}/api/v1/rag/chat/stream`;
+    const aiTimeout = parseInt(process.env.AI_SERVICE_TIMEOUT || '300000', 10);
+    const timeoutSignal = AbortSignal.timeout(aiTimeout);
+    const combined = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({
+          message: turn.message,
+          session_id: turn.sessionId,
+          user_tier: turn.userTier,
+          history: turn.conversationHistory,
+        }),
+        signal: combined,
+      });
+    } catch (err: any) {
+      throw this.aiFetchError(err, url, aiTimeout, timeoutSignal);
+    }
+
+    if (!response.ok || !response.body) {
+      const data: any = await response.json().catch(() => null);
+      return this.parseAiChatResponse({ ok: false, status: response.status }, data, turn.message);
+    }
+
+    let done: any = null;
+    let failure: any = null;
+    const parser = createSseParser(({ event, data }) => {
+      if (event === 'done') done = data;
+      else if (event === 'error') failure = data;
+      else if (event === 'status' || event === 'token' || event === 'replace') onEvent({ event, data });
+    });
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of response.body as any) {
+        parser.feed(decoder.decode(chunk, { stream: true }));
+        if (done || failure) break;
+      }
+      parser.end();
+    } catch (err: any) {
+      throw this.aiFetchError(err, url, aiTimeout, timeoutSignal);
+    }
+
+    if (failure) {
+      return this.parseAiChatResponse(
+        { ok: false, status: Number(failure.status) || 502 },
+        { detail: failure.detail },
+        turn.message,
+      );
+    }
+    if (!done) throw new BadGatewayException('Dịch vụ AI ngắt luồng trả lời giữa chừng.');
+    return this.parseAiChatResponse({ ok: true, status: 200 }, done, turn.message);
+  }
+
+  private aiFetchError(err: any, url: string, aiTimeout: number, timeoutSignal: AbortSignal) {
+    if (timeoutSignal.aborted) {
+      return new GatewayTimeoutException(
+        `Dịch vụ AI không phản hồi trong ${Math.round(aiTimeout / 1000)} giây. Vui lòng thử lại.`,
+      );
+    }
+    if (err?.name === 'AbortError') return err;
+    console.error(`[ChatbotService] Cannot reach AI Microservice at ${url}: ${err?.message}`);
+    return new ServiceUnavailableException('Không kết nối được dịch vụ AI. Vui lòng thử lại sau.');
+  }
+
+  private parseAiChatResponse(response: { ok: boolean; status: number }, data: any, message: string): AiChatResult {
     if (!response.ok) {
       const detail = typeof data?.detail === 'string' ? data.detail : `HTTP ${response.status}`;
       console.error(`[ChatbotService] AI Microservice error ${response.status}: ${detail}`);
@@ -569,6 +659,23 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
 
   /** Một lượt hỏi đáp: 1 */
   async sendMessage(dto: SendMessageDto, authenticatedKey?: ApiKeyRecord, webUserId?: number, userRole?: string) {
+    const turn = await this.prepareTurn(dto, authenticatedKey, webUserId, userRole);
+    const aiResult = await this.callAiServiceChat(turn.message, turn.sessionId, turn.userTier, turn.conversationHistory);
+    return this.finishTurn(turn, aiResult);
+  }
+
+  async streamTurn(turn: PreparedTurn, onEvent: (evt: ChatStreamEvent) => void, signal?: AbortSignal) {
+    const aiResult = await this.callAiServiceChatStream(turn, onEvent, signal);
+    if (signal?.aborted) throw new Error('Client disconnected');
+    return this.finishTurn(turn, aiResult);
+  }
+
+  async prepareTurn(
+    dto: SendMessageDto,
+    authenticatedKey?: ApiKeyRecord,
+    webUserId?: number,
+    userRole?: string,
+  ): Promise<PreparedTurn> {
     const { message } = dto;
 
     if (!message) {
@@ -603,8 +710,11 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
     const userTier = resolveUserTier(allowance.plan, userRole, isAdmin);
 
     const conversationHistory = await this.saveUserTurn(userId, sessionId, message, isAdmin);
+    return { message, userId, isAdmin, allowance, sessionId, userTier, conversationHistory };
+  }
 
-    const aiResult = await this.callAiServiceChat(message, sessionId, userTier, conversationHistory);
+  private async finishTurn(turn: PreparedTurn, aiResult: AiChatResult) {
+    const { message, userId, isAdmin, allowance, sessionId, userTier } = turn;
     const references = aiResult.references;
     const rewrittenQuery = aiResult.rewrittenQuery || message;
     const retrievalMethod = aiResult.agentOrchestrator;

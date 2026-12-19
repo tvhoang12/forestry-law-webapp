@@ -656,7 +656,7 @@ export class MailService {
 
               <div style="background-color: #f0fdf4; border-left: 4px solid #16a34a; padding: 12px 16px; margin: 20px 0; border-radius: 4px;">
                 <p style="margin: 0; color: #166534; font-size: 13.5px; line-height: 1.5;">
-                  💡 <strong>Gợi ý:</strong> Bạn có thể bắt đầu sử dụng trợ lý pháp lý AI Qwen 3.5-4B ngay bây giờ để tra cứu quy định luật, phân tích vụ việc hoặc giải thích điều khoản pháp lý phức tạp.
+                  💡 <strong>Gợi ý:</strong> Bạn có thể bắt đầu sử dụng trợ lý pháp lý AI Gemma 4 ngay bây giờ để tra cứu quy định luật, phân tích vụ việc hoặc giải thích điều khoản pháp lý phức tạp.
                 </p>
               </div>
 

@@ -251,6 +251,8 @@ class CorpusIndex:
 
 NOT_YET_IN_FORCE_STATUS = "not_yet_in_force"
 NOT_YET_IN_FORCE_WEIGHT = 0.5
+SECONDARY_STATUSES = ("expired", "reference")
+SECONDARY_WEIGHT = 0.5
 RELATED_DOMAIN_WEIGHT = 0.5
 FORESTRY_TITLE = re.compile(r"lâm nghiệp|rừng|lâm sản|lâm sinh|kiểm lâm|gỗ", re.IGNORECASE)
 LOCAL_DOCUMENT_WEIGHT = 0.5
@@ -447,6 +449,8 @@ def rank_chunks(
         if not cand.document_hint_match and not cand.citation_level:
             if cand.chunk.legal_status == NOT_YET_IN_FORCE_STATUS:
                 cand.rrf_score *= NOT_YET_IN_FORCE_WEIGHT
+            if cand.chunk.legal_status in SECONDARY_STATUSES:
+                cand.rrf_score *= SECONDARY_WEIGHT
             if cand.chunk.document_id not in index.forestry_documents:
                 cand.rrf_score *= RELATED_DOMAIN_WEIGHT
             places = index.local_places.get(cand.chunk.document_id)

@@ -214,6 +214,20 @@ class TopKAndContextTest(unittest.TestCase):
         self.assertLess(order.index(target), order.index(rows[0]["chunk_id"]))
         self.assertLess(order.index(target), order.index(rows[1]["chunk_id"]))
 
+    def test_expired_and_reference_documents_rank_below_in_force(self):
+        docs = [dict(_support.DECREE, document_id=f"tt_{n}_2023_tt_bnnptnt", document_number=f"{n}/2023/TT-BNNPTNT",
+                     document_label=f"Thông tư số {n}/2023/TT-BNNPTNT", document_title="Quy định về lâm nghiệp",
+                     legal_status=status)
+                for n, status in ((20, "expired"), (21, "reference"))]
+        rows = [_support.chunk_row(d, "Điều 9. Khoán bảo vệ", "Khoản 1", "Mức khoán bảo vệ bình quân hằng năm.", 80 + i)
+                for i, d in enumerate(docs)]
+        index = CorpusIndex.from_rows(self.rows + rows)
+        target = cid(self.rows, "luat_16_2017_qh14", "4", "K1")
+        hits = [(rows[0]["chunk_id"], 0.95), (rows[1]["chunk_id"], 0.94), (target, 0.90)]
+        order = [c.chunk.chunk_id for c in rank_chunks("qqq", hits, index, PARAMS)]
+        self.assertLess(order.index(target), order.index(rows[0]["chunk_id"]))
+        self.assertLess(order.index(target), order.index(rows[1]["chunk_id"]))
+
     def test_title_shared_by_many_documents_is_not_a_title_match(self):
         docs = [_support.LAW, _support.DECREE, _support.PRICE_LAW]
         extra = [_support.chunk_row(d, "Điều 2. Đối tượng áp dụng", "Khoản 1", "Luật này áp dụng đối với cơ quan, tổ chức.", 90 + i)

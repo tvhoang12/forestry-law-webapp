@@ -1,4 +1,6 @@
-import { Injectable, InternalServerErrorException, NotFoundException, ForbiddenException, OnModuleInit } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException, ForbiddenException, OnModuleInit, Logger } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { sql, poolPromise } from '../../core/database/database.provider';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
@@ -6,9 +8,43 @@ import { SubscriptionService } from '../subscription/subscription.service';
 import { isAdminUser } from '../../common/utils/admin.util';
 
 type DocumentViewer = { id?: number | string; role?: string; isApiKey?: boolean };
+type SeedDocument = Record<string, any> & { slug: string; title: string; originId?: number; files?: unknown[] };
+
+const CATALOG_COLUMNS: Array<[string, string]> = [
+  ['slug', 'VARCHAR(191) NULL'],
+  ['documentType', 'VARCHAR(100) NULL'],
+  ['effectiveDate', 'DATE NULL'],
+  ['issuer', 'VARCHAR(255) NULL'],
+  ['scope', 'VARCHAR(50) NULL'],
+  ['province', 'VARCHAR(100) NULL'],
+  ['topic', 'VARCHAR(255) NULL'],
+  ['jurisdiction', 'VARCHAR(255) NULL'],
+  ['language', 'VARCHAR(50) NULL'],
+  ['officialUrl', 'VARCHAR(1000) NULL'],
+  ['files', 'LONGTEXT NULL'],
+];
+const SEED_FIELDS = ['title', 'description', 'documentNumber', 'issueDate', 'fileUrl', 'fileType', 'documentType', 'effectiveDate',
+  'issuer', 'scope', 'province', 'topic', 'jurisdiction', 'language', 'officialUrl'];
+const SEED_PATHS = [
+  path.join(__dirname, '../../../data/legal-documents.json'),
+  path.join(__dirname, '../../data/legal-documents.json'),
+  path.join(process.cwd(), 'data/legal-documents.json'),
+  path.join(process.cwd(), 'src/data/legal-documents.json'),
+];
+
+function withFiles(row: any) {
+  if (!row || typeof row.files !== 'string') return row;
+  try {
+    return { ...row, files: JSON.parse(row.files) };
+  } catch {
+    return { ...row, files: [] };
+  }
+}
 
 @Injectable()
 export class DocumentsService implements OnModuleInit {
+  private readonly logger = new Logger(DocumentsService.name);
+
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
   async onModuleInit() {
@@ -32,13 +68,70 @@ export class DocumentsService implements OnModuleInit {
         \`updatedAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+    if (!pool) return;
+    const columns = await pool.request().query(
+      "SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'LegalDocuments'",
+    );
+    const existing = new Map<string, number>(columns.recordset.map((row: any) => [row.COLUMN_NAME, Number(row.CHARACTER_MAXIMUM_LENGTH)]));
+    if ((existing.get('title') ?? 0) < 1000) {
+      await pool.request().query('ALTER TABLE `LegalDocuments` MODIFY `title` VARCHAR(1000) NOT NULL');
+    }
+    for (const [name, definition] of CATALOG_COLUMNS) {
+      if (!existing.has(name)) await pool.request().query(`ALTER TABLE \`LegalDocuments\` ADD COLUMN \`${name}\` ${definition}`);
+    }
+    const slugIndex = await pool.request().query(
+      "SELECT COUNT(*) AS total FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'LegalDocuments' AND INDEX_NAME = 'uq_legal_documents_slug'",
+    );
+    if (!Number(slugIndex.recordset[0]?.total)) {
+      await pool.request().query('ALTER TABLE `LegalDocuments` ADD UNIQUE INDEX `uq_legal_documents_slug` (`slug`)');
+    }
+    await this.seedCatalog();
+  }
+
+  private async seedCatalog() {
+    const file = SEED_PATHS.find((candidate) => fs.existsSync(candidate));
+    if (!file) {
+      this.logger.warn('Không tìm thấy legal-documents.json, bỏ qua nạp kho văn bản.');
+      return;
+    }
+    const seed: SeedDocument[] = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const pool = await poolPromise;
+    if (!pool) return;
+    const known = await pool.request().query('SELECT `id`, `slug` FROM `LegalDocuments`');
+    const slugs = new Set(known.recordset.map((row: any) => row.slug).filter(Boolean));
+    const unslugged = new Set(known.recordset.filter((row: any) => !row.slug).map((row: any) => Number(row.id)));
+    let inserted = 0;
+    let linked = 0;
+    for (const doc of seed) {
+      if (slugs.has(doc.slug)) continue;
+      const request = pool.request()
+        .input('slug', sql.NVarChar, doc.slug)
+        .input('files', sql.Text, JSON.stringify(doc.files || []));
+      for (const field of SEED_FIELDS) request.input(field, sql.NVarChar, doc[field] ?? null);
+      const values = SEED_FIELDS.map((field) => `@${field}`).join(', ');
+      if (doc.originId && unslugged.has(doc.originId)) {
+        request.input('id', sql.Int, doc.originId);
+        const assignments = SEED_FIELDS.map((field) => `\`${field}\` = COALESCE(@${field}, \`${field}\`)`).join(', ');
+        await request.query(`UPDATE \`LegalDocuments\` SET \`slug\` = @slug, \`files\` = @files, ${assignments}, \`updatedAt\` = NOW() WHERE \`id\` = @id`);
+        unslugged.delete(doc.originId);
+        linked += 1;
+      } else {
+        const columns = SEED_FIELDS.map((field) => `\`${field}\``).join(', ');
+        await request.query(
+          `INSERT INTO \`LegalDocuments\` (\`slug\`, \`files\`, ${columns}, \`status\`, \`createdAt\`, \`updatedAt\`) VALUES (@slug, @files, ${values}, 'approved', NOW(), NOW())`,
+        );
+        inserted += 1;
+      }
+      slugs.add(doc.slug);
+    }
+    if (inserted || linked) this.logger.log(`Kho văn bản: thêm ${inserted}, gắn ${linked} văn bản có sẵn.`);
   }
 
   async findAll() {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    const result = await pool.request().query('SELECT * FROM `LegalDocuments` WHERE (`status` = \'approved\' OR `status` IS NULL) ORDER BY `createdAt` DESC');
-    return { message: 'Lấy danh sách văn bản thành công', data: result.recordset };
+    const result = await pool.request().query('SELECT * FROM `LegalDocuments` WHERE (`status` = \'approved\' OR `status` IS NULL) ORDER BY `issueDate` DESC, `id` DESC');
+    return { message: 'Lấy danh sách văn bản thành công', data: result.recordset.map(withFiles) };
   }
 
   async findOne(id: string, viewer?: DocumentViewer) {
@@ -185,13 +278,13 @@ export class DocumentsService implements OnModuleInit {
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
     await pool.request()
-      .input('id', sql.Int, Number(id))
+      .input('id', sql.Int, current.id)
       .input('title', sql.NVarChar, dto.title ?? current.title)
       .input('description', sql.NVarChar, dto.description ?? current.description)
       .input('fileUrl', sql.NVarChar, dto.fileUrl ?? current.fileUrl)
       .input('fileType', sql.NVarChar, dto.fileType ?? current.fileType)
       .query('UPDATE `LegalDocuments` SET `title` = @title, `description` = @description, `fileUrl` = @fileUrl, `fileType` = @fileType, `updatedAt` = NOW() WHERE `id` = @id');
-    return { message: 'Cập nhật văn bản thành công', data: { ...current, ...dto, id: Number(id) } };
+    return { message: 'Cập nhật văn bản thành công', data: { ...current, ...dto } };
   }
 
   async remove(id: string) {
@@ -215,12 +308,14 @@ export class DocumentsService implements OnModuleInit {
   }
 
   private async getById(id: string) {
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId) || numericId <= 0) throw new NotFoundException('ID văn bản không hợp lệ.');
+    const numericId = /^\d+$/.test(id) ? Number(id) : NaN;
+    if (Number.isNaN(numericId) && !/^[\w-]{1,191}$/.test(id)) throw new NotFoundException('ID văn bản không hợp lệ.');
     const pool = await poolPromise;
     if (!pool) throw new InternalServerErrorException('Kết nối CSDL thất bại');
-    const result = await pool.request().input('id', sql.Int, numericId).query('SELECT * FROM `LegalDocuments` WHERE `id` = @id');
+    const result = Number.isNaN(numericId)
+      ? await pool.request().input('slug', sql.NVarChar, id).query('SELECT * FROM `LegalDocuments` WHERE `slug` = @slug')
+      : await pool.request().input('id', sql.Int, numericId).query('SELECT * FROM `LegalDocuments` WHERE `id` = @id');
     if (!result.recordset?.[0]) throw new NotFoundException('Không tìm thấy văn bản.');
-    return result.recordset[0];
+    return withFiles(result.recordset[0]);
   }
 }

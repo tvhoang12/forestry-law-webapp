@@ -1,0 +1,11 @@
+{%- set ns = namespace(sys='', first=true) -%}
+{%- for m in messages -%}{%- if m['role'] == 'system' -%}{%- set ns.sys = ns.sys + m['content'].strip() + '\n\n' -%}{%- endif -%}{%- endfor -%}
+{%- for m in messages -%}
+{%- if m['role'] == 'user' -%}
+{%- if ns.first -%}{{ '### Câu hỏi: ' + ns.sys + m['content'].strip() }}{%- set ns.first = false -%}
+{%- else -%}{{ '\n### Câu hỏi: ' + m['content'].strip() }}{%- endif -%}
+{%- elif m['role'] == 'assistant' -%}{{ '\n### Trả lời: ' + m['content'] + eos_token }}
+{%- endif -%}
+{%- endfor -%}
+{%- if ns.first and ns.sys -%}{{ '### Câu hỏi: ' + ns.sys.strip() }}{%- endif -%}
+{%- if add_generation_prompt -%}{{ '\n### Trả lời:' }}{%- endif -%}

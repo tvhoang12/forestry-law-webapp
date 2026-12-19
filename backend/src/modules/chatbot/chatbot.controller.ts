@@ -1,4 +1,6 @@
-import { Controller, Post, Get, Delete, Patch, Param, Body, Req, UseGuards, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Get, Delete, Patch, Param, Body, Req, Res, UseGuards, UnauthorizedException, HttpException } from '@nestjs/common';
+import type { Response } from 'express';
+import { formatSse } from '../../common/utils/sse.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader, ApiBody } from '@nestjs/swagger';
 import { ChatbotService } from './chatbot.service';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -155,5 +157,60 @@ export class ChatbotController {
       req.user?.role,
     );
   }
-}
 
+  @Post('message/stream')
+  @UseGuards(ChatbotAuthGuard)
+  @ApiOperation({
+    summary: 'Gửi câu hỏi và nhận câu trả lời dạng luồng (text/event-stream)',
+    description:
+      'Sự kiện: status {stage}, token {text}, replace {} (kiểm duyệt bác bản nháp, xoá phần đã nhận), ' +
+      'done (cùng dữ liệu như POST /chatbot/message), error {status, code, detail}. ' +
+      'Lỗi hết lượt (429) và lỗi lưu câu hỏi (503) trả HTTP thường trước khi mở luồng.',
+  })
+  @ApiBody({ type: SendMessageDto })
+  async streamMessage(
+    @Body() dto: SendMessageDto,
+    @Req() req: RequestWithApiKey & { user?: { id: number; role?: string } },
+    @Res() res: Response,
+  ) {
+    if (!req.user?.id) throw new UnauthorizedException('Yêu cầu đăng nhập.');
+    const turn = await this.chatbotService.prepareTurn(dto, undefined, Number(req.user.id), req.user?.role);
+
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) abort.abort();
+    });
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    res.write(formatSse('session', { sessionId: turn.sessionId }));
+
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), 15000);
+    try {
+      const result = await this.chatbotService.streamTurn(
+        turn,
+        ({ event, data }) => res.write(formatSse(event, data)),
+        abort.signal,
+      );
+      res.write(formatSse('done', result));
+    } catch (err: any) {
+      if (!abort.signal.aborted) {
+        const status = err instanceof HttpException ? err.getStatus() : 500;
+        const body: any = err instanceof HttpException ? err.getResponse() : null;
+        res.write(
+          formatSse('error', {
+            status,
+            code: body?.code,
+            detail: (typeof body === 'string' ? body : body?.message) || 'Lỗi không xác định khi trả lời.',
+          }),
+        );
+      }
+    } finally {
+      clearInterval(heartbeat);
+      res.end();
+    }
+  }
+}

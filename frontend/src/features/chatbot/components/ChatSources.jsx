@@ -2,7 +2,7 @@ import { workspaceName } from "../workspaceBrand";
 import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import ChatIcon from "./ChatIcon";
-import { documentCode, localDocuments, normalizeSearch } from "../../documents/documentsModel";
+import { documentCode, normalizeSearch, useLibraryDocuments } from "../../documents/documentsModel";
 
 const documentNumber = /\d+(?:\/\d{4})?\/[\p{L}\d]+(?:-[\p{L}\d]+)*/u;
 
@@ -34,6 +34,7 @@ export function ChatSourceButtons({ sources, onSelect }) {
 }
 
 export default function ChatSources({ sources, selected, onSelect, onClose, onNavigate, onAsk, asSheet }) {
+  const { documents: libraryDocuments } = useLibraryDocuments();
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
 
@@ -60,8 +61,8 @@ export default function ChatSources({ sources, selected, onSelect, onClose, onNa
       <ol className="moc-sources-list">
         {sources.map((value, index) => {
           const source = normalizeSource(value);
-          const matches = source.lookup ? localDocuments.filter((doc) => normalizeSearch(documentCode(doc)) === normalizeSearch(source.lookup)) : [];
-          const local = localDocuments.find((doc) => doc.id === source.documentId) || (matches.length === 1 ? matches[0] : null);
+          const matches = source.lookup ? libraryDocuments.filter((doc) => normalizeSearch(documentCode(doc)) === normalizeSearch(source.lookup)) : [];
+          const local = libraryDocuments.find((doc) => doc.id === source.documentId) || (matches.length === 1 ? matches[0] : null);
           const parameters = new URLSearchParams();
           if (local?.files?.some((file) => file.id === source.file)) parameters.set("file", source.file);
           if (Number.isInteger(source.page) && source.page > 0) parameters.set("page", source.page);

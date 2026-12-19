@@ -4,7 +4,7 @@ import ChatIcon from "../../chatbot/components/ChatIcon";
 import { getDocumentById } from "../api/documentsApi";
 import { recordDocumentHistory } from "../../account/api/userDataApi";
 import { getSessionUser } from "../../../services/session";
-import { documentCode, documentDate, documentDescription, documentFiles, documentTitle, documentType, localDocuments } from "../documentsModel";
+import { documentCode, documentDate, documentDescription, documentFiles, documentTitle, documentType, getLibraryDocuments, toLibraryDocument } from "../documentsModel";
 import { SaveDocumentButton, useSavedDocuments } from "../components/SavedDocuments";
 import "./DocumentReader.css";
 
@@ -20,27 +20,28 @@ export default function DocumentDetail() {
   const { id } = useParams();
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
-  const reference = localDocuments.find((document) => document.id === id);
+  const cached = getLibraryDocuments().find((document) => document.id === id || String(document.dbId) === id);
   const [result, setResult] = useState(null);
   const [reload, setReload] = useState(0);
   const { notice } = useSavedDocuments();
 
   useEffect(() => {
-    if (reference) return undefined;
     let active = true;
     getDocumentById(id)
       .then((response) => {
         if (!active) return;
-        const item = response?.data ?? response;
+        const row = response?.data ?? response;
+        const item = row?.id != null ? toLibraryDocument(row) : null;
         setResult({ id, reload, item });
-        if (item?.id && getSessionUser()?.id) recordDocumentHistory(item.id).catch(() => {});
+        if (item?.dbId && getSessionUser()?.id) recordDocumentHistory(item.dbId).catch(() => {});
       })
       .catch((error) => { if (active) setResult({ id, reload, error: error.message || "Không tải được văn bản." }); });
     return () => { active = false; };
-  }, [id, reference, reload]);
+  }, [id, reload]);
 
-  const ready = reference || (result?.id === id && result.reload === reload);
-  const doc = reference || (ready ? result?.item : null);
+  const loaded = result?.id === id && result.reload === reload;
+  const doc = (loaded ? result?.item : null) || cached;
+  const ready = Boolean(doc) || loaded;
   const libraryPath = typeof state?.librarySearch === "string" && state.librarySearch.startsWith("?")
     ? `/documents${state.librarySearch}` : "/documents";
   const back = <Link className="moc-back-link" to={libraryPath}><ChatIcon name="arrowLeft" size={16} /> Kho văn bản</Link>;

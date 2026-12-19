@@ -1,4 +1,4 @@
-import { documentCode, documentDate, documentTitle, localDocuments, normalizeSearch, searchDocuments } from "../documents/documentsModel";
+import { documentCode, documentDate, documentTitle, getLibraryDocuments, normalizeSearch, searchDocuments } from "../documents/documentsModel";
 import { forestClassificationAnswer } from "./components/forestClassificationAnswer";
 
 export const procedureMode = "Hướng dẫn quy trình";
@@ -11,10 +11,12 @@ const laceyRequirements = "https://www.aphis.usda.gov/plant-imports/file-lacey-a
 const laceySchedule = "https://www.aphis.usda.gov/plant-imports/lacey-act/implementation-schedule";
 
 function localSource(documentId, title, { page, file, kind } = {}) {
-  const doc = localDocuments.find((entry) => entry.id === documentId);
+  const doc = () => getLibraryDocuments().find((entry) => entry.id === documentId);
   return {
-    documentId, title: title || documentTitle(doc), documentTitle: documentCode(doc),
-    url: doc.officialUrl, page, file, kind,
+    documentId, page, file, kind,
+    get title() { return title || (doc() ? documentTitle(doc()) : ""); },
+    get documentTitle() { return doc() ? documentCode(doc()) : ""; },
+    get url() { return doc()?.officialUrl; },
   };
 }
 
@@ -177,7 +179,7 @@ const topics = [
         { title: "Kiểm tra khi nào cần khai báo", documentTitle: "USDA APHIS · Lacey Act Requirements", kind: "Hướng dẫn Hoa Kỳ", url: laceyRequirements },
         { title: "Danh mục mã HTS theo giai đoạn thực thi", documentTitle: "USDA APHIS · Implementation Schedule", kind: "Danh mục chính thức", url: laceySchedule },
         { title: "Bộ hỏi đáp khai báo Lacey Act", documentTitle: "USDA APHIS", kind: "Hướng dẫn Hoa Kỳ", url: "https://www.aphis.usda.gov/plant-imports/file-lacey-act-declaration/frequently-asked-questions" },
-        { ...localSource("lacey-act-usc", "Điều 3372(f) · Khai báo thực vật", { page: 4, kind: "Pháp luật Hoa Kỳ" }) },
+        localSource("lacey-act-usc", "Điều 3372(f) · Khai báo thực vật", { page: 4, kind: "Pháp luật Hoa Kỳ" }),
       ],
       followups: [["Tra mã HTS", "Tra mã HTS của đồ gỗ trong danh mục Lacey Act như thế nào?"], ["Chuẩn bị dữ liệu", "Lacey Act yêu cầu đối chiếu tên khoa học và nước khai thác như thế nào?"]],
     },
@@ -235,7 +237,7 @@ export function isDemoAcknowledgment(reply) {
 function documentsByCode(text) {
   const codes = new Set(Array.from(text.matchAll(/\b\d+(?:\s*\/\s*\d{4})?\s*\/\s*\p{L}[\p{L}\d]*(?:-[\p{L}\d]+)*/gu),
     ([code]) => normalizeSearch(code)));
-  return codes.size ? localDocuments.filter((doc) => codes.has(normalizeSearch(documentCode(doc)))) : [];
+  return codes.size ? getLibraryDocuments().filter((doc) => codes.has(normalizeSearch(documentCode(doc)))) : [];
 }
 
 function documentListAnswer(records) {
@@ -289,10 +291,11 @@ export function verifiedAnswer(question, context = "") {
 
   const matches = documentsByCode(question);
   const decisionTopic = decisionTopics.find(([, pattern]) => pattern.test(query))?.[0];
-  const provinces = [...new Set(localDocuments.filter((doc) => doc.province).map((doc) => doc.province))];
+  const libraryDocuments = getLibraryDocuments();
+  const provinces = [...new Set(libraryDocuments.filter((doc) => doc.province).map((doc) => doc.province))];
   const province = provinces.find((name) => ` ${query} `.includes(` ${normalizeSearch(name)} `));
   const records = (matches.length ? matches : decisionTopic
-    ? searchDocuments(localDocuments, "", "Quyết định", { topic: decisionTopic, province }).map(({ doc }) => doc)
+    ? searchDocuments(libraryDocuments, "", "Quyết định", { topic: decisionTopic, province }).map(({ doc }) => doc)
     : []).slice(0, 3);
   return documentListAnswer(records);
 }

@@ -429,7 +429,18 @@ def _boundary_level(paragraph: str) -> int:
 
 def _split_sentences(text: str, target: int) -> List[str]:
     """Đoạn đơn quá dài: cắt sau dấu chấm/chấm phẩy, gom lại thành các mảnh khoảng `target` ký tự."""
-    pieces = re.split(r"(?<=[.;])\s+", text)
+    pieces: List[str] = []
+    for sentence in re.split(r"(?<=[.;])\s+", text):
+        if len(sentence) <= target:
+            pieces.append(sentence)
+            continue
+        for chunk in re.split(r"(?<=,)\s+", sentence):
+            while len(chunk) > target:
+                cut = chunk.rfind(" ", 0, target)
+                cut = cut if cut > 0 else target
+                pieces.append(chunk[:cut])
+                chunk = chunk[cut:].lstrip()
+            pieces.append(chunk)
     out: List[str] = []
     for piece in pieces:
         if out and len(out[-1]) + 1 + len(piece) <= target:
@@ -463,9 +474,16 @@ def split_long_clause(
     """Khoản dài hơn `max_chars` ký tự được chia thành các phần khoảng `target_chars` ký tự, cắt ở ranh giới tự nhiên theo thứ tự ưu tiên: Điều/Mục được trích trong nội dung sửa đổi, mục đánh số "N.", điểm "a)", đoạn, cuối cùng là câu."""
     if len(text) <= max_chars:
         return [text]
+    parts = _split_parts(text, max_chars, target_chars, max_chars)
+    if max(len(part) for part in parts) > max_chars:
+        parts = _split_parts(text, max_chars, target_chars, target_chars)
+    return parts
+
+
+def _split_parts(text: str, max_chars: int, target_chars: int, sentence_split_above: int) -> List[str]:
     paragraphs: List[str] = []
     for para in text.split("\n"):
-        if len(para) > max_chars:
+        if len(para) > sentence_split_above:
             paragraphs.extend(_split_sentences(para, target_chars))
         else:
             paragraphs.append(para)

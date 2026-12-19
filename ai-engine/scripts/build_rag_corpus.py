@@ -57,7 +57,9 @@ REQUIRED_META = ("document_id", "document_type", "document_number", "document_ti
 DEFAULT_STATUS = SCRIPTS_DIR / "corpus_status.json"
 STATUS_SCHEMA = "corpus_status_v1"
 NOT_YET_IN_FORCE = "not_yet_in_force"
-YEARLESS_TYPES = ("Quyết định",)
+EXPIRED = "expired"
+REFERENCE = "reference"
+YEARLESS_TYPES = ("Quyết định", "Văn bản hợp nhất", "Văn bản quốc tế")
 
 _RAW_ARTICLE_HEADING = re.compile(r"^\s*(?:#{1,6}\s*)?(?:\*\*\s*)?Điều\s+(\d+[a-zđ]?)\s*[.:]", re.IGNORECASE)
 
@@ -285,6 +287,8 @@ def _number_kind(number: str) -> Tuple[str, str]:
         return "Quyết định", "qd"
     if suffix.startswith("NQ"):
         return "Nghị quyết", "nq"
+    if suffix.startswith("VBHN"):
+        return "Văn bản hợp nhất", "vbhn"
     raise CorpusBuildError(f"Không xác định được loại văn bản của số hiệu '{number}'.")
 
 
@@ -335,6 +339,7 @@ def plan_official_documents(
         return plan
     inputs["official_index"] = {"path": rel_index, "sha256": _sha256(source.read_bytes(rel_index))}
     skipped = status.get("official_skip") or {}
+    standalone = set(status.get("official_standalone") or [])
     for item in _read_json(source, rel_index).get("documents", []):
         official_id = str(item.get("id") or "")
         if item.get("crawl_status") != "success" or official_id in skipped:
@@ -344,7 +349,7 @@ def plan_official_documents(
         raw_text = source.read_bytes(rel).decode("utf-8")
         front = legal_parser.parse_document(raw_text).meta
         title = " ".join(str(front.get("document_title") or item.get("title") or "").split())
-        if item.get("type") == "vbhn":
+        if item.get("type") == "vbhn" and not item.get("standalone") and official_id not in standalone:
             number = str(item.get("consolidates") or "")
             doc_type, _ = _number_kind(number)
             doc_id = base_document_id(number)
@@ -366,12 +371,12 @@ def plan_official_documents(
             doc_id = official_id
             meta = {
                 "document_id": doc_id,
-                "document_type": _number_kind(number)[0],
+                "document_type": str(item.get("document_type") or "") or _number_kind(number)[0],
                 "document_number": number,
                 "document_title": title,
-                "issuing_authority": str(front.get("issuing_authority") or ""),
-                "issued_date": str(front.get("issued_date") or ""),
-                "effective_date": str(front.get("effective_date") or ""),
+                "issuing_authority": str(front.get("issuing_authority") or item.get("issuing_authority") or ""),
+                "issued_date": str(front.get("issued_date") or item.get("issued_date") or ""),
+                "effective_date": str(front.get("effective_date") or item.get("effective_date") or ""),
                 "legal_status": "in_force",
             }
             m = re.match(r"^sửa đổi, bổ sung một số điều của (?:nghị định|thông tư|luật|quyết định) số (\d{1,4}/\d{4}/[^\s,;]+)",
@@ -443,6 +448,11 @@ def apply_status(documents: Dict[str, Dict[str, Any]], status: Dict[str, Any], w
     """Văn bản chưa có hiệu lực và văn bản sắp hết hiệu lực: ghi vào nhãn trích dẫn để LLM thấy trong ngữ cảnh."""
     as_of = str(status.get("as_of") or "")
     notes = dict(status.get("label_notes") or {})
+    for key, value in (("expired", EXPIRED), ("reference", REFERENCE)):
+        for doc_id, note in (status.get(key) or {}).items():
+            if doc_id in documents:
+                documents[doc_id]["legal_status"] = value
+            notes[doc_id] = note
     for doc_id, doc in documents.items():
         effective = str(doc.get("effective_date") or "")
         if as_of and re.match(r"^\d{4}-\d{2}-\d{2}$", effective) and effective > as_of:
@@ -1090,7 +1100,7 @@ def build_corpus(
         if doc_id == CONSOLIDATED_LAW_ID:
             errors.append(f"Văn bản chính thức trùng {CONSOLIDATED_LAW_ID}; thêm vào official_skip nếu giữ bản processed.")
     replaced = tuple(d for d in official if d in groups)
-    consolidated = tuple(d for d, item in official.items() if item["official_id"].startswith("vbhn_"))
+    consolidated = tuple(d for d, item in official.items() if item["official_id"].startswith("vbhn_") and d != item["official_id"])
 
     def add_official(doc_id: str) -> None:
         raw_records, row = parse_official_document(source, doc_id, official[doc_id], errors, inputs)

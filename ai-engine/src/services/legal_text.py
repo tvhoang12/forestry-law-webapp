@@ -220,6 +220,8 @@ def document_short_name(document_type: str, document_title: str) -> Optional[str
 
 def document_label(document_type: str, document_number: str, document_title: str) -> str:
     """Nhãn trích dẫn ngắn: 'Luật Lâm nghiệp số 16/2017/QH14', 'Nghị định số 156/2018/NĐ-CP'."""
+    if (document_type or "").strip() == "Văn bản quốc tế":
+        return document_number.strip()
     short = document_short_name(document_type, document_title)
     head = short or (document_type or "").strip()
     return f"{head} số {document_number.strip()}"

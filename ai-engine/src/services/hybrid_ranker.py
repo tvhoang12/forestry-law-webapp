@@ -47,7 +47,7 @@ CHUNK_FIELDS = (
     "chapter", "article_no", "article_key", "article_title", "article_source_doc",
     "clause_id", "clause_key", "position", "citation", "text",
 )
-OPTIONAL_CHUNK_FIELDS = ("legal_status",)
+OPTIONAL_CHUNK_FIELDS = ("legal_status", "province", "content_kind")
 
 
 class CorpusIndexError(RuntimeError):
@@ -73,6 +73,8 @@ class ChunkRecord:
     citation: str
     text: str
     legal_status: str = ""
+    province: str = ""
+    content_kind: str = ""
 
     @classmethod
     def from_mapping(cls, row: Mapping) -> "ChunkRecord":
@@ -87,7 +89,8 @@ class ChunkRecord:
             if name != "position":
                 values[name] = str(values[name] or "")
         values["position"] = int(values["position"])
-        values["legal_status"] = str(row.get("legal_status") or "")
+        for name in OPTIONAL_CHUNK_FIELDS:
+            values[name] = str(row.get(name) or "")
         return cls(**values)
 
     @property
@@ -217,9 +220,19 @@ class CorpusIndex:
             idx: terms for idx, terms in titles.items()
             if len(terms) >= TITLE_MIN_TERMS and len(title_docs[terms]) <= TITLE_MAX_DOCUMENTS
         }
+        heads = {idx: " ".join(syllables(re.split(r"[,;]", _TITLE_PREFIX.sub("", c.article_title), 1)[0]))
+                 for idx, c in enumerate(self.chunks)}
+        head_docs: Dict[str, Set[str]] = defaultdict(set)
+        for idx, head in heads.items():
+            head_docs[head].add(self.chunks[idx].document_id)
+        self.title_heads: Dict[int, str] = {
+            idx: head for idx, head in heads.items()
+            if len(head.split()) >= TITLE_HEAD_MIN_TERMS and len(head_docs[head]) <= TITLE_HEAD_MAX_DOCUMENTS
+        }
         self.superseded: Set[int] = {
             idx for idx, c in enumerate(self.chunks)
-            if c.legal_status == CONSOLIDATED_STATUS and is_amending_article(c.article_title)
+            if is_amending_article(c.article_title)
+            and (c.legal_status == CONSOLIDATED_STATUS or CONSOLIDATED_LAW_TITLE.search(c.article_title))
         }
         self.forestry_documents: Set[str] = {
             c.document_id for c in self.chunks if FORESTRY_TITLE.search(f"{c.document_label} {c.document_title}")
@@ -228,6 +241,8 @@ class CorpusIndex:
         for c in self.chunks:
             if c.document_id not in self.local_places:
                 places = local_places(c.document_label, c.document_title)
+                if c.province and c.province.lower() not in places:
+                    places = (*places, c.province.lower(), *PLACE_ALIASES.get(c.province.lower(), ()))
                 if places:
                     self.local_places[c.document_id] = places
         self.bm25 = BM25Index([lexical_terms(c.lexical_text()) for c in self.chunks])
@@ -256,6 +271,8 @@ SECONDARY_WEIGHT = 0.5
 RELATED_DOMAIN_WEIGHT = 0.5
 FORESTRY_TITLE = re.compile(r"lâm nghiệp|rừng|lâm sản|lâm sinh|kiểm lâm|gỗ", re.IGNORECASE)
 LOCAL_DOCUMENT_WEIGHT = 0.5
+ASKED_PROVINCE_BOOST = 2.0
+OTHER_PROVINCE_WEIGHT = 0.1
 LOCAL_AUTHORITY = re.compile(r" của (?:Hội đồng nhân dân|Ủy ban nhân dân|Chủ tịch Ủy ban nhân dân) (?:tỉnh|thành phố) ([^()]+?)(?: \(|$)", re.IGNORECASE)
 PLACE_ALIASES = {"hồ chí minh": ("tp hcm", "tphcm", "hcm", "sài gòn")}
 
@@ -433,10 +450,12 @@ def rank_chunks(
         if title <= question_terms and not _superseded(idx):
             _candidate(idx).evidence.append("title")
 
+    asked_places = {p for places in index.local_places.values() for p in places if f" {p} " in question_text}
     for idx, cand in candidates.items():
         cand.lexical_coverage = index.bm25.coverage(terms, idx)
         title = index.title_terms.get(idx)
-        if title and title <= question_terms:
+        head = index.title_heads.get(idx)
+        if (title and title <= question_terms) or (head and f" {head} " in question_text):
             cand.rrf_score += 1.0 / (params.rrf_k + 1)
             cand.title_match = True
         if cand.dense_rank is not None:
@@ -454,10 +473,16 @@ def rank_chunks(
             if cand.chunk.document_id not in index.forestry_documents:
                 cand.rrf_score *= RELATED_DOMAIN_WEIGHT
             places = index.local_places.get(cand.chunk.document_id)
-            if places and not any(f" {p} " in question_text for p in places):
+            if places and asked_places.intersection(places):
+                cand.rrf_score *= ASKED_PROVINCE_BOOST
+            elif places and asked_places:
+                cand.rrf_score *= OTHER_PROVINCE_WEIGHT
+            elif places:
                 cand.rrf_score *= LOCAL_DOCUMENT_WEIGHT
         if cand.citation_level:
             cand.evidence.append("citation")
+        if head and f" {head} " in question_text and idx not in index.superseded:
+            cand.evidence.append("title")
         if cand.dense_score is not None and cand.dense_score >= params.min_similarity:
             cand.evidence.append("dense")
         if cand.lexical_coverage >= params.min_lexical_coverage:
@@ -483,6 +508,9 @@ def top_k_for_tier(user_tier: Optional[str], free_top_k: int, paid_top_k: int) -
 
 TITLE_MIN_TERMS = 3
 TITLE_MAX_DOCUMENTS = 2
+TITLE_HEAD_MIN_TERMS = 3
+CONSOLIDATED_LAW_TITLE = re.compile(r"Luật Lâm nghiệp(?: số)? 16/2017/QH14", re.IGNORECASE)
+TITLE_HEAD_MAX_DOCUMENTS = 3
 TITLE_STOPWORDS = frozenset({"của", "và", "các", "về", "đối", "với", "trong", "theo", "được", "việc", "những", "một", "số", "này"})
 _TITLE_PREFIX = re.compile(r"^\s*Điều\s+\S+?\.\s*")
 ARTICLE_EXPAND_MAX_CHARS = 6000

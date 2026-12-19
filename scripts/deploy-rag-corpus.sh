@@ -14,6 +14,8 @@ rsync -az --info=stats1 -e "$RSH" -R \
   ai-engine/data_RAG_new.zip \
   ai-engine/data/raw_crawled/official_2026/ \
   ai-engine/scripts/ \
+  ai-engine/src/ \
+  ai-engine/tests/ \
   backend/src/data/legal-documents.json \
   frontend/public/legal-pdfs/ \
   "$HOST":forestry/
@@ -24,5 +26,5 @@ rsync -az --info=stats1 -e "$RSH" -R \
 
 [[ "${1:-}" == "--no-ingest" ]] && exit 0
 
-"${SSH[@]}" 'cd ~/forestry && nohup sh -c "docker compose --profile ingest run --rm rag-ingest ingest --recreate && docker compose up -d --force-recreate --no-deps ai-service" > ~/rag-ingest-$(date +%Y%m%d-%H%M).log 2>&1 &'
+"${SSH[@]}" 'cd ~/forestry && nohup sh -c "docker compose --profile ingest run --rm -e RAG_WINDOW_TOKENS=${RAG_WINDOW_TOKENS:-124} rag-ingest ingest --recreate && docker compose up -d --force-recreate --no-deps ai-service" > ~/rag-ingest-$(date +%Y%m%d-%H%M).log 2>&1 &'
 echo "Đang nạp Milvus + Neo4j trên server (~35–60 phút). Theo dõi: ssh $HOST 'tail -f ~/rag-ingest-*.log'"

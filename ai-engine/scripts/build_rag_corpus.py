@@ -444,6 +444,85 @@ def parse_official_document(
     return records, row
 
 
+RELATED_SKIP_PREFIX = "không tách được Điều"
+RELATED_KIND = "lien_quan"
+RELATED_ARTICLE_TITLE = "Nội dung văn bản (không chia Điều)"
+
+
+def _related_parts(body: str, limit: int) -> List[str]:
+    parts: List[str] = []
+    buf = ""
+    for para in (p.strip() for p in re.split(r"\n\s*\n|\n(?=[-+*•]|\d+[.)] |[a-zđ]\) )", body)):
+        if not para:
+            continue
+        while len(para) > limit:
+            cut = para.rfind(". ", 0, limit)
+            cut = cut + 1 if cut > limit // 3 else limit
+            if buf:
+                parts.append(buf)
+                buf = ""
+            parts.append(para[:cut].strip())
+            para = para[cut:].strip()
+        if buf and len(buf) + len(para) + 1 > limit:
+            parts.append(buf)
+            buf = ""
+        buf = f"{buf}\n{para}" if buf else para
+    if buf:
+        parts.append(buf)
+    return [p for p in parts if len(p) >= 20]
+
+
+def add_related_documents(source, status: Dict[str, Any], documents: Dict[str, Dict[str, Any]],
+                          chunks: List[Dict[str, Any]], counts: Counter, inputs: Dict[str, Any], warnings: List[str]) -> None:
+    """Văn bản liên quan không chia Điều (công văn, kế hoạch...): lưu thành đoạn 'phi điều' (content_kind lien_quan), Điều 0, khoản PD.pN."""
+    rel_index = status.get("official_index")
+    wanted = {k for k, v in (status.get("official_skip") or {}).items() if str(v).startswith(RELATED_SKIP_PREFIX)}
+    if not rel_index or not wanted or not source.exists(rel_index):
+        return
+    limit = legal_parser.TARGET_PART_CHARS
+    for item in _read_json(source, rel_index).get("documents", []):
+        doc_id = str(item.get("id") or "")
+        if doc_id not in wanted or item.get("crawl_status") != "success" or doc_id in documents:
+            continue
+        rel = str(item.get("md_path") or "")
+        rel = rel[len("data/"):] if rel.startswith("data/") else rel
+        raw = source.read_bytes(rel)
+        inputs.setdefault("raw_files", {})[rel] = _sha256(raw)
+        text = raw.decode("utf-8")
+        text = text.split("## TOÀN VĂN NỘI DUNG", 1)[-1] if "## TOÀN VĂN NỘI DUNG" in text else text.split("---", 2)[-1]
+        text = _NOTES_HEADING.split(text)[0]
+        parts = _related_parts(normalize_legal_text(text), limit)
+        if not parts:
+            warnings.append(f"Văn bản liên quan {doc_id}: không có nội dung.")
+            continue
+        number = str(item.get("number") or "").replace("Ð", "Đ")
+        if any(d.get("document_number") == number for d in documents.values()):
+            continue
+        doc_type = {"luat": "Luật", "nghi_dinh": "Nghị định", "thong_tu": "Thông tư", "quyet_dinh": "Quyết định",
+                    "nghi_quyet": "Nghị quyết", "vbhn": "Văn bản hợp nhất"}.get(str(item.get("type")), "Văn bản")
+        title = " ".join(str(item.get("title") or number).split())
+        validity = str(item.get("validity_on_source") or "")
+        doc = {
+            "document_id": doc_id, "document_type": doc_type, "document_number": number,
+            "document_title": title, "document_label": make_document_label(doc_type, number, title),
+            "issuing_authority": str(item.get("issuing_authority") or ""), "issued_date": str(item.get("issued_date") or ""),
+            "effective_date": str(item.get("effective_date") or ""),
+            "legal_status": EXPIRED if validity.startswith(("Hết hiệu lực toàn bộ", "Ngưng hiệu lực")) else "in_force",
+            "source": "raw_markdown", "raw_file": rel, "source_file": rel, "content_kind": RELATED_KIND,
+        }
+        if item.get("province"):
+            doc["province"] = str(item["province"])
+        documents[doc_id] = doc
+        for i, part in enumerate(parts, 1):
+            chunks.append({
+                "chunk_id": make_chunk_id(doc_id, "0", f"PD.p{i}"), "document_id": doc_id, "chapter": "",
+                "article_no": "0", "article_key": "0", "article_title": RELATED_ARTICLE_TITLE,
+                "clause_id": f"Đoạn {i}", "clause_key": f"PD.p{i}", "position": i - 1, "text": part,
+            })
+        counts["related_documents"] += 1
+        counts["related_chunks"] += len(parts)
+
+
 def apply_status(documents: Dict[str, Dict[str, Any]], status: Dict[str, Any], warnings: List[str]) -> None:
     """Văn bản chưa có hiệu lực và văn bản sắp hết hiệu lực: ghi vào nhãn trích dẫn để LLM thấy trong ngữ cảnh."""
     as_of = str(status.get("as_of") or "")
@@ -699,7 +778,7 @@ def split_long_chunks(chunks: List[Dict[str, Any]], counts: Counter) -> List[Dic
     """Khoản dài hơn legal_parser.MAX_CHUNK_CHARS ký tự thành nhiều đoạn (legal_parser.split_long_clause), khóa '{clause_key}.p{n}'; ghi chú sửa đổi và chú thích VBHN chỉ gắn ở phần đầu."""
     out: List[Dict[str, Any]] = []
     for chunk in chunks:
-        parts = legal_parser.split_long_clause(chunk["text"])
+        parts = legal_parser.split_long_clause(chunk["text"], legal_parser.MAX_CHUNK_CHARS, legal_parser.TARGET_PART_CHARS)
         if len(parts) == 1:
             out.append(chunk)
             continue
@@ -1163,6 +1242,9 @@ def build_corpus(
     duplicate_key_warnings(chunks, warnings)
 
     chunks = split_long_chunks(chunks, counts)
+    for doc in documents.values():
+        doc.setdefault("content_kind", "dieu_khoan")
+    add_related_documents(source, status, documents, chunks, counts, inputs, warnings)
     counts["source_records"] = len(records)
     counts["chunks"] = len(chunks)
     counts["documents"] = len(documents)
@@ -1272,10 +1354,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--examples", type=Path, default=DEFAULT_EXAMPLES, help="File ví dụ minh hoạ theo Điều.")
     parser.add_argument("--include-draft-examples", action="store_true", help="Đưa cả ví dụ chưa duyệt (draft) vào kho.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--max-chunk-chars", type=int, default=legal_parser.MAX_CHUNK_CHARS, help="Khoản dài hơn số ký tự này bị chia phần.")
+    parser.add_argument("--part-chars", type=int, default=legal_parser.TARGET_PART_CHARS, help="Độ dài mục tiêu của mỗi phần khi chia Khoản dài.")
     parser.add_argument("--report", type=Path, help="Tùy chọn: ghi riêng báo cáo (kể cả khi dựng lỗi) ra file JSON này.")
     args = parser.parse_args(argv)
 
     try:
+        legal_parser.MAX_CHUNK_CHARS, legal_parser.TARGET_PART_CHARS = args.max_chunk_chars, args.part_chars
         source = DirSource(args.input_dir) if args.input_dir else ZipSource(args.input_zip or DEFAULT_ZIP)
         corpus, report = build_corpus(source, args.amendments, args.examples, args.include_draft_examples)
     except CorpusBuildError as exc:

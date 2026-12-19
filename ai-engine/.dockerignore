@@ -21,6 +21,8 @@ scripts/*.py
 !scripts/corpus_to_neo4j.py
 !scripts/evaluate_retrieval.py
 !scripts/evaluate_llm.py
+!scripts/read_milvus.py
+!scripts/read_neo4j.py
 scripts/*.md
 scripts/*.sh
 # Dữ liệu nguồn chỉ dùng khi dựng lại kho trên máy phát triển; image mang corpus/rag_corpus.json.

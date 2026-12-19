@@ -30,7 +30,7 @@ HNSW_PARAMS = {"M": 8, "efConstruction": 64}
 
 CHUNK_VARCHAR_FIELDS = (
     "chunk_id", "document_id", "document_type", "document_number", "document_label", "document_title",
-    "issuing_authority", "effective_date", "legal_status", "chapter",
+    "issuing_authority", "effective_date", "legal_status", "province", "content_kind", "chapter",
     "article_no", "article_key", "article_title", "article_source_doc",
     "clause_id", "clause_key", "citation", "text",
 )
@@ -233,7 +233,7 @@ def build_schema(dimension: int, manifest: Dict[str, Any]):
     return CollectionSchema(fields, description=json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
 
 
-def ingest(corpus_path: Path, recreate: bool, overlap: int) -> Dict[str, Any]:
+def ingest(corpus_path: Path, recreate: bool, overlap: int, window_tokens: int = 0) -> Dict[str, Any]:
     from pymilvus import Collection, connections, utility
 
     corpus = load_corpus(corpus_path)
@@ -242,6 +242,8 @@ def ingest(corpus_path: Path, recreate: bool, overlap: int) -> Dict[str, Any]:
     collection_name = _require_env("MILVUS_COLLECTION")
 
     model_name, model, tokenizer, max_tokens, dimension = load_embedding_model()
+    if window_tokens:
+        max_tokens = min(max_tokens, window_tokens)
     plan, stats = plan_windows(chunks, tokenizer, max_tokens, overlap)
     print(
         f"   => {stats['chunks']} đoạn, {stats['chunks_over_limit']} đoạn dài hơn {max_tokens} token, "
@@ -304,6 +306,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--recreate", action="store_true", help="Xóa collection cùng tên nếu đã có rồi nạp lại.")
     parser.add_argument("--overlap", type=int, default=DEFAULT_OVERLAP, help="Số token gối giữa hai cửa sổ liền nhau.")
+    parser.add_argument("--window-tokens", type=int, default=int(os.environ.get("RAG_WINDOW_TOKENS") or 0),
+                        help="Độ dài tối đa (token) của một cửa sổ, nhỏ hơn max_seq_length của mô hình; 0 = dùng max_seq_length.")
     parser.add_argument("--count-only", action="store_true", help="Chỉ đếm token và cửa sổ, không ghi Milvus.")
     parser.add_argument("--legacy-json", type=Path, help="Kèm --count-only: đếm bản ghi kho cũ có embedding_text vượt giới hạn token.")
     args = parser.parse_args(argv)
@@ -314,12 +318,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.count_only:
             corpus = load_corpus(args.corpus)
             _, _, tokenizer, max_tokens, _ = load_embedding_model()
+            if args.window_tokens:
+                max_tokens = min(max_tokens, args.window_tokens)
             _, stats = plan_windows(corpus["chunks"], tokenizer, max_tokens, args.overlap)
             if args.legacy_json:
                 stats["legacy"] = count_legacy(args.legacy_json, tokenizer, max_tokens)
             print(json.dumps(stats, ensure_ascii=False, indent=1))
             return 0
-        ingest(args.corpus, args.recreate, args.overlap)
+        ingest(args.corpus, args.recreate, args.overlap, args.window_tokens)
         return 0
     except IngestError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)

@@ -37,7 +37,7 @@ class FakeMilvus:
     def __init__(self, rows, hits=(), manifest=None, fields=None):
         self.rows = []
         for row in rows:
-            base = {name: row[name] for name in CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS}
+            base = {name: row.get(name, "") for name in CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS}
             self.rows.append(dict(base, window_index=0, window_count=2))
             self.rows.append(dict(base, window_index=1, window_count=2))
         self.hits = list(hits)
@@ -58,8 +58,10 @@ class FakeMilvus:
         return None
 
     def query(self, collection_name, filter, output_fields, limit):
-        assert filter == "window_index == 0"
-        return [{k: r[k] for k in output_fields} for r in self.rows if r["window_index"] == 0][:limit]
+        prefix = filter.split('like "', 1)[1].split("%", 1)[0]
+        assert filter.startswith("window_index == 0 and document_id like")
+        return [{k: r[k] for k in output_fields} for r in self.rows
+                if r["window_index"] == 0 and str(r["document_id"]).startswith(prefix)][:limit]
 
     def search(self, collection_name, data, limit, output_fields, search_params):
         self.searches.append({"limit": limit, "output_fields": output_fields, "params": search_params})
@@ -72,6 +74,7 @@ class FakeNeo4j:
         self.examples = examples or {}
         self.reachable = reachable
         self.queried_ids = []
+        self.neighbors = {}
 
     def verify_connectivity(self):
         if not self.reachable:
@@ -87,6 +90,8 @@ class FakeNeo4j:
         return False
 
     def run(self, query, ids):
+        if "THAM_CHIEU" in query:
+            return [{"id": i} for i in self.neighbors.get(tuple(ids), [])]
         self.queried_ids.extend(ids)
         return [
             {"id": i, "note": self.notes.get(i, ""), "example": self.examples.get(i, "")}

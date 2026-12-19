@@ -25,7 +25,8 @@ class CommittedCorpusTest(unittest.TestCase):
         cls.report = loaded["report"]
         cls.chunks = cls.corpus["chunks"]
         cls.by_id = {c["chunk_id"]: c for c in cls.chunks}
-        cls.by_id_doc = {d["document_id"]: d for d in cls.corpus["documents"]}
+        cls.by_id_doc = {d["document_id"]: d for d in cls.corpus["documents"] if d.get("content_kind") != "lien_quan"}
+        cls.related = {d["document_id"] for d in cls.corpus["documents"] if d.get("content_kind") == "lien_quan"}
 
     def test_counts_and_no_errors(self):
         self.assertEqual(self.report["errors"], [])
@@ -34,7 +35,9 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertEqual(counts["chunks"], len(self.chunks))
         self.assertEqual(counts["documents"], len(self.corpus["documents"]))
         self.assertEqual(counts["amendment_records_matched"], counts["amendment_file_records"])
-        self.assertEqual(len(self.corpus["documents"]), 265)
+        self.assertEqual(len(self.by_id_doc), 250)
+        self.assertEqual(len(self.related), 20)
+        self.assertGreaterEqual(counts["chunks"], 17500)
 
     def test_web_library_matches_corpus(self):
         seed = Path(__file__).resolve().parents[3] / "backend" / "src" / "data" / "legal-documents.json"
@@ -49,9 +52,9 @@ class CommittedCorpusTest(unittest.TestCase):
 
     def test_every_document_has_full_text(self):
         """Mọi văn bản có toàn văn: Điều liên tục từ 1, không chỉ vài Khoản mẫu như kho cũ."""
-        sources = {d["document_id"]: d["source"] for d in self.corpus["documents"]}
+        sources = {d["document_id"]: d["source"] for d in self.corpus["documents"] if d["document_id"] not in self.related}
         self.assertEqual(sources[LAW], "processed_json")
-        self.assertEqual(Counter(sources.values())["raw_markdown"], 264)
+        self.assertEqual(Counter(sources.values())["raw_markdown"], 249)
         rows = {row["document_id"]: row for row in self.report["raw_parse"]}
         self.assertEqual(set(rows), {d for d, s in sources.items() if s == "raw_markdown"})
         for doc_id, row in rows.items():
@@ -128,6 +131,18 @@ class CommittedCorpusTest(unittest.TestCase):
         self.assertIn("quy định như sau:", land[0]["vbhn_footnotes"][0])
         self.assertFalse([c["chunk_id"] for c in self.chunks if "#" in c["clause_key"]])
 
+    def test_related_documents_are_non_article_chunks(self):
+        rel = [c for c in self.chunks if c["document_id"] in self.related]
+        self.assertTrue(rel)
+        self.assertTrue(all(c["article_key"] == "0" and c["clause_key"].startswith("PD.p") for c in rel))
+        self.assertTrue(all(c["content_kind"] == "lien_quan" for c in rel))
+        self.assertTrue(all(c["content_kind"] == "dieu_khoan" for c in self.chunks if c["document_id"] not in self.related))
+
+    def test_local_documents_carry_province(self):
+        local = [c for c in self.chunks if "HĐND" in c["document_number"] or "UBND" in c["document_number"]]
+        self.assertTrue(local)
+        self.assertGreater(sum(1 for c in local if c["province"]) / len(local), 0.9)
+
     def test_amendment_notes_attached(self):
         amended = [c for c in self.chunks if c.get("amendment")]
         law = [c for c in amended if c["document_id"] == LAW]
@@ -154,7 +169,7 @@ class CommittedCorpusTest(unittest.TestCase):
         parts = {}
         for chunk in self.chunks:
             match = re.match(r"^(.*)\.p(\d+)$", chunk["clause_key"])
-            if match:
+            if match and chunk["document_id"] not in self.related:
                 parts.setdefault((chunk["document_id"], chunk["article_key"], match.group(1)), []).append((int(match.group(2)), chunk))
         self.assertEqual(len(parts), self.report["counts"]["long_clauses_split"])
         for key, items in parts.items():

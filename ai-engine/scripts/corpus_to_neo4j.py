@@ -3,6 +3,8 @@
 
 import argparse
 import os
+import re
+import unicodedata
 import sys
 from collections import OrderedDict
 from pathlib import Path
@@ -16,7 +18,14 @@ from src.services import corpus_store  # noqa: E402
 from src.services.legal_text import CORPUS_SCHEMA, dieu_node_id, unique  # noqa: E402
 
 DEFAULT_CORPUS = corpus_store.DEFAULT_CORPUS_PATH
-MANAGED_LABELS = ("VanBan", "Chuong", "Dieu", "Khoan", "Luat", "VanBanSuaDoi", "CoQuan")
+MANAGED_LABELS = ("VanBan", "Chuong", "Dieu", "Khoan", "Luat", "VanBanSuaDoi", "CoQuan", "Tinh", "VanBanLienQuan", "DoanPhiDieu")
+RELATED_KIND = "lien_quan"
+_DOC_NUMBER = re.compile(r"\b\d{1,4}[A-Za-z]?/(?:\d{4}/)?(?:VBHN-)?[A-ZĐ]{1,6}(?:-[A-ZĐ]{1,10})*\d{0,2}\b")
+_REPEAL = re.compile(r"bãi bỏ|thay thế|hết hiệu lực|ngưng hiệu lực", re.IGNORECASE)
+
+
+def _number_key(number: str) -> str:
+    return re.sub(r"[^0-9A-Z]", "", unicodedata.normalize("NFC", number).upper().replace("Đ", "D"))
 WRITE_BATCH = 500
 VBHN_NOTE_PREFIX = "Ghi chú văn bản hợp nhất: "
 
@@ -46,9 +55,25 @@ def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
             "ngay_ban_hanh": d.get("issued_date", ""),
             "ngay_hieu_luc": d.get("effective_date", ""),
             "tinh_trang": d.get("legal_status", ""),
+            "tinh": d.get("province", ""),
+            "pham_vi": "Địa phương" if d.get("province") else "Trung ương",
+            "loai_noi_dung": d.get("content_kind") or "dieu_khoan",
         }
         for d in corpus["documents"]
     ]
+    by_number = {_number_key(d["document_number"]): d["document_id"] for d in corpus["documents"] if d.get("document_number")}
+    references: "OrderedDict[tuple, Dict[str, Any]]" = OrderedDict()
+    for chunk in corpus["chunks"]:
+        for m in _DOC_NUMBER.finditer(chunk["text"]):
+            target = by_number.get(_number_key(m.group(0)))
+            if not target or target == chunk["document_id"]:
+                continue
+            window = chunk["text"][max(0, m.start() - 120):m.start()]
+            key = (chunk["document_id"], target)
+            rel = references.setdefault(key, {"from": key[0], "to": target, "loai": "dẫn chiếu", "so_lan": 0})
+            rel["so_lan"] += 1
+            if _REPEAL.search(window):
+                rel["loai"] = "bãi bỏ/thay thế"
     doc_amends = [
         {"from": d["document_id"], "to": d["amends_document_id"], "so_hieu_dich": d.get("amends_document_number", "")}
         for d in corpus["documents"]
@@ -133,6 +158,11 @@ def build_graph(corpus: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
 
     return {
         "vanban": vanban,
+        "provinces": [{"id": v["id"], "tinh": v["tinh"]} for v in vanban if v["tinh"]],
+        "authorities": [{"id": v["id"], "co_quan": v["co_quan_ban_hanh"]} for v in vanban if v["co_quan_ban_hanh"]],
+        "related_docs": [{"id": v["id"]} for v in vanban if v["loai_noi_dung"] == RELATED_KIND],
+        "related_clauses": [{"id": c["id"]} for c in clauses if documents[c["id"].split("::", 1)[0]].get("content_kind") == RELATED_KIND],
+        "references": list(references.values()),
         "doc_amends": doc_amends,
         "chapters": list(chapters.values()),
         "articles": list(articles.values()),
@@ -149,6 +179,8 @@ _CONSTRAINTS = [
     "CREATE CONSTRAINT chuong_id IF NOT EXISTS FOR (n:Chuong) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT dieu_id IF NOT EXISTS FOR (n:Dieu) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT khoan_id IF NOT EXISTS FOR (n:Khoan) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT tinh_ten IF NOT EXISTS FOR (n:Tinh) REQUIRE n.ten IS UNIQUE",
+    "CREATE CONSTRAINT coquan_ten IF NOT EXISTS FOR (n:CoQuan) REQUIRE n.ten IS UNIQUE",
 ]
 
 _WRITES = [
@@ -157,7 +189,31 @@ _WRITES = [
         MERGE (v:VanBan {id: r.id})
         SET v.so_hieu = r.so_hieu, v.loai = r.loai, v.ten = r.ten, v.nhan = r.nhan,
             v.co_quan_ban_hanh = r.co_quan_ban_hanh, v.ngay_ban_hanh = r.ngay_ban_hanh,
-            v.ngay_hieu_luc = r.ngay_hieu_luc, v.tinh_trang = r.tinh_trang
+            v.ngay_hieu_luc = r.ngay_hieu_luc, v.tinh_trang = r.tinh_trang,
+            v.tinh = r.tinh, v.pham_vi = r.pham_vi, v.loai_noi_dung = r.loai_noi_dung
+    """),
+    ("provinces", """
+        UNWIND $rows AS r
+        MATCH (v:VanBan {id: r.id})
+        MERGE (t:Tinh {ten: r.tinh})
+        MERGE (v)-[:AP_DUNG_TAI]->(t)
+    """),
+    ("authorities", """
+        UNWIND $rows AS r
+        MATCH (v:VanBan {id: r.id})
+        MERGE (c:CoQuan {ten: r.co_quan})
+        MERGE (v)-[:BAN_HANH_BOI]->(c)
+    """),
+    ("related_docs", """
+        UNWIND $rows AS r
+        MATCH (v:VanBan {id: r.id})
+        SET v:VanBanLienQuan
+    """),
+    ("references", """
+        UNWIND $rows AS r
+        MATCH (a:VanBan {id: r.from}), (b:VanBan {id: r.to})
+        MERGE (a)-[rel:THAM_CHIEU]->(b)
+        SET rel.loai = r.loai, rel.so_lan = r.so_lan
     """),
     ("doc_amends", """
         UNWIND $rows AS r
@@ -203,6 +259,11 @@ _WRITES = [
         MATCH (d:Dieu {id: r.dieu_id}), (v:VanBan {id: r.document_id})
         MERGE (d)-[:TRICH_TU]->(v)
     """),
+    ("related_clauses", """
+        UNWIND $rows AS r
+        MATCH (k:Khoan {id: r.id})
+        SET k:DoanPhiDieu
+    """),
 ]
 
 _LABEL_FILTER = " OR ".join(f"n:{label}" for label in MANAGED_LABELS)
@@ -243,6 +304,12 @@ def write_graph(driver, graph: Dict[str, List[Dict[str, Any]]], recreate: bool) 
             label: session.run(f"MATCH (n:{label}) RETURN count(n) AS c").single()["c"]
             for label in ("VanBan", "Chuong", "Dieu", "Khoan")
         }
+        extra = {
+            label: session.run(f"MATCH (n:{label}) RETURN count(n) AS c").single()["c"]
+            for label in ("Tinh", "CoQuan", "VanBanLienQuan", "DoanPhiDieu")
+        }
+        extra["THAM_CHIEU"] = session.run("MATCH ()-[r:THAM_CHIEU]->() RETURN count(r) AS c").single()["c"]
+        print(f"   => graph mở rộng: {extra}")
     expected = {
         "VanBan": len(graph["vanban"]),
         "Chuong": len(graph["chapters"]),

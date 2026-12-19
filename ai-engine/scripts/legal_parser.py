@@ -406,8 +406,8 @@ def split_clauses(article: Article) -> List[Clause]:
     return clauses
 
 
-MAX_CHUNK_CHARS = 3000
-TARGET_PART_CHARS = 1800
+MAX_CHUNK_CHARS = 1520
+TARGET_PART_CHARS = 950
 LEAD_IN_MAX_CHARS = 300
 OMISSION = "[…]"
 

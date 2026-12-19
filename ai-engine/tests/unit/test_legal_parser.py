@@ -144,12 +144,12 @@ class SplitLongClauseTest(unittest.TestCase):
             for n in range(10, 16)
         ]
         text = "\n".join([lead, *articles])
-        self.assertGreater(len(text), legal_parser.MAX_CHUNK_CHARS)
-        parts = split_long_clause(text)
+        self.assertGreater(len(text), 3000)
+        parts = split_long_clause(text, 3000, 1800)
         self.assertGreater(len(parts), 1)
         self.assertTrue(parts[0].startswith(lead))
         for part in parts:
-            self.assertLessEqual(len(part), legal_parser.MAX_CHUNK_CHARS)
+            self.assertLessEqual(len(part), 3000)
         for part in parts[1:]:
             lines = part.split("\n")
             self.assertEqual(lines[0], lead)

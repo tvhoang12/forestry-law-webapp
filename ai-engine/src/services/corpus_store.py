@@ -23,7 +23,7 @@ DEFAULT_CORPUS_PATH = AI_ENGINE_DIR / "corpus" / "rag_corpus.json"
 DOCUMENT_REQUIRED = ("document_id", "document_type", "document_number", "document_label", "document_title")
 DOCUMENT_FIELDS_ON_CHUNK = (
     "document_type", "document_number", "document_label", "document_title",
-    "issuing_authority", "effective_date", "legal_status",
+    "issuing_authority", "effective_date", "legal_status", "province", "content_kind",
 )
 CHUNK_STORED_FIELDS = (
     "chunk_id", "document_id", "chapter", "article_no", "article_key", "article_title", "article_source_doc",
@@ -58,6 +58,7 @@ def expand_chunk(chunk: Dict[str, Any], document: Dict[str, Any]) -> Dict[str, A
     full: Dict[str, Any] = dict(chunk)
     for name in DOCUMENT_FIELDS_ON_CHUNK:
         full[name] = document.get(name, "")
+    full["content_kind"] = full["content_kind"] or "dieu_khoan"
     full.setdefault("chapter", "")
     full.setdefault("article_source_doc", "")
     label = document["document_label"]

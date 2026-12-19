@@ -26,14 +26,27 @@
     "tt_89_2008_tt_btc": "không tách được Điều: Không tìm thấy 'Điều 1.' ở ngoài ngoặc kép.",
     "tt_90_2008_tt_bnn": "không tách được Điều: Không tìm thấy 'Điều 1.' ở ngoài ngoặc kép.",
     "tt_99_2006_tt_bnn": "không tách được Điều: Không tìm thấy 'Điều 1.' ở ngoài ngoặc kép.",
-    "tt_9_1986_ln_kl": "không tách được Điều: Không tìm thấy 'Điều 1.' ở ngoài ngoặc kép."
+    "tt_9_1986_ln_kl": "không tách được Điều: Không tìm thấy 'Điều 1.' ở ngoài ngoặc kép.",
+    "tt_20_2015_tt_bldtbxh": "ngoài chỉ tiêu 250 văn bản",
+    "tt_21_2023_tt_btc": "ngoài chỉ tiêu 250 văn bản",
+    "tt_25_2019_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_25_2022_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_26_2019_tt_bldtbxh": "ngoài chỉ tiêu 250 văn bản",
+    "tt_28_2018_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_31_2018_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_330_2016_tt_btc": "ngoài chỉ tiêu 250 văn bản",
+    "tt_33_2018_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_40_2014_tt_bgddt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_42_2012_tt_bnnptnt": "ngoài chỉ tiêu 250 văn bản",
+    "tt_81_2016_tt_btc": "ngoài chỉ tiêu 250 văn bản",
+    "tt_85_2012_tt_btc": "ngoài chỉ tiêu 250 văn bản",
+    "vbhn_05_2026_vbhn_qd_ubnd_thai_nguyen": "ngoài chỉ tiêu 250 văn bản",
+    "vbhn_38_2026_vbhn_nhnn": "ngoài chỉ tiêu 250 văn bản"
   },
   "official_standalone": [
     "vbhn_68_2026_vbhn_vpqh",
     "vbhn_29_2024_vbhn_bnnptnt",
-    "vbhn_24_2024_vbhn_bct",
-    "vbhn_05_2026_vbhn_qd_ubnd_thai_nguyen",
-    "vbhn_38_2026_vbhn_nhnn"
+    "vbhn_24_2024_vbhn_bct"
   ],
   "expired": {
     "nd_07_2022_nd_cp": "Điều 1 về xử phạt trong lĩnh vực lâm nghiệp hết hiệu lực từ 25/06/2026 theo khoản 2 Điều 40 Nghị định 146/2026/NĐ-CP",
@@ -57,8 +70,7 @@
     "nq_28_2025_nq_hdnd_thanh_hoa": "Hết hiệu lực toàn bộ theo vbpl.vn",
     "nq_33_2023_nq_hdnd_quang_tri": "Hết hiệu lực toàn bộ theo vbpl.vn",
     "nq_60_2019_nq_hdnd_lam_dong": "Hết hiệu lực toàn bộ theo vbpl.vn",
-    "nq_763_2025_nq_hdnd_hung_yen": "Hết hiệu lực toàn bộ theo vbpl.vn",
-    "tt_40_2014_tt_bgddt": "Hết hiệu lực toàn bộ theo vbpl.vn"
+    "nq_763_2025_nq_hdnd_hung_yen": "Hết hiệu lực toàn bộ theo vbpl.vn"
   },
   "reference": {
     "vbhn_68_2026_vbhn_vpqh": "văn bản hợp nhất Luật Lâm nghiệp; nội dung trùng Luật Lâm nghiệp 16/2017/QH14 đã sửa đổi trong kho",
@@ -98,13 +110,6 @@
     "tt_10_2016_tt_bldtbxh": "hết hiệu lực một phần theo vbpl.vn",
     "tt_12_2013_tt_bldtbxh": "hết hiệu lực một phần theo vbpl.vn",
     "tt_12_2022_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_15_2019_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_20_2015_tt_bldtbxh": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_21_2023_tt_btc": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_25_2019_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_25_2022_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_28_2018_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_31_2018_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn",
-    "tt_81_2016_tt_btc": "hết hiệu lực một phần theo vbpl.vn"
+    "tt_15_2019_tt_bnnptnt": "hết hiệu lực một phần theo vbpl.vn"
   }
 }

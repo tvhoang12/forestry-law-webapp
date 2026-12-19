@@ -228,6 +228,29 @@ class TopKAndContextTest(unittest.TestCase):
         self.assertLess(order.index(target), order.index(rows[0]["chunk_id"]))
         self.assertLess(order.index(target), order.index(rows[1]["chunk_id"]))
 
+    def test_asked_province_ranks_first_and_other_provinces_last(self):
+        docs = [dict(_support.DECREE, document_id=f"nq_{n}_2025_nq_hdnd_{slug}", document_number=f"{n}/2025/NQ-HĐND",
+                     document_label=f"Nghị quyết số {n}/2025/NQ-HĐND của Hội đồng nhân dân tỉnh {name}",
+                     document_title="Quy định về rừng trồng", province=name)
+                for n, slug, name in ((15, "dong_nai", "Đồng Nai"), (73, "ha_tinh", "Hà Tĩnh"))]
+        rows = [_support.chunk_row(d, "Điều 2. Rừng trồng", "Khoản 1", "Quy định về rừng trồng trên địa bàn.", 90 + i)
+                for i, d in enumerate(docs)]
+        index = CorpusIndex.from_rows(self.rows + rows)
+        target = cid(self.rows, "luat_16_2017_qh14", "4", "K1")
+        hits = [(rows[1]["chunk_id"], 0.95), (target, 0.94), (rows[0]["chunk_id"], 0.90)]
+        order = [c.chunk.chunk_id for c in rank_chunks("Ở Đồng Nai quy định gì về rừng trồng?", hits, index, PARAMS)]
+        self.assertLess(order.index(rows[0]["chunk_id"]), order.index(target))
+        self.assertLess(order.index(target), order.index(rows[1]["chunk_id"]))
+
+    def test_title_head_phrase_in_question_is_evidence(self):
+        doc = dict(_support.DECREE, document_id="nd_9_2026_nd_cp", document_number="9/2026/NĐ-CP",
+                   document_label="Nghị định số 9/2026/NĐ-CP", document_title="Quy định về lâm nghiệp")
+        row = _support.chunk_row(doc, "Điều 23. Thẩm quyền giao rừng, cho thuê rừng, thu hồi rừng", "Khoản 2",
+                                 "Chủ tịch Ủy ban nhân dân cấp xã quyết định.", 95)
+        index = CorpusIndex.from_rows(self.rows + [row])
+        ranked = {c.chunk.chunk_id: c for c in rank_chunks("Thẩm quyền giao rừng cho hộ gia đình thuộc về ai?", [], index, PARAMS)}
+        self.assertIn("title", ranked[row["chunk_id"]].evidence)
+
     def test_title_shared_by_many_documents_is_not_a_title_match(self):
         docs = [_support.LAW, _support.DECREE, _support.PRICE_LAW]
         extra = [_support.chunk_row(d, "Điều 2. Đối tượng áp dụng", "Khoản 1", "Luật này áp dụng đối với cơ quan, tổ chức.", 90 + i)

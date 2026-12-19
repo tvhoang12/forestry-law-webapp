@@ -17,6 +17,8 @@ MILVUS_VARCHAR_LIMITS: Dict[str, int] = {
     "issuing_authority": 512,
     "effective_date": 32,
     "legal_status": 32,
+    "province": 128,
+    "content_kind": 32,
     "chapter": 1024,
     "article_no": 16,
     "article_key": 256,

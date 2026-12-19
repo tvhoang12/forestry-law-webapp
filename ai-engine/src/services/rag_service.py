@@ -27,6 +27,7 @@ logging.getLogger("neo4j.notifications").setLevel(logging.ERROR)
 NO_CONTEXT_ANSWER = "Hệ thống không tìm thấy điều khoản luật liên quan trong cơ sở dữ liệu để trả lời câu hỏi này."
 
 MILVUS_QUERY_LIMIT = 16384
+GRAPH_EXTRA_CHUNKS = 2
 REQUIRED_COLLECTION_FIELDS = set(CHUNK_FIELDS) | {"window_index", "window_text", "vector"}
 
 
@@ -154,14 +155,17 @@ class RAGService:
         return manifest
 
     def _load_corpus(self, name: str, manifest: Dict[str, Any]) -> CorpusIndex:
-        rows = self._milvus_client.query(
-            collection_name=name,
-            filter="window_index == 0",
-            output_fields=list(CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS),
-            limit=MILVUS_QUERY_LIMIT,
-        )
-        if len(rows) >= MILVUS_QUERY_LIMIT:
-            raise CorpusIndexError(f"Kho có từ {MILVUS_QUERY_LIMIT} đoạn trở lên, vượt giới hạn một lần query của Milvus.")
+        rows = []
+        for prefix in "abcdefghijklmnopqrstuvwxyz0123456789":
+            part = self._milvus_client.query(
+                collection_name=name,
+                filter=f'window_index == 0 and document_id like "{prefix}%"',
+                output_fields=list(CHUNK_FIELDS + OPTIONAL_CHUNK_FIELDS),
+                limit=MILVUS_QUERY_LIMIT,
+            )
+            if len(part) >= MILVUS_QUERY_LIMIT:
+                raise CorpusIndexError(f"Nhóm văn bản '{prefix}' có từ {MILVUS_QUERY_LIMIT} đoạn trở lên, vượt giới hạn một lần query của Milvus.")
+            rows.extend(part)
         if len(rows) != int(manifest.get("chunks", -1)):
             raise CorpusIndexError(
                 f"Collection '{name}' có {len(rows)} đoạn, manifest ghi {manifest.get('chunks')}; dữ liệu nạp dở dang."
@@ -288,6 +292,41 @@ class RAGService:
         examples = {rec.get("id"): rec.get("example") for rec in records if rec.get("id") and rec.get("example")}
         return notes, examples
 
+    def _graph_neighbors(self, document_ids: List[str]) -> List[str]:
+        if not document_ids:
+            return []
+        try:
+            with self._neo4j_driver.session() as session:
+                records = session.run(
+                    """
+                    UNWIND $ids AS doc_id
+                    MATCH (v:VanBan {id: doc_id})-[r:SUA_DOI_VAN_BAN|THAM_CHIEU]-(o:VanBan)
+                    WHERE NOT o.id IN $ids
+                    RETURN o.id AS id, count(r) AS weight
+                    ORDER BY weight DESC
+                    LIMIT 20
+                    """,
+                    ids=document_ids,
+                )
+                return [rec["id"] for rec in records]
+        except Exception as e:
+            raise RetrievalUnavailableError(f"Truy vấn Neo4j thất bại: {e}") from e
+
+    def _graph_expand(self, candidates, selected, extra: int = GRAPH_EXTRA_CHUNKS):
+        """Graph RAG: thêm đoạn đạt ngưỡng của văn bản kề (sửa đổi, tham chiếu, bãi bỏ) với văn bản đã chọn."""
+        neighbors = set(self._graph_neighbors(list(dict.fromkeys(c.chunk.document_id for c in selected))))
+        if not neighbors:
+            return selected
+        chosen = {c.chunk.chunk_id for c in selected}
+        provinces = {c.chunk.province for c in selected if c.chunk.province}
+        superseded = self._corpus.superseded if self._corpus is not None else set()
+        position = self._corpus.position_of if self._corpus is not None else {}
+        added = [c for c in candidates
+                 if c.passed and c.chunk.chunk_id not in chosen and c.chunk.document_id in neighbors
+                 and (not c.chunk.province or c.chunk.province in provinces)
+                 and position.get(c.chunk.chunk_id) not in superseded][:extra]
+        return list(selected) + added
+
     def search_hybrid(self, question: str, top_k: int = 4, document_hint: str = "") -> Dict[str, Any]:
         """Truy hồi lai: vector (Milvus) + BM25 hợp nhất bằng RRF, ưu tiên Điều được trích dẫn kèm văn bản và văn bản người dùng đang mở, lọc theo ngưỡng bằng chứng, lấy đúng top_k đoạn, thêm ghi chú sửa đổi từ Neo4j."""
         if top_k < 1:
@@ -295,7 +334,7 @@ class RAGService:
         candidates = self.rank(question, document_hint)
         if not self.ensure_neo4j_connected():
             raise RetrievalUnavailableError(f"Không kết nối được Neo4j tại {settings.NEO4J_URI}.")
-        selected = select_top(candidates, top_k)
+        selected = self._graph_expand(candidates, select_top(candidates, top_k))
         notes, examples = self._article_annotations(article_ids(selected))
         context, references = build_context(selected, notes, examples, self._corpus)
         return {

@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 import json
 import logging
 import re
@@ -59,7 +60,7 @@ QUY TẮC BẮT BUỘC:
 1. TRẢ LỜI THẲNG: Câu đầu tiên phải trả lời trực tiếp câu hỏi. Không mở bài, không nhắc lại câu hỏi, không mô tả việc mình sắp làm.
 2. ĐỦ Ý, ĐÚNG TRỌNG TÂM: Ưu tiên chính xác và đầy đủ trước, ngắn gọn sau; không giới hạn độ dài. Nêu đủ mọi khoản, điểm, điều kiện, đối tượng, mức tiền, thời hạn, hồ sơ trong phần trích xuất trả lời trực tiếp câu hỏi, không bỏ sót ý nào; câu hỏi hỏi danh sách thì liệt kê đủ các mục của danh sách đó. Không đưa nội dung không liên quan đến câu hỏi; mỗi ý chỉ nói một lần, không diễn giải lại ý đã nói.
 3. DẪN CHỨNG ĐIỀU KHOẢN: Nêu rõ số Điều, Khoản và tên văn bản ngay tại chỗ dùng căn cứ đó. Số Điều, Khoản phải lấy đúng theo nhãn của đoạn trích chứa nội dung đó; mức tiền, thời hạn, tên mẫu biểu chép đúng như trong đoạn trích.
-4. CHỈ DÙNG DỮ LIỆU ĐƯỢC CUNG CẤP: Tuyệt đối không nêu tên cơ quan, tên văn bản, ngày ban hành, thời hạn hay con số không có trong phần trích xuất. Chỉ dùng Điều quy định trực tiếp việc được hỏi. Nếu không có Điều nào như vậy, chỉ trả lời ngắn rằng không tìm thấy quy định về nội dung đó; không tóm tắt, không trích các Điều gần nghĩa hay thuộc lĩnh vực khác.
+4. CHỈ DÙNG DỮ LIỆU ĐƯỢC CUNG CẤP: Tuyệt đối không nêu tên cơ quan, tên văn bản, ngày ban hành, thời hạn hay con số không có trong phần trích xuất. Chỉ dùng Điều quy định trực tiếp việc được hỏi. Điều bãi bỏ, thay thế hoặc quy định hiệu lực của một văn bản về đúng nội dung và đúng địa phương được hỏi cũng là căn cứ trực tiếp: khi đó trả lời rõ quy định đó đã bị bãi bỏ hoặc thay thế bởi văn bản nào, từ khi nào (nếu đoạn trích có). Nếu không có Điều nào như vậy, chỉ trả lời ngắn rằng không tìm thấy quy định về nội dung đó; không tóm tắt, không trích các Điều gần nghĩa hay thuộc lĩnh vực khác.
 5. KHÔNG THÊM LỜI DẶN CHUNG: Không viết những câu khuyên chung chung như "bạn nên đối chiếu văn bản mới nhất", "nên liên hệ cơ quan có thẩm quyền", "pháp luật có thể đã thay đổi", "để biết chính xác bạn cần tham khảo thêm". Không nhắc tên các mục trong ngoặc 【】 của phần trích xuất. Những câu này là nhiễu và bị coi là trả lời sai quy cách.
 6. ĐỐI CHIẾU SỬA ĐỔI - CHỈ KHI CÓ DỮ LIỆU: Chỉ bàn về sửa đổi, bổ sung hay chuyển giao thẩm quyền khi phần trích xuất có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】. Nội dung Điều, Khoản trong phần trích xuất đã là nội dung đang áp dụng sau sửa đổi. Chỉ nêu một câu ngắn về văn bản sửa đổi khi khoản bị sửa đổi chính là khoản dùng để trả lời. Khi không có mục đó, tuyệt đối không nhắc gì đến sửa đổi hay hiệu lực.
 7. HÀNH VĂN: Văn xuôi mạch lạc như luật sư tư vấn. Không dùng tiêu đề 5W1H (không viết What:, Who:, When:...). Không chèn "Thứ nhất,... Thứ hai,..." khi nội dung không phải danh sách; cần liệt kê thì dùng gạch đầu dòng ngắn.
@@ -377,7 +378,14 @@ class MultiAgentGraphService:
                 "iteration_count": iteration_count,
             }
 
-        system_instruction = f"{SYNTHESIS_RULES}\n[CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:\n{context}\n"
+        today = date.today()
+        system_instruction = (
+            f"{SYNTHESIS_RULES}\nHÔM NAY LÀ NGÀY {today.strftime('%d/%m/%Y')}. Văn bản sửa đổi có ngày hiệu lực trước hoặc bằng "
+            "hôm nay là ĐÃ có hiệu lực: nội dung Điều, Khoản trong phần trích xuất là quy định đang áp dụng, còn nội dung "
+            "trước sửa đổi trong mục lịch sử đã hết áp dụng. Câu đầu tiên phải nêu quy định đang áp dụng; nếu cần nhắc "
+            "quy định cũ thì chỉ một câu, ghi rõ áp dụng trước ngày nào.\n"
+            f"[CÁC ĐIỀU LUẬT TRÍCH XUẤT TỪ HỆ THỐNG TRI THỨC]:\n{context}\n"
+        )
 
         prompt = f"Câu hỏi của người dùng: {question}\n"
         if rewritten_query and rewritten_query.strip() != question.strip():
@@ -435,7 +443,7 @@ Nhiệm vụ: Thẩm định bản thảo câu trả lời về bốn mặt: đ�
 TIÊU CHÍ ĐÁNH GIÁ (chỉ cần vi phạm một tiêu chí là passed: false):
 1. CĂN CỨ: Bản thảo có trích dẫn đúng Điều/Khoản có trong dữ liệu luật gốc không? Số Điều/Khoản gắn với mỗi ý có đúng là Điều/Khoản chứa nội dung đó không?
 2. KHÔNG BỊA: Có nêu số liệu, số điều, tên cơ quan, tên văn bản hay thời hạn KHÔNG xuất hiện trong dữ liệu luật gốc không? Có thì passed: false.
-3. NULL-SAFETY: Nếu dữ liệu luật gốc không quy định trực tiếp nội dung được hỏi, bản thảo có nói ngắn là không tìm thấy quy định, thay vì tự bổ sung hoặc tóm tắt các Điều gần nghĩa không? Tóm tắt Điều gần nghĩa hoặc thuộc lĩnh vực khác -> passed: false.
+3. NULL-SAFETY: Nếu dữ liệu luật gốc không quy định trực tiếp nội dung được hỏi, bản thảo có nói ngắn là không tìm thấy quy định, thay vì tự bổ sung hoặc tóm tắt các Điều gần nghĩa không? Tóm tắt Điều gần nghĩa hoặc thuộc lĩnh vực khác -> passed: false. Nêu việc văn bản về đúng nội dung được hỏi đã bị bãi bỏ hoặc thay thế, theo Điều bãi bỏ có trong dữ liệu, là đúng quy cách.
 4. KHÔNG NHIỄU: Bản thảo có câu dặn dò chung chung ("nên đối chiếu văn bản mới nhất", "nên liên hệ cơ quan có thẩm quyền", "pháp luật có thể đã thay đổi", "cần tham khảo thêm") không? Có thì passed: false, feedback yêu cầu xoá hẳn các câu đó.
 5. ĐỐI CHIẾU SỬA ĐỔI: Bản thảo chỉ được bàn về sửa đổi/hiệu lực khi dữ liệu luật gốc có mục 【ĐỐI CHIẾU LỊCH SỬ SỬA ĐỔI PHÁP LÝ】 và sửa đổi đó thuộc khoản dùng để trả lời. Bàn về sửa đổi không có trong dữ liệu gốc hoặc không liên quan đến câu hỏi -> passed: false.
 6. ĐỦ Ý VÀ TRỌNG TÂM: Bản thảo bỏ sót khoản, điểm, điều kiện, mức tiền, thời hạn hoặc hồ sơ có trong dữ liệu luật gốc và trả lời trực tiếp câu hỏi -> passed: false, feedback nêu rõ ý còn thiếu. Bản thảo có đoạn lặp lại ý đã nói hoặc nội dung không liên quan đến câu hỏi -> passed: false, feedback nêu rõ đoạn cần cắt. Không đánh trượt chỉ vì bản thảo dài.
@@ -480,8 +488,9 @@ Hãy trả về định dạng JSON duy nhất:
         system_instruction = (
             "Bạn là Trợ lý AI Pháp luật Lâm nghiệp Việt Nam. Nhánh này chỉ dùng cho lời chào và câu hỏi "
             "về chính bạn.\n"
-            "Trả lời lịch sự, thân thiện và RẤT NGẮN (tối đa 2 câu), có thể nói thêm rằng bạn tra cứu được "
-            "các quy định, nghị định, thông tư của Luật Lâm nghiệp. Không liệt kê tính năng, không viết đoạn dài.\n"
+            "Với lời chào, mở đầu đúng bằng \"Chào bạn!\" rồi mời người dùng đặt câu hỏi về pháp luật lâm nghiệp. "
+            "KHÔNG tự giới thiệu vai trò, không viết kiểu \"với vai trò là chuyên gia...\". Trả lời thân thiện và "
+            "RẤT NGẮN (tối đa 2 câu). Không liệt kê tính năng, không viết đoạn dài.\n"
             "TUYỆT ĐỐI KHÔNG trả lời nội dung pháp luật ở nhánh này: không nêu tên luật, số điều, thủ tục hay "
             "hồ sơ, vì nhánh này không tra cứu cơ sở dữ liệu nên mọi nội dung luật đều là bịa. Nếu người dùng "
             "hỏi về một lĩnh vực pháp luật khác (hôn nhân, đất đai, hình sự, lao động...), chỉ nói rằng bạn "
